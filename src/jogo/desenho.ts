@@ -96,12 +96,6 @@ export function criarSeloMarca(cena: Phaser.Scene, marca: Marca, x: number, y: n
 
 const COR_NAIPE: Record<Naipe, number> = { ouros: 0xb8860b, copas: 0x9b2a2a, espadas: 0x2c4f7c, paus: 0x3f6b3a };
 const COR_TEXTO_NAIPE: Record<Naipe, string> = { ouros: '#8a6408', copas: '#9b2a2a', espadas: '#2c4f7c', paus: '#3f6b3a' };
-const NOME_MANILHA: Record<string, string> = {
-  '1espadas': 'ESPADÃO',
-  '1paus': 'PAUZÃO',
-  '7espadas': '7 DE ESPADAS',
-  '7ouros': '7 DE OUROS',
-};
 
 /** Posições dos naipes contados (x em quintos da largura, y em quartos da altura). */
 const POSICOES_NAIPE: Record<number, [number, number][]> = {
@@ -179,24 +173,41 @@ export function criarCarta(
   const manilha = ehManilha(c);
   const raio = larg * 0.08;
   const corNaipe = COR_NAIPE[c.naipe];
-  const corTexto = manilha ? '#ffd76a' : COR_TEXTO_NAIPE[c.naipe];
+  const corTexto = COR_TEXTO_NAIPE[c.naipe];
   g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, raio);
   if (manilha) {
-    // Manilha: fundo escuro, moldura dupla dourada e raios atrás do naipe.
-    g.fillStyle(0x2b1d12).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, raio);
-    g.lineStyle(Math.max(3, larg * 0.04), CORES.ouro).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, raio);
-    g.lineStyle(Math.max(1.5, larg * 0.015), CORES.ouro, 0.8).strokeRoundedRect(-larg / 2 + larg * 0.07, -alt / 2 + larg * 0.07, larg * 0.86, alt - larg * 0.14, raio * 0.6);
-    const cy = -alt * 0.07;
-    g.fillStyle(CORES.ouro, 0.18);
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const b = a + Math.PI / 24;
-      const r = larg * 0.4;
-      g.fillTriangle(0, cy, Math.cos(a) * r, cy + Math.sin(a) * r, Math.cos(b) * r, cy + Math.sin(b) * r);
+    // Manilha: fundo claro como as outras (o naipe continua fácil de ver), com arte mais trabalhada
+    // na cor do naipe: moldura dupla, raios, medalhão e cantoneiras douradas.
+    g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, raio);
+    g.lineStyle(Math.max(2, larg * 0.035), corNaipe).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, raio);
+    g.lineStyle(Math.max(1, larg * 0.015), CORES.ouro).strokeRoundedRect(-larg / 2 + larg * 0.06, -alt / 2 + larg * 0.06, larg * 0.88, alt - larg * 0.12, raio * 0.6);
+    const cy = -alt * 0.02;
+    if (larg >= 80) {
+      g.fillStyle(corNaipe, 0.12);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const b = a + Math.PI / 32;
+        const r = larg * 0.42;
+        g.fillTriangle(0, cy, Math.cos(a) * r, cy + Math.sin(a) * r, Math.cos(b) * r, cy + Math.sin(b) * r);
+      }
+      g.fillStyle(corNaipe, 0.1).fillCircle(0, cy, larg * 0.31);
+      g.lineStyle(Math.max(1.5, larg * 0.02), corNaipe, 0.8).strokeCircle(0, cy, larg * 0.31);
+      g.lineStyle(Math.max(1, larg * 0.012), CORES.ouro).strokeCircle(0, cy, larg * 0.34);
+      // Cantoneiras douradas.
+      const cx0 = larg / 2 - larg * 0.13;
+      const cy0 = alt / 2 - larg * 0.13;
+      g.fillStyle(CORES.ouro);
+      for (const [sx, sy] of [[1, -1], [-1, 1]] as const) {
+        g.fillTriangle(sx * cx0, sy * cy0, sx * (cx0 - larg * 0.12), sy * cy0, sx * cx0, sy * (cy0 - larg * 0.12));
+      }
+      // Losangos acima e abaixo do medalhão.
+      for (const dy of [-1, 1]) {
+        const yy = cy + dy * larg * 0.42;
+        g.fillStyle(CORES.ouro).fillTriangle(-larg * 0.05, yy, larg * 0.05, yy, 0, yy - dy * larg * 0.07);
+        g.fillTriangle(-larg * 0.05, yy, larg * 0.05, yy, 0, yy + dy * larg * 0.07);
+      }
     }
-    g.fillStyle(CORES.papel).fillCircle(0, cy, larg * 0.27);
-    g.lineStyle(Math.max(2, larg * 0.025), CORES.ouro).strokeCircle(0, cy, larg * 0.27);
-    desenharNaipe(g, c.naipe, 0, cy, larg * 0.4);
+    desenharNaipe(g, c.naipe, 0, cy, larg * 0.5);
   } else {
     // Carta comum: papel com moldura fina na cor do naipe.
     g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, raio);
@@ -215,10 +226,7 @@ export function criarCarta(
   const tam = Math.round(larg * 0.2);
   cont.add(texto(cena, -larg / 2 + larg * 0.17, -alt / 2 + larg * 0.18, ROTULO[c.numero]!, tam, corTexto, { fontStyle: 'bold' }));
   cont.add(texto(cena, larg / 2 - larg * 0.17, alt / 2 - larg * 0.18, ROTULO[c.numero]!, tam, corTexto, { fontStyle: 'bold' }).setAngle(180));
-  if (manilha && larg >= 80) {
-    cont.add(texto(cena, 0, alt * 0.17, NOME_MANILHA[`${c.numero}${c.naipe}`] ?? '', Math.round(larg * 0.1), '#f4ead2', { fontStyle: 'bold' }));
-    cont.add(texto(cena, 0, alt * 0.25, '★ MANILHA ★', Math.round(larg * 0.085), '#ffd76a', { fontStyle: 'bold' }));
-  } else {
+  {
     const figura = FIGURA[c.numero];
     if (figura && larg >= 80) cont.add(texto(cena, 0, alt * 0.36, figura, Math.round(larg * 0.12), CORES.tinta, { fontStyle: 'bold italic' }));
   }
