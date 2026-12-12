@@ -185,7 +185,7 @@ export class CenaBolicho extends Phaser.Scene {
     };
     const itens = [
       { rotulo: 'Continuar', cor: 0x3f7a3a, acao: voltar },
-      { rotulo: 'Força das cartas', acao: () => mostrarOrdemDasCartas(this, [], [], reabrir) },
+      { rotulo: 'Lista de cartas', acao: () => mostrarOrdemDasCartas(this, [], [], reabrir) },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
     ];

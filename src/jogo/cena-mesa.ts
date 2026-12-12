@@ -494,7 +494,7 @@ export class CenaMesa extends Phaser.Scene {
     };
     const itens = [
       { rotulo: 'Continuar', cor: 0x3f7a3a, acao: voltar },
-      { rotulo: 'Força das cartas', acao: () => { this.time.paused = false; this.mostrarForcaDasCartas(); } },
+      { rotulo: 'Lista de cartas', acao: () => { this.time.paused = false; this.mostrarForcaDasCartas(); } },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, () => this.abrirMenuDepois()) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, () => this.abrirMenuDepois()) },
     ];

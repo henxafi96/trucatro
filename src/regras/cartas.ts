@@ -121,6 +121,11 @@ export function compararCartas(a: Carta, b: Carta, forcaDe: (c: Carta) => number
   return d;
 }
 
+/** Manilhas: as 4 cartas mais fortes (espadão, pauzão, 7 de espadas e 7 de ouros). */
+export function ehManilha(c: Carta): boolean {
+  return forca(c) >= 11;
+}
+
 /** Próxima carta mais forte do mesmo naipe (Causo do Ferreiro). Devolve a própria se já for a maior. */
 export function subirUmDegrau(c: Carta): Carta {
   const doNaipe = NUMEROS.map((n) => ({ numero: n, naipe: c.naipe }))

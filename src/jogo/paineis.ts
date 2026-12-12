@@ -231,7 +231,7 @@ const NOME_NIVEL: Record<number, string> = {
  */
 export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Carta[], notas: string[], aoFechar: () => void) {
   const { cont, topo } = abrirPainel(cena, 1270, LARGURA - 24);
-  cont.add(texto(cena, LARGURA / 2, topo + 40, 'Força das cartas', 36, CORES.tinta, { fontStyle: 'bold' }));
+  cont.add(texto(cena, LARGURA / 2, topo + 40, 'Lista de cartas', 36, CORES.tinta, { fontStyle: 'bold' }));
   cont.add(texto(cena, LARGURA / 2, topo + 76, 'Da mais forte (em cima) para a mais fraca · número à direita = lastro', 18, '#7a5a2a'));
   const porNivel = new Map<number, Carta[]>();
   for (const naipe of NAIPES) {
@@ -260,6 +260,7 @@ export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Car
       }
     });
     cont.add(texto(cena, 350, y, NOME_NIVEL[f]!, 23, CORES.tinta, { fontStyle: f >= 11 ? 'bold' : 'normal' }).setOrigin(0, 0.5));
+    if (f >= 11) cont.add(texto(cena, LARGURA - 110, y, 'manilha', 17, '#8a6408', { fontStyle: 'italic' }).setOrigin(1, 0.5));
     cont.add(texto(cena, LARGURA - 60, y, String(lastro(cartas[0]!)), 22, '#7a5a2a').setOrigin(1, 0.5));
   }
   const rodape = [destaque.length ? 'Borda verde: cartas na sua mão.' : '', 'Mesma força = parda (empate).', ...notas].filter(Boolean).join('  ');

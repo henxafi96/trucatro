@@ -67,8 +67,9 @@ export const GUIA: TemaGuia[] = [
       '14  Espadão (ás de espadas)\n13  Pauzão (ás de paus)\n12  7 de espadas\n11  7 de ouros\n10  os 3\n9  os 2\n8  ás de copas e ás de ouros\n7  os reis (12)\n6  os cavalos (11)\n5  as sotas (10)\n4  7 de copas e 7 de paus\n3  os 6\n2  os 5\n1  os 4',
       '## Força',
       'O número acima é a força da carta. Com "Força nas cartas" ligado nas Configurações, ele aparece num selo no canto de cada carta.',
-      '## Matas',
-      'As quatro cartas mais fortes (espadão, pauzão, 7 de espadas e 7 de ouros) têm borda dourada.',
+      '## Manilhas',
+      'As quatro cartas mais fortes (espadão, pauzão, 7 de espadas e 7 de ouros) são as manilhas. Elas têm borda dourada.',
+      'A lista completa fica no botão "Cartas" da mesa e em "Lista de cartas" no menu.',
     ],
   },
   {

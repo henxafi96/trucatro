@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carta, compararCartas, criarBaralho, forca, lastro, nomeCarta } from '../src/regras';
+import { carta, compararCartas, criarBaralho, ehManilha, forca, lastro, nomeCarta } from '../src/regras';
 
 describe('baralho', () => {
   it('tem 40 cartas, sem 8 e 9', () => {
@@ -44,5 +44,14 @@ describe('hierarquia do truco', () => {
   });
   it('chama o ás de paus de pauzão', () => {
     expect(nomeCarta(carta(1, 'paus'))).toContain('Pauzão');
+  });
+});
+
+describe('manilhas', () => {
+  it('são as 4 cartas mais fortes', () => {
+    const manilhas = criarBaralho().filter(ehManilha);
+    expect(manilhas.map(nomeCarta).sort()).toEqual(
+      ['7 de espadas', '7 de ouros', 'Espadão (ás de espadas)', 'Pauzão (ás de paus)'].sort(),
+    );
   });
 });

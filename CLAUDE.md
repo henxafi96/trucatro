@@ -4,7 +4,7 @@ Roguelike de truco gaudério em TypeScript. O dono do projeto não programa: tod
 
 ## Convenções
 
-- Nomes do domínio em português, como no documento de design: `Mao`, `vaza`, `envido`, `flor`, `Gloria`, `Gana`, `lastro`, `mate`, `Bolicho`, `amuleto`, `causo`, `marca`, `benzedura`, `pago`, `mesa`.
+- Nomes do domínio em português, como no documento de design: `Mao`, `vaza`, `envido`, `flor`, `Gloria`, `Gana`, `lastro`, `mate`, `Bolicho`, `amuleto`, `causo`, `marca`, `benzedura`, `pago`, `mesa`, `manilha` (as 4 cartas mais fortes: espadão, pauzão, 7 de espadas e 7 de ouros; a lista completa por força se chama "lista de cartas").
 - `src/regras/` é TypeScript puro, sem gráficos, sem DOM e sem aleatoriedade escondida (use o tipo `Aleatorio` para sementes). O futuro servidor multiplayer vai reaproveitar esse código.
 - Regras de base: truco de cego do Regulamento de Esportes Campeiros do MTG, adaptado para 1 contra 1. Exceções combinadas com o dono: ás de paus se chama "pauzão"; flor contra flor é aceita automaticamente e a maior leva.
 - Baralhos (decisão do dono): híbrido. O jogador tem o próprio baralho e o adversário um baralho padrão, mas nenhuma carta que está com um aparece com o outro. Cartas repetidas só existem quando itens ou chefes as criam de propósito.

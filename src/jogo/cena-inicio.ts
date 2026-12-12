@@ -59,7 +59,7 @@ export class CenaInicio extends Phaser.Scene {
     });
     // Ajuda e configurações também na tela inicial.
     criarBotao(this, LARGURA / 2 - 230, 1210, 210, 70, 'Como jogar', 0x2c4f7c, () => mostrarComoJogar(this, () => {}));
-    criarBotao(this, LARGURA / 2, 1210, 210, 70, 'Força das cartas', 0x2c4f7c, () => mostrarOrdemDasCartas(this, [], [], () => {}));
+    criarBotao(this, LARGURA / 2, 1210, 210, 70, 'Lista de cartas', 0x2c4f7c, () => mostrarOrdemDasCartas(this, [], [], () => {}));
     criarBotao(this, LARGURA / 2 + 230, 1210, 210, 70, 'Configurações', 0x4a4038, () => mostrarConfiguracoes(this, () => {}));
   }
 

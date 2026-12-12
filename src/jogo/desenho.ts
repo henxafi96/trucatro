@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { type Carta, type Marca, type Naipe, forca } from '../regras';
+import { type Carta, type Marca, type Naipe, ehManilha, forca } from '../regras';
 import { config } from './configuracoes';
 
 export const CORES = {
@@ -119,12 +119,12 @@ export function criarCarta(
     cont.setSize(larg, alt);
     return cont;
   }
-  const mata = forca(c) >= 11; // espadão, pauzão e os dois 7 bons
+  const manilha = ehManilha(c);
   g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, larg * 0.08);
   g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
-  g.lineStyle(Math.max(2, larg * 0.03), mata ? CORES.ouro : CORES.papelSombra);
+  g.lineStyle(Math.max(2, larg * 0.03), manilha ? CORES.ouro : CORES.papelSombra);
   g.strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
-  if (mata) {
+  if (manilha) {
     g.lineStyle(1.5, CORES.ouro, 0.7).strokeRoundedRect(-larg / 2 + larg * 0.06, -alt / 2 + larg * 0.06, larg * 0.88, alt - larg * 0.12, larg * 0.05);
   }
   desenharNaipe(g, c.naipe, 0, -alt * 0.02, larg * (c.numero === 1 ? 0.62 : 0.46));
