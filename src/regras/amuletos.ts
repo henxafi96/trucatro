@@ -1,6 +1,6 @@
 import { type Carta, compararCartas, forca } from './cartas';
 import type { OpcoesEnvido } from './envido';
-import { GANA_POR_CANTO, type PassoPontuacao, type ResumoGloria } from './gloria';
+import { GANA_POR_CANTO, GLORIA_POR_TENTO, type PassoPontuacao, type ResumoGloria } from './gloria';
 import type { Canto, Mao, MotivoPontos } from './mao';
 import type { ContextoPontuacao } from './mesa';
 
@@ -325,7 +325,7 @@ export function aplicarAmuletos(
     ...base,
     lastro: p.lastro,
     gana,
-    gloria: Math.floor((p.lastro + 10 * base.tentos) * gana),
+    gloria: Math.floor((p.lastro + GLORIA_POR_TENTO * base.tentos) * gana),
     efeitos: p.efeitos,
     passos,
   };

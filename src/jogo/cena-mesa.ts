@@ -12,6 +12,7 @@ import {
   CHEFES,
   type IdChefe,
   NOME_MALA,
+  GLORIA_POR_TENTO,
   calcularGloria,
   TOTAL_PAGOS,
   chaveAcao,
@@ -805,7 +806,7 @@ export class CenaMesa extends Phaser.Scene {
     const pegaToque = this.add.rectangle(LARGURA / 2, ALTURA / 2, LARGURA, ALTURA, 0x000000, 0.001).setDepth(79).setInteractive();
     pegaToque.on('pointerup', () => (this.acelerar = true));
 
-    // Placar da conta: (Lastro + 10 × Tentos) × Gana.
+    // Placar da conta: (Lastro + 20 × Tentos) × Gana.
     const placar = this.add.container(0, 0).setDepth(80);
     const fundo = this.add.graphics();
     fundo.fillStyle(0x0d1610, 0.92).fillRoundedRect(16, 1040, LARGURA - 32, 226, 24);
@@ -824,7 +825,7 @@ export class CenaMesa extends Phaser.Scene {
       return v;
     };
     const vLastro = caixa(130, 'Lastro', CORES.azul);
-    const vTentos = caixa(LARGURA / 2, 'Tentos × 10', 0x5a4a2a);
+    const vTentos = caixa(LARGURA / 2, `Tentos × ${GLORIA_POR_TENTO}`, 0x5a4a2a);
     const vGana = caixa(LARGURA - 130, 'Gana', CORES.vermelho);
     vGana.setText('1');
     placar.add(texto(this, 245, 1170, '+', 36, '#f4ead2', { fontStyle: 'bold' }));
@@ -846,6 +847,8 @@ export class CenaMesa extends Phaser.Scene {
         const x = 52 + Math.max(0, i) * 62;
         this.brilhar(x, 212, 60, 60, true);
         this.subir(Math.max(170, Math.min(LARGURA - 170, x)), 290, `${p.nome}: ${p.texto}`, '#ffd76a', 26);
+      } else if (p.origem === 'vitoria') {
+        this.subir(LARGURA / 2, 520, `Mão vencida!  ${p.texto}`, '#9fe09a', 34);
       } else if (p.origem === 'tentos') {
         this.subir(LARGURA / 2, 1000, p.texto, '#f4ead2', 28);
       } else if (p.origem === 'canto') {
@@ -861,7 +864,7 @@ export class CenaMesa extends Phaser.Scene {
         pulsar(vLastro);
       }
       if (p.tentos !== antes.tentos) {
-        vTentos.setText(String(p.tentos * 10));
+        vTentos.setText(String(p.tentos * GLORIA_POR_TENTO));
         pulsar(vTentos);
       }
       if (p.gana !== antes.gana) {
@@ -913,7 +916,7 @@ export class CenaMesa extends Phaser.Scene {
     );
     const efeitosTxt = efeitos.map((e) => `${e.amuleto}: ${e.texto}`).join('\n');
     cont.add(texto(this, LARGURA / 2, topo + 575, efeitosTxt || ' ', 22, '#2c4f7c', { align: 'center', lineSpacing: 2 }));
-    cont.add(texto(this, LARGURA / 2, topo + 690, `(${resumo.lastro} + 10 × ${resumo.tentos}) × ${resumo.gana}`, 32, CORES.tinta));
+    cont.add(texto(this, LARGURA / 2, topo + 690, `(${resumo.lastro} + ${GLORIA_POR_TENTO} × ${resumo.tentos}) × ${String(resumo.gana).replace('.', ',')}`, 32, CORES.tinta));
     cont.add(texto(this, LARGURA / 2, topo + 755, `+${resumo.gloria} de Glória`, 44, '#8a6408', { fontStyle: 'bold' }));
     cont.add(
       texto(

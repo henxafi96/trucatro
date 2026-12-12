@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Corrida, Mao, aleatorioComSemente, aplicarAmuletos, calcularGloria, carta } from '../src/regras';
 import { botPeao } from '../src/ia/bot';
 
-/** Exemplo do documento: espadão e 3 vencem, envido e retruco vencidos = 336. */
+/** Exemplo do documento: espadão e 3 vencem, envido e retruco vencidos = 670. */
 function maoExemplo(): Mao {
   const m = new Mao({
     cartas: [
@@ -29,7 +29,7 @@ function maoExemplo(): Mao {
 describe('Passos da pontuação', () => {
   it('seguem a ordem cartas, marcas, tentos, cantos, benzeduras e terminam no total', () => {
     const g = calcularGloria(maoExemplo(), 0, { retruco: 2 });
-    expect(g.passos!.map((p) => p.origem)).toEqual(['carta', 'marca', 'carta', 'tentos', 'canto', 'canto', 'canto', 'benzedura']);
+    expect(g.passos!.map((p) => p.origem)).toEqual(['carta', 'marca', 'carta', 'tentos', 'vitoria', 'canto', 'canto', 'canto', 'benzedura']);
     expect(g.passos![0]).toMatchObject({ vaza: 0, lastro: 21, gana: 1, tentos: 0 });
     const ultimo = g.passos!.at(-1)!;
     expect([ultimo.lastro, ultimo.gana, ultimo.tentos]).toEqual([g.lastro, g.gana, g.tentos]);
@@ -47,7 +47,7 @@ describe('Passos da pontuação', () => {
     const deAmuleto = r.passos.filter((p) => p.origem === 'amuleto');
     expect(deAmuleto.map((p) => p.idAmuleto)).toEqual(['cuia_do_vo', 'faca_de_ponta']);
     expect(deAmuleto[1]!.gana).toBe(r.gana);
-    expect(Math.floor((deAmuleto[1]!.lastro + 10 * r.tentos) * deAmuleto[1]!.gana)).toBe(r.gloria);
+    expect(Math.floor((deAmuleto[1]!.lastro + 20 * r.tentos) * deAmuleto[1]!.gana)).toBe(r.gloria);
   });
 
   it('em mãos de verdade, o último passo sempre bate com o resumo', () => {
@@ -61,10 +61,10 @@ describe('Passos da pontuação', () => {
       const r = mesa.encerrarMao();
       const ultimo = r.passos?.at(-1);
       if (!ultimo) {
-        expect(r.gloria).toBe(r.lastro * r.gana);
+        expect(r.gloria).toBe(0);
         continue;
       }
-      expect(Math.floor((ultimo.lastro + 10 * ultimo.tentos) * ultimo.gana)).toBe(r.gloria);
+      expect(Math.floor((ultimo.lastro + 20 * ultimo.tentos) * ultimo.gana)).toBe(r.gloria);
     }
   });
 });

@@ -122,7 +122,7 @@ async function main() {
     const g = calcularGloria(mao, 0);
     gloriaTotal += g.gloria;
     console.log(
-      `Glória nesta mão: (${g.lastro} + 10 × ${g.tentos}) × ${g.gana} = ${g.gloria}  |  Total: ${gloriaTotal}`,
+      `Glória nesta mão: (${g.lastro} + 20 × ${g.tentos}) × ${g.gana} = ${g.gloria}  |  Total: ${gloriaTotal}`,
     );
     partida.encerrarMao();
   }

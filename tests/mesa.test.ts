@@ -12,9 +12,9 @@ describe('Mesa', () => {
     m.aplicar({ tipo: 'cantar', canto: 'truco' });
     m.aplicar({ tipo: 'nao_quero' });
     const r = mesa.encerrarMao();
-    // Só o tento do truco não querido: (0 + 10) × 1
-    expect(r.gloria).toBe(10);
-    expect(mesa.gloria).toBe(10);
+    // Só o tento do truco não querido, e a mão vencida: (0 + 20) × 2
+    expect(r.gloria).toBe(40);
+    expect(mesa.gloria).toBe(40);
     expect(mesa.tentosAdversario).toBe(0);
   });
 
@@ -42,7 +42,7 @@ describe('Mesa', () => {
     const rnd = aleatorioComSemente(5);
     let vitorias = 0;
     for (let i = 0; i < 300; i++) {
-      const mesa = new Mesa({ metaGloria: 150, aleatorio: rnd });
+      const mesa = new Mesa({ metaGloria: 300, aleatorio: rnd });
       while (!mesa.resultado) {
         const m = mesa.novaMao();
         while (!m.terminada) m.aplicar(botPeao(m, rnd));
@@ -50,10 +50,10 @@ describe('Mesa', () => {
       }
       if (mesa.resultado === 'vitoria') vitorias++;
     }
-    // Com dois bots iguais, a meta de 150 não deve ser trivial nem impossível.
+    // Com dois bots iguais, a meta de 300 não deve ser trivial nem impossível.
     expect(vitorias).toBeGreaterThan(30);
     expect(vitorias).toBeLessThan(290);
-    console.log(`Peão x Peão, meta 150: ${vitorias}/300 vitórias do jogador`);
+    console.log(`Peão x Peão, meta 300: ${vitorias}/300 vitórias do jogador`);
   });
 });
 

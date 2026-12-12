@@ -40,14 +40,14 @@ function pontuar(m: Mao, amuletos: AmuletoNaCorrida[], extra: Partial<{ indiceMa
 }
 
 describe('amuletos', () => {
-  it('sem amuletos, a Glória é a base (336)', () => {
-    expect(pontuar(maoDoExemplo(), []).gloria).toBe(336);
+  it('sem amuletos, a Glória é a base (670)', () => {
+    expect(pontuar(maoDoExemplo(), []).gloria).toBe(670);
   });
 
   it('Cuia do Vô: +1 Gana com envido vencido', () => {
     const r = pontuar(maoDoExemplo(), [{ id: 'cuia_do_vo' }]);
-    expect(r.gana).toBe(5);
-    expect(r.gloria).toBe((34 + 50) * 5);
+    expect(r.gana).toBe(6);
+    expect(r.gloria).toBe((34 + 100) * 6);
   });
 
   it('Espora Gasta: +20 de Lastro por truco vencido', () => {
@@ -55,25 +55,25 @@ describe('amuletos', () => {
   });
 
   it('Garrucha: Gana ×3 quando o espadão vence vaza e a mão', () => {
-    expect(pontuar(maoDoExemplo(), [{ id: 'garrucha' }]).gana).toBe(12);
+    expect(pontuar(maoDoExemplo(), [{ id: 'garrucha' }]).gana).toBe(15);
   });
 
   it('a ordem importa: somar antes de multiplicar rende mais', () => {
     const antes = pontuar(maoDoExemplo(), [{ id: 'cuia_do_vo' }, { id: 'garrucha' }]).gana;
     const depois = pontuar(maoDoExemplo(), [{ id: 'garrucha' }, { id: 'cuia_do_vo' }]).gana;
-    expect(antes).toBe(15);
-    expect(depois).toBe(13);
+    expect(antes).toBe(18);
+    expect(depois).toBe(16);
   });
 
   it('Faca de Ponta só vale na primeira mão da mesa', () => {
-    expect(pontuar(maoDoExemplo(), [{ id: 'faca_de_ponta' }], { indiceMao: 0 }).gana).toBe(8);
-    expect(pontuar(maoDoExemplo(), [{ id: 'faca_de_ponta' }], { indiceMao: 2 }).gana).toBe(4);
+    expect(pontuar(maoDoExemplo(), [{ id: 'faca_de_ponta' }], { indiceMao: 0 }).gana).toBe(10);
+    expect(pontuar(maoDoExemplo(), [{ id: 'faca_de_ponta' }], { indiceMao: 2 }).gana).toBe(5);
   });
 
   it('Erva Nova: ×1,5 com 3 mates sobrando, e a Glória é arredondada para baixo', () => {
     const r = pontuar(maoDoExemplo(), [{ id: 'erva_nova' }], { matesRestantes: 3 });
-    expect(r.gana).toBe(6);
-    expect(r.gloria).toBe(84 * 6);
+    expect(r.gana).toBe(7.5);
+    expect(r.gloria).toBe(Math.floor(134 * 7.5));
   });
 
   it('Galo de Briga guarda Gana a cada vale quatro vencido', () => {
@@ -89,15 +89,16 @@ describe('amuletos', () => {
     pontuar(m, [galo]);
     expect(galo.estado).toBe(1);
     // Numa mão sem vale quatro, ainda soma o que guardou.
-    expect(pontuar(maoDoExemplo(), [galo]).gana).toBe(5);
+    expect(pontuar(maoDoExemplo(), [galo]).gana).toBe(6);
   });
 
   it('Chapéu de Aba Larga: truco recusado conta Gana como vencido', () => {
     const m = new Mao({ cartas: [[...MAO_FORTE[0]], [...MAO_FORTE[1]]], mao: 0 });
     m.aplicar({ tipo: 'cantar', canto: 'truco' });
     m.aplicar({ tipo: 'nao_quero' });
-    expect(pontuar(m, []).gana).toBe(1);
-    expect(pontuar(m, [{ id: 'chapeu_de_aba_larga' }]).gana).toBe(2);
+    // 1 + 1 de vencer a mão (o adversário recusou)
+    expect(pontuar(m, []).gana).toBe(2);
+    expect(pontuar(m, [{ id: 'chapeu_de_aba_larga' }]).gana).toBe(3);
   });
 
   it('Ferradura Torta: 4 empata com 3', () => {

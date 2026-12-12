@@ -46,14 +46,15 @@ describe('Marcas', () => {
     const m = maoVencida([carta(1, 'espadas', 'ferro'), carta(1, 'paus', 'benta'), C4]);
     const g = calcularGloria(m, 0);
     expect(g.lastro).toBe(21 + 19 + 20);
-    expect(g.gana).toBe(3);
-    expect(g.gloria).toBe((60 + 10) * 3);
+    // 1 + 1 (venceu a mão) + 2 (Benta)
+    expect(g.gana).toBe(4);
+    expect(g.gloria).toBe((60 + 20) * 4);
     expect(g.efeitos?.map((e) => e.amuleto)).toEqual(['Marca de Ferro', 'Marca Benta']);
   });
 
   it('Vidro dobra a Gana', () => {
     const m = maoVencida([carta(1, 'espadas', 'vidro'), carta(1, 'paus'), C4]);
-    expect(calcularGloria(m, 0).gana).toBe(2);
+    expect(calcularGloria(m, 0).gana).toBe((1 + 1) * 2);
   });
 
   it('Pedra empata com a carta logo acima em vez de perder', () => {

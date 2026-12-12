@@ -12,7 +12,7 @@ Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida com
 - Envido e flor (pontos, cadeias de cantos, contraflor, empate para o mão).
 - Mão completa como máquina de estados: vazas, pardas, truco/retruco/vale quatro, "o envido está primeiro", ir ao baralho.
 - Partida clássica até 12 tentos.
-- Cálculo de Glória: (Lastro + 10 × Tentos) × Gana, com níveis de benzedura.
+- Cálculo de Glória: (Lastro + 20 × Tentos) × Gana (vencer a mão dá +1 de Gana), com níveis de benzedura.
 - Bot "Peão" simples e honesto.
 - Mesa do Trucatro: juntar 150 de Glória antes que o Peão faça 12 tentos.
 - Tela da mesa em Phaser 4, com cantos por botões, cartas por toque e resumo de Glória a cada mão.

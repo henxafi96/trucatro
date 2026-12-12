@@ -38,7 +38,7 @@ export interface ResumoGloria {
   lastro: number;
   tentos: number;
   gana: number;
-  /** (lastro + 10 × tentos) × gana */
+  /** (lastro + GLORIA_POR_TENTO × tentos) × gana */
   gloria: number;
   /** Cantos e jogadas que contaram, para mostrar na tela. */
   conquistas: Benzivel[];
@@ -49,6 +49,10 @@ export interface ResumoGloria {
 }
 
 export const LASTRO_POR_NIVEL = 15;
+/** Quanto cada tento vale na Glória. */
+export const GLORIA_POR_TENTO = 20;
+/** Gana extra por vencer a mão. */
+export const GANA_MAO_VENCIDA = 1;
 /** Marcas nas cartas, ao vencer uma vaza. */
 export const LASTRO_FERRO = 20;
 export const GANA_BENTA = 2;
@@ -58,7 +62,7 @@ export const GANA_BENTA = 2;
  * `lastro`, `gana` e `tentos` são os valores depois do passo.
  */
 export interface PassoPontuacao {
-  origem: 'carta' | 'marca' | 'tentos' | 'canto' | 'benzedura' | 'chefe' | 'amuleto' | 'pila';
+  origem: 'carta' | 'marca' | 'tentos' | 'vitoria' | 'canto' | 'benzedura' | 'chefe' | 'amuleto' | 'pila';
   /** O que mudou, em texto curto: "+17 Lastro", "×2 Gana". */
   texto: string;
   /** Nome de quem agiu (amuleto, marca, chefe). */
@@ -76,7 +80,7 @@ const NOME_MARCA_PASSO = { ferro: 'Marca de Ferro', benta: 'Marca Benta', vidro:
 
 /**
  * Glória que `jogador` marcou numa mão terminada:
- * Glória = (Lastro + 10 × Tentos) × Gana.
+ * Glória = (Lastro + 20 × Tentos) × Gana. Vencer a mão dá +1 de Gana.
  * Também devolve os passos, na ordem: cartas (e suas marcas), tentos, cantos, benzeduras e vidros.
  */
 export function calcularGloria(
@@ -111,7 +115,12 @@ export function calcularGloria(
   });
 
   tentos = mao.pontos[jogador];
-  if (tentos > 0) passo({ origem: 'tentos', texto: `+${tentos} tento${tentos > 1 ? 's' : ''} (×10)` });
+  if (tentos > 0) passo({ origem: 'tentos', texto: `+${tentos} tento${tentos > 1 ? 's' : ''} (×${GLORIA_POR_TENTO})` });
+
+  if (mao.vencedor === jogador) {
+    gana += GANA_MAO_VENCIDA;
+    passo({ origem: 'vitoria', texto: `+${GANA_MAO_VENCIDA} Gana` });
+  }
 
   const conquistas: Benzivel[] = [];
   for (const cv of mao.cantosVencidos) {
@@ -148,7 +157,7 @@ export function calcularGloria(
     passo({ origem: 'marca', nome: NOME_MARCA_PASSO.vidro, texto: '×2 Gana', vaza: i });
   });
 
-  const resumo: ResumoGloria = { lastro, tentos, gana, gloria: (lastro + 10 * tentos) * gana, conquistas, passos };
+  const resumo: ResumoGloria = { lastro, tentos, gana, gloria: (lastro + GLORIA_POR_TENTO * tentos) * gana, conquistas, passos };
   if (efeitos.length) resumo.efeitos = efeitos;
   return resumo;
 }
