@@ -1,8 +1,7 @@
 import Phaser from 'phaser';
-import { GANA_POR_CANTO, NOME_ADVERSARIO } from '../regras';
 import { config, salvarConfig } from './configuracoes';
 import { CORES, LARGURA, abrirPainel, criarBotao, texto } from './desenho';
-import { DESCRICAO_MARCA, NOME_MARCA } from './textos';
+import { GUIA } from './guia';
 
 export interface ItemMenu {
   rotulo: string;
@@ -78,76 +77,103 @@ export function mostrarConfiguracoes(cena: Phaser.Scene, aoFechar: () => void) {
   abrir();
 }
 
-/** Páginas do "Como jogar". */
-const PAGINAS: { titulo: string; corpo: string }[] = [
-  {
-    titulo: 'O objetivo',
-    corpo:
-      'Cada mesa é truco gaudério de verdade contra um adversário. Você precisa juntar a Glória da meta antes que ele faça 12 tentos.\n\n' +
-      'Glória de cada mão = (Lastro + 10 × Tentos) × Gana\n\n' +
-      '• Lastro: soma das cartas que venceram vazas.\n' +
-      '• Tentos: os pontos de truco que você fez na mão.\n' +
-      '• Gana: começa em 1 e sobe com cada canto que você vence.\n\n' +
-      `Uma corrida tem 8 pagos, cada um com 3 mesas: ${NOME_ADVERSARIO.peao}, ${NOME_ADVERSARIO.capataz} e ${NOME_ADVERSARIO.patrao} (o chefe).`,
-  },
-  {
-    titulo: 'Ordem das cartas',
-    corpo:
-      'Da mais forte para a mais fraca (número = força · lastro):\n\n' +
-      '14 · 21  Espadão (ás de espadas)\n' +
-      '13 · 19  Pauzão (ás de paus)\n' +
-      '12 · 17  7 de espadas\n' +
-      '11 · 15  7 de ouros\n' +
-      '10 · 13  os 3\n' +
-      '9 · 12  os 2\n' +
-      '8 · 11  ás de copas e de ouros\n' +
-      '7 · 10  reis   ·   6 · 10  cavalos   ·   5 · 10  sotas\n' +
-      '4 · 7  7 de copas e de paus\n' +
-      '3, 2, 1  os 6, os 5 e os 4 (lastro = número)\n\n' +
-      'Cartas de mesma força empatam: é a "parda".',
-  },
-  {
-    titulo: 'Cantos',
-    corpo:
-      'Envido (2), real envido (3) e falta envido: só na primeira vaza, antes de jogar a sua carta. Ganha quem tiver mais pontos de envido.\n\n' +
-      'Flor: três cartas do mesmo naipe. Vale 3; flor contra flor vale 6 e leva a maior.\n\n' +
-      'Truco (2), retruco (3) e vale quatro (4): o valor da mão. Só sobe quem aceitou o último canto.\n\n' +
-      `Gana por canto vencido: envido e truco +${GANA_POR_CANTO.envido}; real envido, retruco e flor +${GANA_POR_CANTO.flor}; falta envido, contraflor e vale quatro +${GANA_POR_CANTO.vale_quatro}.`,
-  },
-  {
-    titulo: 'Marcas nas cartas',
-    corpo: (Object.keys(NOME_MARCA) as (keyof typeof NOME_MARCA)[])
-      .map((m) => `${NOME_MARCA[m]} (${m[0]!.toUpperCase()}): ${DESCRICAO_MARCA[m]}`)
-      .join('\n\n'),
-  },
-  {
-    titulo: 'Entre as mesas',
-    corpo:
-      'Mate: antes de jogar a primeira carta e antes de qualquer canto, troque 1 ou 2 cartas. São 3 por mesa.\n\n' +
-      'Bolicho: compre amuletos (valem da esquerda para a direita), benzeduras, causos e malas de mascate.\n\n' +
-      'Causos: uso único, no Bolicho. Você guarda até 2.\n\n' +
-      'Mala de mascate: abra e leve 1 de 3 coisas.\n\n' +
-      'Pular o Capataz: ganhe uma prenda e vá direto ao Patrão, sem passar no Bolicho.',
-  },
-];
+/** Uma página do guia: um pedaço dos parágrafos de um tema. */
+interface PaginaGuia {
+  tema: number;
+  paragrafos: string[];
+  parte: number;
+  partes: number;
+}
 
-export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void, pagina = 0) {
-  const p = PAGINAS[pagina]!;
-  const { cont, topo } = abrirPainel(cena, 1160);
-  cont.add(texto(cena, LARGURA / 2, topo + 60, p.titulo, 42, CORES.tinta, { fontStyle: 'bold' }));
-  cont.add(texto(cena, LARGURA / 2, topo + 100, `${pagina + 1} de ${PAGINAS.length}`, 20, '#7a5a2a', { fontStyle: 'italic' }));
-  cont.add(texto(cena, 70, topo + 150, p.corpo, 24, CORES.tinta, { wordWrap: { width: LARGURA - 140 }, lineSpacing: 4 }).setOrigin(0, 0));
-  const y = topo + 1075;
-  const ir = (n: number) => () => {
-    cont.destroy();
-    mostrarComoJogar(cena, aoFechar, n);
-  };
-  if (pagina > 0) cont.add(criarBotao(cena, 160, y, 200, 76, '← Antes', 0x4a4038, ir(pagina - 1)));
-  if (pagina < PAGINAS.length - 1) cont.add(criarBotao(cena, LARGURA - 160, y, 200, 76, 'Depois →', 0x3f7a3a, ir(pagina + 1)));
+const LARG_TEXTO = LARGURA - 140;
+const ALTURA_PAGINA = 880;
+
+function estiloParagrafo(p: string): { conteudo: string; tamanho: number; cor: string; negrito: boolean; antes: number } {
+  if (p.startsWith('## ')) return { conteudo: p.slice(3), tamanho: 27, cor: '#7a3a1a', negrito: true, antes: 14 };
+  return { conteudo: p, tamanho: 23, cor: CORES.tinta, negrito: false, antes: 0 };
+}
+
+/** Divide os temas em páginas medindo a altura real do texto. */
+function paginar(cena: Phaser.Scene): PaginaGuia[] {
+  const paginas: PaginaGuia[] = [];
+  GUIA.forEach((tema, t) => {
+    const doTema: string[][] = [[]];
+    let usado = 0;
+    for (const p of tema.paragrafos) {
+      const e = estiloParagrafo(p);
+      const medida = texto(cena, -2000, -2000, e.conteudo, e.tamanho, e.cor, { wordWrap: { width: LARG_TEXTO }, lineSpacing: 4 });
+      const alt = medida.height + 14 + e.antes;
+      medida.destroy();
+      // Subtítulo não fica sozinho no pé da página.
+      const reserva = p.startsWith('## ') ? 80 : 0;
+      if (usado + alt + reserva > ALTURA_PAGINA && doTema[doTema.length - 1]!.length) {
+        doTema.push([]);
+        usado = 0;
+      }
+      doTema[doTema.length - 1]!.push(p);
+      usado += alt;
+    }
+    doTema.forEach((ps, parte) => paginas.push({ tema: t, paragrafos: ps, parte, partes: doTema.length }));
+  });
+  return paginas;
+}
+
+/** "Como jogar": índice dos temas. */
+export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void) {
+  const paginas = paginar(cena);
+  const { cont, topo } = abrirPainel(cena, 1200);
+  cont.add(texto(cena, LARGURA / 2, topo + 56, 'Como jogar', 42, CORES.tinta, { fontStyle: 'bold' }));
+  cont.add(texto(cena, LARGURA / 2, topo + 100, 'Escolha um tema. Dá para seguir lendo de um para o outro.', 20, '#7a5a2a', { align: 'center' }));
+  GUIA.forEach((tema, t) => {
+    const col = t % 2;
+    const lin = Math.floor(t / 2);
+    const x = LARGURA / 2 + (col === 0 ? -150 : 150);
+    const y = topo + 170 + lin * 112;
+    cont.add(
+      criarBotao(cena, x, y, 280, 92, tema.titulo, t < 8 ? 0x2c4f7c : 0x6b4423, () => {
+        cont.destroy();
+        mostrarPaginaGuia(cena, paginas, paginas.findIndex((p) => p.tema === t), aoFechar);
+      }),
+    );
+  });
   cont.add(
-    criarBotao(cena, LARGURA / 2, y, 160, 76, 'Fechar', 0x6b5a4a, () => {
+    criarBotao(cena, LARGURA / 2, topo + 1130, 240, 70, 'Fechar', 0x6b5a4a, () => {
       cont.destroy();
       aoFechar();
+    }),
+  );
+}
+
+function mostrarPaginaGuia(cena: Phaser.Scene, paginas: PaginaGuia[], i: number, aoFechar: () => void) {
+  const pg = paginas[i]!;
+  const tema = GUIA[pg.tema]!;
+  const { cont, topo } = abrirPainel(cena, 1200);
+  cont.add(texto(cena, LARGURA / 2, topo + 56, tema.titulo, 38, CORES.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: 600 } }));
+  const sub = pg.partes > 1 ? `Tema ${pg.tema + 1} de ${GUIA.length} · parte ${pg.parte + 1} de ${pg.partes}` : `Tema ${pg.tema + 1} de ${GUIA.length}`;
+  cont.add(texto(cena, LARGURA / 2, topo + 98, sub, 20, '#7a5a2a', { fontStyle: 'italic' }));
+  let y = topo + 135;
+  for (const p of pg.paragrafos) {
+    const e = estiloParagrafo(p);
+    y += e.antes;
+    const t = texto(cena, 70, y, e.conteudo, e.tamanho, e.cor, {
+      fontStyle: e.negrito ? 'bold' : 'normal',
+      wordWrap: { width: LARG_TEXTO },
+      lineSpacing: 4,
+    }).setOrigin(0, 0);
+    cont.add(t);
+    y += t.height + 14;
+  }
+  const yb = topo + 1125;
+  const ir = (n: number) => () => {
+    cont.destroy();
+    mostrarPaginaGuia(cena, paginas, n, aoFechar);
+  };
+  if (i > 0) cont.add(criarBotao(cena, 150, yb, 190, 76, '← Antes', 0x4a4038, ir(i - 1)));
+  if (i < paginas.length - 1) cont.add(criarBotao(cena, LARGURA - 150, yb, 190, 76, 'Depois →', 0x3f7a3a, ir(i + 1)));
+  cont.add(
+    criarBotao(cena, LARGURA / 2, yb, 170, 76, 'Temas', 0x2c4f7c, () => {
+      cont.destroy();
+      mostrarComoJogar(cena, aoFechar);
     }),
   );
 }
