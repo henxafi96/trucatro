@@ -4,6 +4,8 @@ import {
   CAUSOS,
   CHEFES,
   type Corrida,
+  IDS_CAUSOS,
+  TOTAL_PAGOS,
   type ItemBolicho,
   MAX_AMULETOS,
   MAX_CAUSOS,
@@ -14,8 +16,10 @@ import {
   definicao,
 } from '../regras';
 import { COR_RARIDADE, CORES, LARGURA, abrirPainel, criarBotao, criarFichaAmuleto, texto } from './desenho';
+import { config } from './configuracoes';
+import { confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, criarFichaCauso, mostrarBaralho, mostrarMala } from './paineis';
-import { salvarCorrida } from './salvar';
+import { apagarCorrida, salvarCorrida } from './salvar';
 import { NOME_BENZIVEL, NOME_RARIDADE } from './textos';
 
 const DESCRICAO_MALA = {
@@ -76,7 +80,12 @@ export class CenaBolicho extends Phaser.Scene {
     const c = this.corrida;
 
     add(texto(this, 30, 36, 'Bolicho', 44, '#f4ead2', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    add(texto(this, LARGURA - 30, 36, `${c.pila} pila`, 34, '#ffd76a', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    add(texto(this, LARGURA - 140, 36, `${c.pila} pila`, 34, '#ffd76a', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    add(
+      criarBotao(this, LARGURA - 62, 38, 112, 54, 'Menu', 0x4a4038, () => {
+        if (!this.ocupado && !this.painel) this.abrirMenu();
+      }),
+    );
     const prox = this.proximaMesa();
     add(texto(this, 30, 84, `Próxima: pago ${prox.pago}, mesa do ${prox.nome} (meta ${prox.meta})`, 22, '#b8ad8f').setOrigin(0, 0.5));
     const chefe = c.proximoChefe;
@@ -160,6 +169,62 @@ export class CenaBolicho extends Phaser.Scene {
         this.scene.start('mesa', { corrida: c });
       }),
     );
+  }
+
+  private abrirMenu() {
+    const c = this.corrida;
+    this.ocupado = true;
+    const voltar = () => {
+      this.ocupado = false;
+      this.salvarERedesenhar();
+    };
+    const reabrir = () => {
+      this.ocupado = false;
+      this.desenhar();
+      this.abrirMenu();
+    };
+    const itens = [
+      { rotulo: 'Continuar', cor: 0x3f7a3a, acao: voltar },
+      { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
+      { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
+    ];
+    if (config.modoTeste) {
+      itens.push(
+        {
+          rotulo: 'Teste: +20 pila',
+          acao: () => {
+            c.pila += 20;
+            salvarCorrida(c);
+            reabrir();
+          },
+        },
+        {
+          rotulo: 'Teste: ganhar um causo',
+          acao: () => {
+            if (c.causos.length < 2) c.causos.push(IDS_CAUSOS[Math.floor(Math.random() * IDS_CAUSOS.length)]!);
+            salvarCorrida(c);
+            reabrir();
+          },
+        },
+        {
+          rotulo: `Teste: avançar para o pago ${Math.min(TOTAL_PAGOS, c.pago + 1)}`,
+          acao: () => {
+            c.pago = Math.min(TOTAL_PAGOS, c.pago + 1);
+            salvarCorrida(c);
+            reabrir();
+          },
+        },
+      );
+    }
+    itens.push({
+      rotulo: 'Abandonar corrida',
+      acao: () =>
+        confirmar(this, 'Abandonar esta corrida? Ela não poderá ser continuada.', 'Abandonar', () => {
+          apagarCorrida();
+          this.scene.start('inicio');
+        }, reabrir),
+    });
+    mostrarListaDeBotoes(this, 'Menu', itens);
   }
 
   private proximaMesa() {

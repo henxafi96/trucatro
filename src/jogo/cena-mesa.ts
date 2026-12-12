@@ -10,10 +10,13 @@ import {
   type Mesa,
   type ResumoGloria,
   CHEFES,
+  type IdChefe,
   NOME_MALA,
+  calcularGloria,
   TOTAL_PAGOS,
   chaveAcao,
   definicao,
+  nomeCarta,
 } from '../regras';
 import {
   ALTURA,
@@ -27,13 +30,14 @@ import {
   desenharBarra,
   texto,
 } from './desenho';
+import { config, esperaBot, fatorEspera } from './configuracoes';
+import { confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, mostrarMala } from './paineis';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import { NOME_BENZIVEL, NOME_CANTO, NOME_MOTIVO, NOME_RARIDADE, type NomesAdversario, nomesDoAdversario } from './textos';
 
 export { ALTURA, LARGURA };
 
-const ESPERA_BOT = 900;
 
 export class CenaMesa extends Phaser.Scene {
   private corrida!: Corrida;
@@ -91,7 +95,7 @@ export class CenaMesa extends Phaser.Scene {
       avisar(this, this.mesa.avisoDaMao, 640, 2600);
       this.ocupado = true;
       this.desenhar();
-      this.time.delayedCall(1600, () => {
+      this.time.delayedCall(1600 * fatorEspera(), () => {
         this.ocupado = false;
         this.desenhar();
         this.agendarBot();
@@ -116,7 +120,7 @@ export class CenaMesa extends Phaser.Scene {
     if (this.mao.terminada) {
       this.ocupado = true;
       this.desenhar();
-      this.time.delayedCall(1300, () => this.mostrarResumo());
+      this.time.delayedCall(1300 * fatorEspera(), () => this.mostrarResumo());
     } else {
       this.desenhar();
       this.agendarBot();
@@ -127,7 +131,7 @@ export class CenaMesa extends Phaser.Scene {
     if (this.mao.terminada || this.mao.quemDecide !== 1) return;
     this.ocupado = true;
     this.desenhar();
-    this.time.delayedCall(ESPERA_BOT, () => {
+    this.time.delayedCall(esperaBot(), () => {
       this.ocupado = false;
       this.aplicar(this.bot(this.mao));
     });
@@ -181,8 +185,15 @@ export class CenaMesa extends Phaser.Scene {
     const tentosAdv = mesa.maoAtual === mao ? mesa.tentosAdversarioAoVivo : mesa.tentosAdversario;
     const g = add(this.add.graphics());
     add(texto(this, 30, 28, `Pago ${corrida.pago}  ·  ${this.adv.o}`, 26, '#c9a227', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    add(texto(this, LARGURA - 30, 28, `${corrida.pila} pila`, 26, '#ffd76a', { fontStyle: 'bold' }).setOrigin(1, 0.5));
-    add(texto(this, 30, 72, 'Glória', 24).setOrigin(0, 0.5));
+    add(texto(this, LARGURA - 140, 28, `${corrida.pila} pila`, 26, '#ffd76a', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    add(criarBotao(this, LARGURA - 62, 30, 112, 54, 'Menu', 0x4a4038, () => this.abrirMenu()));
+    // Prévia da Glória desta mão (antes dos amuletos, que contam no fim).
+    let previa = '';
+    if (mesa.maoAtual === mao && !mao.terminada) {
+      const g0 = calcularGloria(mao, 0, mesa.niveis);
+      if (g0.gloria > 0) previa = `   ·   nesta mão: ~${g0.gloria}`;
+    }
+    add(texto(this, 30, 72, `Glória${previa}`, 24).setOrigin(0, 0.5));
     add(texto(this, LARGURA - 30, 72, `${mesa.gloria} / ${mesa.metaGloria}`, 24).setOrigin(1, 0.5));
     desenharBarra(g, 30, 90, LARGURA - 60, 18, mesa.gloria / mesa.metaGloria, CORES.ouro);
     add(texto(this, 30, 132, `Tentos ${this.adv.do}`, 22).setOrigin(0, 0.5));
@@ -199,16 +210,21 @@ export class CenaMesa extends Phaser.Scene {
       ficha.on('pointerup', () => this.mostrarAmuleto(i));
     });
     const chefe = corrida.chefeAtual;
+    add(
+      criarBotao(this, chefe ? LARGURA - 240 : LARGURA - 90, 212, 140, 54, 'Histórico', 0x4a4038, () => {
+        if (!this.painel) this.mostrarHistorico();
+      }),
+    );
     if (chefe) {
       // Regra do chefe sempre à mão.
       add(
-        criarBotao(this, LARGURA - 90, 212, 140, 48, 'Regra', CORES.vermelho, () => {
+        criarBotao(this, LARGURA - 90, 212, 140, 54, 'Regra', CORES.vermelho, () => {
           if (!this.painel) this.mostrarRegraDoChefe();
         }),
       );
     }
     if (mao.nivelTruco > 1) {
-      add(texto(this, chefe ? LARGURA - 180 : LARGURA - 40, 212, `Valendo ${mao.nivelTruco}`, 22, '#c9a227', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+      add(texto(this, 70, 350, `Valendo\n${mao.nivelTruco}`, 24, '#ffd76a', { fontStyle: 'bold', align: 'center', stroke: '#16241a', strokeThickness: 4 }));
     }
 
     // Cartas do adversário (o Rádio de Pilha mostra a primeira).
@@ -292,7 +308,18 @@ export class CenaMesa extends Phaser.Scene {
         { rotulo: 'Cancelar', cor: 0x6b5a4a, acao: () => this.cancelarTroca() },
       ];
     } else {
-      botoes = acoes.filter((a) => a.tipo !== 'jogar').map((a) => ({ ...this.rotuloBotao(a), acao: () => this.aplicar(a) }));
+      botoes = acoes
+        .filter((a) => a.tipo !== 'jogar')
+        .map((a) => ({
+          ...this.rotuloBotao(a),
+          acao:
+            a.tipo === 'ir_ao_baralho' && config.confirmarBaralho
+              ? () =>
+                  confirmar(this, `Ir ao baralho? ${this.adv.o} leva ${mao.nivelTruco} tento${mao.nivelTruco > 1 ? 's' : ''}.`, 'Ir ao baralho', () =>
+                    this.aplicar(a),
+                  )
+              : () => this.aplicar(a),
+        }));
       if (vezMinha && mao.pendente === null && mesa.podeTrocar()) {
         botoes.unshift({ rotulo: `Mate (${mesa.mates})`, cor: 0x8a6408, acao: () => this.iniciarTroca() });
       }
@@ -422,7 +449,7 @@ export class CenaMesa extends Phaser.Scene {
       y += 110;
     }
     cont.add(
-      texto(this, LARGURA / 2, y, `Junte ${mesa.metaGloria} de Glória antes que\n${this.adv.o.toLowerCase()} faça ${mesa.alvoAdversario} tentos.`, 28, CORES.tinta, {
+      texto(this, LARGURA / 2, y, `Junte ${mesa.metaGloria} de Glória antes que\n${this.adv.o.replace(/^./, (m) => m.toLowerCase())} faça ${mesa.alvoAdversario} tentos.`, 28, CORES.tinta, {
         align: 'center',
         lineSpacing: 6,
       }),
@@ -446,6 +473,135 @@ export class CenaMesa extends Phaser.Scene {
     } else {
       cont.add(criarBotao(this, LARGURA / 2, yb, 300, 86, 'Sentar à mesa', 0x3f7a3a, sentar));
     }
+  }
+
+  // ---------- Menu ----------
+
+  /** Pausa o relógio da cena (o adversário não joga) enquanto o menu está aberto. */
+  private abrirMenu() {
+    if (this.painel) return;
+    this.time.paused = true;
+    const voltar = () => {
+      this.time.paused = false;
+      if (this.mao) this.desenhar();
+    };
+    const itens = [
+      { rotulo: 'Continuar', cor: 0x3f7a3a, acao: voltar },
+      { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, () => this.abrirMenuDepois()) },
+      { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, () => this.abrirMenuDepois()) },
+    ];
+    if (config.modoTeste) itens.push({ rotulo: 'Ferramentas de teste', acao: () => this.mostrarFerramentas() });
+    itens.push({
+      rotulo: 'Abandonar corrida',
+      acao: () =>
+        confirmar(this, 'Abandonar esta corrida? Ela não poderá ser continuada.', 'Abandonar', () => {
+          apagarCorrida();
+          this.time.paused = false;
+          this.scene.start('inicio');
+        }, () => this.abrirMenuDepois()),
+    });
+    mostrarListaDeBotoes(this, 'Menu', itens);
+  }
+
+  private abrirMenuDepois() {
+    this.time.paused = false;
+    this.abrirMenu();
+  }
+
+  /** Atalhos para testar: só aparecem com o "Modo de teste" ligado. */
+  private mostrarFerramentas() {
+    const c = this.corrida;
+    const ids = Object.keys(CHEFES) as IdChefe[];
+    const chefeDoPago = c.chefes[c.pago - 1]!;
+    const recomecar = () => {
+      this.time.paused = false;
+      salvarCorrida(c);
+      this.scene.restart({ corrida: c });
+    };
+    mostrarListaDeBotoes(
+      this,
+      'Ferramentas de teste',
+      [
+        {
+          rotulo: '+20 pila',
+          acao: () => {
+            c.pila += 20;
+            salvarCorrida(c);
+            this.abrirMenuDepois();
+          },
+        },
+        {
+          rotulo: 'Vencer esta mesa agora',
+          cor: 0x3f7a3a,
+          acao: () => {
+            this.time.paused = false;
+            this.mesa.gloria = Math.max(this.mesa.gloria, this.mesa.metaGloria);
+            this.fimDaMesa();
+          },
+        },
+        {
+          rotulo: 'Perder esta mesa agora',
+          cor: CORES.vermelho,
+          acao: () => {
+            this.time.paused = false;
+            this.mesa.tentosAdversario = this.mesa.alvoAdversario;
+            this.fimDaMesa();
+          },
+        },
+        {
+          rotulo: `Chefe do pago: ${CHEFES[chefeDoPago].nome} (trocar)`,
+          acao: () => {
+            c.chefes[c.pago - 1] = ids[(ids.indexOf(chefeDoPago) + 1) % ids.length]!;
+            if (c.tipoMesa === 'patrao') recomecar();
+            else this.abrirMenuDepois();
+          },
+        },
+        {
+          rotulo: 'Ir para a mesa do Patrão',
+          acao: () => {
+            c.mesaIndice = 2;
+            recomecar();
+          },
+        },
+        {
+          rotulo: `Avançar para o pago ${Math.min(TOTAL_PAGOS, c.pago + 1)}`,
+          acao: () => {
+            c.pago = Math.min(TOTAL_PAGOS, c.pago + 1);
+            recomecar();
+          },
+        },
+        { rotulo: 'Voltar', cor: 0x6b5a4a, acao: () => this.abrirMenuDepois() },
+      ],
+      'Para testar mais rápido. Desligue em Configurações.',
+    );
+  }
+
+  /** O que aconteceu nesta mão, em ordem. */
+  private mostrarHistorico() {
+    const mao = this.mao;
+    const quem = (j: Jogador) => (j === 0 ? 'Você' : this.adv.curto);
+    const linhas: string[] = [];
+    for (const e of mao.eventos) {
+      if (e.tipo === 'cantou') linhas.push(`${quem(e.jogador)}: ${NOME_CANTO[e.canto]}!`);
+      else if (e.tipo === 'quis') linhas.push(`${quem(e.jogador)}: Quero.`);
+      else if (e.tipo === 'nao_quis') linhas.push(`${quem(e.jogador)}: Não quero.`);
+      else if (e.tipo === 'foi_ao_baralho') linhas.push(`${quem(e.jogador)} foi ao baralho.`);
+      else if (e.tipo === 'jogou') linhas.push(`${quem(e.jogador)} jogou ${nomeCarta(e.carta)}.`);
+      else if (e.tipo === 'vaza') linhas.push(`  → ${e.indice + 1}ª vaza: ${e.vencedor === null ? 'parda' : e.vencedor === 0 ? 'sua' : this.adv.do}`);
+      else if (e.tipo === 'pontos') linhas.push(`  → ${quem(e.jogador)} +${e.pontos} (${NOME_MOTIVO[e.motivo]})`);
+    }
+    const { cont, topo } = this.abrir(1000);
+    cont.add(texto(this, LARGURA / 2, topo + 60, 'Histórico da mão', 40, CORES.tinta, { fontStyle: 'bold' }));
+    const ultimas = linhas.slice(-22);
+    cont.add(
+      texto(this, 70, topo + 120, ultimas.join('\n') || 'Nada ainda.', 22, CORES.tinta, { lineSpacing: 4, wordWrap: { width: LARGURA - 140 } }).setOrigin(0, 0),
+    );
+    cont.add(
+      criarBotao(this, LARGURA / 2, topo + 920, 240, 76, 'Fechar', 0x6b5a4a, () => {
+        this.fecharPainel();
+        this.desenhar();
+      }),
+    );
   }
 
   private mostrarRegraDoChefe() {
@@ -581,7 +737,7 @@ export class CenaMesa extends Phaser.Scene {
     const { cont, topo } = this.abrir(720);
     cont.add(texto(this, LARGURA / 2, topo + 70, 'Mesa vencida!', 52, '#3f7a3a', { fontStyle: 'bold' }));
     const linhas: [string, number][] = [
-      [`Vitória sobre ${this.adv.o.toLowerCase()}`, r.mesa],
+      [`Vitória sobre ${this.adv.o.replace(/^./, (m) => m.toLowerCase())}`, r.mesa],
       ['Mates não usados', r.mates],
       ['Folga no placar', r.folga],
       ['Juros (1 a cada 5 pila)', r.juros],

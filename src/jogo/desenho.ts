@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { type Carta, type Marca, type Naipe, forca } from '../regras';
+import { config } from './configuracoes';
 
 export const CORES = {
   feltro: 0x1f3a28,
@@ -27,6 +28,8 @@ export function texto(
   cor = CORES.textoClaro,
   extra: Phaser.Types.GameObjects.Text.TextStyle = {},
 ): Phaser.GameObjects.Text {
+  // "Texto maior": aumenta os textos pequenos, que são os difíceis de ler no celular.
+  if (config.textoMaior && tamanho < 28) tamanho = Math.round(tamanho * 1.18);
   return cena.add
     .text(x, y, conteudo, { fontFamily: FONTE, fontSize: `${tamanho}px`, color: cor, resolution: RES, ...extra })
     .setOrigin(0.5);
@@ -131,6 +134,15 @@ export function criarCarta(
   cont.add(texto(cena, larg / 2 - larg * 0.16, alt / 2 - larg * 0.17, ROTULO[c.numero]!, tam, CORES.tinta, { fontStyle: 'bold' }).setAngle(180));
   const figura = FIGURA[c.numero];
   if (figura) cont.add(texto(cena, 0, alt * 0.32, figura, Math.round(larg * 0.13), CORES.tinta, { fontStyle: 'italic' }));
+  if (config.mostrarForca && larg >= 100) {
+    // Força no truco, de 1 (o 4) a 14 (o espadão).
+    const f = forca(c);
+    const pf = cena.add.graphics();
+    const r = larg * 0.12;
+    pf.fillStyle(0x2b1d12, 0.85).fillRoundedRect(-larg / 2 + larg * 0.06, alt / 2 - larg * 0.06 - r * 1.6, r * 2.2, r * 1.6, r * 0.5);
+    cont.add(pf);
+    cont.add(texto(cena, -larg / 2 + larg * 0.06 + r * 1.1, alt / 2 - larg * 0.06 - r * 0.8, String(f), Math.round(larg * 0.13), '#ffd76a', { fontStyle: 'bold' }));
+  }
   if (c.marca) cont.add(criarSeloMarca(cena, c.marca, larg / 2 - larg * 0.17, -alt / 2 + larg * 0.17, larg * 0.12));
   cont.setSize(larg, alt);
   return cont;

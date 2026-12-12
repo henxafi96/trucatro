@@ -22,6 +22,8 @@ Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida com
 - Chefes: 10 Patrões (um por pago, do 1 ao 7) e 4 Assombrações (pago 8), cada um com uma regra própria.
 - 8 causos (consumíveis usados no Bolicho), 6 marcas nas cartas e malas de mascate (escolha 1 de 3).
 - Dá para pular a mesa do Capataz em troca de uma prenda.
+- Menu na mesa e no Bolicho: "Como jogar", configurações (velocidade do adversário, texto maior, força nas cartas, confirmar "ir ao baralho") e um modo de teste com atalhos (pila, vencer ou perder a mesa, trocar o chefe, avançar pago).
+- Histórico da mão e prévia da Glória da mão em andamento.
 - A corrida fica salva no aparelho e pode ser continuada depois.
 - PWA: no iPhone, abra no Safari e use "Compartilhar > Adicionar à Tela de Início".
 
@@ -59,7 +61,7 @@ tests/        testes (vitest)
 
 ## Próximos passos
 
-1. Clareza: deixar cada regra, efeito e pontuação fácil de entender na tela.
+1. Mais clareza: animações da pontuação e explicação de cada efeito na hora.
 2. Equilibrar metas, chefes e preços jogando.
 3. Versão standalone para PC (Electron).
 
