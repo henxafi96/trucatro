@@ -6,13 +6,18 @@ export type Naipe = (typeof NAIPES)[number];
 export const NUMEROS = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12] as const;
 export type Numero = (typeof NUMEROS)[number];
 
+/** Marcas: melhorias gravadas em cartas do baralho do jogador. */
+export const MARCAS = ['ferro', 'ouro', 'benta', 'pedra', 'coringa', 'vidro'] as const;
+export type Marca = (typeof MARCAS)[number];
+
 export interface Carta {
   readonly numero: Numero;
   readonly naipe: Naipe;
+  readonly marca?: Marca;
 }
 
-export function carta(numero: Numero, naipe: Naipe): Carta {
-  return { numero, naipe };
+export function carta(numero: Numero, naipe: Naipe, marca?: Marca): Carta {
+  return marca ? { numero, naipe, marca } : { numero, naipe };
 }
 
 export function mesmaCarta(a: Carta, b: Carta): boolean {
@@ -104,9 +109,25 @@ export function forca(c: Carta): number {
   }
 }
 
-/** Compara duas cartas no truco: positivo se `a` vence, negativo se `b` vence, 0 se parda. */
-export function compararCartas(a: Carta, b: Carta): number {
-  return forca(a) - forca(b);
+/**
+ * Compara duas cartas no truco: positivo se `a` vence, negativo se `b` vence, 0 se parda.
+ * A marca Pedra faz a carta empatar (em vez de perder) com a carta logo acima dela.
+ * `forcaDe` permite que amuletos mudem a força das cartas.
+ */
+export function compararCartas(a: Carta, b: Carta, forcaDe: (c: Carta) => number = forca): number {
+  const d = forcaDe(a) - forcaDe(b);
+  if (d === -1 && a.marca === 'pedra') return 0;
+  if (d === 1 && b.marca === 'pedra') return 0;
+  return d;
+}
+
+/** Próxima carta mais forte do mesmo naipe (Causo do Ferreiro). Devolve a própria se já for a maior. */
+export function subirUmDegrau(c: Carta): Carta {
+  const doNaipe = NUMEROS.map((n) => ({ numero: n, naipe: c.naipe }))
+    .filter((x) => forca(x) > forca(c))
+    .sort((x, y) => forca(x) - forca(y));
+  const prox = doNaipe[0];
+  return prox ? carta(prox.numero, c.naipe, c.marca) : c;
 }
 
 /** Valor da carta no envido e na flor: brancas (ás a 7) valem o número, negras (sota, cavalo, rei) valem zero. */

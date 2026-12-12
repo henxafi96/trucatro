@@ -1,4 +1,4 @@
-import type { Benzivel, Canto, MotivoPontos } from '../regras';
+import { type Benzivel, type Canto, CHEFES, type Corrida, type Marca, type MotivoPontos, NOME_ADVERSARIO } from '../regras';
 
 export const NOME_CANTO: Record<Canto, string> = {
   envido: 'Envido',
@@ -31,3 +31,40 @@ export const NOME_MOTIVO: Record<MotivoPontos, string> = {
 };
 
 export const NOME_RARIDADE: Record<string, string> = { comum: 'Comum', incomum: 'Incomum', raro: 'Raro' };
+
+export const NOME_MARCA: Record<Marca, string> = {
+  ferro: 'Ferro',
+  ouro: 'Ouro',
+  benta: 'Benta',
+  pedra: 'Pedra',
+  coringa: 'Coringa',
+  vidro: 'Vidro',
+};
+
+export const DESCRICAO_MARCA: Record<Marca, string> = {
+  ferro: '+20 de Lastro ao vencer vaza.',
+  ouro: '+2 pila ao vencer vaza.',
+  benta: '+2 de Gana ao vencer vaza.',
+  pedra: 'Empata (em vez de perder) com a carta logo acima.',
+  coringa: 'Conta como qualquer naipe no envido e na flor.',
+  vidro: '×2 de Gana ao vencer vaza, mas pode quebrar (1 em 4).',
+};
+
+/** Nomes do adversário com artigo: "O Delegado" / "do Delegado" / "Delegado". */
+export interface NomesAdversario {
+  o: string;
+  do: string;
+  curto: string;
+}
+
+export function nomesDoAdversario(corrida: Corrida): NomesAdversario {
+  const chefe = corrida.chefeAtual;
+  if (!chefe) {
+    const n = NOME_ADVERSARIO[corrida.tipoMesa];
+    return { o: `O ${n}`, do: `do ${n}`, curto: n };
+  }
+  const nome = CHEFES[chefe].nome;
+  const feminino = nome.startsWith('A ');
+  const curto = nome.slice(2);
+  return { o: nome, do: `${feminino ? 'da' : 'do'} ${curto}`, curto };
+}

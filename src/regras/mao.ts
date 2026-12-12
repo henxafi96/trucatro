@@ -1,5 +1,5 @@
 import { type Carta, compararCartas, mesmaCarta } from './cartas';
-import { pontosEnvido, pontosFlor, temFlor } from './envido';
+import { type OpcoesEnvido, pontosEnvido, pontosFlor, temFlor } from './envido';
 
 /**
  * Uma mão de truco gaudério entre dois jogadores (0 e 1).
@@ -76,6 +76,14 @@ export interface OpcoesMao {
   deveEncerrar?: (pontosDaMao: readonly [number, number], mao: Mao) => boolean;
   /** Comparação de cartas no truco (amuletos podem mudar a hierarquia). Padrão: `compararCartas`. */
   comparar?: (a: Carta, b: Carta) => number;
+  /** Regras de envido e flor de cada jogador (amuletos como Relógio de Bolso e Laço Trançado). */
+  regrasEnvido?: [OpcoesEnvido, OpcoesEnvido];
+  /** Sem envido nesta mão (Delegado). A flor continua valendo. */
+  semEnvido?: boolean;
+  /** Vaza parda vai para este jogador em vez de empatar (Juiz de Paz). */
+  pardaPara?: Jogador;
+  /** Este jogador não pode subir o truco (retruco e vale quatro). Pode cantar o primeiro truco. */
+  naoSobeTruco?: Jogador;
 }
 
 const VALOR_ENVIDO: Record<Exclude<CantoEnvido, 'falta_envido'>, number> = {
@@ -98,6 +106,12 @@ export function chaveAcao(a: Acao): string {
     default:
       return a.tipo;
   }
+}
+
+/** Posição de uma carta numa lista: primeiro a mesma peça (cartas repetidas), depois o mesmo número e naipe. */
+export function indiceDaCarta(cartas: readonly Carta[], c: Carta): number {
+  const k = cartas.indexOf(c);
+  return k >= 0 ? k : cartas.findIndex((x) => mesmaCarta(x, c));
 }
 
 /** Decide quem venceu a mão pelas vazas, ou `undefined` se ainda não está decidido. */
@@ -135,6 +149,10 @@ export class Mao {
   private readonly valorFalta: () => number;
   private readonly deveEncerrar?: (p: readonly [number, number], mao: Mao) => boolean;
   readonly comparar: (a: Carta, b: Carta) => number;
+  readonly regrasEnvido: [OpcoesEnvido, OpcoesEnvido];
+  readonly semEnvido: boolean;
+  readonly pardaPara: Jogador | null;
+  readonly naoSobeTruco: Jogador | null;
 
   private vez: Jogador;
   private _pendente: Pendente | null = null;
@@ -158,7 +176,11 @@ export class Mao {
     this.naMao = [[...opcoes.cartas[0]], [...opcoes.cartas[1]]];
     this.valorFalta = opcoes.valorFalta ?? (() => 12);
     this.deveEncerrar = opcoes.deveEncerrar;
-    this.comparar = opcoes.comparar ?? compararCartas;
+    this.comparar = opcoes.comparar ?? ((a, b) => compararCartas(a, b));
+    this.regrasEnvido = opcoes.regrasEnvido ?? [{}, {}];
+    this.semEnvido = opcoes.semEnvido ?? false;
+    this.pardaPara = opcoes.pardaPara ?? null;
+    this.naoSobeTruco = opcoes.naoSobeTruco ?? null;
     this.vez = opcoes.mao;
     this.vazas.push({ primeiro: opcoes.mao, cartas: [null, null] });
   }
@@ -188,6 +210,17 @@ export class Mao {
   cartasNaMao(j: Jogador): readonly Carta[] {
     return this.naMao[j];
   }
+  /** Pontos de envido de `j`, com as regras de amuletos dele. */
+  pontosEnvidoDe(j: Jogador): number {
+    return pontosEnvido(this.cartasIniciais[j], this.regrasEnvido[j]);
+  }
+  temFlorDe(j: Jogador): boolean {
+    return temFlor(this.cartasIniciais[j], this.regrasEnvido[j]);
+  }
+  pontosFlorDe(j: Jogador): number {
+    return pontosFlor(this.cartasIniciais[j], this.regrasEnvido[j]);
+  }
+
   get vazaAtual(): Vaza {
     return this.vazas[this.vazas.length - 1]!;
   }
@@ -207,7 +240,7 @@ export class Mao {
   }
 
   private podeCantarFlor(j: Jogador): boolean {
-    if (!temFlor(this.cartasIniciais[j]) || this.envidoEncerrado || this.jaJogouNaPrimeira(j)) {
+    if (!this.temFlorDe(j) || this.envidoEncerrado || this.jaJogouNaPrimeira(j)) {
       return false;
     }
     const p = this._pendente;
@@ -225,10 +258,10 @@ export class Mao {
     if (p === null) {
       for (const carta of this.naMao[j]) acoes.push({ tipo: 'jogar', carta });
       if (this._nivelTruco === 1) cantar('truco');
-      else if (this.palavraTruco === j && this._nivelTruco < 4) {
+      else if (this.palavraTruco === j && this._nivelTruco < 4 && this.naoSobeTruco !== j) {
         cantar(CANTO_TRUCO_POR_NIVEL[(this._nivelTruco + 1) as 3 | 4]);
       }
-      if (this.janelaEnvidoAberta(j)) {
+      if (this.janelaEnvidoAberta(j) && !this.semEnvido) {
         cantar('envido');
         cantar('real_envido');
         cantar('falta_envido');
@@ -269,8 +302,8 @@ export class Mao {
       }
       case 'truco': {
         acoes.push({ tipo: 'quero' }, { tipo: 'nao_quero' });
-        if (p.nivel < 4) cantar(CANTO_TRUCO_POR_NIVEL[(p.nivel + 1) as 3 | 4]);
-        if (this.janelaEnvidoAberta(j)) {
+        if (p.nivel < 4 && this.naoSobeTruco !== j) cantar(CANTO_TRUCO_POR_NIVEL[(p.nivel + 1) as 3 | 4]);
+        if (this.janelaEnvidoAberta(j) && !this.semEnvido) {
           cantar('envido');
           cantar('real_envido');
           cantar('falta_envido');
@@ -302,10 +335,10 @@ export class Mao {
     if (!this.podeTrocar(j)) throw new Error('Não dá mais para trocar cartas nesta mão.');
     if (sai.length !== entra.length) throw new Error('Troca precisa do mesmo número de cartas.');
     for (const [i, c] of sai.entries()) {
-      const k = this.naMao[j].findIndex((x) => x === c || mesmaCarta(x, c));
+      const k = indiceDaCarta(this.naMao[j], c);
       if (k < 0) throw new Error('Carta para trocar não está na mão.');
       this.naMao[j][k] = entra[i]!;
-      const ki = this.cartasIniciais[j].findIndex((x) => x === c || mesmaCarta(x, c));
+      const ki = indiceDaCarta(this.cartasIniciais[j], c);
       this.cartasIniciais[j][ki] = entra[i]!;
     }
   }
@@ -349,11 +382,11 @@ export class Mao {
 
   private jogar(j: Jogador, carta: Carta): void {
     const mao = this.naMao[j];
-    const i = mao.findIndex((c) => mesmaCarta(c, carta));
-    mao.splice(i, 1);
+    const i = indiceDaCarta(mao, carta);
+    const jogada = mao.splice(i, 1)[0]!;
     const vaza = this.vazaAtual;
-    vaza.cartas[j] = carta;
-    this.eventos.push({ tipo: 'jogou', jogador: j, carta });
+    vaza.cartas[j] = jogada;
+    this.eventos.push({ tipo: 'jogou', jogador: j, carta: jogada });
 
     const [c0, c1] = vaza.cartas;
     if (c0 === null || c1 === null) {
@@ -361,7 +394,7 @@ export class Mao {
       return;
     }
     const cmp = this.comparar(c0, c1);
-    vaza.vencedor = cmp > 0 ? 0 : cmp < 0 ? 1 : null;
+    vaza.vencedor = cmp > 0 ? 0 : cmp < 0 ? 1 : this.pardaPara;
     this.eventos.push({ tipo: 'vaza', indice: this.vazas.length - 1, vencedor: vaza.vencedor });
 
     const vencedor = vencedorPorVazas(
@@ -406,7 +439,7 @@ export class Mao {
         // A flor anula o envido e suspende o truco até ser resolvida.
         if (p?.tipo === 'truco') this.trucoSuspenso = p;
         this._pendente = null;
-        if (temFlor(this.cartasIniciais[outro(j)])) {
+        if (this.temFlorDe(outro(j))) {
           this._pendente = { tipo: 'flor', cadeia: ['flor'], cantou: j };
           return;
         }
@@ -448,9 +481,9 @@ export class Mao {
   }
 
   /** Vencedor de envido ou flor: mais pontos; empate fica com o mão. */
-  private vencedorComparando(pontos: (cs: readonly Carta[]) => number): Jogador {
-    const p0 = pontos(this.cartasIniciais[0]);
-    const p1 = pontos(this.cartasIniciais[1]);
+  private vencedorComparando(pontos: (j: Jogador) => number): Jogador {
+    const p0 = pontos(0);
+    const p1 = pontos(1);
     if (p0 === p1) return this.mao;
     return p0 > p1 ? 0 : 1;
   }
@@ -463,7 +496,7 @@ export class Mao {
         const valor = p.cadeia.includes('falta_envido')
           ? this.valorFalta()
           : p.cadeia.reduce((s, c) => s + VALOR_ENVIDO[c as 'envido' | 'real_envido'], 0);
-        const vencedor = this.vencedorComparando(pontosEnvido);
+        const vencedor = this.vencedorComparando((x) => this.pontosEnvidoDe(x));
         this.cantosVencidos.push({ jogador: vencedor, canto: p.cadeia[p.cadeia.length - 1]! });
         this.encerrarEnvido();
         this.marcar(vencedor, valor, 'envido');
@@ -471,7 +504,7 @@ export class Mao {
       }
       case 'flor': {
         const ultimo = p.cadeia[p.cadeia.length - 1]!;
-        const vencedor = this.vencedorComparando(pontosFlor);
+        const vencedor = this.vencedorComparando((x) => this.pontosFlorDe(x));
         const valor = ultimo === 'contraflor_resto' ? 6 + this.valorFalta() : 6;
         this.cantosVencidos.push({ jogador: vencedor, canto: ultimo });
         this.encerrarEnvido();

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { type Carta, type Naipe, forca } from '../regras';
+import { type Carta, type Marca, type Naipe, forca } from '../regras';
 
 export const CORES = {
   feltro: 0x1f3a28,
@@ -73,11 +73,49 @@ export function desenharNaipe(g: Phaser.GameObjects.Graphics, naipe: Naipe, x: n
   }
 }
 
-/** Cria uma carta (frente) como container centrado em (x, y). */
-export function criarCarta(cena: Phaser.Scene, c: Carta, x: number, y: number, larg: number): Phaser.GameObjects.Container {
+export const COR_MARCA: Record<Marca, number> = {
+  ferro: 0x6e737a,
+  ouro: 0xd4a017,
+  benta: 0x4f8fc0,
+  pedra: 0x7a5a3a,
+  coringa: 0x7a4a8c,
+  vidro: 0x3fb0b0,
+};
+
+/** Selo redondo da marca, com a inicial. */
+export function criarSeloMarca(cena: Phaser.Scene, marca: Marca, x: number, y: number, raio: number): Phaser.GameObjects.Container {
+  const g = cena.add.graphics();
+  g.fillStyle(COR_MARCA[marca]).fillCircle(0, 0, raio);
+  g.lineStyle(Math.max(1.5, raio * 0.15), 0xffffff, 0.9).strokeCircle(0, 0, raio);
+  const t = texto(cena, 0, 1, marca[0]!.toUpperCase(), Math.round(raio * 1.15), '#ffffff', { fontStyle: 'bold' });
+  return cena.add.container(x, y, [g, t]);
+}
+
+/**
+ * Cria uma carta (frente) como container centrado em (x, y).
+ * `escondida`: mostra só o naipe (Teiniaguá).
+ */
+export function criarCarta(
+  cena: Phaser.Scene,
+  c: Carta,
+  x: number,
+  y: number,
+  larg: number,
+  opcoes: { escondida?: boolean } = {},
+): Phaser.GameObjects.Container {
   const alt = larg * 1.45;
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
+  if (opcoes.escondida) {
+    g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, larg * 0.08);
+    g.fillStyle(0xcfc3a5).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
+    g.lineStyle(Math.max(2, larg * 0.03), 0x2f6b5a).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
+    desenharNaipe(g, c.naipe, 0, -alt * 0.08, larg * 0.46);
+    cont.add(g);
+    cont.add(texto(cena, 0, alt * 0.3, '?', Math.round(larg * 0.26), '#2f6b5a', { fontStyle: 'bold' }));
+    cont.setSize(larg, alt);
+    return cont;
+  }
   const mata = forca(c) >= 11; // espadão, pauzão e os dois 7 bons
   g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, larg * 0.08);
   g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
@@ -93,6 +131,7 @@ export function criarCarta(cena: Phaser.Scene, c: Carta, x: number, y: number, l
   cont.add(texto(cena, larg / 2 - larg * 0.16, alt / 2 - larg * 0.17, ROTULO[c.numero]!, tam, CORES.tinta, { fontStyle: 'bold' }).setAngle(180));
   const figura = FIGURA[c.numero];
   if (figura) cont.add(texto(cena, 0, alt * 0.32, figura, Math.round(larg * 0.13), CORES.tinta, { fontStyle: 'italic' }));
+  if (c.marca) cont.add(criarSeloMarca(cena, c.marca, larg / 2 - larg * 0.17, -alt / 2 + larg * 0.17, larg * 0.12));
   cont.setSize(larg, alt);
   return cont;
 }

@@ -1,22 +1,36 @@
 import Phaser from 'phaser';
 import {
   AMULETOS,
+  CAUSOS,
+  CHEFES,
   type Corrida,
   type ItemBolicho,
   MAX_AMULETOS,
-  NOME_ADVERSARIO,
-  TIPOS_MESA,
+  MAX_CAUSOS,
   METAS,
+  NOME_ADVERSARIO,
+  NOME_MALA,
+  TIPOS_MESA,
   definicao,
 } from '../regras';
-import { CORES, LARGURA, abrirPainel, criarBotao, criarFichaAmuleto, texto, COR_RARIDADE } from './desenho';
+import { COR_RARIDADE, CORES, LARGURA, abrirPainel, criarBotao, criarFichaAmuleto, texto } from './desenho';
+import { avisar, criarFichaCauso, mostrarBaralho, mostrarMala } from './paineis';
 import { salvarCorrida } from './salvar';
 import { NOME_BENZIVEL, NOME_RARIDADE } from './textos';
+
+const DESCRICAO_MALA = {
+  causos: 'Abra e escolha 1 de 3 causos.',
+  benzeduras: 'Abra e escolha 1 de 3 benzeduras.',
+  cartas: 'Abra e escolha 1 de 3 cartas com marca para o seu baralho.',
+  amuletos: 'Abra e escolha 1 de 3 amuletos.',
+} as const;
 
 export class CenaBolicho extends Phaser.Scene {
   private corrida!: Corrida;
   private camada!: Phaser.GameObjects.Container;
   private painel: Phaser.GameObjects.Container | null = null;
+  /** Um painel compartilhado (mala, baralho) está aberto. */
+  private ocupado = false;
 
   constructor() {
     super('bolicho');
@@ -25,6 +39,7 @@ export class CenaBolicho extends Phaser.Scene {
   init(dados: { corrida: Corrida }) {
     this.corrida = dados.corrida;
     this.painel = null;
+    this.ocupado = false;
   }
 
   create() {
@@ -33,14 +48,23 @@ export class CenaBolicho extends Phaser.Scene {
     // Tábuas da parede.
     g.lineStyle(2, 0x000000, 0.25);
     for (let y = 0; y < 1280; y += 64) g.lineBetween(0, y, LARGURA, y);
-    g.fillStyle(CORES.feltroEscuro).fillRect(0, 0, LARGURA, 130);
+    g.fillStyle(CORES.feltroEscuro).fillRect(0, 0, LARGURA, 150);
     this.camada = this.add.container(0, 0);
     this.desenhar();
+    if (this.corrida.malaAberta) this.abrirMala();
   }
 
   private salvarERedesenhar() {
     salvarCorrida(this.corrida);
     this.desenhar();
+  }
+
+  private abrirMala() {
+    this.ocupado = true;
+    mostrarMala(this, this.corrida, () => {
+      this.ocupado = false;
+      this.salvarERedesenhar();
+    });
   }
 
   private desenhar() {
@@ -51,51 +75,86 @@ export class CenaBolicho extends Phaser.Scene {
     };
     const c = this.corrida;
 
-    add(texto(this, 30, 42, 'Bolicho', 44, '#f4ead2', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    add(texto(this, LARGURA - 30, 42, `${c.pila} pila`, 34, '#ffd76a', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    add(texto(this, 30, 36, 'Bolicho', 44, '#f4ead2', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    add(texto(this, LARGURA - 30, 36, `${c.pila} pila`, 34, '#ffd76a', { fontStyle: 'bold' }).setOrigin(1, 0.5));
     const prox = this.proximaMesa();
-    add(texto(this, 30, 98, `Próxima: pago ${prox.pago}, mesa do ${prox.nome} (meta ${prox.meta})`, 22, '#b8ad8f').setOrigin(0, 0.5));
+    add(texto(this, 30, 84, `Próxima: pago ${prox.pago}, mesa do ${prox.nome} (meta ${prox.meta})`, 22, '#b8ad8f').setOrigin(0, 0.5));
+    const chefe = c.proximoChefe;
+    if (chefe) {
+      const def = CHEFES[chefe.id];
+      add(
+        texto(this, 30, 120, `Chefe do pago ${chefe.pago}: ${def.nome} · ${def.regra}`, 19, '#f0a0a0', {
+          wordWrap: { width: LARGURA - 60 },
+        }).setOrigin(0, 0.5),
+      );
+    }
 
-    // Mercadoria: 2 × 2.
+    // Mercadoria: 2 × 2 e a mala embaixo.
     c.oferta.forEach((item, i) => {
+      if (item.tipo === 'mala') return this.desenharMala(add, item, i, 30, 635);
       const x = 30 + (i % 2) * 340;
-      const y = 160 + Math.floor(i / 2) * 330;
+      const y = 165 + Math.floor(i / 2) * 235;
       this.desenharItem(add, item, i, x, y);
     });
 
     add(
-      criarBotao(this, LARGURA / 2, 860, 420, 76, `Trocar mercadoria (${c.custoTroca} pila)`, c.pila >= c.custoTroca ? 0x8a6408 : 0x4a4038, () => {
-        if (c.pila < c.custoTroca) return;
+      criarBotao(this, 190, 812, 320, 64, `Trocar mercadoria (${c.custoTroca})`, c.pila >= c.custoTroca ? 0x8a6408 : 0x4a4038, () => {
+        if (this.ocupado || c.pila < c.custoTroca) return;
         c.trocarMercadoria();
         this.salvarERedesenhar();
       }),
     );
+    add(
+      criarBotao(this, 530, 812, 320, 64, `Ver baralho (${c.baralho.length})`, 0x2c4f7c, () => {
+        if (this.ocupado) return;
+        this.ocupado = true;
+        mostrarBaralho(this, c, null, () => (this.ocupado = false));
+      }),
+    );
+
+    // Causos do jogador.
+    add(texto(this, 30, 872, `Seus causos (${c.causos.length}/${MAX_CAUSOS}) · toque para usar`, 20, '#e8dcb5').setOrigin(0, 0.5));
+    for (let i = 0; i < MAX_CAUSOS; i++) {
+      const x = 190 + i * 340;
+      const id = c.causos[i];
+      if (!id) {
+        const vazio = add(this.add.graphics());
+        vazio.lineStyle(3, 0xffffff, 0.15).strokeRoundedRect(x - 160, 895, 320, 60, 14);
+        continue;
+      }
+      add(
+        criarBotao(this, x, 925, 320, 60, CAUSOS[id].nome, 0x8a5a2a, () => {
+          if (!this.ocupado) this.mostrarCauso(i);
+        }),
+      );
+    }
 
     // Amuletos do jogador.
-    add(texto(this, 30, 940, `Seus amuletos (${c.amuletos.length}/${MAX_AMULETOS}) · toque para vender ou mudar a ordem`, 20, '#e8dcb5').setOrigin(0, 0.5));
+    add(texto(this, 30, 985, `Seus amuletos (${c.amuletos.length}/${MAX_AMULETOS}) · toque para vender ou mudar a ordem`, 20, '#e8dcb5').setOrigin(0, 0.5));
     for (let i = 0; i < MAX_AMULETOS; i++) {
       const x = 90 + i * 135;
       const a = c.amuletos[i];
       if (!a) {
         const vazio = add(this.add.graphics());
-        vazio.lineStyle(3, 0xffffff, 0.15).strokeCircle(x, 1010, 40);
+        vazio.lineStyle(3, 0xffffff, 0.15).strokeCircle(x, 1040, 36);
         continue;
       }
       const def = definicao(a.id);
-      const ficha = add(criarFichaAmuleto(this, x, 1010, 40, def.nome, def.raridade, a.estado ? `+${a.estado}` : ''));
+      const ficha = add(criarFichaAmuleto(this, x, 1040, 36, def.nome, def.raridade, a.estado ? `+${a.estado}` : ''));
       ficha.setInteractive({ useHandCursor: true });
       ficha.on('pointerup', () => this.mostrarAmuleto(i));
-      add(texto(this, x, 1068, def.nome, 16, '#e8dcb5', { align: 'center', wordWrap: { width: 128 } }).setOrigin(0.5, 0));
+      add(texto(this, x, 1082, def.nome, 16, '#e8dcb5', { align: 'center', wordWrap: { width: 128 } }).setOrigin(0.5, 0));
     }
 
     const niveis = Object.entries(c.niveis)
       .filter(([, n]) => (n ?? 1) > 1)
       .map(([k, n]) => `${NOME_BENZIVEL[k as keyof typeof NOME_BENZIVEL]} ${n}`)
       .join(' · ');
-    add(texto(this, LARGURA / 2, 1135, niveis ? `Benzeduras: ${niveis}` : 'Nenhuma benzedura ainda', 20, '#b8ad8f', { align: 'center', wordWrap: { width: 660 } }));
+    add(texto(this, LARGURA / 2, 1150, niveis ? `Benzeduras: ${niveis}` : 'Nenhuma benzedura ainda', 20, '#b8ad8f', { align: 'center', wordWrap: { width: 660 } }));
 
     add(
-      criarBotao(this, LARGURA / 2, 1210, 440, 90, 'Seguir para a mesa', 0x3f7a3a, () => {
+      criarBotao(this, LARGURA / 2, 1220, 440, 80, 'Seguir para a mesa', 0x3f7a3a, () => {
+        if (this.ocupado) return;
         c.seguir();
         salvarCorrida(c);
         this.scene.start('mesa', { corrida: c });
@@ -114,63 +173,145 @@ export class CenaBolicho extends Phaser.Scene {
     return { pago, nome: NOME_ADVERSARIO[TIPOS_MESA[indice]!], meta: METAS[pago - 1]?.[indice] ?? 0 };
   }
 
-  private desenharItem(
-    add: <T extends Phaser.GameObjects.GameObject>(o: T) => T,
-    item: ItemBolicho,
-    i: number,
-    x: number,
-    y: number,
-  ) {
+  private botaoComprar(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, item: ItemBolicho, i: number, x: number, y: number, larg: number) {
+    const c = this.corrida;
+    if (item.vendido) {
+      add(texto(this, x, y, 'Comprado', 24, '#3b2616', { fontStyle: 'bold' }));
+      return;
+    }
+    const pode = c.podeComprar(i);
+    const semVaga =
+      (item.tipo === 'amuleto' && c.amuletos.length >= MAX_AMULETOS) || (item.tipo === 'causo' && c.causos.length >= MAX_CAUSOS) || c.malaSemVaga(item);
+    const rotulo = semVaga ? 'Sem vaga' : `Comprar · ${item.preco}`;
+    add(
+      criarBotao(this, x, y, larg, 48, rotulo, pode ? 0x3f7a3a : 0x6b6158, () => {
+        if (this.ocupado || !c.podeComprar(i)) return;
+        c.comprar(i);
+        this.salvarERedesenhar();
+        if (item.tipo === 'mala') this.abrirMala();
+      }),
+    );
+  }
+
+  private desenharItem(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, item: ItemBolicho, i: number, x: number, y: number) {
     const c = this.corrida;
     const larg = 320;
-    const alt = 300;
+    const alt = 220;
     const g = add(this.add.graphics());
     g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 4, y + 6, larg, alt, 20);
     g.fillStyle(item.vendido ? 0x8a8070 : CORES.papel).fillRoundedRect(x, y, larg, alt, 20);
     const cx = x + larg / 2;
-    let titulo: string;
-    let subtitulo: string;
-    let descricao: string;
-    let cor: number;
+    let titulo = '';
+    let subtitulo = '';
+    let descricao = '';
+    let cor = 0x8a6408;
     if (item.tipo === 'amuleto') {
       const def = AMULETOS[item.id];
       titulo = def.nome;
       subtitulo = `Amuleto · ${NOME_RARIDADE[def.raridade]}`;
       descricao = def.descricao;
       cor = COR_RARIDADE[def.raridade]!;
-      add(criarFichaAmuleto(this, cx, y + 48, 30, def.nome, def.raridade));
-    } else {
-      const nivel = (c.niveis[item.alvo] ?? 1) + 1;
+      add(criarFichaAmuleto(this, x + 40, y + 38, 24, def.nome, def.raridade));
+    } else if (item.tipo === 'causo') {
+      const def = CAUSOS[item.id];
+      titulo = def.nome;
+      subtitulo = 'Causo · uso único';
+      descricao = def.descricao;
+      cor = 0x8a5a2a;
+      add(criarFichaCauso(this, x + 40, y + 38, 44, def.nome));
+    } else if (item.tipo === 'benzedura') {
       titulo = `Benzedura: ${NOME_BENZIVEL[item.alvo]}`;
-      subtitulo = `Sobe para o nível ${nivel}`;
-      descricao = 'Cada vez que você vencer este canto ou fizer esta jogada: +15 de Lastro e +1 de Gana por nível acima do 1.';
-      cor = 0x8a6408;
-      add(this.add.star(cx, y + 48, 5, 14, 30, cor));
+      subtitulo = `Sobe para o nível ${(c.niveis[item.alvo] ?? 1) + 1}`;
+      descricao = '+15 de Lastro e +1 de Gana por nível acima do 1, cada vez que vencer.';
+      add(this.add.star(x + 40, y + 38, 5, 11, 24, cor));
     }
     g.lineStyle(4, cor).strokeRoundedRect(x, y, larg, alt, 20);
-    add(texto(this, cx, y + 102, titulo, 24, CORES.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 24 } }));
-    add(texto(this, cx, y + 134, subtitulo, 18, '#7a5a2a', { fontStyle: 'italic' }));
-    add(texto(this, cx, y + 190, descricao, 18, CORES.tinta, { align: 'center', wordWrap: { width: larg - 30 } }));
-    if (item.vendido) {
-      add(texto(this, cx, y + 262, 'Comprado', 26, '#3b2616', { fontStyle: 'bold' }));
-      return;
-    }
-    const pode = c.podeComprar(i);
-    const semVaga = item.tipo === 'amuleto' && c.amuletos.length >= MAX_AMULETOS;
-    const rotulo = semVaga ? 'Sem vaga' : `Comprar · ${item.preco}`;
-    add(
-      criarBotao(this, cx, y + 260, 220, 56, rotulo, pode ? 0x3f7a3a : 0x6b6158, () => {
-        if (!c.podeComprar(i)) return;
-        c.comprar(i);
-        this.salvarERedesenhar();
+    add(texto(this, x + 74, y + 24, titulo, 21, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: larg - 84 } }).setOrigin(0, 0));
+    add(texto(this, x + 74, y + 54, subtitulo, 16, '#7a5a2a', { fontStyle: 'italic' }).setOrigin(0, 0));
+    add(texto(this, cx, y + 82, descricao, 17, CORES.tinta, { align: 'center', wordWrap: { width: larg - 28 } }).setOrigin(0.5, 0));
+    this.botaoComprar(add, item, i, cx, y + alt - 34, 220);
+  }
+
+  private desenharMala(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, item: Extract<ItemBolicho, { tipo: 'mala' }>, i: number, x: number, y: number) {
+    const larg = LARGURA - 60;
+    const alt = 140;
+    const g = add(this.add.graphics());
+    g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 4, y + 6, larg, alt, 20);
+    g.fillStyle(item.vendido ? 0x8a8070 : 0xe6d3a8).fillRoundedRect(x, y, larg, alt, 20);
+    g.lineStyle(4, 0x5a3a22).strokeRoundedRect(x, y, larg, alt, 20);
+    // Mala de couro.
+    g.fillStyle(0x6b4423).fillRoundedRect(x + 24, y + 40, 84, 64, 10);
+    g.lineStyle(4, 0x3b2616).strokeRoundedRect(x + 46, y + 26, 40, 22, 8);
+    g.fillStyle(CORES.ouro).fillRect(x + 60, y + 64, 12, 14);
+    add(texto(this, x + 130, y + 22, `Mala de mascate · ${NOME_MALA[item.mala]}`, 22, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: 500 } }).setOrigin(0, 0));
+    add(texto(this, x + 130, y + 56, DESCRICAO_MALA[item.mala], 18, CORES.tinta, { wordWrap: { width: 300 } }).setOrigin(0, 0));
+    this.botaoComprar(add, item, i, x + larg - 120, y + alt - 40, 200);
+  }
+
+  private mostrarCauso(i: number) {
+    const c = this.corrida;
+    const id = c.causos[i];
+    if (!id || this.painel) return;
+    const def = CAUSOS[id];
+    const { cont, topo } = abrirPainel(this, 520);
+    this.painel = cont;
+    const fechar = () => {
+      this.painel?.destroy();
+      this.painel = null;
+      this.salvarERedesenhar();
+    };
+    cont.add(criarFichaCauso(this, LARGURA / 2, topo + 70, 70, def.nome));
+    cont.add(texto(this, LARGURA / 2, topo + 150, def.nome, 34, CORES.tinta, { fontStyle: 'bold' }));
+    cont.add(texto(this, LARGURA / 2, topo + 230, def.descricao, 26, CORES.tinta, { align: 'center', wordWrap: { width: 560 } }));
+    const pode = def.cartas > 0 ? c.baralho.length > 0 : c.podeUsarCauso(i);
+    const rotulo = def.cartas > 0 ? 'Escolher cartas' : 'Usar';
+    cont.add(
+      criarBotao(this, LARGURA / 2 - 140, topo + 400, 250, 76, pode ? rotulo : 'Agora não dá', pode ? 0x3f7a3a : 0x6b6158, () => {
+        if (!pode) return;
+        if (def.cartas === 0) {
+          const resultado = c.usarCauso(i);
+          fechar();
+          avisar(this, `${def.nome}: ${resultado}`);
+          return;
+        }
+        this.painel?.destroy();
+        this.painel = null;
+        this.ocupado = true;
+        const titulo =
+          id === 'lavadeira'
+            ? `${def.nome}: toque primeiro na carta com o naipe que você quer (${def.minimo} a ${def.cartas} cartas)`
+            : `${def.nome}: escolha ${def.minimo === def.cartas ? def.cartas : `até ${def.cartas}`} carta${def.cartas > 1 ? 's' : ''}`;
+        mostrarBaralho(
+          this,
+          c,
+          {
+            titulo,
+            minimo: def.minimo,
+            maximo: def.cartas,
+            confirmar: 'Usar',
+            aoConfirmar: (indices) => {
+              this.ocupado = false;
+              if (!c.podeUsarCauso(i, indices)) {
+                avisar(this, id === 'carneador' ? 'O baralho não pode ficar com menos de 20 cartas.' : 'Não dá para usar assim.');
+                this.salvarERedesenhar();
+                return;
+              }
+              const resultado = c.usarCauso(i, indices);
+              this.salvarERedesenhar();
+              avisar(this, `${def.nome}: ${resultado}`);
+            },
+          },
+          () => (this.ocupado = false),
+        );
       }),
     );
+    cont.add(criarBotao(this, LARGURA / 2 + 140, topo + 400, 250, 76, 'Fechar', 0x6b5a4a, fechar));
   }
 
   private mostrarAmuleto(i: number) {
     const c = this.corrida;
     const a = c.amuletos[i];
-    if (!a || this.painel) return;
+    if (!a || this.painel || this.ocupado) return;
     const def = definicao(a.id);
     const { cont, topo } = abrirPainel(this, 560);
     this.painel = cont;

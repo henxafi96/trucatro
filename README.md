@@ -6,7 +6,7 @@ O documento de design (regras e mecânicas) fica no Claude, fora deste repositó
 
 ## Estado atual
 
-Etapas 1 a 3: motor de regras, mesa no navegador (celular primeiro) e **corrida completa**.
+Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida completa e **chefes, causos, marcas e malas**.
 
 - Baralho espanhol de 40 cartas, hierarquia do truco gaudério, lastro de cada carta.
 - Envido e flor (pontos, cadeias de cantos, contraflor, empate para o mão).
@@ -18,7 +18,10 @@ Etapas 1 a 3: motor de regras, mesa no navegador (celular primeiro) e **corrida 
 - Tela da mesa em Phaser 4, com cantos por botões, cartas por toque e resumo de Glória a cada mão.
 - Corrida de 8 pagos × 3 mesas (Peão, Capataz e Patrão, cada um com seu jeito de jogar).
 - Mates: trocar até 2 cartas antes da primeira vaza.
-- 17 amuletos, benzeduras, pila, juros e o Bolicho entre as mesas.
+- 20 amuletos, benzeduras, pila, juros e o Bolicho entre as mesas.
+- Chefes: 10 Patrões (um por pago, do 1 ao 7) e 4 Assombrações (pago 8), cada um com uma regra própria.
+- 8 causos (consumíveis usados no Bolicho), 6 marcas nas cartas e malas de mascate (escolha 1 de 3).
+- Dá para pular a mesa do Capataz em troca de uma prenda.
 - A corrida fica salva no aparelho e pode ser continuada depois.
 - PWA: no iPhone, abra no Safari e use "Compartilhar > Adicionar à Tela de Início".
 
@@ -45,7 +48,9 @@ src/regras/   motor de regras (TypeScript puro, sem gráficos)
   gloria.ts   pontuação roguelike
   mesa.ts     uma mesa do Trucatro (Glória contra tentos do adversário, mates)
   amuletos.ts os amuletos e como mexem na pontuação
-  corrida.ts  a corrida: pagos, recompensas, Bolicho, save
+  chefes.ts   Patrões e Assombrações
+  causos.ts   os causos (consumíveis)
+  corrida.ts  a corrida: pagos, chefes, recompensas, Bolicho, malas, save
 src/ia/       bots
 src/jogo/     tela do jogo (Phaser 4)
 src/cli/      jogo de teste no terminal
@@ -54,8 +59,8 @@ tests/        testes (vitest)
 
 ## Próximos passos
 
-1. Chefes com regras próprias, causos, marcas e malas de mascate.
-2. Equilibrar as metas de Glória jogando.
+1. Clareza: deixar cada regra, efeito e pontuação fácil de entender na tela.
+2. Equilibrar metas, chefes e preços jogando.
 3. Versão standalone para PC (Electron).
 
 ## Publicação

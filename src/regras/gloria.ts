@@ -47,6 +47,9 @@ export interface ResumoGloria {
 }
 
 export const LASTRO_POR_NIVEL = 15;
+/** Marcas nas cartas, ao vencer uma vaza. */
+export const LASTRO_FERRO = 20;
+export const GANA_BENTA = 2;
 
 /**
  * Glória que `jogador` marcou numa mão terminada:
@@ -58,12 +61,26 @@ export function calcularGloria(
   niveis: NiveisBenzedura = {},
 ): ResumoGloria {
   let lastro = 0;
+  let ganaMarcas = 0;
+  let vidros = 0;
+  const efeitos: { amuleto: string; texto: string }[] = [];
   for (const vaza of mao.vazas) {
     const c = vaza.cartas[jogador];
-    if (vaza.vencedor === jogador && c) lastro += lastroDaCarta(c);
+    if (vaza.vencedor !== jogador || !c) continue;
+    lastro += lastroDaCarta(c);
+    if (c.marca === 'ferro') {
+      lastro += LASTRO_FERRO;
+      efeitos.push({ amuleto: 'Marca de Ferro', texto: `+${LASTRO_FERRO} Lastro` });
+    } else if (c.marca === 'benta') {
+      ganaMarcas += GANA_BENTA;
+      efeitos.push({ amuleto: 'Marca Benta', texto: `+${GANA_BENTA} Gana` });
+    } else if (c.marca === 'vidro') {
+      vidros++;
+      efeitos.push({ amuleto: 'Marca de Vidro', texto: '×2 Gana' });
+    }
   }
   const tentos = mao.pontos[jogador];
-  let gana = 1;
+  let gana = 1 + ganaMarcas;
   const conquistas: Benzivel[] = [];
 
   for (const cv of mao.cantosVencidos) {
@@ -86,5 +103,8 @@ export function calcularGloria(
     gana += extra;
   }
 
-  return { lastro, tentos, gana, gloria: (lastro + 10 * tentos) * gana, conquistas };
+  gana *= 2 ** vidros;
+  const resumo: ResumoGloria = { lastro, tentos, gana, gloria: (lastro + 10 * tentos) * gana, conquistas };
+  if (efeitos.length) resumo.efeitos = efeitos;
+  return resumo;
 }

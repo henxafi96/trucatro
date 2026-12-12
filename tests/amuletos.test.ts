@@ -104,7 +104,7 @@ describe('amuletos', () => {
     const cmp = comparadorComAmuletos([{ id: 'ferradura_torta' }])!;
     expect(cmp(carta(4, 'copas'), carta(3, 'ouros'))).toBe(0);
     expect(cmp(carta(4, 'copas'), carta(2, 'ouros'))).toBeGreaterThan(0);
-    expect(comparadorComAmuletos([])).toBeUndefined();
+    expect(comparadorComAmuletos([])(carta(4, 'copas'), carta(3, 'copas'))).toBeLessThan(0);
   });
 });
 

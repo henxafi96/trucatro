@@ -5,4 +5,6 @@ export * from './gloria';
 export * from './partida';
 export * from './mesa';
 export * from './amuletos';
+export * from './chefes';
+export * from './causos';
 export * from './corrida';

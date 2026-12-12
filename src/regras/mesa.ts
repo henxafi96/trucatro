@@ -1,4 +1,5 @@
 import { type Aleatorio, type Carta, criarBaralho, embaralhar, mesmaCarta } from './cartas';
+import type { OpcoesEnvido } from './envido';
 import { type NiveisBenzedura, type ResumoGloria, calcularGloria } from './gloria';
 import { type Jogador, Mao, outro } from './mao';
 
@@ -25,6 +26,29 @@ export interface OpcoesMesa {
   pontuar?: (base: ResumoGloria, ctx: ContextoPontuacao) => ResumoGloria;
   /** Quantos tentos o adversário leva desta mão. Padrão: os pontos dele na mão. */
   tentosAdversarioDaMao?: (mao: Mao) => number;
+  /** Tentos com que o adversário começa (Tropeiro). */
+  tentosIniciaisAdversario?: number;
+  /** Regras de envido e flor do jogador (amuletos). */
+  regrasEnvidoJogador?: OpcoesEnvido;
+  /** Sem envido na mesa (Delegado). */
+  semEnvido?: boolean;
+  /** Vaza parda vai para este jogador (Juiz de Paz). */
+  pardaPara?: Jogador;
+  /** O adversário não pode subir o truco (Boleadeira). */
+  adversarioNaoSobe?: boolean;
+  /**
+   * Chamado ao dar as cartas de cada mão, antes de a mão começar. Pode mexer nas cartas do
+   * jogador (`minhas`, trocando por cartas de `resto`), mudar a comparação só nesta mão e
+   * deixar um aviso para a tela. Usado pelas Assombrações.
+   */
+  aoDarCartas?: (ctx: ContextoDistribuicao) => { comparar?: (a: Carta, b: Carta) => number; aviso?: string } | void;
+}
+
+export interface ContextoDistribuicao {
+  indiceMao: number;
+  minhas: Carta[];
+  /** O que sobrou do baralho do jogador, na ordem em que ele vai comprar. */
+  resto: Carta[];
 }
 
 export interface ContextoPontuacao {
@@ -46,6 +70,8 @@ export class Mesa {
   mates: number;
   readonly historico: { mao: Mao; gloria: ResumoGloria }[] = [];
   niveis: NiveisBenzedura;
+  /** Regra especial que vale só para a mão atual (Assombrações). */
+  avisoDaMao: string | null = null;
 
   private proximoMao: Jogador;
   private readonly aleatorio: Aleatorio;
@@ -64,6 +90,7 @@ export class Mesa {
     this.baralhoJogador = opcoes.baralhoJogador ?? criarBaralho();
     this.matesPorMesa = opcoes.mates ?? 3;
     this.mates = this.matesPorMesa;
+    this.tentosAdversario = opcoes.tentosIniciaisAdversario ?? 0;
   }
 
   get maoAtual(): Mao | null {
@@ -111,12 +138,24 @@ export class Mesa {
     }
     const naMesa = [...distribuicao[0], ...distribuicao[1]];
     this.restoJogador = meu.filter((c) => !naMesa.some((m) => mesmaCarta(m, c)));
+    const minhas = [...distribuicao[0]];
+    const ajuste = this.opcoes.aoDarCartas?.({
+      indiceMao: this.historico.length,
+      minhas,
+      resto: this.restoJogador,
+    });
+    this.avisoDaMao = ajuste?.aviso ?? null;
+    const o = this.opcoes;
     const mao = new Mao({
-      cartas: distribuicao,
+      cartas: [minhas, distribuicao[1]],
       mao: this.proximoMao,
       valorFalta: () => this.valorFalta(),
       deveEncerrar: (_p, m) => this.tentosAdversario + this.tentosAdversarioDaMao(m) >= this.alvoAdversario,
-      comparar: this.opcoes.comparar,
+      comparar: ajuste?.comparar ?? o.comparar,
+      regrasEnvido: [o.regrasEnvidoJogador ?? {}, {}],
+      semEnvido: o.semEnvido,
+      pardaPara: o.pardaPara,
+      naoSobeTruco: o.adversarioNaoSobe ? 1 : undefined,
     });
     this._maoAtual = mao;
     this.proximoMao = outro(this.proximoMao);
@@ -124,7 +163,7 @@ export class Mesa {
   }
 
   podeTrocar(): boolean {
-    return this.mates > 0 && !!this._maoAtual && this._maoAtual.podeTrocar(0);
+    return this.mates > 0 && this.restoJogador.length > 0 && !!this._maoAtual && this._maoAtual.podeTrocar(0);
   }
 
   /** Gasta 1 mate para trocar 1 ou 2 cartas da mão do jogador por cartas do baralho dele. */

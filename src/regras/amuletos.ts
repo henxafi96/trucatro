@@ -1,4 +1,5 @@
-import { type Carta, forca } from './cartas';
+import { type Carta, compararCartas, forca } from './cartas';
+import type { OpcoesEnvido } from './envido';
 import { GANA_POR_CANTO, type ResumoGloria } from './gloria';
 import type { Canto, Mao, MotivoPontos } from './mao';
 import type { ContextoPontuacao } from './mesa';
@@ -38,6 +39,10 @@ export interface DefinicaoAmuleto {
   revelaCarta?: boolean;
   /** Ajusta os tentos que o adversário leva da mão. */
   tentosAdversario?: (mao: Mao, tentos: number) => number;
+  /** Regras de envido e flor que o amuleto dá ao jogador. */
+  envido?: OpcoesEnvido;
+  /** O adversário não pode subir o truco (retruco e vale quatro). */
+  adversarioNaoSobe?: boolean;
   /** Pila ganho ao fim de cada mão. */
   pilaPorMao?: (mao: Mao) => number;
 }
@@ -72,7 +77,10 @@ export type IdAmuleto =
   | 'chapeu_de_aba_larga'
   | 'poncho_velho'
   | 'erva_nova'
-  | 'garrucha';
+  | 'garrucha'
+  | 'boleadeira'
+  | 'relogio_de_bolso'
+  | 'laco_trancado';
 
 export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   cuia_do_vo: {
@@ -261,6 +269,27 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
       return '×3 Gana';
     },
   },
+  boleadeira: {
+    nome: 'Boleadeira',
+    descricao: 'O adversário nunca pode subir o truco: nem retruco, nem vale quatro.',
+    raridade: 'incomum',
+    preco: 6,
+    adversarioNaoSobe: true,
+  },
+  relogio_de_bolso: {
+    nome: 'Relógio de Bolso',
+    descricao: 'No seu envido, espadas e paus contam como o mesmo naipe, e copas e ouros também.',
+    raridade: 'comum',
+    preco: 5,
+    envido: { naipesVizinhos: true },
+  },
+  laco_trancado: {
+    nome: 'Laço Trançado',
+    descricao: 'Para a sua flor, um ás conta como qualquer naipe.',
+    raridade: 'incomum',
+    preco: 6,
+    envido: { asNaFlor: true },
+  },
 };
 export const IDS_AMULETOS = Object.keys(AMULETOS) as IdAmuleto[];
 export const MAX_AMULETOS = 5;
@@ -274,7 +303,7 @@ export function aplicarAmuletos(
   base: ResumoGloria,
   ctx: ContextoAmuleto,
 ): ResumoGloria & { efeitos: PontuacaoEmAndamento['efeitos'] } {
-  const p: PontuacaoEmAndamento = { lastro: base.lastro, gana: base.gana, efeitos: [] };
+  const p: PontuacaoEmAndamento = { lastro: base.lastro, gana: base.gana, efeitos: [...(base.efeitos ?? [])] };
   for (const a of ctx.amuletos) {
     const def = definicao(a.id);
     const texto = def.pontuar?.(p, ctx, a);
@@ -290,10 +319,22 @@ export function aplicarAmuletos(
   };
 }
 
-/** Comparação de cartas levando em conta amuletos que mudam a força. */
-export function comparadorComAmuletos(amuletos: readonly AmuletoNaCorrida[]) {
+/** Força das cartas levando em conta amuletos que mudam a hierarquia. */
+export function forcaComAmuletos(amuletos: readonly AmuletoNaCorrida[]): (c: Carta) => number {
   const mods = amuletos.map((a) => definicao(a.id).forca).filter((f) => !!f);
-  if (mods.length === 0) return undefined;
-  const f = (c: Carta) => mods.reduce((v, m) => m!(c, v), forca(c));
-  return (a: Carta, b: Carta) => f(a) - f(b);
+  if (mods.length === 0) return forca;
+  return (c: Carta) => mods.reduce((v, m) => m!(c, v), forca(c));
+}
+
+/** Comparação de cartas levando em conta amuletos que mudam a força (e a marca Pedra). */
+export function comparadorComAmuletos(amuletos: readonly AmuletoNaCorrida[]) {
+  const f = forcaComAmuletos(amuletos);
+  return (a: Carta, b: Carta) => compararCartas(a, b, f);
+}
+
+/** Regras de envido do jogador somando os amuletos. */
+export function regrasEnvidoDosAmuletos(amuletos: readonly AmuletoNaCorrida[]): OpcoesEnvido {
+  const r: OpcoesEnvido = {};
+  for (const a of amuletos) Object.assign(r, definicao(a.id).envido ?? {});
+  return r;
 }

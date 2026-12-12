@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Corrida, TOTAL_PAGOS } from '../regras';
 import { CORES, LARGURA, criarBotao, criarCarta, texto } from './desenho';
 import { carregarCorrida, salvarCorrida } from './salvar';
+import { nomesDoAdversario } from './textos';
 
 export class CenaInicio extends Phaser.Scene {
   constructor() {
@@ -30,7 +31,7 @@ export class CenaInicio extends Phaser.Scene {
       this,
       LARGURA / 2,
       720,
-      'Junte Glória antes que o adversário\nfeche 12 tentos. Entre as mesas,\ncompre amuletos no Bolicho.',
+      'Junte Glória antes que o adversário\nfeche 12 tentos. Entre as mesas,\ncompre amuletos, causos e malas no Bolicho.',
       26,
       '#b8ad8f',
       { align: 'center', lineSpacing: 8 },
@@ -39,7 +40,12 @@ export class CenaInicio extends Phaser.Scene {
     const salva = carregarCorrida();
     let y = 880;
     if (salva) {
-      const onde = salva.fase === 'bolicho' ? 'no Bolicho' : `mesa do ${salva.nomeAdversario}`;
+      const onde =
+        salva.fase === 'bolicho' || salva.fase === 'recompensa'
+          ? 'no Bolicho'
+          : salva.fase === 'prenda'
+            ? 'escolhendo a prenda'
+            : `mesa ${nomesDoAdversario(salva).do}`;
       criarBotao(this, LARGURA / 2, y, 420, 96, 'Continuar corrida', 0x3f7a3a, () => this.continuar(salva));
       texto(this, LARGURA / 2, y + 70, `Pago ${salva.pago}, ${onde} · ${salva.pila} pila`, 22, '#b8ad8f');
       y += 160;
