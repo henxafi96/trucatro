@@ -1,0 +1,172 @@
+import Phaser from 'phaser';
+import { type Carta, type Naipe, forca } from '../regras';
+
+export const CORES = {
+  feltro: 0x1f3a28,
+  feltroEscuro: 0x16241a,
+  madeira: 0x5a3a22,
+  papel: 0xf4ead2,
+  papelSombra: 0xd9c9a3,
+  ouro: 0xc9a227,
+  tinta: '#2b1d12',
+  textoClaro: '#f4ead2',
+  vermelho: 0x9b2a2a,
+  azul: 0x2c4f7c,
+  verde: 0x3f6b3a,
+};
+
+export const FONTE = 'Georgia, "Times New Roman", serif';
+const RES = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+
+export function texto(
+  cena: Phaser.Scene,
+  x: number,
+  y: number,
+  conteudo: string,
+  tamanho: number,
+  cor = CORES.textoClaro,
+  extra: Phaser.Types.GameObjects.Text.TextStyle = {},
+): Phaser.GameObjects.Text {
+  return cena.add
+    .text(x, y, conteudo, { fontFamily: FONTE, fontSize: `${tamanho}px`, color: cor, resolution: RES, ...extra })
+    .setOrigin(0.5);
+}
+
+const ROTULO: Record<number, string> = { 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 10: '10', 11: '11', 12: '12' };
+const FIGURA: Record<number, string> = { 10: 'Sota', 11: 'Cavalo', 12: 'Rei' };
+
+/** Desenha o símbolo do naipe espanhol com formas simples. */
+export function desenharNaipe(g: Phaser.GameObjects.Graphics, naipe: Naipe, x: number, y: number, t: number) {
+  switch (naipe) {
+    case 'ouros': {
+      g.fillStyle(0xd4a017).fillCircle(x, y, t * 0.5);
+      g.lineStyle(t * 0.06, 0x8a6408).strokeCircle(x, y, t * 0.5);
+      g.strokeCircle(x, y, t * 0.3);
+      g.fillStyle(0x8a6408).fillCircle(x, y, t * 0.08);
+      break;
+    }
+    case 'copas': {
+      g.fillStyle(CORES.vermelho);
+      g.fillTriangle(x - t * 0.45, y - t * 0.45, x + t * 0.45, y - t * 0.45, x, y + t * 0.1);
+      g.fillEllipse(x, y - t * 0.45, t * 0.9, t * 0.18);
+      g.fillRect(x - t * 0.06, y, t * 0.12, t * 0.35);
+      g.fillEllipse(x, y + t * 0.4, t * 0.5, t * 0.14);
+      break;
+    }
+    case 'espadas': {
+      g.fillStyle(CORES.azul);
+      g.fillTriangle(x - t * 0.09, y - t * 0.3, x + t * 0.09, y - t * 0.3, x, y - t * 0.6);
+      g.fillRect(x - t * 0.09, y - t * 0.3, t * 0.18, t * 0.6);
+      g.fillStyle(CORES.ouro).fillRect(x - t * 0.32, y + t * 0.26, t * 0.64, t * 0.1);
+      g.fillStyle(CORES.madeira).fillRect(x - t * 0.07, y + t * 0.36, t * 0.14, t * 0.22);
+      break;
+    }
+    case 'paus': {
+      g.fillStyle(CORES.verde);
+      g.fillRoundedRect(x - t * 0.14, y - t * 0.55, t * 0.28, t * 1.1, t * 0.12);
+      g.fillStyle(0x2c4a28);
+      g.fillCircle(x - t * 0.14, y - t * 0.2, t * 0.08);
+      g.fillCircle(x + t * 0.14, y + t * 0.12, t * 0.08);
+      g.fillCircle(x - t * 0.14, y + t * 0.38, t * 0.07);
+      break;
+    }
+  }
+}
+
+/** Cria uma carta (frente) como container centrado em (x, y). */
+export function criarCarta(cena: Phaser.Scene, c: Carta, x: number, y: number, larg: number): Phaser.GameObjects.Container {
+  const alt = larg * 1.45;
+  const cont = cena.add.container(x, y);
+  const g = cena.add.graphics();
+  const mata = forca(c) >= 11; // espadão, pauzão e os dois 7 bons
+  g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, larg * 0.08);
+  g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
+  g.lineStyle(Math.max(2, larg * 0.03), mata ? CORES.ouro : CORES.papelSombra);
+  g.strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
+  if (mata) {
+    g.lineStyle(1.5, CORES.ouro, 0.7).strokeRoundedRect(-larg / 2 + larg * 0.06, -alt / 2 + larg * 0.06, larg * 0.88, alt - larg * 0.12, larg * 0.05);
+  }
+  desenharNaipe(g, c.naipe, 0, -alt * 0.02, larg * (c.numero === 1 ? 0.62 : 0.46));
+  cont.add(g);
+  const tam = Math.round(larg * 0.2);
+  cont.add(texto(cena, -larg / 2 + larg * 0.16, -alt / 2 + larg * 0.17, ROTULO[c.numero]!, tam, CORES.tinta, { fontStyle: 'bold' }));
+  cont.add(texto(cena, larg / 2 - larg * 0.16, alt / 2 - larg * 0.17, ROTULO[c.numero]!, tam, CORES.tinta, { fontStyle: 'bold' }).setAngle(180));
+  const figura = FIGURA[c.numero];
+  if (figura) cont.add(texto(cena, 0, alt * 0.32, figura, Math.round(larg * 0.13), CORES.tinta, { fontStyle: 'italic' }));
+  cont.setSize(larg, alt);
+  return cont;
+}
+
+/** Verso da carta. */
+export function criarVerso(cena: Phaser.Scene, x: number, y: number, larg: number): Phaser.GameObjects.Container {
+  const alt = larg * 1.45;
+  const cont = cena.add.container(x, y);
+  const g = cena.add.graphics();
+  g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 3, -alt / 2 + 5, larg, alt, larg * 0.08);
+  g.fillStyle(CORES.vermelho).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
+  g.lineStyle(3, CORES.papel).strokeRoundedRect(-larg / 2 + 6, -alt / 2 + 6, larg - 12, alt - 12, larg * 0.06);
+  g.lineStyle(2, CORES.ouro, 0.8);
+  for (let i = -3; i <= 3; i++) g.lineBetween(-larg / 2 + 12, i * alt * 0.12, larg / 2 - 12, i * alt * 0.12 + alt * 0.08);
+  cont.add(g);
+  cont.setSize(larg, alt);
+  return cont;
+}
+
+/** Botão retangular com texto. */
+export function criarBotao(
+  cena: Phaser.Scene,
+  x: number,
+  y: number,
+  larg: number,
+  alt: number,
+  rotulo: string,
+  cor: number,
+  aoTocar: () => void,
+): Phaser.GameObjects.Container {
+  const cont = cena.add.container(x, y);
+  const g = cena.add.graphics();
+  const desenhar = (apertado: boolean) => {
+    g.clear();
+    g.fillStyle(0x000000, 0.4).fillRoundedRect(-larg / 2, -alt / 2 + (apertado ? 2 : 6), larg, alt, 14);
+    g.fillStyle(cor).fillRoundedRect(-larg / 2, -alt / 2 + (apertado ? 4 : 0), larg, alt, 14);
+    g.lineStyle(2, 0xffffff, 0.25).strokeRoundedRect(-larg / 2, -alt / 2 + (apertado ? 4 : 0), larg, alt, 14);
+  };
+  desenhar(false);
+  const t = texto(cena, 0, 0, rotulo, Math.min(30, Math.round(alt * 0.36)), CORES.textoClaro, {
+    fontStyle: 'bold',
+    align: 'center',
+    wordWrap: { width: larg - 12 },
+  });
+  cont.add([g, t]);
+  cont.setSize(larg, alt);
+  cont.setInteractive({ useHandCursor: true });
+  cont.on('pointerdown', () => {
+    desenhar(true);
+    t.y = 4;
+  });
+  cont.on('pointerout', () => {
+    desenhar(false);
+    t.y = 0;
+  });
+  cont.on('pointerup', () => {
+    desenhar(false);
+    t.y = 0;
+    aoTocar();
+  });
+  return cont;
+}
+
+/** Barra de progresso horizontal. */
+export function desenharBarra(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  larg: number,
+  alt: number,
+  fracao: number,
+  cor: number,
+) {
+  g.fillStyle(0x000000, 0.45).fillRoundedRect(x, y, larg, alt, alt / 2);
+  const f = Math.max(0, Math.min(1, fracao));
+  if (f > 0) g.fillStyle(cor).fillRoundedRect(x, y, Math.max(alt, larg * f), alt, alt / 2);
+}

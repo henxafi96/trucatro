@@ -8,8 +8,9 @@ Roguelike de truco gaudério em TypeScript. O dono do projeto não programa: tod
 - `src/regras/` é TypeScript puro, sem gráficos, sem DOM e sem aleatoriedade escondida (use o tipo `Aleatorio` para sementes). O futuro servidor multiplayer vai reaproveitar esse código.
 - Regras de base: truco de cego do Regulamento de Esportes Campeiros do MTG, adaptado para 1 contra 1. Exceções combinadas com o dono: ás de paus se chama "pauzão"; flor contra flor é aceita automaticamente e a maior leva.
 - Toda regra nova ou alterada ganha teste em `tests/`.
+- A tela (`src/jogo/`) é desenhada primeiro para celular em pé (720×1280, toque); nada pode depender de passar o mouse por cima.
 
 ## Comandos
 
-- `npm test` roda os testes; `npm run typecheck` checa tipos; `npm run jogar` abre a partida de teste no terminal.
+- `npm run dev` abre o jogo no navegador; `npm run build` gera `dist/`; `npm test` roda os testes; `npm run typecheck` checa tipos; `npm run jogar` abre a partida de teste no terminal.
 - Mensagens de commit e textos para o usuário em português.

@@ -8,13 +8,21 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "jogar": "tsx src/cli/jogar.ts"
+    "jogar": "tsx src/cli/jogar.ts",
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
   },
   "license": "UNLICENSED",
   "devDependencies": {
     "@types/node": "^26.6.12",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "phaser": "^4.3.0"
   }
 }
