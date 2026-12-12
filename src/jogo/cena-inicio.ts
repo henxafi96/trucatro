@@ -3,6 +3,7 @@ import { Corrida, TOTAL_PAGOS } from '../regras';
 import { CORES, LARGURA, criarBotao, criarCarta, texto } from './desenho';
 import { carregarCorrida, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
+import { mostrarOrdemDasCartas } from './paineis';
 import { nomesDoAdversario } from './textos';
 
 export class CenaInicio extends Phaser.Scene {
@@ -57,8 +58,9 @@ export class CenaInicio extends Phaser.Scene {
       this.scene.start('mesa', { corrida: c });
     });
     // Ajuda e configurações também na tela inicial.
-    criarBotao(this, LARGURA / 2 - 115, 1210, 210, 70, 'Como jogar', 0x2c4f7c, () => mostrarComoJogar(this, () => {}));
-    criarBotao(this, LARGURA / 2 + 115, 1210, 210, 70, 'Configurações', 0x4a4038, () => mostrarConfiguracoes(this, () => {}));
+    criarBotao(this, LARGURA / 2 - 230, 1210, 210, 70, 'Como jogar', 0x2c4f7c, () => mostrarComoJogar(this, () => {}));
+    criarBotao(this, LARGURA / 2, 1210, 210, 70, 'Força das cartas', 0x2c4f7c, () => mostrarOrdemDasCartas(this, [], [], () => {}));
+    criarBotao(this, LARGURA / 2 + 230, 1210, 210, 70, 'Configurações', 0x4a4038, () => mostrarConfiguracoes(this, () => {}));
   }
 
   private continuar(c: Corrida) {

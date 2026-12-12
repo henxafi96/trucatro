@@ -32,7 +32,7 @@ import {
 } from './desenho';
 import { config, esperaBot, fatorEspera } from './configuracoes';
 import { confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
-import { avisar, mostrarMala } from './paineis';
+import { avisar, mostrarMala, mostrarOrdemDasCartas } from './paineis';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import { NOME_BENZIVEL, NOME_CANTO, NOME_MOTIVO, NOME_RARIDADE, type NomesAdversario, nomesDoAdversario } from './textos';
 
@@ -210,15 +210,22 @@ export class CenaMesa extends Phaser.Scene {
       ficha.on('pointerup', () => this.mostrarAmuleto(i));
     });
     const chefe = corrida.chefeAtual;
+    // Consulta rápida: força das cartas, histórico e regra do chefe.
+    const xs = chefe ? [400, 528, 652] : [528, 652];
     add(
-      criarBotao(this, chefe ? LARGURA - 240 : LARGURA - 90, 212, 140, 54, 'Histórico', 0x4a4038, () => {
+      criarBotao(this, xs[0]!, 212, 116, 54, 'Cartas', 0x2c4f7c, () => {
+        if (!this.painel) this.mostrarForcaDasCartas();
+      }),
+    );
+    add(
+      criarBotao(this, xs[1]!, 212, 128, 54, 'Histórico', 0x4a4038, () => {
         if (!this.painel) this.mostrarHistorico();
       }),
     );
     if (chefe) {
       // Regra do chefe sempre à mão.
       add(
-        criarBotao(this, LARGURA - 90, 212, 140, 54, 'Regra', CORES.vermelho, () => {
+        criarBotao(this, 652, 212, 112, 54, 'Regra', CORES.vermelho, () => {
           if (!this.painel) this.mostrarRegraDoChefe();
         }),
       );
@@ -487,6 +494,7 @@ export class CenaMesa extends Phaser.Scene {
     };
     const itens = [
       { rotulo: 'Continuar', cor: 0x3f7a3a, acao: voltar },
+      { rotulo: 'Força das cartas', acao: () => { this.time.paused = false; this.mostrarForcaDasCartas(); } },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, () => this.abrirMenuDepois()) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, () => this.abrirMenuDepois()) },
     ];
@@ -574,6 +582,23 @@ export class CenaMesa extends Phaser.Scene {
       ],
       'Para testar mais rápido. Desligue em Configurações.',
     );
+  }
+
+  /** Tabela de força, com a mão do jogador destacada e avisos do que muda nesta mesa. */
+  private mostrarForcaDasCartas() {
+    this.time.paused = true;
+    const notas: string[] = [];
+    if (this.corrida.amuletosAtivos.some((a) => a.id === 'ferradura_torta')) notas.push('Ferradura Torta: os 4 empatam com os 3.');
+    if (this.mesa.avisoDaMao?.includes('Lua cheia')) notas.push('Lua cheia: nesta mão a ordem está invertida!');
+    if (this.corrida.chefeAtual === 'juiz_de_paz') notas.push('Juiz de Paz: a parda é dele.');
+    const minhas = this.corrida.escondeCartas ? [] : this.mao.cartasNaMao(0);
+    this.painel = this.add.container(0, 0); // marca que há painel aberto
+    mostrarOrdemDasCartas(this, minhas, notas, () => {
+      this.painel?.destroy();
+      this.painel = null;
+      this.time.paused = false;
+      this.desenhar();
+    });
   }
 
   /** O que aconteceu nesta mão, em ordem. */

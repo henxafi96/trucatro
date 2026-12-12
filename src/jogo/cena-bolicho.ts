@@ -18,7 +18,7 @@ import {
 import { COR_RARIDADE, CORES, LARGURA, abrirPainel, criarBotao, criarFichaAmuleto, texto } from './desenho';
 import { config } from './configuracoes';
 import { confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
-import { avisar, criarFichaCauso, mostrarBaralho, mostrarMala } from './paineis';
+import { avisar, criarFichaCauso, mostrarBaralho, mostrarMala, mostrarOrdemDasCartas } from './paineis';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import { NOME_BENZIVEL, NOME_RARIDADE } from './textos';
 
@@ -185,6 +185,7 @@ export class CenaBolicho extends Phaser.Scene {
     };
     const itens = [
       { rotulo: 'Continuar', cor: 0x3f7a3a, acao: voltar },
+      { rotulo: 'Força das cartas', acao: () => mostrarOrdemDasCartas(this, [], [], reabrir) },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
     ];

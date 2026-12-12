@@ -8,6 +8,7 @@ import {
   NAIPES,
   NOME_MALA,
   forca,
+  lastro,
   nomeCarta,
 } from '../regras';
 import { CORES, LARGURA, ALTURA, abrirPainel, criarBotao, criarCarta, criarFichaAmuleto, sigla, texto } from './desenho';
@@ -205,4 +206,68 @@ export function mostrarBaralho(cena: Phaser.Scene, corrida: Corrida, selecao: Se
     }
   };
   desenhar();
+}
+
+const NOME_NIVEL: Record<number, string> = {
+  14: 'Espadão',
+  13: 'Pauzão',
+  12: '7 de espadas',
+  11: '7 de ouros',
+  10: 'os 3',
+  9: 'os 2',
+  8: 'ás de copas e de ouros',
+  7: 'os reis',
+  6: 'os cavalos',
+  5: 'as sotas',
+  4: '7 de copas e de paus',
+  3: 'os 6',
+  2: 'os 5',
+  1: 'os 4',
+};
+
+/**
+ * Tabela de consulta: todas as cartas em ordem de força, da mais forte para a mais fraca.
+ * As cartas de `destaque` (a sua mão) ganham borda dourada. `notas` explica regras da mesa que mudam a ordem.
+ */
+export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Carta[], notas: string[], aoFechar: () => void) {
+  const { cont, topo } = abrirPainel(cena, 1270, LARGURA - 24);
+  cont.add(texto(cena, LARGURA / 2, topo + 40, 'Força das cartas', 36, CORES.tinta, { fontStyle: 'bold' }));
+  cont.add(texto(cena, LARGURA / 2, topo + 76, 'Da mais forte (em cima) para a mais fraca · número à direita = lastro', 18, '#7a5a2a'));
+  const porNivel = new Map<number, Carta[]>();
+  for (const naipe of NAIPES) {
+    for (const numero of [1, 2, 3, 4, 5, 6, 7, 10, 11, 12] as const) {
+      const c = { numero, naipe };
+      const f = forca(c);
+      porNivel.set(f, [...(porNivel.get(f) ?? []), c]);
+    }
+  }
+  const linhaAlt = 70;
+  for (let f = 14; f >= 1; f--) {
+    const y = topo + 128 + (14 - f) * linhaAlt;
+    const cartas = porNivel.get(f)!;
+    const g = cena.add.graphics();
+    if (f % 2 === 0) g.fillStyle(CORES.papelSombra, 0.5).fillRect(30, y - linhaAlt / 2, LARGURA - 60, linhaAlt);
+    cont.add(g);
+    cont.add(texto(cena, 62, y, String(f), 30, '#8a6408', { fontStyle: 'bold' }));
+    cartas.forEach((c, i) => {
+      const x = 130 + i * 52;
+      const carta = criarCarta(cena, c, x, y, 43);
+      cont.add(carta);
+      if (destaque.some((d) => d.numero === c.numero && d.naipe === c.naipe)) {
+        const b = cena.add.graphics();
+        b.lineStyle(4, 0x3f7a3a).strokeRoundedRect(x - 25, y - 34, 50, 68, 6);
+        cont.add(b);
+      }
+    });
+    cont.add(texto(cena, 350, y, NOME_NIVEL[f]!, 23, CORES.tinta, { fontStyle: f >= 11 ? 'bold' : 'normal' }).setOrigin(0, 0.5));
+    cont.add(texto(cena, LARGURA - 60, y, String(lastro(cartas[0]!)), 22, '#7a5a2a').setOrigin(1, 0.5));
+  }
+  const rodape = [destaque.length ? 'Borda verde: cartas na sua mão.' : '', 'Mesma força = parda (empate).', ...notas].filter(Boolean).join('  ');
+  cont.add(texto(cena, LARGURA / 2, topo + 1128, rodape, 19, '#9b2a2a', { align: 'center', wordWrap: { width: 640 } }));
+  cont.add(
+    criarBotao(cena, LARGURA / 2, topo + 1215, 240, 70, 'Fechar', 0x6b5a4a, () => {
+      cont.destroy();
+      aoFechar();
+    }),
+  );
 }
