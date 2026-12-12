@@ -56,3 +56,19 @@ describe('Mesa', () => {
     console.log(`Peão x Peão, meta 150: ${vitorias}/300 vitórias do jogador`);
   });
 });
+
+describe('cartas únicas na mesa', () => {
+  it('nenhuma carta aparece duas vezes, nem depois de trocar com mate', async () => {
+    const { mesmaCarta } = await import('../src/regras');
+    const rnd = aleatorioComSemente(77);
+    for (let i = 0; i < 2000; i++) {
+      const mesa = new Mesa({ metaGloria: 1e9, aleatorio: rnd, mates: 1 });
+      const m = mesa.novaMao();
+      mesa.trocarCartas([m.cartasNaMao(0)[0]!, m.cartasNaMao(0)[1]!]);
+      const todas = [...m.cartasNaMao(0), ...m.cartasNaMao(1)];
+      for (let a = 0; a < todas.length; a++) {
+        for (let b = a + 1; b < todas.length; b++) expect(mesmaCarta(todas[a]!, todas[b]!)).toBe(false);
+      }
+    }
+  });
+});

@@ -197,7 +197,7 @@ export class CenaMesa extends Phaser.Scene {
         const c = vaza.cartas[j];
         if (!c) continue;
         const y = j === 1 ? 456 : 650;
-        const carta = add(criarCarta(this, c, x, y, 128));
+        const carta = add(criarCarta(this, c, x, y, 120));
         if (vaza.vencedor !== undefined && vaza.vencedor !== j) carta.setAlpha(vaza.vencedor === null ? 0.85 : 0.5);
         if (this.ultimaJogada && this.ultimaJogada.jogador === j && this.ultimaJogada.vaza === i) {
           carta.y = j === 1 ? 292 : 930;
@@ -208,7 +208,7 @@ export class CenaMesa extends Phaser.Scene {
       if (vaza.vencedor !== undefined) {
         const marca = vaza.vencedor === null ? 'parda' : vaza.vencedor === 0 ? 'sua' : `do ${this.nomeAdv}`;
         const cor = vaza.vencedor === 0 ? '#9fe09a' : vaza.vencedor === 1 ? '#f0a0a0' : '#e8dcb5';
-        add(texto(this, x, 553, marca, 20, cor, { fontStyle: 'bold' }));
+        add(texto(this, x, 553, marca, 20, cor, { fontStyle: 'bold', stroke: '#16241a', strokeThickness: 4 }));
       }
     });
 

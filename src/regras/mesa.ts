@@ -1,4 +1,4 @@
-import { type Aleatorio, type Carta, criarBaralho, embaralhar } from './cartas';
+import { type Aleatorio, type Carta, criarBaralho, embaralhar, mesmaCarta } from './cartas';
 import { type NiveisBenzedura, type ResumoGloria, calcularGloria } from './gloria';
 import { type Jogador, Mao, outro } from './mao';
 
@@ -98,13 +98,19 @@ export class Mesa {
   novaMao(cartas?: [Carta[], Carta[]]): Mao {
     if (this.resultado) throw new Error('A mesa já terminou.');
     if (this._maoAtual && !this._maoAtual.terminada) throw new Error('A mão atual não terminou.');
+    // Uma carta nunca aparece duas vezes na mesa: o adversário não recebe cartas que
+    // estão com o jogador, e o jogador não compra (nos mates) cartas que estão com o adversário.
     let distribuicao = cartas;
     const meu = embaralhar(this.baralhoJogador, this.aleatorio);
-    this.restoJogador = meu.slice(3);
     if (!distribuicao) {
-      const dele = embaralhar(criarBaralho(), this.aleatorio);
-      distribuicao = [meu.slice(0, 3), dele.slice(0, 3)];
+      const minhas = meu.slice(0, 3);
+      const dele = embaralhar(criarBaralho(), this.aleatorio)
+        .filter((c) => !minhas.some((m) => mesmaCarta(m, c)))
+        .slice(0, 3);
+      distribuicao = [minhas, dele];
     }
+    const naMesa = [...distribuicao[0], ...distribuicao[1]];
+    this.restoJogador = meu.filter((c) => !naMesa.some((m) => mesmaCarta(m, c)));
     const mao = new Mao({
       cartas: distribuicao,
       mao: this.proximoMao,
