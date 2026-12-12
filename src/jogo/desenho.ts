@@ -170,3 +170,47 @@ export function desenharBarra(
   const f = Math.max(0, Math.min(1, fracao));
   if (f > 0) g.fillStyle(cor).fillRoundedRect(x, y, Math.max(alt, larg * f), alt, alt / 2);
 }
+
+export const LARGURA = 720;
+export const ALTURA = 1280;
+
+/** Painel claro por cima da tela, com fundo escurecido que bloqueia toques. */
+export function abrirPainel(cena: Phaser.Scene, alt: number, larg = LARGURA - 80): { cont: Phaser.GameObjects.Container; topo: number; esquerda: number } {
+  const cont = cena.add.container(0, 0).setDepth(100);
+  const fundo = cena.add.rectangle(LARGURA / 2, ALTURA / 2, LARGURA, ALTURA, 0x000000, 0.65).setInteractive();
+  const g = cena.add.graphics();
+  const topo = (ALTURA - alt) / 2;
+  const esquerda = (LARGURA - larg) / 2;
+  g.fillStyle(CORES.papel).fillRoundedRect(esquerda, topo, larg, alt, 28);
+  g.lineStyle(5, CORES.ouro).strokeRoundedRect(esquerda, topo, larg, alt, 28);
+  cont.add([fundo, g]);
+  cont.setAlpha(0);
+  cena.tweens.add({ targets: cont, alpha: 1, duration: 180 });
+  return { cont, topo, esquerda };
+}
+
+/** Cor e sigla de um amuleto, pela raridade. */
+export const COR_RARIDADE: Record<string, number> = { comum: 0x6b7a5a, incomum: 0x2c4f7c, raro: 0x7a4a8c };
+
+export function sigla(nome: string): string {
+  return nome
+    .split(' ')
+    .filter((p) => !['de', 'do', 'da', 'dos', 'das'].includes(p.toLowerCase()))
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join('');
+}
+
+/** Ficha redonda de amuleto. */
+export function criarFichaAmuleto(cena: Phaser.Scene, x: number, y: number, raio: number, nome: string, raridade: string, extra = ''): Phaser.GameObjects.Container {
+  const cont = cena.add.container(x, y);
+  const g = cena.add.graphics();
+  g.fillStyle(0x000000, 0.35).fillCircle(2, 4, raio);
+  g.fillStyle(COR_RARIDADE[raridade] ?? 0x555555).fillCircle(0, 0, raio);
+  g.lineStyle(3, CORES.ouro).strokeCircle(0, 0, raio);
+  cont.add(g);
+  cont.add(texto(cena, 0, 0, sigla(nome), Math.round(raio * 0.8), CORES.textoClaro, { fontStyle: 'bold' }));
+  if (extra) cont.add(texto(cena, raio * 0.75, raio * 0.75, extra, Math.round(raio * 0.5), '#ffd76a', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }));
+  cont.setSize(raio * 2, raio * 2);
+  return cont;
+}

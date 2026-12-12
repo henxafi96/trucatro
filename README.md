@@ -6,7 +6,7 @@ O documento de design (regras e mecânicas) fica no Claude, fora deste repositó
 
 ## Estado atual
 
-Etapas 1 e 2: **motor de regras** e **primeira mesa no navegador**, pensada primeiro para celular em pé.
+Etapas 1 a 3: motor de regras, mesa no navegador (celular primeiro) e **corrida completa**.
 
 - Baralho espanhol de 40 cartas, hierarquia do truco gaudério, lastro de cada carta.
 - Envido e flor (pontos, cadeias de cantos, contraflor, empate para o mão).
@@ -16,6 +16,10 @@ Etapas 1 e 2: **motor de regras** e **primeira mesa no navegador**, pensada prim
 - Bot "Peão" simples e honesto.
 - Mesa do Trucatro: juntar 150 de Glória antes que o Peão faça 12 tentos.
 - Tela da mesa em Phaser 4, com cantos por botões, cartas por toque e resumo de Glória a cada mão.
+- Corrida de 8 pagos × 3 mesas (Peão, Capataz e Patrão, cada um com seu jeito de jogar).
+- Mates: trocar até 2 cartas antes da primeira vaza.
+- 17 amuletos, benzeduras, pila, juros e o Bolicho entre as mesas.
+- A corrida fica salva no aparelho e pode ser continuada depois.
 - PWA: no iPhone, abra no Safari e use "Compartilhar > Adicionar à Tela de Início".
 
 ## Como rodar
@@ -39,7 +43,9 @@ src/regras/   motor de regras (TypeScript puro, sem gráficos)
   mao.ts      uma mão de truco (máquina de estados)
   partida.ts  partida até o alvo de tentos
   gloria.ts   pontuação roguelike
-  mesa.ts     uma mesa do Trucatro (Glória contra tentos do adversário)
+  mesa.ts     uma mesa do Trucatro (Glória contra tentos do adversário, mates)
+  amuletos.ts os amuletos e como mexem na pontuação
+  corrida.ts  a corrida: pagos, recompensas, Bolicho, save
 src/ia/       bots
 src/jogo/     tela do jogo (Phaser 4)
 src/cli/      jogo de teste no terminal
@@ -48,8 +54,8 @@ tests/        testes (vitest)
 
 ## Próximos passos
 
-1. Corrida completa: pagos, Bolicho, amuletos.
-2. Chefes, causos, marcas, benzeduras.
+1. Chefes com regras próprias, causos, marcas e malas de mascate.
+2. Equilibrar as metas de Glória jogando.
 3. Versão standalone para PC (Electron).
 
 ## Publicação

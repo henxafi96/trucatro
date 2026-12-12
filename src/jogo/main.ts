@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { CenaBolicho } from './cena-bolicho';
+import { CenaInicio } from './cena-inicio';
 import { ALTURA, CenaMesa, LARGURA } from './cena-mesa';
 
 const jogo = new Phaser.Game({
@@ -11,7 +13,7 @@ const jogo = new Phaser.Game({
     width: LARGURA,
     height: ALTURA,
   },
-  scene: [CenaMesa],
+  scene: [CenaInicio, CenaMesa, CenaBolicho],
 });
 
 // Acesso para testes automáticos no navegador.

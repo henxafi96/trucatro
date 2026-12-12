@@ -15,6 +15,24 @@ export interface OpcoesMesa {
   /** Quem é mão na primeira mão. Padrão: o jogador. */
   primeiroMao?: Jogador;
   aleatorio?: Aleatorio;
+  /** Baralho do jogador (pode ter cartas a mais, a menos ou repetidas). Padrão: 40 cartas. */
+  baralhoJogador?: readonly Carta[];
+  /** Mates (trocas de cartas) por mesa. Padrão 3. */
+  mates?: number;
+  /** Comparação de cartas no truco, se algum amuleto mudar a hierarquia. */
+  comparar?: (a: Carta, b: Carta) => number;
+  /** Ajusta a Glória da mão (amuletos). Recebe o cálculo base. */
+  pontuar?: (base: ResumoGloria, ctx: ContextoPontuacao) => ResumoGloria;
+  /** Quantos tentos o adversário leva desta mão. Padrão: os pontos dele na mão. */
+  tentosAdversarioDaMao?: (mao: Mao) => number;
+}
+
+export interface ContextoPontuacao {
+  mao: Mao;
+  /** Quantas mãos já foram fechadas nesta mesa antes desta (0 = primeira mão). */
+  indiceMao: number;
+  matesRestantes: number;
+  matesPorMesa: number;
 }
 
 export type ResultadoMesa = 'vitoria' | 'derrota' | null;
@@ -22,21 +40,30 @@ export type ResultadoMesa = 'vitoria' | 'derrota' | null;
 export class Mesa {
   readonly metaGloria: number;
   readonly alvoAdversario: number;
+  readonly matesPorMesa: number;
   gloria = 0;
   tentosAdversario = 0;
+  mates: number;
   readonly historico: { mao: Mao; gloria: ResumoGloria }[] = [];
   niveis: NiveisBenzedura;
 
   private proximoMao: Jogador;
   private readonly aleatorio: Aleatorio;
+  private readonly baralhoJogador: readonly Carta[];
+  private readonly opcoes: OpcoesMesa;
+  private restoJogador: Carta[] = [];
   private _maoAtual: Mao | null = null;
 
   constructor(opcoes: OpcoesMesa) {
+    this.opcoes = opcoes;
     this.metaGloria = opcoes.metaGloria;
     this.alvoAdversario = opcoes.alvoAdversario ?? 12;
     this.niveis = opcoes.niveis ?? {};
     this.proximoMao = opcoes.primeiroMao ?? 0;
     this.aleatorio = opcoes.aleatorio ?? Math.random;
+    this.baralhoJogador = opcoes.baralhoJogador ?? criarBaralho();
+    this.matesPorMesa = opcoes.mates ?? 3;
+    this.mates = this.matesPorMesa;
   }
 
   get maoAtual(): Mao | null {
@@ -54,32 +81,73 @@ export class Mesa {
     return Math.max(1, this.alvoAdversario - this.tentosAdversario);
   }
 
+  tentosAdversarioDaMao(mao: Mao): number {
+    return this.opcoes.tentosAdversarioDaMao ? this.opcoes.tentosAdversarioDaMao(mao) : mao.pontos[1];
+  }
+
+  /** Placar do adversário contando a mão em andamento. */
+  get tentosAdversarioAoVivo(): number {
+    const m = this._maoAtual;
+    return this.tentosAdversario + (m ? this.tentosAdversarioDaMao(m) : 0);
+  }
+
+  /**
+   * Dá as cartas: o jogador compra do próprio baralho e o adversário de um baralho padrão.
+   * `cartas` permite forçar a distribuição (testes).
+   */
   novaMao(cartas?: [Carta[], Carta[]]): Mao {
     if (this.resultado) throw new Error('A mesa já terminou.');
     if (this._maoAtual && !this._maoAtual.terminada) throw new Error('A mão atual não terminou.');
     let distribuicao = cartas;
+    const meu = embaralhar(this.baralhoJogador, this.aleatorio);
+    this.restoJogador = meu.slice(3);
     if (!distribuicao) {
-      const baralho = embaralhar(criarBaralho(), this.aleatorio);
-      distribuicao = [baralho.slice(0, 3), baralho.slice(3, 6)];
+      const dele = embaralhar(criarBaralho(), this.aleatorio);
+      distribuicao = [meu.slice(0, 3), dele.slice(0, 3)];
     }
     const mao = new Mao({
       cartas: distribuicao,
       mao: this.proximoMao,
       valorFalta: () => this.valorFalta(),
-      deveEncerrar: (p) => this.tentosAdversario + p[1] >= this.alvoAdversario,
+      deveEncerrar: (_p, m) => this.tentosAdversario + this.tentosAdversarioDaMao(m) >= this.alvoAdversario,
+      comparar: this.opcoes.comparar,
     });
     this._maoAtual = mao;
     this.proximoMao = outro(this.proximoMao);
     return mao;
   }
 
+  podeTrocar(): boolean {
+    return this.mates > 0 && !!this._maoAtual && this._maoAtual.podeTrocar(0);
+  }
+
+  /** Gasta 1 mate para trocar 1 ou 2 cartas da mão do jogador por cartas do baralho dele. */
+  trocarCartas(sai: readonly Carta[]): Carta[] {
+    const mao = this._maoAtual;
+    if (!mao || !this.podeTrocar()) throw new Error('Não dá para trocar agora.');
+    if (sai.length < 1 || sai.length > 2) throw new Error('Troque 1 ou 2 cartas.');
+    const entra = this.restoJogador.splice(0, sai.length);
+    if (entra.length < sai.length) throw new Error('O baralho acabou.');
+    mao.trocarCartas(0, sai, entra);
+    this.mates--;
+    return entra;
+  }
+
   /** Fecha a mão: converte os tentos do jogador em Glória e soma os do adversário. */
   encerrarMao(): ResumoGloria {
     const mao = this._maoAtual;
     if (!mao || !mao.terminada) throw new Error('Não há mão terminada para encerrar.');
-    const resumo = calcularGloria(mao, 0, this.niveis);
+    const base = calcularGloria(mao, 0, this.niveis);
+    const resumo = this.opcoes.pontuar
+      ? this.opcoes.pontuar(base, {
+          mao,
+          indiceMao: this.historico.length,
+          matesRestantes: this.mates,
+          matesPorMesa: this.matesPorMesa,
+        })
+      : base;
     this.gloria += resumo.gloria;
-    this.tentosAdversario += mao.pontos[1];
+    this.tentosAdversario += this.tentosAdversarioDaMao(mao);
     this.historico.push({ mao, gloria: resumo });
     this._maoAtual = null;
     return resumo;

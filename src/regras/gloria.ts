@@ -5,6 +5,19 @@ import type { Canto, Jogador, Mao } from './mao';
 export type JogadaEspecial = 'vaza_seca' | 'parda_vencida';
 export type Benzivel = Canto | JogadaEspecial;
 
+export const BENZIVEIS: Benzivel[] = [
+  'envido',
+  'real_envido',
+  'falta_envido',
+  'flor',
+  'contraflor',
+  'truco',
+  'retruco',
+  'vale_quatro',
+  'vaza_seca',
+  'parda_vencida',
+];
+
 /** Quanto cada canto vencido soma ao multiplicador (Gana). */
 export const GANA_POR_CANTO: Record<Canto, number> = {
   envido: 1,
@@ -29,6 +42,8 @@ export interface ResumoGloria {
   gloria: number;
   /** Cantos e jogadas que contaram, para mostrar na tela. */
   conquistas: Benzivel[];
+  /** O que cada amuleto fez nesta mão (quando há amuletos). */
+  efeitos?: { amuleto: string; texto: string }[];
 }
 
 export const LASTRO_POR_NIVEL = 15;

@@ -73,7 +73,9 @@ export interface OpcoesMao {
   /** Quanto vale a falta envido / o resto da contraflor. A partida informa; padrão 12. */
   valorFalta?: () => number;
   /** Chamado após cada ponto marcado; se devolver true, a mão termina na hora (alguém fechou a partida). */
-  deveEncerrar?: (pontosDaMao: readonly [number, number]) => boolean;
+  deveEncerrar?: (pontosDaMao: readonly [number, number], mao: Mao) => boolean;
+  /** Comparação de cartas no truco (amuletos podem mudar a hierarquia). Padrão: `compararCartas`. */
+  comparar?: (a: Carta, b: Carta) => number;
 }
 
 const VALOR_ENVIDO: Record<Exclude<CantoEnvido, 'falta_envido'>, number> = {
@@ -122,7 +124,8 @@ export function vencedorPorVazas(
 
 export class Mao {
   readonly mao: Jogador;
-  readonly cartasIniciais: [readonly Carta[], readonly Carta[]];
+  /** As 3 cartas com que cada um ficou para a mão (depois de trocas com mate). Base do envido e da flor. */
+  readonly cartasIniciais: [Carta[], Carta[]];
   readonly eventos: Evento[] = [];
   readonly vazas: Vaza[] = [];
   readonly pontos: [number, number] = [0, 0];
@@ -130,7 +133,8 @@ export class Mao {
 
   private readonly naMao: [Carta[], Carta[]];
   private readonly valorFalta: () => number;
-  private readonly deveEncerrar?: (p: readonly [number, number]) => boolean;
+  private readonly deveEncerrar?: (p: readonly [number, number], mao: Mao) => boolean;
+  readonly comparar: (a: Carta, b: Carta) => number;
 
   private vez: Jogador;
   private _pendente: Pendente | null = null;
@@ -154,6 +158,7 @@ export class Mao {
     this.naMao = [[...opcoes.cartas[0]], [...opcoes.cartas[1]]];
     this.valorFalta = opcoes.valorFalta ?? (() => 12);
     this.deveEncerrar = opcoes.deveEncerrar;
+    this.comparar = opcoes.comparar ?? compararCartas;
     this.vez = opcoes.mao;
     this.vazas.push({ primeiro: opcoes.mao, cartas: [null, null] });
   }
@@ -282,6 +287,29 @@ export class Mao {
     return this.acoesValidas().some((a) => chaveAcao(a) === chave);
   }
 
+  /** Trocar cartas (gastando mate) só vale antes de o jogador jogar e antes de qualquer canto. */
+  podeTrocar(j: Jogador): boolean {
+    return (
+      !this._terminada &&
+      this._pendente === null &&
+      !this.jaJogouNaPrimeira(j) &&
+      !this.eventos.some((e) => e.tipo === 'cantou')
+    );
+  }
+
+  /** Substitui cartas da mão do jogador `j` (usado pelos mates). */
+  trocarCartas(j: Jogador, sai: readonly Carta[], entra: readonly Carta[]): void {
+    if (!this.podeTrocar(j)) throw new Error('Não dá mais para trocar cartas nesta mão.');
+    if (sai.length !== entra.length) throw new Error('Troca precisa do mesmo número de cartas.');
+    for (const [i, c] of sai.entries()) {
+      const k = this.naMao[j].findIndex((x) => x === c || mesmaCarta(x, c));
+      if (k < 0) throw new Error('Carta para trocar não está na mão.');
+      this.naMao[j][k] = entra[i]!;
+      const ki = this.cartasIniciais[j].findIndex((x) => x === c || mesmaCarta(x, c));
+      this.cartasIniciais[j][ki] = entra[i]!;
+    }
+  }
+
   // ---------- Execução ----------
 
   aplicar(acao: Acao): void {
@@ -306,7 +334,7 @@ export class Mao {
   private marcar(j: Jogador, pontos: number, motivo: MotivoPontos): void {
     this.pontos[j] += pontos;
     this.eventos.push({ tipo: 'pontos', jogador: j, pontos, motivo });
-    if (!this._terminada && this.deveEncerrar?.(this.pontos)) {
+    if (!this._terminada && this.deveEncerrar?.(this.pontos, this)) {
       this.terminar(null, 'alvo');
     }
   }
@@ -332,7 +360,7 @@ export class Mao {
       this.vez = outro(j);
       return;
     }
-    const cmp = compararCartas(c0, c1);
+    const cmp = this.comparar(c0, c1);
     vaza.vencedor = cmp > 0 ? 0 : cmp < 0 ? 1 : null;
     this.eventos.push({ tipo: 'vaza', indice: this.vazas.length - 1, vencedor: vaza.vencedor });
 
