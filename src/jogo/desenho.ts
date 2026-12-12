@@ -94,6 +94,63 @@ export function criarSeloMarca(cena: Phaser.Scene, marca: Marca, x: number, y: n
   return cena.add.container(x, y, [g, t]);
 }
 
+const COR_NAIPE: Record<Naipe, number> = { ouros: 0xb8860b, copas: 0x9b2a2a, espadas: 0x2c4f7c, paus: 0x3f6b3a };
+const COR_TEXTO_NAIPE: Record<Naipe, string> = { ouros: '#8a6408', copas: '#9b2a2a', espadas: '#2c4f7c', paus: '#3f6b3a' };
+const NOME_MANILHA: Record<string, string> = {
+  '1espadas': 'ESPADÃO',
+  '1paus': 'PAUZÃO',
+  '7espadas': '7 DE ESPADAS',
+  '7ouros': '7 DE OUROS',
+};
+
+/** Posições dos naipes contados (x em quintos da largura, y em quartos da altura). */
+const POSICOES_NAIPE: Record<number, [number, number][]> = {
+  2: [[0, -1], [0, 1]],
+  3: [[0, -1], [0, 0], [0, 1]],
+  4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+  5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]],
+  6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
+  7: [[-1, -1], [1, -1], [0, -0.5], [-1, 0], [1, 0], [-1, 1], [1, 1]],
+};
+
+/** Retrato simples das figuras: sota de pé, cavalo, rei de coroa. Placeholder até a arte final. */
+function desenharFigura(g: Phaser.GameObjects.Graphics, c: Carta, larg: number, alt: number) {
+  const cor = COR_NAIPE[c.naipe];
+  const w = larg * 0.62;
+  const h = alt * 0.56;
+  const top = -alt * 0.32;
+  g.fillStyle(cor, 0.14).fillRoundedRect(-w / 2, top, w, h, larg * 0.05);
+  g.lineStyle(Math.max(1, larg * 0.015), cor, 0.7).strokeRoundedRect(-w / 2, top, w, h, larg * 0.05);
+  const cx = 0;
+  const cabeca = top + h * 0.3;
+  const r = larg * 0.08;
+  g.fillStyle(0xe8c9a0).fillCircle(cx, cabeca, r);
+  g.fillStyle(cor);
+  // Corpo (manto).
+  g.fillTriangle(cx - w * 0.32, top + h * 0.92, cx + w * 0.32, top + h * 0.92, cx, cabeca + r * 0.6);
+  if (c.numero === 12) {
+    // Rei: coroa dourada.
+    g.fillStyle(CORES.ouro);
+    const cy = cabeca - r * 1.05;
+    g.fillRect(cx - r, cy - r * 0.15, r * 2, r * 0.45);
+    for (const dx of [-r, 0, r]) g.fillTriangle(cx + dx - r * 0.35, cy, cx + dx + r * 0.35, cy, cx + dx, cy - r * 0.8);
+  } else if (c.numero === 11) {
+    // Cavalo: cabeça de cavalo ao lado.
+    g.fillStyle(0x6b4423);
+    const hx = cx + w * 0.26;
+    const hy = top + h * 0.55;
+    g.fillEllipse(hx, hy, r * 1.4, r * 2.6);
+    g.fillTriangle(hx - r * 0.5, hy - r * 1.1, hx + r * 0.1, hy - r * 1.1, hx - r * 0.2, hy - r * 1.8);
+  } else {
+    // Sota: chapéu de aba.
+    g.fillStyle(0x3b2616);
+    g.fillEllipse(cx, cabeca - r * 0.7, r * 3, r * 0.6);
+    g.fillRect(cx - r * 0.6, cabeca - r * 1.4, r * 1.2, r * 0.8);
+  }
+  // Naipe que a figura segura.
+  desenharNaipe(g, c.naipe, cx - w * 0.26, top + h * 0.62, larg * 0.2);
+}
+
 /**
  * Cria uma carta (frente) como container centrado em (x, y).
  * `escondida`: mostra só o naipe (Teiniaguá).
@@ -120,20 +177,51 @@ export function criarCarta(
     return cont;
   }
   const manilha = ehManilha(c);
-  g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, larg * 0.08);
-  g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
-  g.lineStyle(Math.max(2, larg * 0.03), manilha ? CORES.ouro : CORES.papelSombra);
-  g.strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
+  const raio = larg * 0.08;
+  const corNaipe = COR_NAIPE[c.naipe];
+  const corTexto = manilha ? '#ffd76a' : COR_TEXTO_NAIPE[c.naipe];
+  g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, raio);
   if (manilha) {
-    g.lineStyle(1.5, CORES.ouro, 0.7).strokeRoundedRect(-larg / 2 + larg * 0.06, -alt / 2 + larg * 0.06, larg * 0.88, alt - larg * 0.12, larg * 0.05);
+    // Manilha: fundo escuro, moldura dupla dourada e raios atrás do naipe.
+    g.fillStyle(0x2b1d12).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, raio);
+    g.lineStyle(Math.max(3, larg * 0.04), CORES.ouro).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, raio);
+    g.lineStyle(Math.max(1.5, larg * 0.015), CORES.ouro, 0.8).strokeRoundedRect(-larg / 2 + larg * 0.07, -alt / 2 + larg * 0.07, larg * 0.86, alt - larg * 0.14, raio * 0.6);
+    const cy = -alt * 0.07;
+    g.fillStyle(CORES.ouro, 0.18);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const b = a + Math.PI / 24;
+      const r = larg * 0.4;
+      g.fillTriangle(0, cy, Math.cos(a) * r, cy + Math.sin(a) * r, Math.cos(b) * r, cy + Math.sin(b) * r);
+    }
+    g.fillStyle(CORES.papel).fillCircle(0, cy, larg * 0.27);
+    g.lineStyle(Math.max(2, larg * 0.025), CORES.ouro).strokeCircle(0, cy, larg * 0.27);
+    desenharNaipe(g, c.naipe, 0, cy, larg * 0.4);
+  } else {
+    // Carta comum: papel com moldura fina na cor do naipe.
+    g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, raio);
+    g.lineStyle(Math.max(2, larg * 0.03), CORES.papelSombra).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, raio);
+    g.lineStyle(Math.max(1, larg * 0.012), corNaipe, 0.55).strokeRoundedRect(-larg / 2 + larg * 0.06, -alt / 2 + larg * 0.06, larg * 0.88, alt - larg * 0.12, raio * 0.6);
+    const figura = c.numero >= 10;
+    if (figura) desenharFigura(g, c, larg, alt);
+    else if (larg < 80 || c.numero === 1) desenharNaipe(g, c.naipe, 0, -alt * 0.02, larg * (c.numero === 1 ? 0.6 : 0.46));
+    else {
+      // Naipes contados, como no baralho espanhol.
+      const t = larg * 0.2;
+      for (const [px, py] of POSICOES_NAIPE[c.numero]!) desenharNaipe(g, c.naipe, px * larg * 0.2, py * alt * 0.25, t);
+    }
   }
-  desenharNaipe(g, c.naipe, 0, -alt * 0.02, larg * (c.numero === 1 ? 0.62 : 0.46));
   cont.add(g);
   const tam = Math.round(larg * 0.2);
-  cont.add(texto(cena, -larg / 2 + larg * 0.16, -alt / 2 + larg * 0.17, ROTULO[c.numero]!, tam, CORES.tinta, { fontStyle: 'bold' }));
-  cont.add(texto(cena, larg / 2 - larg * 0.16, alt / 2 - larg * 0.17, ROTULO[c.numero]!, tam, CORES.tinta, { fontStyle: 'bold' }).setAngle(180));
-  const figura = FIGURA[c.numero];
-  if (figura) cont.add(texto(cena, 0, alt * 0.32, figura, Math.round(larg * 0.13), CORES.tinta, { fontStyle: 'italic' }));
+  cont.add(texto(cena, -larg / 2 + larg * 0.17, -alt / 2 + larg * 0.18, ROTULO[c.numero]!, tam, corTexto, { fontStyle: 'bold' }));
+  cont.add(texto(cena, larg / 2 - larg * 0.17, alt / 2 - larg * 0.18, ROTULO[c.numero]!, tam, corTexto, { fontStyle: 'bold' }).setAngle(180));
+  if (manilha && larg >= 80) {
+    cont.add(texto(cena, 0, alt * 0.17, NOME_MANILHA[`${c.numero}${c.naipe}`] ?? '', Math.round(larg * 0.1), '#f4ead2', { fontStyle: 'bold' }));
+    cont.add(texto(cena, 0, alt * 0.25, '★ MANILHA ★', Math.round(larg * 0.085), '#ffd76a', { fontStyle: 'bold' }));
+  } else {
+    const figura = FIGURA[c.numero];
+    if (figura && larg >= 80) cont.add(texto(cena, 0, alt * 0.36, figura, Math.round(larg * 0.12), CORES.tinta, { fontStyle: 'bold italic' }));
+  }
   if (config.mostrarForca && larg >= 100) {
     // Força no truco, de 1 (o 4) a 14 (o espadão).
     const f = forca(c);
