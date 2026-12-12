@@ -44,6 +44,8 @@ export interface ResumoGloria {
   conquistas: Benzivel[];
   /** O que cada amuleto fez nesta mão (quando há amuletos). */
   efeitos?: { amuleto: string; texto: string }[];
+  /** Cada passo da conta, em ordem, para animar. */
+  passos?: PassoPontuacao[];
 }
 
 export const LASTRO_POR_NIVEL = 15;
@@ -52,8 +54,30 @@ export const LASTRO_FERRO = 20;
 export const GANA_BENTA = 2;
 
 /**
+ * Um passo da pontuação, na ordem em que acontece, para a tela animar.
+ * `lastro`, `gana` e `tentos` são os valores depois do passo.
+ */
+export interface PassoPontuacao {
+  origem: 'carta' | 'marca' | 'tentos' | 'canto' | 'benzedura' | 'chefe' | 'amuleto' | 'pila';
+  /** O que mudou, em texto curto: "+17 Lastro", "×2 Gana". */
+  texto: string;
+  /** Nome de quem agiu (amuleto, marca, chefe). */
+  nome?: string;
+  /** Vaza da carta que pontuou (cartas e marcas). */
+  vaza?: number;
+  canto?: Benzivel;
+  idAmuleto?: string;
+  lastro: number;
+  gana: number;
+  tentos: number;
+}
+
+const NOME_MARCA_PASSO = { ferro: 'Marca de Ferro', benta: 'Marca Benta', vidro: 'Marca de Vidro' } as const;
+
+/**
  * Glória que `jogador` marcou numa mão terminada:
  * Glória = (Lastro + 10 × Tentos) × Gana.
+ * Também devolve os passos, na ordem: cartas (e suas marcas), tentos, cantos, benzeduras e vidros.
  */
 export function calcularGloria(
   mao: Mao,
@@ -61,50 +85,70 @@ export function calcularGloria(
   niveis: NiveisBenzedura = {},
 ): ResumoGloria {
   let lastro = 0;
-  let ganaMarcas = 0;
-  let vidros = 0;
+  let gana = 1;
+  let tentos = 0;
   const efeitos: { amuleto: string; texto: string }[] = [];
-  for (const vaza of mao.vazas) {
+  const passos: PassoPontuacao[] = [];
+  const passo = (p: Omit<PassoPontuacao, 'lastro' | 'gana' | 'tentos'>) => passos.push({ ...p, lastro, gana, tentos });
+
+  mao.vazas.forEach((vaza, i) => {
     const c = vaza.cartas[jogador];
-    if (vaza.vencedor !== jogador || !c) continue;
-    lastro += lastroDaCarta(c);
+    if (vaza.vencedor !== jogador || !c) return;
+    const l = lastroDaCarta(c);
+    lastro += l;
+    passo({ origem: 'carta', texto: `+${l} Lastro`, vaza: i });
     if (c.marca === 'ferro') {
       lastro += LASTRO_FERRO;
-      efeitos.push({ amuleto: 'Marca de Ferro', texto: `+${LASTRO_FERRO} Lastro` });
+      efeitos.push({ amuleto: NOME_MARCA_PASSO.ferro, texto: `+${LASTRO_FERRO} Lastro` });
+      passo({ origem: 'marca', nome: NOME_MARCA_PASSO.ferro, texto: `+${LASTRO_FERRO} Lastro`, vaza: i });
     } else if (c.marca === 'benta') {
-      ganaMarcas += GANA_BENTA;
-      efeitos.push({ amuleto: 'Marca Benta', texto: `+${GANA_BENTA} Gana` });
+      gana += GANA_BENTA;
+      efeitos.push({ amuleto: NOME_MARCA_PASSO.benta, texto: `+${GANA_BENTA} Gana` });
+      passo({ origem: 'marca', nome: NOME_MARCA_PASSO.benta, texto: `+${GANA_BENTA} Gana`, vaza: i });
     } else if (c.marca === 'vidro') {
-      vidros++;
-      efeitos.push({ amuleto: 'Marca de Vidro', texto: '×2 Gana' });
+      efeitos.push({ amuleto: NOME_MARCA_PASSO.vidro, texto: '×2 Gana' });
     }
-  }
-  const tentos = mao.pontos[jogador];
-  let gana = 1 + ganaMarcas;
-  const conquistas: Benzivel[] = [];
+  });
 
+  tentos = mao.pontos[jogador];
+  if (tentos > 0) passo({ origem: 'tentos', texto: `+${tentos} tento${tentos > 1 ? 's' : ''} (×10)` });
+
+  const conquistas: Benzivel[] = [];
   for (const cv of mao.cantosVencidos) {
     if (cv.jogador !== jogador) continue;
     gana += GANA_POR_CANTO[cv.canto];
     conquistas.push(cv.canto);
+    passo({ origem: 'canto', canto: cv.canto, texto: `+${GANA_POR_CANTO[cv.canto]} Gana` });
   }
 
   if (mao.vencedor === jogador) {
     const resultados = mao.vazas.map((v) => v.vencedor);
     if (resultados.length === 2 && resultados.every((r) => r === jogador)) {
       conquistas.push('vaza_seca');
+      passo({ origem: 'canto', canto: 'vaza_seca', texto: 'Vaza seca' });
     }
-    if (resultados.some((r) => r === null)) conquistas.push('parda_vencida');
+    if (resultados.some((r) => r === null)) {
+      conquistas.push('parda_vencida');
+      passo({ origem: 'canto', canto: 'parda_vencida', texto: 'Parda vencida' });
+    }
   }
 
   for (const c of conquistas) {
     const extra = Math.max(0, (niveis[c] ?? 1) - 1);
+    if (!extra) continue;
     lastro += extra * LASTRO_POR_NIVEL;
     gana += extra;
+    passo({ origem: 'benzedura', canto: c, texto: `+${extra * LASTRO_POR_NIVEL} Lastro, +${extra} Gana` });
   }
 
-  gana *= 2 ** vidros;
-  const resumo: ResumoGloria = { lastro, tentos, gana, gloria: (lastro + 10 * tentos) * gana, conquistas };
+  mao.vazas.forEach((vaza, i) => {
+    const c = vaza.cartas[jogador];
+    if (vaza.vencedor !== jogador || c?.marca !== 'vidro') return;
+    gana *= 2;
+    passo({ origem: 'marca', nome: NOME_MARCA_PASSO.vidro, texto: '×2 Gana', vaza: i });
+  });
+
+  const resumo: ResumoGloria = { lastro, tentos, gana, gloria: (lastro + 10 * tentos) * gana, conquistas, passos };
   if (efeitos.length) resumo.efeitos = efeitos;
   return resumo;
 }

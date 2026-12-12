@@ -1,6 +1,6 @@
 import { type Carta, compararCartas, forca } from './cartas';
 import type { OpcoesEnvido } from './envido';
-import { GANA_POR_CANTO, type ResumoGloria } from './gloria';
+import { GANA_POR_CANTO, type PassoPontuacao, type ResumoGloria } from './gloria';
 import type { Canto, Mao, MotivoPontos } from './mao';
 import type { ContextoPontuacao } from './mesa';
 
@@ -302,12 +302,23 @@ export function definicao(id: IdAmuleto): DefinicaoAmuleto {
 export function aplicarAmuletos(
   base: ResumoGloria,
   ctx: ContextoAmuleto,
-): ResumoGloria & { efeitos: PontuacaoEmAndamento['efeitos'] } {
+): ResumoGloria & { efeitos: PontuacaoEmAndamento['efeitos']; passos: PassoPontuacao[] } {
   const p: PontuacaoEmAndamento = { lastro: base.lastro, gana: base.gana, efeitos: [...(base.efeitos ?? [])] };
+  const passos: PassoPontuacao[] = [...(base.passos ?? [])];
   for (const a of ctx.amuletos) {
     const def = definicao(a.id);
     const texto = def.pontuar?.(p, ctx, a);
-    if (texto) p.efeitos.push({ amuleto: def.nome, texto });
+    if (!texto) continue;
+    p.efeitos.push({ amuleto: def.nome, texto });
+    passos.push({
+      origem: 'amuleto',
+      nome: def.nome,
+      idAmuleto: a.id,
+      texto,
+      lastro: p.lastro,
+      gana: Math.round(p.gana * 100) / 100,
+      tentos: base.tentos,
+    });
   }
   const gana = Math.round(p.gana * 100) / 100;
   return {
@@ -316,6 +327,7 @@ export function aplicarAmuletos(
     gana,
     gloria: Math.floor((p.lastro + 10 * base.tentos) * gana),
     efeitos: p.efeitos,
+    passos,
   };
 }
 

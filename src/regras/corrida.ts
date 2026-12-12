@@ -238,26 +238,37 @@ export class Corrida {
           const tirar = venceu.filter((c) => c.naipe === 'ouros').reduce((s, c) => s + lastro(c), 0);
           if (tirar) {
             const efeitos = [...(base.efeitos ?? []), { amuleto: 'O Castelhano', texto: `−${tirar} Lastro` }];
-            ajustada = { ...base, lastro: base.lastro - tirar, efeitos };
+            const lastroNovo = base.lastro - tirar;
+            const passos = [
+              ...(base.passos ?? []),
+              { origem: 'chefe' as const, nome: 'O Castelhano', texto: `−${tirar} Lastro`, lastro: lastroNovo, gana: base.gana, tentos: base.tentos },
+            ];
+            ajustada = { ...base, lastro: lastroNovo, efeitos, passos };
           }
         }
         const resumo = aplicarAmuletos(ajustada, { ...ctx, amuletos });
-        // Marcas que mexem na corrida: Ouro dá pila, Vidro pode quebrar.
-        for (const c of venceu) {
+        // Marcas que mexem na corrida: Ouro dá pila, Vidro pode quebrar. Não mudam a Glória.
+        const aviso = (origem: 'marca' | 'pila' | 'chefe', nome: string, texto: string, vaza?: number) => {
+          resumo.efeitos.push({ amuleto: nome, texto });
+          resumo.passos.push({ origem, nome, texto, vaza, lastro: resumo.lastro, gana: resumo.gana, tentos: resumo.tentos });
+        };
+        ctx.mao.vazas.forEach((v, i) => {
+          const c = v.cartas[0];
+          if (v.vencedor !== 0 || !c) return;
           if (c.marca === 'ouro') {
             this.pilaDeMarcas += PILA_OURO;
-            resumo.efeitos.push({ amuleto: 'Marca de Ouro', texto: `+${PILA_OURO} pila` });
+            aviso('pila', 'Marca de Ouro', `+${PILA_OURO} pila`, i);
           }
           if (c.marca === 'vidro' && this.aleatorio() < CHANCE_VIDRO_QUEBRAR) {
             this.tirarDoBaralho(c);
-            resumo.efeitos.push({ amuleto: 'Marca de Vidro', texto: `${nomeCarta(c)} quebrou!` });
+            aviso('marca', 'Marca de Vidro', `${nomeCarta(c)} quebrou!`, i);
           }
-        }
+        });
         if (chefe === 'bolicheiro') {
           const recusas = ctx.mao.eventos.filter((e) => e.tipo === 'nao_quis' && e.jogador === 0).length;
           if (recusas) {
             this.multas += recusas * MULTA_BOLICHEIRO;
-            resumo.efeitos.push({ amuleto: 'O Bolicheiro', texto: `−${recusas * MULTA_BOLICHEIRO} pila` });
+            aviso('chefe', 'O Bolicheiro', `−${recusas * MULTA_BOLICHEIRO} pila`);
           }
         }
         for (const c of resumo.conquistas) this.vitoriasPorCanto[c] = (this.vitoriasPorCanto[c] ?? 0) + 1;

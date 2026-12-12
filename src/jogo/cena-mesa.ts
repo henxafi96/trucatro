@@ -51,6 +51,10 @@ export class CenaMesa extends Phaser.Scene {
   /** Cartas escolhidas para trocar com mate; `null` = fora do modo de troca. */
   private selecaoTroca: Carta[] | null = null;
   private bot!: ReturnType<typeof botDaMesa>;
+  /** Glória mostrada no placar durante a animação (antes de somar a mão). */
+  private gloriaExibida: number | null = null;
+  /** O jogador tocou na tela para acelerar a animação da pontuação. */
+  private acelerar = false;
   private adv!: NomesAdversario;
 
   constructor() {
@@ -120,7 +124,7 @@ export class CenaMesa extends Phaser.Scene {
     if (this.mao.terminada) {
       this.ocupado = true;
       this.desenhar();
-      this.time.delayedCall(1300 * fatorEspera(), () => this.mostrarResumo());
+      this.time.delayedCall(1100 * fatorEspera(), () => void this.animarPontuacao());
     } else {
       this.desenhar();
       this.agendarBot();
@@ -194,8 +198,9 @@ export class CenaMesa extends Phaser.Scene {
       if (g0.gloria > 0) previa = `   ·   nesta mão: ~${g0.gloria}`;
     }
     add(texto(this, 30, 72, `Glória${previa}`, 24).setOrigin(0, 0.5));
-    add(texto(this, LARGURA - 30, 72, `${mesa.gloria} / ${mesa.metaGloria}`, 24).setOrigin(1, 0.5));
-    desenharBarra(g, 30, 90, LARGURA - 60, 18, mesa.gloria / mesa.metaGloria, CORES.ouro);
+    const gloria = this.gloriaExibida ?? mesa.gloria;
+    add(texto(this, LARGURA - 30, 72, `${gloria} / ${mesa.metaGloria}`, 24).setOrigin(1, 0.5));
+    desenharBarra(g, 30, 90, LARGURA - 60, 18, gloria / mesa.metaGloria, CORES.ouro);
     add(texto(this, 30, 132, `Tentos ${this.adv.do}`, 22).setOrigin(0, 0.5));
     add(texto(this, LARGURA - 30, 132, `${tentosAdv} / ${mesa.alvoAdversario}`, 22).setOrigin(1, 0.5));
     desenharBarra(g, 290, 124, 300, 16, tentosAdv / mesa.alvoAdversario, CORES.vermelho);
@@ -279,7 +284,8 @@ export class CenaMesa extends Phaser.Scene {
     const acoes = vezMinha ? mao.acoesValidas() : [];
     const podeJogar = new Set(acoes.filter((a) => a.tipo === 'jogar').map(chaveAcao));
     const trocando = this.selecaoTroca;
-    const minhasAgora = mao.cartasNaMao(0);
+    // Durante a contagem da Glória, a mão sai da frente do placar.
+    const minhasAgora = this.gloriaExibida === null ? mao.cartasNaMao(0) : [];
     minhasAgora.forEach((c, i) => {
       const x = LARGURA / 2 + (i - (minhasAgora.length - 1) / 2) * 196;
       const marcada = trocando?.includes(c) ?? false;
@@ -696,8 +702,134 @@ export class CenaMesa extends Phaser.Scene {
     );
   }
 
-  private mostrarResumo() {
+  // ---------- Pontuação animada ----------
+
+  private esperar(ms: number): Promise<void> {
+    return new Promise((ok) => this.time.delayedCall(this.acelerar ? Math.min(ms, 90) : ms * fatorEspera(), ok));
+  }
+
+  /** Texto que sobe e some, para mostrar de onde veio cada ponto. */
+  private subir(x: number, y: number, msg: string, cor: string, tamanho = 30) {
+    const t = texto(this, x, y, msg, tamanho, cor, { fontStyle: 'bold', stroke: '#000000', strokeThickness: 6, align: 'center', wordWrap: { width: 600 } })
+      .setDepth(90)
+      .setScale(0.5);
+    this.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: t, y: y - 50, alpha: 0, delay: this.acelerar ? 150 : 750 * fatorEspera(), duration: 450, onComplete: () => t.destroy() });
+  }
+
+  /** Brilho rápido em volta de algo que pontuou. */
+  private brilhar(x: number, y: number, larg: number, alt: number, redondo = false) {
+    const g = this.add.graphics().setDepth(85);
+    g.lineStyle(6, 0xffd76a, 1);
+    if (redondo) g.strokeCircle(x, y, larg / 2);
+    else g.strokeRoundedRect(x - larg / 2, y - alt / 2, larg, alt, 12);
+    this.tweens.add({ targets: g, alpha: 0, delay: 250, duration: 500, onComplete: () => g.destroy() });
+  }
+
+  /**
+   * Monta a Glória da mão na frente do jogador, passo a passo: cada carta soma o lastro,
+   * cada canto e amuleto acende, os contadores sobem e no fim a barra enche.
+   * Tocar na tela acelera.
+   */
+  private async animarPontuacao() {
     const resumo: ResumoGloria = this.mesa.encerrarMao();
+    const passos = resumo.passos ?? [];
+    if (passos.length === 0) {
+      this.mostrarResumo(resumo);
+      return;
+    }
+    this.acelerar = false;
+    this.gloriaExibida = this.mesa.gloria - resumo.gloria;
+    this.desenhar();
+
+    // Toque em qualquer lugar acelera.
+    const pegaToque = this.add.rectangle(LARGURA / 2, ALTURA / 2, LARGURA, ALTURA, 0x000000, 0.001).setDepth(79).setInteractive();
+    pegaToque.on('pointerup', () => (this.acelerar = true));
+
+    // Placar da conta: (Lastro + 10 × Tentos) × Gana.
+    const placar = this.add.container(0, 0).setDepth(80);
+    const fundo = this.add.graphics();
+    fundo.fillStyle(0x0d1610, 0.92).fillRoundedRect(16, 1040, LARGURA - 32, 226, 24);
+    fundo.lineStyle(3, CORES.ouro, 0.8).strokeRoundedRect(16, 1040, LARGURA - 32, 226, 24);
+    placar.add(fundo);
+    const legenda = texto(this, LARGURA / 2, 1078, 'Contando a Glória...', 24, '#e8dcb5', { fontStyle: 'italic' });
+    placar.add(legenda);
+    const caixa = (x: number, rotulo: string, cor: number) => {
+      const g = this.add.graphics();
+      g.fillStyle(cor).fillRoundedRect(x - 95, 1120, 190, 100, 18);
+      g.lineStyle(3, 0xffffff, 0.3).strokeRoundedRect(x - 95, 1120, 190, 100, 18);
+      const r = texto(this, x, 1140, rotulo, 18, '#f4ead2');
+      const v = texto(this, x, 1186, '0', 44, '#ffffff', { fontStyle: 'bold' });
+      const cont = this.add.container(0, 0, [g, r, v]);
+      placar.add(cont);
+      return v;
+    };
+    const vLastro = caixa(130, 'Lastro', CORES.azul);
+    const vTentos = caixa(LARGURA / 2, 'Tentos × 10', 0x5a4a2a);
+    const vGana = caixa(LARGURA - 130, 'Gana', CORES.vermelho);
+    vGana.setText('1');
+    placar.add(texto(this, 245, 1170, '+', 36, '#f4ead2', { fontStyle: 'bold' }));
+    placar.add(texto(this, LARGURA - 245, 1170, '×', 36, '#f4ead2', { fontStyle: 'bold' }));
+    const pulsar = (t: Phaser.GameObjects.Text) => {
+      t.setScale(1.45);
+      this.tweens.add({ targets: t, scale: 1, duration: 260, ease: 'Cubic.easeOut' });
+    };
+
+    let antes = { lastro: 0, gana: 1, tentos: 0 };
+    for (const p of passos) {
+      // De onde veio o ponto.
+      if (p.vaza !== undefined) {
+        const x = 150 + p.vaza * 210;
+        this.brilhar(x, 650, 132, 186);
+        this.subir(x, 640, p.nome ? `${p.nome}\n${p.texto}` : p.texto, p.origem === 'pila' ? '#ffd76a' : '#9fd0ff', p.nome ? 22 : 30);
+      } else if (p.origem === 'amuleto') {
+        const i = this.corrida.amuletos.findIndex((a) => a.id === p.idAmuleto);
+        const x = 52 + Math.max(0, i) * 62;
+        this.brilhar(x, 212, 60, 60, true);
+        this.subir(Math.max(170, Math.min(LARGURA - 170, x)), 290, `${p.nome}: ${p.texto}`, '#ffd76a', 26);
+      } else if (p.origem === 'tentos') {
+        this.subir(LARGURA / 2, 1000, p.texto, '#f4ead2', 28);
+      } else if (p.origem === 'canto') {
+        this.subir(LARGURA / 2, 520, `${NOME_BENZIVEL[p.canto!]}!${p.texto.includes('Gana') ? `  ${p.texto}` : ''}`, '#ff9f9f', 34);
+      } else if (p.origem === 'benzedura') {
+        this.subir(LARGURA / 2, 520, `Benzedura de ${NOME_BENZIVEL[p.canto!]}\n${p.texto}`, '#ffd76a', 28);
+      } else {
+        this.subir(LARGURA / 2, 520, `${p.nome ?? ''}: ${p.texto}`, p.origem === 'chefe' ? '#ff9f9f' : '#ffd76a', 28);
+      }
+      // Os contadores.
+      if (p.lastro !== antes.lastro) {
+        vLastro.setText(String(p.lastro));
+        pulsar(vLastro);
+      }
+      if (p.tentos !== antes.tentos) {
+        vTentos.setText(String(p.tentos * 10));
+        pulsar(vTentos);
+      }
+      if (p.gana !== antes.gana) {
+        vGana.setText(String(p.gana).replace('.', ','));
+        pulsar(vGana);
+      }
+      antes = p;
+      await this.esperar(650);
+    }
+
+    // O total.
+    legenda.setText(`= ${resumo.gloria} de Glória`).setFontSize(config.textoMaior ? 40 : 36).setColor('#ffd76a').setFontStyle('bold');
+    pulsar(legenda);
+    await this.esperar(700);
+    const voa = texto(this, LARGURA / 2, 1078, `+${resumo.gloria}`, 40, '#ffd76a', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setDepth(95);
+    this.tweens.add({ targets: voa, x: LARGURA - 120, y: 72, scale: 0.6, duration: this.acelerar ? 150 : 450, ease: 'Cubic.easeIn', onComplete: () => voa.destroy() });
+    await this.esperar(480);
+    this.gloriaExibida = null;
+    this.desenhar();
+    this.brilhar(LARGURA / 2, 99, LARGURA - 50, 34);
+    await this.esperar(600);
+    placar.destroy();
+    pegaToque.destroy();
+    this.mostrarResumo(resumo);
+  }
+
+  private mostrarResumo(resumo: ResumoGloria) {
     const mao = this.mao;
     const efeitos = resumo.efeitos ?? [];
     const { cont, topo } = this.abrir(1000);

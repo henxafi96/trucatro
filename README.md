@@ -24,6 +24,7 @@ Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida com
 - Dá para pular a mesa do Capataz em troca de uma prenda.
 - Menu na mesa e no Bolicho: "Como jogar", configurações (velocidade do adversário, texto maior, força nas cartas, confirmar "ir ao baralho") e um modo de teste com atalhos (pila, vencer ou perder a mesa, trocar o chefe, avançar pago).
 - Histórico da mão e prévia da Glória da mão em andamento.
+- Pontuação animada: no fim de cada mão, a Glória é montada passo a passo (cartas, marcas, tentos, cantos, benzeduras, chefe e amuletos). Tocar na tela acelera.
 - A corrida fica salva no aparelho e pode ser continuada depois.
 - PWA: no iPhone, abra no Safari e use "Compartilhar > Adicionar à Tela de Início".
 
@@ -61,8 +62,8 @@ tests/        testes (vitest)
 
 ## Próximos passos
 
-1. Mais clareza: animações da pontuação e explicação de cada efeito na hora.
-2. Equilibrar metas, chefes e preços jogando.
+1. Testes com jogadores e equilíbrio de metas, preços e chefes.
+2. Som e efeitos.
 3. Versão standalone para PC (Electron).
 
 ## Publicação
