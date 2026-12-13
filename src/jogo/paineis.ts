@@ -112,7 +112,7 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
   if (preco !== null) {
     // Prêmio do Patrão: dá para trocar as 3 cartas, de graça na primeira vez e 1 pila a mais a cada troca.
     cont.add(
-      criarBotao(cena, LARGURA / 2 - 170, topo + 1000, 300, 70, preco === 0 ? 'Trocar (grátis)' : `Trocar (${preco} pila)`, corrida.podeTrocarPremio() ? CORES.bronze : 0x6b6158, () => {
+      criarBotao(cena, LARGURA / 2 - 145, topo + 1000, 270, 70, preco === 0 ? 'Trocar (grátis)' : `Trocar (${preco} pila)`, corrida.podeTrocarPremio() ? CORES.bronze : 0x6b6158, () => {
         if (!corrida.podeTrocarPremio()) return;
         corrida.trocarPremio();
         cont.destroy();
@@ -121,7 +121,7 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
     );
   }
   cont.add(
-    criarBotao(cena, preco !== null ? LARGURA / 2 + 170 : LARGURA / 2, topo + 1000, preco !== null ? 300 : 320, 70, 'Não levar nada', CORES.couroClaro, () => {
+    criarBotao(cena, preco !== null ? LARGURA / 2 + 145 : LARGURA / 2, topo + 1000, preco !== null ? 270 : 320, 70, 'Não levar nada', CORES.couroClaro, () => {
       corrida.escolherDaMala();
       fechar();
     }),
