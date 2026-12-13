@@ -15,7 +15,7 @@ import {
   TIPOS_MESA,
   definicao,
 } from '../regras';
-import { COR_RARIDADE, CORES, LARGURA, PAISAGEM, TELA_A, TELA_L, aoGirar, abrirPainel, criarBotao, criarFichaAmuleto, imagemDoItem, texto, cabecalho } from './desenho';
+import { COR_RARIDADE, CORES, LARG_FUNDO, LARGURA, PAISAGEM, TELA_A, TELA_L, aoGirar, abrirPainel, criarBotao, criarFichaAmuleto, imagemDoItem, texto, cabecalho } from './desenho';
 import { desenharCouro, desenharMadeira, fundoFixo } from './cenario';
 import { config } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
@@ -52,8 +52,8 @@ export class CenaBolicho extends Phaser.Scene {
     aoGirar(this, () => this.scene.restart({ corrida: this.corrida }));
     // Parede de tábuas do bolicho, com o cabeçalho de couro.
     fundoFixo(this, 'fundo-bolicho', (g) => {
-      desenharMadeira(g, 0, 0, TELA_L, TELA_A, CORES.madeiraEscura, true, 80);
-      desenharCouro(g, 0, 0, TELA_L, PAISAGEM ? 120 : 150, false, true);
+      desenharMadeira(g, 0, 0, LARG_FUNDO, TELA_A, CORES.madeiraEscura, true, 80);
+      desenharCouro(g, 0, 0, LARG_FUNDO, PAISAGEM ? 120 : 150, false, true);
     });
     this.camada = this.add.container(0, 0);
     this.desenhar();

@@ -8,7 +8,7 @@ import { CenaBolicho } from './cena-bolicho';
 import { CenaCaminho } from './cena-caminho';
 import { CenaInicio } from './cena-inicio';
 import { CenaMesa } from './cena-mesa';
-import { definirTela, janelaDeitada, PAISAGEM, TELA_A, TELA_L } from './desenho';
+import { definirTela, encaixarCamera, janelaDeitada, LARG_FUNDO, PAISAGEM, TELA_A } from './desenho';
 
 /** O Phaser desenha os textos uma vez: as letras precisam estar carregadas antes. */
 async function carregarLetras() {
@@ -29,23 +29,30 @@ void carregarLetras().then(() => {
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
-      width: TELA_L,
+      width: LARG_FUNDO,
       height: TELA_A,
     },
     scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho],
   });
 
-  // Celular deitado (ou janela larga): troca para 1280×720 e avisa as cenas abertas.
+  // Cada cena começa com a câmera centralizada no desenho de 1280 (ou 720).
+  jogo.events.once(Phaser.Core.Events.READY, () => {
+    for (const cena of jogo.scene.scenes) cena.events.on(Phaser.Scenes.Events.CREATE, () => encaixarCamera(cena));
+  });
+
+  // Celular deitado (ou janela larga), ou mudou a proporção: ajusta o tamanho e avisa as cenas.
   let espera: ReturnType<typeof setTimeout> | undefined;
   const conferir = () => {
     clearTimeout(espera);
     espera = setTimeout(() => {
       const deitada = janelaDeitada();
-      if (deitada === PAISAGEM) return;
+      const largura = LARG_FUNDO;
+      const estava = PAISAGEM;
       definirTela(deitada);
-      jogo.scale.setGameSize(TELA_L, TELA_A);
+      if (deitada === estava && largura === LARG_FUNDO) return;
+      jogo.scale.setGameSize(LARG_FUNDO, TELA_A);
       for (const cena of jogo.scene.getScenes(true)) {
-        cena.cameras.main.setSize(TELA_L, TELA_A);
+        encaixarCamera(cena);
         cena.events.emit('tela');
       }
     }, 200);
