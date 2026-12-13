@@ -511,10 +511,35 @@ export function janelaDeitada(): boolean {
   return typeof window !== 'undefined' && window.innerWidth > window.innerHeight;
 }
 
-export function definirTela(deitada: boolean) {
+/**
+ * Celular deitado é bem mais largo que 16:9 (ainda mais com as barras do Safari). Para não
+ * sobrar faixa preta dos lados, a tela de jogo fica mais larga que 1280: o desenho das cenas
+ * continua em 1280×720, centralizado pela câmera, e só os fundos se estendem até as bordas.
+ * `SOBRA_X` é o que sobra de cada lado; `LARG_FUNDO` é a largura toda.
+ */
+export let SOBRA_X = 0;
+export let LARG_FUNDO = LARGURA;
+
+/** Largura de jogo para a janela atual (deitada): de 1280 até 3,4 vezes a altura. */
+export function larguraDeitada(): number {
+  if (typeof window === 'undefined' || window.innerHeight <= 0) return ALTURA;
+  const proporcao = window.innerWidth / window.innerHeight;
+  const l = Math.round((LARGURA * proporcao) / 16) * 16;
+  return Math.max(ALTURA, Math.min(LARGURA * 3.4, l));
+}
+
+export function definirTela(deitada: boolean, largura = deitada ? larguraDeitada() : LARGURA) {
   PAISAGEM = deitada;
   TELA_L = deitada ? ALTURA : LARGURA;
   TELA_A = deitada ? LARGURA : ALTURA;
+  LARG_FUNDO = Math.max(TELA_L, largura);
+  SOBRA_X = (LARG_FUNDO - TELA_L) / 2;
+}
+
+/** Câmera da cena: tela inteira, com o desenho de 1280 no meio. */
+export function encaixarCamera(cena: Phaser.Scene) {
+  cena.cameras.main.setSize(LARG_FUNDO, TELA_A);
+  cena.cameras.main.setScroll(-SOBRA_X, 0);
 }
 
 /** Um painel com rolagem foi arrastado: o toque que soltar agora não conta como clique. */

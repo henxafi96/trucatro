@@ -7,6 +7,8 @@ import {
   PAISAGEM,
   TELA_A,
   TELA_L,
+  LARG_FUNDO,
+  SOBRA_X,
   aoGirar,
   abrirPainel,
   cabecalho,
@@ -43,7 +45,7 @@ export class CenaCaminho extends Phaser.Scene {
     const c = this.corrida;
     aoGirar(this, () => this.scene.restart({ corrida: this.corrida }));
     fundoFixo(this, 'fundo-pampa', (g) => desenharPampa(g, PAISAGEM ? 430 : 600));
-    this.add.rectangle(TELA_L / 2, TELA_A / 2, TELA_L, TELA_A, 0x0b0805, 0.35);
+    this.add.rectangle(TELA_L / 2, TELA_A / 2, LARG_FUNDO, TELA_A, 0x0b0805, 0.35);
     this.desenharCabecalho();
     this.desenharEstacoes();
     this.desenharPagos();
@@ -53,7 +55,7 @@ export class CenaCaminho extends Phaser.Scene {
   private desenharCabecalho() {
     const c = this.corrida;
     const g = this.add.graphics();
-    desenharCouro(g, 0, 0, TELA_L, 80, false, true);
+    desenharCouro(g, -SOBRA_X, 0, LARG_FUNDO, 80, false, true);
     cabecalho(this, 30, 40, `Pago ${c.pago} de ${TOTAL_PAGOS}`, 40, '#f4ead2').setOrigin(0, 0.5);
     const moeda = this.add.graphics();
     desenharIconeSelo(moeda, 'pila', TELA_L - 214, 40, 16);

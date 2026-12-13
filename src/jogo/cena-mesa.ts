@@ -37,6 +37,8 @@ import {
   PAISAGEM,
   TELA_A,
   TELA_L,
+  LARG_FUNDO,
+  SOBRA_X,
   aoGirar,
 } from './desenho';
 import { desenharCouro, desenharFeltro, desenharMadeira, fundoFixo } from './cenario';
@@ -372,10 +374,12 @@ export class CenaMesa extends Phaser.Scene {
     this.fundo?.destroy();
     this.fundo = fundoFixo(this, 'fundo-mesa', (g) => {
       if (PAISAGEM) {
-        desenharMadeira(g, 0, 0, TELA_L, TELA_A, CORES.madeira, false, 110);
-        desenharFeltro(g, 312, 14, 676, 692, 40);
-        desenharCouro(g, 0, 0, 298, TELA_A, false, false);
-        desenharCouro(g, 1002, 0, TELA_L - 1002, TELA_A, false, false);
+        // O fundo vai até as bordas da tela larga; o desenho de 1280 começa em SOBRA_X.
+        const s = SOBRA_X;
+        desenharMadeira(g, 0, 0, LARG_FUNDO, TELA_A, CORES.madeira, false, 110);
+        desenharFeltro(g, s + 312, 14, 676, 692, 40);
+        desenharCouro(g, 0, 0, s + 298, TELA_A, false, false);
+        desenharCouro(g, s + 1002, 0, LARG_FUNDO - s - 1002, TELA_A, false, false);
         return;
       }
       desenharMadeira(g, 0, 0, LARGURA, ALTURA, CORES.madeira, false, 110);
@@ -1086,7 +1090,7 @@ export class CenaMesa extends Phaser.Scene {
     const cy = this.L.total.y;
     const f = this.acelerar ? 0.25 : fatorEspera();
     const grande = gloria >= this.mesa.metaGloria * 0.25;
-    const sombra = this.add.rectangle(TELA_L / 2, TELA_A / 2, TELA_L, TELA_A, 0x000000, 0).setDepth(86);
+    const sombra = this.add.rectangle(TELA_L / 2, TELA_A / 2, LARG_FUNDO, TELA_A, 0x000000, 0).setDepth(86);
     this.tweens.add({ targets: sombra, fillAlpha: 0.45, duration: 200 });
     // Raios de sol girando atrás do número.
     const raios = this.add.graphics({ x: cx, y: cy }).setDepth(87);
@@ -1171,7 +1175,7 @@ export class CenaMesa extends Phaser.Scene {
     this.desenhar();
 
     // Toque em qualquer lugar acelera.
-    const pegaToque = this.add.rectangle(TELA_L / 2, TELA_A / 2, TELA_L, TELA_A, 0x000000, 0.001).setDepth(79).setInteractive();
+    const pegaToque = this.add.rectangle(TELA_L / 2, TELA_A / 2, LARG_FUNDO, TELA_A, 0x000000, 0.001).setDepth(79).setInteractive();
     pegaToque.on('pointerup', () => (this.acelerar = true));
 
     // Placar da conta: (Lastro + 20 × Tentos) × Gana.
