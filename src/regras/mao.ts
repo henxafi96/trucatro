@@ -275,10 +275,9 @@ export class Mao {
       case 'envido': {
         acoes.push({ tipo: 'quero' }, { tipo: 'nao_quero' });
         const ultimo = p.cadeia[p.cadeia.length - 1];
-        const envidos = p.cadeia.filter((c) => c === 'envido').length;
         const temReal = p.cadeia.includes('real_envido');
+        // Decisão do dono: não existe "envido envido". Para subir, só real envido ou falta envido.
         if (ultimo !== 'falta_envido') {
-          if (ultimo === 'envido' && envidos < 2) cantar('envido');
           if (!temReal) cantar('real_envido');
           cantar('falta_envido');
         }

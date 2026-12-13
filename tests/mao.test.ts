@@ -132,13 +132,22 @@ describe('envido', () => {
     expect(m.pontos).toEqual([1, 0]);
   });
 
-  it('cadeia envido, envido, real envido: querida 7, não querida 4', () => {
+  it('cadeia envido, real envido: querida 5, não querida 2', () => {
     const a = novaMao();
-    aplicarTodas(a, [cantar('envido'), cantar('envido'), cantar('real_envido'), QUERO]);
-    expect(a.pontos).toEqual([0, 7]);
+    aplicarTodas(a, [cantar('envido'), cantar('real_envido'), QUERO]);
+    expect(a.pontos).toEqual([0, 5]);
     const b = novaMao();
-    aplicarTodas(b, [cantar('envido'), cantar('envido'), cantar('real_envido'), NAO_QUERO]);
-    expect(b.pontos).toEqual([4, 0]);
+    aplicarTodas(b, [cantar('envido'), cantar('real_envido'), NAO_QUERO]);
+    expect(b.pontos).toEqual([0, 2]);
+  });
+
+  it('não dá para responder envido com envido (sem "envido envido")', () => {
+    const m = novaMao();
+    aplicarTodas(m, [cantar('envido')]);
+    const cantos = m.acoesValidas().filter((a) => a.tipo === 'cantar').map((a) => (a as { canto: string }).canto);
+    expect(cantos).not.toContain('envido');
+    expect(cantos).toEqual(expect.arrayContaining(['real_envido', 'falta_envido']));
+    expect(() => m.aplicar(cantar('envido'))).toThrow();
   });
 
   it('falta envido vale o que a partida disser', () => {
