@@ -21,7 +21,7 @@ describe('Corrida', () => {
     const c = new Corrida();
     expect(c.pago).toBe(1);
     expect(c.nomeAdversario).toBe('Peão');
-    expect(c.meta).toBe(150);
+    expect(c.meta).toBe(160);
     expect(c.pila).toBe(4);
   });
 

@@ -56,6 +56,23 @@ export const GANA_MAO_VENCIDA = 1;
 /** Marcas nas cartas, ao vencer uma vaza. */
 export const LASTRO_FERRO = 20;
 export const GANA_BENTA = 2;
+/** Lastro por ponto de envido (ou de flor) quando você vence o envido (ou a flor). */
+export const LASTRO_POR_PONTO = 1;
+
+const CANTOS_ENVIDO: readonly Canto[] = ['envido', 'real_envido', 'falta_envido'];
+const CANTOS_FLOR: readonly Canto[] = ['flor', 'contraflor', 'contraflor_resto'];
+
+/** Pontos de envido de `jogador` se ele venceu um envido querido nesta mão; senão 0. */
+export function envidoVencido(mao: Mao, jogador: Jogador): number {
+  const venceu = mao.cantosVencidos.some((c) => c.jogador === jogador && CANTOS_ENVIDO.includes(c.canto));
+  return venceu ? mao.pontosEnvidoDe(jogador) : 0;
+}
+
+/** Pontos de flor de `jogador` se ele venceu a flor nesta mão; senão 0. */
+export function florVencida(mao: Mao, jogador: Jogador): number {
+  const venceu = mao.cantosVencidos.some((c) => c.jogador === jogador && CANTOS_FLOR.includes(c.canto));
+  return venceu ? mao.pontosFlorDe(jogador) : 0;
+}
 
 /**
  * Um passo da pontuação, na ordem em que acontece, para a tela animar.
@@ -81,6 +98,7 @@ const NOME_MARCA_PASSO = { ferro: 'Marca de Ferro', benta: 'Marca Benta', vidro:
 /**
  * Glória que `jogador` marcou numa mão terminada:
  * Glória = (Lastro + 20 × Tentos) × Gana. Vencer a mão dá +1 de Gana.
+ * Envido e flor vencidos somam os pontos feitos ao Lastro.
  * Também devolve os passos, na ordem: cartas (e suas marcas), tentos, cantos, benzeduras e vidros.
  */
 /** Cartas que ficaram na mão de quem venceu por "não quero" ou porque o outro foi ao baralho. */
@@ -156,6 +174,19 @@ export function calcularGloria(
     gana += GANA_POR_CANTO[cv.canto];
     conquistas.push(cv.canto);
     passo({ origem: 'canto', canto: cv.canto, texto: `+${GANA_POR_CANTO[cv.canto]} Gana` });
+  }
+
+  // Envido e flor vencidos também dão Lastro pelos pontos feitos: cartas fracas no
+  // truco (7, 6 e 5 do mesmo naipe) passam a render alguma coisa.
+  const pEnvido = envidoVencido(mao, jogador);
+  if (pEnvido > 0) {
+    lastro += pEnvido * LASTRO_POR_PONTO;
+    passo({ origem: 'canto', canto: 'envido', nome: `Envido de ${pEnvido}`, texto: `+${pEnvido * LASTRO_POR_PONTO} Lastro` });
+  }
+  const pFlor = florVencida(mao, jogador);
+  if (pFlor > 0) {
+    lastro += pFlor * LASTRO_POR_PONTO;
+    passo({ origem: 'canto', canto: 'flor', nome: `Flor de ${pFlor}`, texto: `+${pFlor * LASTRO_POR_PONTO} Lastro` });
   }
 
   if (mao.vencedor === jogador) {

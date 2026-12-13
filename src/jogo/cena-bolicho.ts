@@ -387,7 +387,9 @@ export class CenaBolicho extends Phaser.Scene {
                     ? 'O baralho não pode ficar com menos de 20 cartas.'
                     : id === 'ferreiro'
                       ? 'Essa carta já é a mais forte do naipe: o Ferreiro não tem como subir. O causo continua com você.'
-                      : 'Não dá para usar assim.',
+                      : id === 'payador'
+                        ? 'O 4 já é a carta mais fraca do naipe: o Payador não tem como descer. O causo continua com você.'
+                        : 'Não dá para usar assim.',
                 );
                 this.salvarERedesenhar();
                 return;

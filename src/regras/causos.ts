@@ -10,7 +10,8 @@ export type IdCauso =
   | 'benzedeira'
   | 'contrabandista'
   | 'peregrino'
-  | 'ferrador';
+  | 'ferrador'
+  | 'payador';
 
 export interface DefinicaoCauso {
   nome: string;
@@ -67,6 +68,12 @@ export const CAUSOS: Record<IdCauso, DefinicaoCauso> = {
     nome: 'Causo do Ferrador',
     descricao: 'Grava uma marca ao acaso em 1 carta.',
     cartas: 1,
+    minimo: 1,
+  },
+  payador: {
+    nome: 'Causo do Payador',
+    descricao: 'Até 2 cartas descem um degrau no truco, sem trocar de naipe (rei vira cavalo, sota vira 7). Bom para envido e miudezas. O 4 não desce.',
+    cartas: 2,
     minimo: 1,
   },
 };

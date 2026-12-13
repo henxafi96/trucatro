@@ -1,6 +1,7 @@
 import {
   AMULETOS,
   type AmuletoNaCorrida,
+  type Estilo,
   type IdAmuleto,
   IDS_AMULETOS,
   MAX_AMULETOS,
@@ -23,6 +24,8 @@ import {
   nomeCarta,
   subirUmDegrau,
   noTopoDoNaipe,
+  descerUmDegrau,
+  noFundoDoNaipe,
 } from './cartas';
 import { BARALHO_MINIMO, CAUSOS, type IdCauso, IDS_CAUSOS, MAX_CAUSOS, PRECO_CAUSO } from './causos';
 import { CHEFES, type IdChefe, sortearChefes } from './chefes';
@@ -30,16 +33,19 @@ import { BENZIVEIS, type Benzivel, type NiveisBenzedura } from './gloria';
 import type { Mao } from './mao';
 import { Mesa, type OpcoesMesa } from './mesa';
 
-/** Metas de Glória por pago (linhas) e mesa (Peão, Capataz, Patrão). Valores iniciais para testar. */
+/**
+ * Metas de Glória por pago (linhas) e mesa (Peão, Capataz, Patrão).
+ * Subiram 10% quando envido e flor passaram a dar Lastro (a mão média rende ~8% mais).
+ */
 export const METAS: readonly (readonly [number, number, number])[] = [
-  [150, 250, 400],
-  [400, 600, 900],
-  [800, 1200, 1800],
-  [1500, 2200, 3300],
-  [2500, 3800, 5500],
-  [4000, 6000, 9000],
-  [6500, 9500, 14000],
-  [10000, 15000, 22000],
+  [160, 280, 440],
+  [440, 660, 1000],
+  [900, 1300, 2000],
+  [1650, 2400, 3650],
+  [2750, 4200, 6000],
+  [4400, 6600, 9900],
+  [7200, 10500, 15500],
+  [11000, 16500, 24000],
 ];
 export const TOTAL_PAGOS = METAS.length;
 
@@ -58,6 +64,8 @@ export const CHANCE_VIDRO_QUEBRAR = 0.25;
 /** Multa do Bolicheiro por "não quero". */
 export const MULTA_BOLICHEIRO = 2;
 export const PILA_DA_PRENDA = 10;
+/** Chance de o segundo amuleto do Bolicho (e um da mala de amuletos) combinar com o seu estilo. */
+export const CHANCE_DO_ESTILO = 0.6;
 
 export type FaseCorrida = 'mesa' | 'prenda' | 'recompensa' | 'bolicho' | 'vitoria' | 'derrota';
 
@@ -255,6 +263,10 @@ export class Corrida {
   get matesPorMesa(): number {
     if (this.chefeAtual === 'posteiro') return 1;
     return 3 + this.amuletosAtivos.reduce((s, a) => s + (definicao(a.id).matesExtras ?? 0), 0);
+  }
+  /** Rebenque: o adversário aceita menos os trucos do jogador. */
+  get adversarioMedroso(): boolean {
+    return this.amuletosAtivos.some((a) => definicao(a.id).adversarioMedroso);
   }
   get revelaCarta(): boolean {
     return this.amuletosAtivos.some((a) => definicao(a.id).revelaCarta);
@@ -499,12 +511,30 @@ export class Corrida {
     return itens[Math.floor(this.aleatorio() * itens.length)]!;
   }
 
-  private sortearAmuleto(excluir: Set<IdAmuleto>, raridade?: 'comum' | 'incomum' | 'raro'): IdAmuleto | null {
+  /** Estilos dos amuletos que o jogador carrega (envido, flor, truco...). */
+  get estilos(): Set<Estilo> {
+    return new Set(this.amuletos.flatMap((a) => AMULETOS[a.id].estilos ?? []));
+  }
+
+  /**
+   * Sorteia um amuleto que o jogador ainda não tem. Com `doEstilo`, prefere amuletos que
+   * combinam com os estilos que ele já carrega (se houver algum disponível).
+   */
+  private sortearAmuleto(
+    excluir: Set<IdAmuleto>,
+    raridade?: 'comum' | 'incomum' | 'raro',
+    doEstilo = false,
+  ): IdAmuleto | null {
     if (!raridade) {
       const r = this.aleatorio();
       raridade = r < 0.6 ? 'comum' : r < 0.9 ? 'incomum' : 'raro';
     }
-    const livres = IDS_AMULETOS.filter((id) => !excluir.has(id));
+    let livres = IDS_AMULETOS.filter((id) => !excluir.has(id));
+    if (doEstilo) {
+      const meus = this.estilos;
+      const combinam = livres.filter((id) => AMULETOS[id].estilos?.some((e) => meus.has(e)));
+      if (combinam.length) livres = combinam;
+    }
     if (livres.length === 0) return null;
     const daRaridade = livres.filter((id) => AMULETOS[id].raridade === raridade);
     return this.sortear(daRaridade.length ? daRaridade : livres);
@@ -519,12 +549,15 @@ export class Corrida {
     return saida;
   }
 
-  /** Oferta do Bolicho: 2 amuletos, 2 causos ou benzeduras, e 1 mala de mascate. */
+  /**
+   * Oferta do Bolicho: 2 amuletos, 2 causos ou benzeduras, e 1 mala de mascate.
+   * O segundo amuleto costuma (CHANCE_DO_ESTILO) combinar com o estilo dos que você já tem.
+   */
   private gerarOferta(): void {
     const excluir = new Set<IdAmuleto>(this.amuletos.map((a) => a.id));
     const oferta: ItemBolicho[] = [];
     for (let i = 0; i < 2; i++) {
-      const id = this.sortearAmuleto(excluir);
+      const id = this.sortearAmuleto(excluir, undefined, i === 1 && this.aleatorio() < CHANCE_DO_ESTILO);
       if (!id) break;
       excluir.add(id);
       oferta.push({ tipo: 'amuleto', id, preco: AMULETOS[id].preco });
@@ -606,7 +639,7 @@ export class Corrida {
       case 'amuletos': {
         const excluir = new Set<IdAmuleto>(this.amuletos.map((a) => a.id));
         for (let i = 0; i < 3; i++) {
-          const id = this.sortearAmuleto(excluir);
+          const id = this.sortearAmuleto(excluir, undefined, i === 0 && this.aleatorio() < CHANCE_DO_ESTILO);
           if (!id) break;
           excluir.add(id);
           opcoes.push({ tipo: 'amuleto', id });
@@ -654,6 +687,7 @@ export class Corrida {
     if (id === 'peregrino' && this.amuletos.length >= MAX_AMULETOS) return false;
     // O Ferreiro não gasta o causo numa carta que já é a mais forte do naipe.
     if (id === 'ferreiro' && cartas.some((k) => noTopoDoNaipe(this.baralho[k]!))) return false;
+    if (id === 'payador' && cartas.some((k) => noFundoDoNaipe(this.baralho[k]!))) return false;
     return true;
   }
 
@@ -666,6 +700,10 @@ export class Corrida {
     switch (id) {
       case 'ferreiro': {
         for (const k of cartas) this.baralho[k] = subirUmDegrau(this.baralho[k]!);
+        return cartas.map((k) => nomeCarta(this.baralho[k]!)).join(', ');
+      }
+      case 'payador': {
+        for (const k of cartas) this.baralho[k] = descerUmDegrau(this.baralho[k]!);
         return cartas.map((k) => nomeCarta(this.baralho[k]!)).join(', ');
       }
       case 'lavadeira': {

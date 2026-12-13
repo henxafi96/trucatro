@@ -140,6 +140,20 @@ export function subirUmDegrau(c: Carta): Carta {
   return prox ? carta(prox.numero, c.naipe, c.marca) : c;
 }
 
+/** Próxima carta mais fraca do mesmo naipe (Causo do Payador). Devolve a própria se já for a menor. */
+export function descerUmDegrau(c: Carta): Carta {
+  const doNaipe = NUMEROS.map((n) => ({ numero: n, naipe: c.naipe }))
+    .filter((x) => forca(x) < forca(c))
+    .sort((x, y) => forca(y) - forca(x));
+  const prox = doNaipe[0];
+  return prox ? carta(prox.numero, c.naipe, c.marca) : c;
+}
+
+/** A carta já é a mais fraca do naipe (o 4) e não tem para onde descer. */
+export function noFundoDoNaipe(c: Carta): boolean {
+  return descerUmDegrau(c) === c;
+}
+
 /** Valor da carta no envido e na flor: brancas (ás a 7) valem o número, negras (sota, cavalo, rei) valem zero. */
 export function valorEnvido(c: Carta): number {
   return c.numero <= 7 ? c.numero : 0;

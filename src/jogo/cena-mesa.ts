@@ -184,7 +184,7 @@ export class CenaMesa extends Phaser.Scene {
       return;
     }
     this.mesa = this.corrida.iniciarMesa();
-    this.bot = botDaMesa(this.corrida.tipoMesa, this.corrida.chefeAtual);
+    this.bot = botDaMesa(this.corrida.tipoMesa, this.corrida.chefeAtual, this.corrida.adversarioMedroso);
     this.adv = nomesDoAdversario(this.corrida);
     salvarCorrida(this.corrida);
     this.mostrarAbertura();
@@ -1244,7 +1244,8 @@ export class CenaMesa extends Phaser.Scene {
       } else if (p.origem === 'tentos') {
         this.subir(L.centro, D ? L.ySubir + 60 : 1000, p.texto, '#f4ead2', 28);
       } else if (p.origem === 'canto') {
-        this.subir(L.centro, L.ySubir, `${NOME_BENZIVEL[p.canto!]}!${p.texto.includes('Gana') ? `  ${p.texto}` : ''}`, '#ff9f9f', 34);
+        const titulo = p.nome ?? NOME_BENZIVEL[p.canto!];
+        this.subir(L.centro, L.ySubir, `${titulo}!${p.texto.includes('Gana') || p.nome ? `  ${p.texto}` : ''}`, '#ff9f9f', 34);
       } else if (p.origem === 'benzedura') {
         this.subir(L.centro, L.ySubir, `Benzedura de ${NOME_BENZIVEL[p.canto!]}\n${p.texto}`, '#ffd76a', 28);
       } else {
