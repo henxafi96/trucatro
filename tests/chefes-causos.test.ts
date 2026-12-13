@@ -394,14 +394,20 @@ describe('Causos', () => {
 });
 
 describe('Malas de mascate', () => {
-  it('o Bolicho oferece 2 amuletos, 2 causos ou benzeduras e 1 mala', () => {
-    const c = new Corrida(aleatorioComSemente(11));
-    c.fase = 'recompensa';
-    c.irAoBolicho();
-    expect(c.oferta).toHaveLength(5);
-    expect(c.oferta.filter((o) => o.tipo === 'amuleto')).toHaveLength(2);
-    expect(c.oferta.filter((o) => o.tipo === 'causo' || o.tipo === 'benzedura')).toHaveLength(2);
-    expect(c.oferta[4]!.tipo).toBe('mala');
+  it('o Bolicho oferece 4 amuletos, 6 causos e benzeduras (pelo menos 2 de cada) e 1 mala', () => {
+    for (let s = 1; s <= 50; s++) {
+      const c = new Corrida(aleatorioComSemente(s));
+      c.fase = 'recompensa';
+      c.irAoBolicho();
+      expect(c.oferta).toHaveLength(11);
+      expect(c.oferta.filter((o) => o.tipo === 'amuleto')).toHaveLength(4);
+      const causos = c.oferta.filter((o) => o.tipo === 'causo').length;
+      const benzeduras = c.oferta.filter((o) => o.tipo === 'benzedura').length;
+      expect(causos + benzeduras).toBe(6);
+      expect(causos).toBeGreaterThanOrEqual(2);
+      expect(benzeduras).toBeGreaterThanOrEqual(2);
+      expect(c.oferta[10]!.tipo).toBe('mala');
+    }
   });
 
   it('comprar a mala abre 3 opções; levar uma ou nenhuma', () => {

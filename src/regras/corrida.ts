@@ -68,6 +68,11 @@ export const MULTA_BOLICHEIRO = 2;
 export const PILA_DA_PRENDA = 10;
 /** Serviço do Bolicho: tirar 1 carta do baralho. O preço sobe 1 a cada uso na corrida. */
 export const PRECO_TIRAR_CARTA = 3;
+/** Quantos amuletos o Bolicho oferece. */
+export const AMULETOS_NO_BOLICHO = 4;
+/** Vagas de causos e benzeduras no Bolicho, com pelo menos MINIMO_DE_CADA de cada. */
+export const VAGAS_DE_CONSUMIVEIS = 6;
+export const MINIMO_DE_CADA = 2;
 /** Serviço do Bolicho: a Ferraria grava a marca que você escolher numa carta. */
 export const PRECO_FERRARIA = 6;
 /** Chance de cada carta do prêmio do Patrão vir com uma marca. */
@@ -680,23 +685,26 @@ export class Corrida {
   }
 
   /**
-   * Oferta do Bolicho: 2 amuletos, 2 causos ou benzeduras, e 1 mala de mascate.
-   * O segundo amuleto costuma (CHANCE_DO_ESTILO) combinar com o estilo dos que você já tem.
+   * Oferta do Bolicho: 4 amuletos, 6 causos e benzeduras (pelo menos 2 de cada) e 1 mala de mascate.
+   * O 2º e o 4º amuleto costumam (CHANCE_DO_ESTILO) combinar com o estilo dos que você já tem.
    */
   private gerarOferta(): void {
     const excluir = new Set<IdAmuleto>(this.amuletos.map((a) => a.id));
     const oferta: ItemBolicho[] = [];
-    for (let i = 0; i < 2; i++) {
-      const id = this.sortearAmuleto(excluir, undefined, i === 1 && this.aleatorio() < CHANCE_DO_ESTILO);
+    for (let i = 0; i < AMULETOS_NO_BOLICHO; i++) {
+      // As vagas pares (2ª e 4ª) costumam puxar para o estilo dos amuletos que você tem.
+      const id = this.sortearAmuleto(excluir, undefined, i % 2 === 1 && this.aleatorio() < CHANCE_DO_ESTILO);
       if (!id) break;
       excluir.add(id);
       oferta.push({ tipo: 'amuleto', id, preco: this.precoAmuleto(id) });
     }
-    const causos = this.sortearDiferentes(IDS_CAUSOS, 2);
-    const benzidas = this.sortearDiferentes(BENZIVEIS, 2);
-    for (let i = 0; i < 2; i++) {
-      if (this.aleatorio() < 0.5) oferta.push({ tipo: 'causo', id: causos[i]!, preco: PRECO_CAUSO });
-      else oferta.push({ tipo: 'benzedura', alvo: benzidas[i]!, preco: this.precoBenzedura });
+    // Vagas de causos e benzeduras: pelo menos MINIMO_DE_CADA de cada, o resto ao acaso.
+    let nCausos = MINIMO_DE_CADA;
+    for (let i = 0; i < VAGAS_DE_CONSUMIVEIS - 2 * MINIMO_DE_CADA; i++) if (this.aleatorio() < 0.5) nCausos++;
+    const nBenzeduras = VAGAS_DE_CONSUMIVEIS - nCausos;
+    for (const id of this.sortearDiferentes(IDS_CAUSOS, nCausos)) oferta.push({ tipo: 'causo', id, preco: PRECO_CAUSO });
+    for (const alvo of this.sortearDiferentes(BENZIVEIS, nBenzeduras)) {
+      oferta.push({ tipo: 'benzedura', alvo, preco: this.precoBenzedura });
     }
     const mala = this.sortear(TIPOS_MALA);
     oferta.push({ tipo: 'mala', mala, preco: PRECO_MALA[mala] });
