@@ -40,18 +40,19 @@ function pontuar(m: Mao, amuletos: AmuletoNaCorrida[], extra: Partial<{ indiceMa
 }
 
 describe('amuletos', () => {
-  it('sem amuletos, a Glória é a base (670)', () => {
-    expect(pontuar(maoDoExemplo(), []).gloria).toBe(670);
+  it('sem amuletos, a Glória é a base (820)', () => {
+    // Lastro 34 das cartas + 30 do envido vencido.
+    expect(pontuar(maoDoExemplo(), []).gloria).toBe(820);
   });
 
   it('Cuia do Vô: +1 Gana com envido vencido', () => {
     const r = pontuar(maoDoExemplo(), [{ id: 'cuia_do_vo' }]);
     expect(r.gana).toBe(6);
-    expect(r.gloria).toBe((34 + 100) * 6);
+    expect(r.gloria).toBe((64 + 100) * 6);
   });
 
   it('Espora Gasta: +20 de Lastro por truco vencido', () => {
-    expect(pontuar(maoDoExemplo(), [{ id: 'espora_gasta' }]).lastro).toBe(54);
+    expect(pontuar(maoDoExemplo(), [{ id: 'espora_gasta' }]).lastro).toBe(84);
   });
 
   it('Garrucha: Gana ×3 quando o espadão vence vaza e a mão', () => {
@@ -73,7 +74,7 @@ describe('amuletos', () => {
   it('Erva Nova: ×1,5 com 3 mates sobrando, e a Glória é arredondada para baixo', () => {
     const r = pontuar(maoDoExemplo(), [{ id: 'erva_nova' }], { matesRestantes: 3 });
     expect(r.gana).toBe(7.5);
-    expect(r.gloria).toBe(Math.floor(134 * 7.5));
+    expect(r.gloria).toBe(Math.floor(164 * 7.5));
   });
 
   it('Galo de Briga guarda Gana a cada vale quatro vencido', () => {

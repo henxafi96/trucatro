@@ -6,6 +6,10 @@ export interface OpcoesEnvido {
   naipesVizinhos?: boolean;
   /** Laço Trançado: um ás conta como qualquer naipe para formar flor. */
   asNaFlor?: boolean;
+  /** Viola de Dez Cordas: pontos a mais no envido. */
+  bonusEnvido?: number;
+  /** Tentos que a flor vale (padrão 3). Coxonilho e Flor do Pampa. */
+  florVale?: number;
 }
 
 const VIZINHO: Record<Naipe, Naipe> = { espadas: 'paus', paus: 'espadas', copas: 'ouros', ouros: 'copas' };
@@ -34,7 +38,7 @@ export function pontosEnvido(cartas: readonly Carta[], opcoes: OpcoesEnvido = {}
     }
   }
   for (const c of cartas) melhor = Math.max(melhor, valorEnvido(c));
-  return melhor;
+  return melhor + (opcoes.bonusEnvido ?? 0);
 }
 
 /** Flor: três cartas do mesmo naipe. Três cartas iguais de naipes diferentes não são flor. */

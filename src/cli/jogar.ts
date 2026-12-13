@@ -64,6 +64,8 @@ function descreverEvento(e: Evento): string | null {
         : `Vaza ${e.indice + 1}: ${quem(e.vencedor)} venceu.`;
     case 'pontos':
       return `  +${e.pontos} tento(s) para ${quem(e.jogador)} (${e.motivo.replaceAll('_', ' ')}).`;
+    case 'saci':
+      return `  O Saci trocou ${nomeCarta(e.sai)} por ${nomeCarta(e.entra)}!`;
     case 'fim':
       return null;
   }

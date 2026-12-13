@@ -6,13 +6,18 @@ import {
   type Corrida,
   type EscolhaMala,
   NAIPES,
+  MARCAS,
   NOME_MALA,
+  PRECO_FERRARIA,
+  estatisticasBaralho,
   forca,
+  regrasEnvidoDosAmuletos,
   lastro,
   nomeCarta,
 } from '../regras';
 import { CORES, LARGURA, TELA_A, TELA_L, abrirPainel, foiArrasto, criarBotao, criarCarta, criarFichaAmuleto, imagemDoItem, sigla, texto, cabecalho } from './desenho';
 import { DESCRICAO_MARCA, NOME_BENZIVEL, NOME_MARCA, NOME_RARIDADE } from './textos';
+import { mostrarListaDeBotoes } from './menu';
 
 /** Mensagem curta no meio da tela que some sozinha. */
 export function avisar(cena: Phaser.Scene, msg: string, y = TELA_A / 2, duracao = 2200) {
@@ -76,7 +81,7 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
     cont.destroy();
     aoFechar();
   };
-  cont.add(cabecalho(cena, LARGURA / 2, topo + 60, NOME_MALA[mala.mala], 42, CORES.tinta));
+  cont.add(cabecalho(cena, LARGURA / 2, topo + 60, mala.titulo ?? NOME_MALA[mala.mala], 42, CORES.tinta));
   cont.add(texto(cena, LARGURA / 2, topo + 108, 'Escolha uma coisa para levar.', 24, '#7a5a2a', { fontStyle: 'italic' }));
   mala.opcoes.forEach((e, i) => {
     const y = topo + 150 + i * 270;
@@ -134,13 +139,22 @@ function ordemDoBaralho(baralho: readonly Carta[]): number[] {
  * Mostra o baralho do jogador. Com `selecao`, deixa escolher cartas (a ordem dos toques
  * importa: a Lavadeira usa o naipe da primeira).
  */
-export function mostrarBaralho(cena: Phaser.Scene, corrida: Corrida, selecao: SelecaoBaralho | null, aoFechar: () => void) {
+export function mostrarBaralho(
+  cena: Phaser.Scene,
+  corrida: Corrida,
+  selecao: SelecaoBaralho | null,
+  aoFechar: () => void,
+  /** No Bolicho: tocar numa carta abre os serviços (tirar a carta, gravar marca). `aoMudar` salva. */
+  servicos?: { aoMudar: () => void },
+) {
   const { cont, topo } = abrirPainel(cena, 1230, LARGURA - 24);
   const escolhidas: number[] = [];
   const grade = cena.add.container(0, 0);
   cont.add(grade);
   const baralho = corrida.baralho;
-  const ordem = ordemDoBaralho(baralho);
+  let ordem = ordemDoBaralho(baralho);
+  /** Carta escolhida para um serviço. */
+  let alvo: number | null = null;
   const colunas = baralho.length > 48 ? 9 : 8;
   const passoX = colunas === 9 ? 72 : 80;
   const larg = colunas === 9 ? 62 : 68;
@@ -152,14 +166,28 @@ export function mostrarBaralho(cena: Phaser.Scene, corrida: Corrida, selecao: Se
     aoFechar();
   };
 
-  cont.add(
-    texto(cena, LARGURA / 2, topo + 48, selecao ? selecao.titulo : `Seu baralho · ${baralho.length} cartas`, selecao ? 26 : 32, CORES.tinta, {
-      fontStyle: 'bold',
-      align: 'center',
-      wordWrap: { width: 640 },
-    }),
-  );
-  const info = texto(cena, LARGURA / 2, topo + 1050, 'Toque numa carta com marca para ver o que ela faz.', 20, '#7a5a2a', {
+  const titulo = texto(cena, LARGURA / 2, topo + 40, selecao ? selecao.titulo : `Seu baralho · ${baralho.length} cartas`, selecao ? 26 : 32, CORES.tinta, {
+    fontStyle: 'bold',
+    align: 'center',
+    wordWrap: { width: 640 },
+  });
+  cont.add(titulo);
+  // O que esperar de uma mão: chance de flor, envido médio e manilhas.
+  const resumo = texto(cena, LARGURA / 2, topo + 80, '', 19, '#7a5a2a', { align: 'center', wordWrap: { width: 660 } });
+  if (!selecao) cont.add(resumo);
+  const atualizarResumo = () => {
+    const e = estatisticasBaralho(baralho, regrasEnvidoDosAmuletos(corrida.amuletos));
+    const pct = (x: number) => `${Math.round(x * 100)}%`;
+    titulo.setText(`Seu baralho · ${baralho.length} cartas`);
+    resumo.setText(
+      `Flor ${pct(e.chanceFlor)}  ·  envido médio ${e.mediaEnvido.toFixed(1).replace('.', ',')}  ·  ${e.manilhas} manilhas (${pct(e.chanceManilha)} das mãos)`,
+    );
+  };
+  if (!selecao) atualizarResumo();
+  const dicaInicial = servicos
+    ? `Toque numa carta para tirá-la (${corrida.precoTirarCarta} pila) ou gravar uma marca na Ferraria (${PRECO_FERRARIA} pila).`
+    : 'Toque numa carta com marca para ver o que ela faz.';
+  const info = texto(cena, LARGURA / 2, topo + 1050, dicaInicial, 20, '#7a5a2a', {
     align: 'center',
     wordWrap: { width: 640 },
   });
@@ -178,6 +206,11 @@ export function mostrarBaralho(cena: Phaser.Scene, corrida: Corrida, selecao: Se
       const carta = criarCarta(cena, c, x, y, larg).setScale(escala);
       grade.add(carta);
       const n = escolhidas.indexOf(k);
+      if (alvo === k) {
+        const g = cena.add.graphics();
+        g.lineStyle(5, 0xffd76a).strokeRoundedRect(x - (larg * escala) / 2 - 3, y - (larg * 1.45 * escala) / 2 - 3, larg * escala + 6, larg * 1.45 * escala + 6, 8);
+        grade.add(g);
+      }
       if (n >= 0) {
         const g = cena.add.graphics();
         g.lineStyle(5, 0xffd76a).strokeRoundedRect(x - (larg * escala) / 2 - 3, y - (larg * 1.45 * escala) / 2 - 3, larg * escala + 6, larg * 1.45 * escala + 6, 8);
@@ -189,6 +222,13 @@ export function mostrarBaralho(cena: Phaser.Scene, corrida: Corrida, selecao: Se
       carta.on('pointerup', () => {
         if (foiArrasto()) return;
         if (c.marca) info.setText(`${nomeCarta(c)} · ${NOME_MARCA[c.marca]}: ${DESCRICAO_MARCA[c.marca]}`);
+        else if (servicos) info.setText(nomeCarta(c));
+        if (servicos && !selecao) {
+          alvo = alvo === k ? null : k;
+          if (alvo === null) info.setText(dicaInicial);
+          desenhar();
+          return;
+        }
         if (!selecao) return;
         const i = escolhidas.indexOf(k);
         if (i >= 0) escolhidas.splice(i, 1);
@@ -207,6 +247,52 @@ export function mostrarBaralho(cena: Phaser.Scene, corrida: Corrida, selecao: Se
         }),
       );
       botoes.add(criarBotao(cena, LARGURA / 2 + 150, yb, 270, 76, 'Cancelar', CORES.couroClaro, fechar));
+    } else if (servicos && alvo !== null) {
+      const k = alvo;
+      const podeTirar = corrida.podeTirarCarta(k);
+      botoes.add(
+        criarBotao(cena, LARGURA / 2 - 220, yb, 200, 76, `Tirar · ${corrida.precoTirarCarta}`, podeTirar ? 0x9b2a2a : 0x6b6158, () => {
+          if (!podeTirar) {
+            info.setText(corrida.baralho.length <= 20 ? 'O baralho não pode ficar com menos de 20 cartas.' : 'Pila insuficiente.');
+            return;
+          }
+          corrida.tirarCarta(k);
+          alvo = null;
+          ordem = ordemDoBaralho(baralho);
+          servicos.aoMudar();
+          atualizarResumo();
+          info.setText(`Carta tirada. A próxima custa ${corrida.precoTirarCarta} pila.`);
+          desenhar();
+        }),
+      );
+      const podeMarcar = corrida.pila >= PRECO_FERRARIA;
+      botoes.add(
+        criarBotao(cena, LARGURA / 2, yb, 200, 76, `Marca · ${PRECO_FERRARIA}`, podeMarcar ? CORES.erva : 0x6b6158, () => {
+          if (!podeMarcar) {
+            info.setText('Pila insuficiente.');
+            return;
+          }
+          const c = baralho[k]!;
+          mostrarListaDeBotoes(
+            cena,
+            'Ferraria',
+            [
+              ...MARCAS.filter((m) => m !== c.marca).map((m) => ({
+                rotulo: `${NOME_MARCA[m]}`,
+                acao: () => {
+                  corrida.gravarMarca(k, m);
+                  servicos.aoMudar();
+                  info.setText(`${nomeCarta(baralho[k]!)} · ${NOME_MARCA[m]}: ${DESCRICAO_MARCA[m]}`);
+                  desenhar();
+                },
+              })),
+              { rotulo: 'Cancelar', discreto: true, acao: () => {} },
+            ],
+            `Escolha a marca para ${nomeCarta(c)}${c.marca ? ` (troca a ${NOME_MARCA[c.marca]})` : ''}. As marcas estão explicadas no "Como jogar".`,
+          );
+        }),
+      );
+      botoes.add(criarBotao(cena, LARGURA / 2 + 220, yb, 200, 76, 'Fechar', CORES.couroClaro, fechar));
     } else {
       botoes.add(criarBotao(cena, LARGURA / 2, yb, 280, 76, 'Fechar', CORES.couroClaro, fechar));
     }

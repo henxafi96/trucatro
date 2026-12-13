@@ -30,7 +30,7 @@ export const NOME_MOTIVO: Record<MotivoPontos, string> = {
   baralho: 'foi ao baralho',
 };
 
-export const NOME_RARIDADE: Record<string, string> = { comum: 'Comum', incomum: 'Incomum', raro: 'Raro' };
+export const NOME_RARIDADE: Record<string, string> = { comum: 'Comum', incomum: 'Incomum', raro: 'Raro', epico: 'Épico', lendario: 'Lendário' };
 
 export const NOME_MARCA: Record<Marca, string> = {
   ferro: 'Ferro',

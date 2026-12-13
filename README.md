@@ -18,7 +18,7 @@ Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida com
 - Tela da mesa em Phaser 4, com cantos por botões, cartas por toque e resumo de Glória a cada mão.
 - Corrida de 8 pagos × 3 mesas (Peão, Capataz e Patrão, cada um com seu jeito de jogar).
 - Mates: trocar até 2 cartas antes da primeira vaza.
-- 20 amuletos, benzeduras, pila, juros e o Bolicho entre as mesas.
+- 105 amuletos em cinco raridades (Comum, Incomum, Raro, Épico e Lendário) e em estilos de jogo (envido, flor, truco, naipe, miudeza, manilha, figuras, parda, pila, marca, baralho), benzeduras, pila, juros e o Bolicho entre as mesas, que puxa para o estilo dos amuletos que você já tem.
 - Chefes: 10 Patrões (um por pago, do 1 ao 7) e 4 Assombrações (pago 8), cada um com uma regra própria.
 - 8 causos (consumíveis usados no Bolicho), 6 marcas nas cartas e malas de mascate (escolha 1 de 3).
 - Dá para pular a mesa do Capataz em troca de uma prenda.

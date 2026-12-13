@@ -7,13 +7,12 @@ import {
   IDS_CAUSOS,
   TOTAL_PAGOS,
   type ItemBolicho,
-  MAX_AMULETOS,
-  MAX_CAUSOS,
   METAS,
   NOME_ADVERSARIO,
   NOME_MALA,
   TIPOS_MESA,
   definicao,
+  textoDoEstado,
 } from '../regras';
 import { COR_RARIDADE, CORES, LARG_FUNDO, LARGURA, PAISAGEM, TELA_A, TELA_L, aoGirar, abrirPainel, criarBotao, criarFichaAmuleto, imagemDoItem, texto, cabecalho } from './desenho';
 import { desenharCouro, desenharMadeira, fundoFixo } from './cenario';
@@ -132,7 +131,10 @@ export class CenaBolicho extends Phaser.Scene {
       criarBotao(this, 530, D ? 650 : 812, 320, 64, `Ver baralho (${c.baralho.length})`, CORES.azul, () => {
         if (this.ocupado) return;
         this.ocupado = true;
-        mostrarBaralho(this, c, null, () => (this.ocupado = false));
+        mostrarBaralho(this, c, null, () => {
+          this.ocupado = false;
+          this.salvarERedesenhar();
+        }, { aoMudar: () => salvarCorrida(c) });
       }),
     );
 
@@ -140,10 +142,13 @@ export class CenaBolicho extends Phaser.Scene {
     // Deitada: a mala, os causos e os amuletos vão para a coluna da direita.
     const col = D ? { x0: 720, x1: 1250 } : { x0: 30, x1: LARGURA - 30 };
     const yCausos = D ? 332 : 872;
-    const largCauso = D ? 255 : 320;
-    this.secao(add, yCausos, `Causos  ${c.causos.length}/${MAX_CAUSOS}`, 'toque para usar', col.x0, col.x1);
-    for (let i = 0; i < MAX_CAUSOS; i++) {
-      const x = D ? col.x0 + largCauso / 2 + i * (largCauso + 20) : 190 + i * 340;
+    const largCausoBase = D ? 255 : 320;
+    const nCausos = c.maxCausos;
+    // Com mais vagas (Mala de Garupa), os botões ficam mais estreitos para caber na coluna.
+    const largCauso = Math.min(largCausoBase, (col.x1 - col.x0 - 20 * (nCausos - 1)) / nCausos);
+    this.secao(add, yCausos, `Causos  ${c.causos.length}/${nCausos}`, 'toque para usar', col.x0, col.x1);
+    for (let i = 0; i < nCausos; i++) {
+      const x = D ? col.x0 + largCauso / 2 + i * (largCauso + 20) : nCausos <= 2 ? 190 + i * 340 : col.x0 + largCauso / 2 + i * (largCauso + 20);
       const id = c.causos[i];
       if (!id) {
         const vazio = add(this.add.graphics());
@@ -159,20 +164,24 @@ export class CenaBolicho extends Phaser.Scene {
 
     // Amuletos do jogador.
     const yAm = D ? 446 : 985;
-    this.secao(add, yAm, `Amuletos  ${c.amuletos.length}/${MAX_AMULETOS}`, D ? 'toque para vender ou mover' : 'toque para vender ou mudar a ordem', col.x0, col.x1);
-    for (let i = 0; i < MAX_AMULETOS; i++) {
-      const x = D ? col.x0 + 54 + i * 106 : 90 + i * 135;
+    const nAm = c.maxAmuletos;
+    this.secao(add, yAm, `Amuletos  ${c.amuletos.length}/${nAm}`, D ? 'toque para vender ou mover' : 'toque para vender ou mudar a ordem', col.x0, col.x1);
+    // Com 5 vagas fica como sempre; com mais (Arca do Tropeiro), as fichas se apertam.
+    const passoAm = Math.min(D ? 106 : 135, (col.x1 - col.x0) / nAm);
+    const rAm = Math.min(36, passoAm / 2 - 3);
+    for (let i = 0; i < nAm; i++) {
+      const x = D ? col.x0 + passoAm / 2 + i * passoAm : nAm <= 5 ? 90 + i * 135 : col.x0 + passoAm / 2 + i * passoAm;
       const a = c.amuletos[i];
       if (!a) {
         const vazio = add(this.add.graphics());
-        vazio.lineStyle(3, 0xffffff, 0.15).strokeCircle(x, yAm + 55, 36);
+        vazio.lineStyle(3, 0xffffff, 0.15).strokeCircle(x, yAm + 55, rAm);
         continue;
       }
       const def = definicao(a.id);
-      const ficha = add(criarFichaAmuleto(this, x, yAm + 55, 36, def.nome, def.raridade, a.estado ? `+${a.estado}` : ''));
+      const ficha = add(criarFichaAmuleto(this, x, yAm + 55, rAm, def.nome, def.raridade, textoDoEstado(a)));
       ficha.setInteractive({ useHandCursor: true });
       ficha.on('pointerup', () => this.mostrarAmuleto(i));
-      add(texto(this, x, yAm + 97, def.nome, 16, '#e8dcb5', { align: 'center', wordWrap: { width: D ? 100 : 128 } }).setOrigin(0.5, 0));
+      add(texto(this, x, yAm + 97, def.nome, nAm > 5 ? 14 : 16, '#e8dcb5', { align: 'center', wordWrap: { width: Math.min(D ? 100 : 128, passoAm - 6) } }).setOrigin(0.5, 0));
     }
 
     const niveis = Object.entries(c.niveis)
@@ -223,7 +232,7 @@ export class CenaBolicho extends Phaser.Scene {
         {
           rotulo: 'Teste: ganhar um causo',
           acao: () => {
-            if (c.causos.length < 2) c.causos.push(IDS_CAUSOS[Math.floor(Math.random() * IDS_CAUSOS.length)]!);
+            if (c.causos.length < c.maxCausos) c.causos.push(IDS_CAUSOS[Math.floor(Math.random() * IDS_CAUSOS.length)]!);
             salvarCorrida(c);
             reabrir();
           },
@@ -270,7 +279,7 @@ export class CenaBolicho extends Phaser.Scene {
     }
     const pode = c.podeComprar(i);
     const semVaga =
-      (item.tipo === 'amuleto' && c.amuletos.length >= MAX_AMULETOS) || (item.tipo === 'causo' && c.causos.length >= MAX_CAUSOS) || c.malaSemVaga(item);
+      (item.tipo === 'amuleto' && c.amuletos.length >= c.maxAmuletos) || (item.tipo === 'causo' && c.causos.length >= c.maxCausos) || c.malaSemVaga(item);
     const rotulo = semVaga ? 'Sem vaga' : `Comprar · ${item.preco}`;
     add(
       criarBotao(this, x, y, larg, 48, rotulo, pode ? CORES.erva : 0x6b6158, () => {
@@ -387,7 +396,9 @@ export class CenaBolicho extends Phaser.Scene {
                     ? 'O baralho não pode ficar com menos de 20 cartas.'
                     : id === 'ferreiro'
                       ? 'Essa carta já é a mais forte do naipe: o Ferreiro não tem como subir. O causo continua com você.'
-                      : 'Não dá para usar assim.',
+                      : id === 'payador'
+                        ? 'O 4 já é a carta mais fraca do naipe: o Payador não tem como descer. O causo continua com você.'
+                        : 'Não dá para usar assim.',
                 );
                 this.salvarERedesenhar();
                 return;
@@ -426,7 +437,11 @@ export class CenaBolicho extends Phaser.Scene {
       }),
     );
     cont.add(
-      criarBotao(this, LARGURA / 2, topo + 340, 150, 70, `Vender · ${c.precoVenda(i)}`, 0x9b2a2a, () => {
+      criarBotao(this, LARGURA / 2, topo + 340, 150, 70, `Vender · ${c.precoVenda(i)}`, c.podeVender(i) ? 0x9b2a2a : CORES.couro, () => {
+        if (!c.podeVender(i)) {
+          avisar(this, 'Esvazie as vagas extras antes de vender este amuleto.');
+          return;
+        }
         c.vender(i);
         fechar();
       }),

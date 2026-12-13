@@ -18,6 +18,7 @@ import {
   chaveAcao,
   definicao,
   nomeCarta,
+  textoDoEstado,
 } from '../regras';
 import {
   ALTURA,
@@ -186,7 +187,7 @@ export class CenaMesa extends Phaser.Scene {
       return;
     }
     this.mesa = this.corrida.iniciarMesa();
-    this.bot = botDaMesa(this.corrida.tipoMesa, this.corrida.chefeAtual);
+    this.bot = botDaMesa(this.corrida.tipoMesa, this.corrida.chefeAtual, this.corrida.adversarioMedroso);
     this.adv = nomesDoAdversario(this.corrida);
     salvarCorrida(this.corrida);
     this.mostrarAbertura();
@@ -362,6 +363,10 @@ export class CenaMesa extends Phaser.Scene {
       case 'pontos':
         this.flutuar(e.jogador, `+${e.pontos} ${NOME_MOTIVO[e.motivo]}`);
         break;
+      case 'saci':
+        this.ultimaJogada = { jogador: e.jogador, vaza: this.mao.vazas.findIndex((v) => v.cartas[e.jogador] === e.entra) };
+        this.balao(e.jogador, `O Saci trocou para ${nomeCarta(e.entra)}!`, true);
+        break;
       default:
         break;
     }
@@ -440,7 +445,7 @@ export class CenaMesa extends Phaser.Scene {
     corrida.amuletos.forEach((a, i) => {
       const def = definicao(a.id);
       const pa = L.amuleto(i);
-      const ficha = add(criarFichaAmuleto(this, pa.x, pa.y, pa.r, def.nome, def.raridade, a.estado ? `+${a.estado}` : ''));
+      const ficha = add(criarFichaAmuleto(this, pa.x, pa.y, pa.r, def.nome, def.raridade, textoDoEstado(a)));
       if (!ativos.includes(a)) ficha.setAlpha(0.3); // o Domador desligou
       ficha.setInteractive({ useHandCursor: true });
       ficha.on('pointerup', () => this.mostrarAmuleto(i));
@@ -540,6 +545,7 @@ export class CenaMesa extends Phaser.Scene {
     const escondida = corrida.escondeCartas;
     let info = mao.temFlorDe(0) ? `Você tem flor (${mao.pontosFlorDe(0)})` : mao.semEnvido ? 'Sem envido' : `Seu envido: ${mao.pontosEnvidoDe(0)}`;
     if (escondida) info = mao.temFlorDe(0) ? 'Você tem flor (?)' : mao.semEnvido ? 'Sem envido' : 'Seu envido: ?';
+    if (corrida.revelaEnvido && !mao.semEnvido) info += `  ·  ${this.adv.curto}: ${mao.temFlorDe(1) ? `flor ${mao.pontosFlorDe(1)}` : `envido ${mao.pontosEnvidoDe(1)}`}`;
     add(texto(this, L.centro, L.yInfo, `${info}${mao.mao === 0 ? '  ·  você é mão' : ''}`, 21, '#e8dcb5'));
     if (mesa.avisoDaMao && mesa.maoAtual === mao) {
       add(texto(this, L.centro, L.yAviso, mesa.avisoDaMao, D ? 17 : 19, '#f0a0a0', { fontStyle: 'bold', align: 'center', wordWrap: { width: D ? 600 : 640 } }));
@@ -585,7 +591,7 @@ export class CenaMesa extends Phaser.Scene {
     if (trocando && vezMinha) {
       botoes = [
         {
-          rotulo: trocando.length ? `Trocar ${trocando.length}` : 'Escolha até 2',
+          rotulo: trocando.length ? `Trocar ${trocando.length}` : `Escolha até ${this.mesa.limiteTroca}`,
           cor: trocando.length ? CORES.erva : CORES.couro,
           acao: () => this.confirmarTroca(),
         },
@@ -619,7 +625,7 @@ export class CenaMesa extends Phaser.Scene {
         }
       }
       if (vezMinha && mao.pendente === null && mesa.podeTrocar() && !this.envidoAberto) {
-        botoes.unshift({ rotulo: `Mate (${mesa.mates})`, cor: CORES.bronze, acao: () => this.iniciarTroca() });
+        botoes.unshift({ rotulo: mesa.trocasGratis > 0 ? `Mate (${mesa.mates} +1 grátis)` : `Mate (${mesa.mates})`, cor: CORES.bronze, acao: () => this.iniciarTroca() });
       }
     }
     if (D) {
@@ -697,15 +703,16 @@ export class CenaMesa extends Phaser.Scene {
     if (!sel) return;
     const i = sel.indexOf(c);
     if (i >= 0) sel.splice(i, 1);
-    else if (sel.length < 2) sel.push(c);
+    else if (sel.length < this.mesa.limiteTroca) sel.push(c);
     this.desenhar();
   }
   private confirmarTroca() {
     const sel = this.selecaoTroca;
     if (!sel || sel.length === 0) return;
+    const gratis = sel.length === 1 && this.mesa.trocasGratis > 0;
     this.mesa.trocarCartas(sel);
     this.selecaoTroca = null;
-    this.balao(0, 'Um mate e cartas novas!');
+    this.balao(0, gratis ? 'A vela do Negrinho trouxe carta nova!' : 'Um mate e cartas novas!');
     this.desenhar();
   }
 
@@ -946,6 +953,7 @@ export class CenaMesa extends Phaser.Scene {
       else if (e.tipo === 'nao_quis') linhas.push(`${quem(e.jogador)}: Não quero.`);
       else if (e.tipo === 'foi_ao_baralho') linhas.push(`${quem(e.jogador)} foi ao baralho.`);
       else if (e.tipo === 'jogou') linhas.push(`${quem(e.jogador)} jogou ${nomeCarta(e.carta)}.`);
+      else if (e.tipo === 'saci') linhas.push(`  O Saci trocou ${nomeCarta(e.sai)} por ${nomeCarta(e.entra)}.`);
       else if (e.tipo === 'vaza') linhas.push(`  → ${e.indice + 1}ª vaza: ${e.vencedor === null ? 'parda' : e.vencedor === 0 ? 'sua' : this.adv.do}`);
       else if (e.tipo === 'pontos') {
         // Poncho Velho: o "não quero" rende só metade (arredondada para baixo) ao adversário.
@@ -1256,7 +1264,8 @@ export class CenaMesa extends Phaser.Scene {
       } else if (p.origem === 'tentos') {
         this.subir(L.centro, D ? L.ySubir + 60 : 1000, p.texto, '#f4ead2', 28);
       } else if (p.origem === 'canto') {
-        this.subir(L.centro, L.ySubir, `${NOME_BENZIVEL[p.canto!]}!${p.texto.includes('Gana') ? `  ${p.texto}` : ''}`, '#ff9f9f', 34);
+        const titulo = p.nome ?? NOME_BENZIVEL[p.canto!];
+        this.subir(L.centro, L.ySubir, `${titulo}!${p.texto.includes('Gana') || p.nome ? `  ${p.texto}` : ''}`, '#ff9f9f', 34);
       } else if (p.origem === 'benzedura') {
         this.subir(L.centro, L.ySubir, `Benzedura de ${NOME_BENZIVEL[p.canto!]}\n${p.texto}`, '#ffd76a', 28);
       } else {
@@ -1377,6 +1386,7 @@ export class CenaMesa extends Phaser.Scene {
         ['Amuletos', r.amuletos],
         ['Cartas com marca de Ouro', r.marcas ?? 0],
         ['Multas do Bolicheiro', r.multas ?? 0],
+        ['Mãe do Ouro (em dobro)', r.dobro ?? 0],
       ] as [string, number][]
     )
       .filter(([, v]) => v !== 0)

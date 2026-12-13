@@ -626,7 +626,7 @@ export function abrirPainel(
 }
 
 /** Cor e sigla de um amuleto, pela raridade. */
-export const COR_RARIDADE: Record<string, number> = { comum: 0x6b7a5a, incomum: 0x2c4f7c, raro: 0x7a4a8c };
+export const COR_RARIDADE: Record<string, number> = { comum: 0x6b7a5a, incomum: 0x2c4f7c, raro: 0x7a4a8c, epico: 0xa8562a, lendario: 0xb8901c };
 
 export function sigla(nome: string): string {
   return nome

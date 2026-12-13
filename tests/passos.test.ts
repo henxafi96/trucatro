@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Corrida, Mao, aleatorioComSemente, aplicarAmuletos, calcularGloria, carta } from '../src/regras';
 import { botPeao } from '../src/ia/bot';
 
-/** Exemplo do documento: espadão e 3 vencem, envido e retruco vencidos = 670. */
+/** Exemplo do documento: espadão e 3 vencem, envido e retruco vencidos = 820. */
 function maoExemplo(): Mao {
   const m = new Mao({
     cartas: [
@@ -29,7 +29,7 @@ function maoExemplo(): Mao {
 describe('Passos da pontuação', () => {
   it('seguem a ordem cartas, marcas, tentos, cantos, benzeduras e terminam no total', () => {
     const g = calcularGloria(maoExemplo(), 0, { retruco: 2 });
-    expect(g.passos!.map((p) => p.origem)).toEqual(['carta', 'marca', 'carta', 'tentos', 'vitoria', 'canto', 'canto', 'canto', 'benzedura']);
+    expect(g.passos!.map((p) => p.origem)).toEqual(['carta', 'marca', 'carta', 'tentos', 'vitoria', 'canto', 'canto', 'canto', 'canto', 'benzedura']);
     expect(g.passos![0]).toMatchObject({ vaza: 0, lastro: 21, gana: 1, tentos: 0 });
     const ultimo = g.passos!.at(-1)!;
     expect([ultimo.lastro, ultimo.gana, ultimo.tentos]).toEqual([g.lastro, g.gana, g.tentos]);

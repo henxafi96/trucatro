@@ -55,7 +55,9 @@ export type Evento =
   | { tipo: 'foi_ao_baralho'; jogador: Jogador }
   | { tipo: 'vaza'; indice: number; vencedor: Jogador | null }
   | { tipo: 'pontos'; jogador: Jogador; pontos: number; motivo: MotivoPontos }
-  | { tipo: 'fim'; vencedor: Jogador | null; motivo: MotivoFim };
+  | { tipo: 'fim'; vencedor: Jogador | null; motivo: MotivoFim }
+  /** Pito do Saci: a carta que ia perder a vaza voltou para a mão e outra entrou no lugar. */
+  | { tipo: 'saci'; jogador: Jogador; sai: Carta; entra: Carta };
 
 export type MotivoFim = 'vazas' | 'nao_quero' | 'baralho' | 'alvo';
 
@@ -84,6 +86,17 @@ export interface OpcoesMao {
   pardaPara?: Jogador;
   /** Este jogador não pode subir o truco (retruco e vale quatro). Pode cantar o primeiro truco. */
   naoSobeTruco?: Jogador;
+  /** Este jogador não pode cantar envido (Cabresto). */
+  semEnvidoPara?: Jogador;
+  /** Este jogador pode cantar envido em qualquer vaza, antes de jogar a carta dela (Sanfona Encantada). */
+  envidoQualquerVaza?: Jogador;
+  /** Este jogador joga primeiro em toda vaza (Pala Invisível). Quem é mão continua o mesmo. */
+  primeiroSempre?: Jogador;
+  /**
+   * Pito do Saci: uma vez por mão, quando este jogador ia perder uma vaza, a carta dele volta
+   * para a mão e entra no lugar a menor carta da mão que vence a do outro (se houver).
+   */
+  saci?: Jogador;
 }
 
 const VALOR_ENVIDO: Record<Exclude<CantoEnvido, 'falta_envido'>, number> = {
@@ -153,6 +166,10 @@ export class Mao {
   readonly semEnvido: boolean;
   readonly pardaPara: Jogador | null;
   readonly naoSobeTruco: Jogador | null;
+  readonly semEnvidoPara: Jogador | null;
+  readonly envidoQualquerVaza: Jogador | null;
+  readonly primeiroSempre: Jogador | null;
+  private saciDisponivel: Jogador | null;
 
   private vez: Jogador;
   private _pendente: Pendente | null = null;
@@ -181,8 +198,12 @@ export class Mao {
     this.semEnvido = opcoes.semEnvido ?? false;
     this.pardaPara = opcoes.pardaPara ?? null;
     this.naoSobeTruco = opcoes.naoSobeTruco ?? null;
-    this.vez = opcoes.mao;
-    this.vazas.push({ primeiro: opcoes.mao, cartas: [null, null] });
+    this.semEnvidoPara = opcoes.semEnvidoPara ?? null;
+    this.envidoQualquerVaza = opcoes.envidoQualquerVaza ?? null;
+    this.primeiroSempre = opcoes.primeiroSempre ?? null;
+    this.saciDisponivel = opcoes.saci ?? null;
+    this.vez = this.primeiroSempre ?? opcoes.mao;
+    this.vazas.push({ primeiro: this.vez, cartas: [null, null] });
   }
 
   // ---------- Leitura do estado ----------
@@ -231,8 +252,13 @@ export class Mao {
 
   /** Envido e flor só podem ser cantados na primeira vaza, antes de o jogador jogar a sua carta. */
   private janelaEnvidoAberta(j: Jogador): boolean {
-    if (this.envidoEncerrado || this.jaJogouNaPrimeira(j)) return false;
+    if (this.envidoEncerrado || this.semEnvidoPara === j) return false;
     const p = this._pendente;
+    if (this.envidoQualquerVaza === j && this.vazaAtual.cartas[j] === null) {
+      // Sanfona Encantada: em qualquer vaza, com truco ou sem, desde que não haja canto pendente.
+      if (p === null) return true;
+    }
+    if (this.jaJogouNaPrimeira(j)) return false;
     if (p === null) return this._nivelTruco === 1;
     // "O envido está primeiro": responder ao primeiro truco com envido.
     if (p.tipo === 'truco') return p.nivel === 2 && this.trucoSuspenso === null;
@@ -387,12 +413,31 @@ export class Mao {
     vaza.cartas[j] = jogada;
     this.eventos.push({ tipo: 'jogou', jogador: j, carta: jogada });
 
-    const [c0, c1] = vaza.cartas;
+    let [c0, c1] = vaza.cartas;
     if (c0 === null || c1 === null) {
       this.vez = outro(j);
       return;
     }
-    const cmp = this.comparar(c0, c1);
+    let cmp = this.comparar(c0, c1);
+    const s = this.saciDisponivel;
+    if (s !== null && (s === 0 ? cmp < 0 : cmp > 0)) {
+      // Pito do Saci: troca pela menor carta da mão que vence.
+      const minha = s === 0 ? c0 : c1;
+      const dele = s === 0 ? c1 : c0;
+      const vence = this.naMao[s]
+        .filter((c) => this.comparar(s === 0 ? c : dele, s === 0 ? dele : c) * (s === 0 ? 1 : -1) > 0)
+        .sort((a, b) => this.comparar(a, b));
+      const entra = vence[0];
+      if (entra) {
+        this.saciDisponivel = null;
+        const k = this.naMao[s].indexOf(entra);
+        this.naMao[s][k] = minha;
+        vaza.cartas[s] = entra;
+        this.eventos.push({ tipo: 'saci', jogador: s, sai: minha, entra });
+        [c0, c1] = vaza.cartas as [Carta, Carta];
+        cmp = this.comparar(c0, c1);
+      }
+    }
     vaza.vencedor = cmp > 0 ? 0 : cmp < 0 ? 1 : this.pardaPara;
     this.eventos.push({ tipo: 'vaza', indice: this.vazas.length - 1, vencedor: vaza.vencedor });
 
@@ -413,7 +458,7 @@ export class Mao {
       return;
     }
     // Quem venceu a vaza começa a próxima; na parda, começa quem jogou primeiro.
-    const proximo = vaza.vencedor ?? vaza.primeiro;
+    const proximo = this.primeiroSempre ?? vaza.vencedor ?? vaza.primeiro;
     this.vazas.push({ primeiro: proximo, cartas: [null, null] });
     this.vez = proximo;
   }
@@ -444,7 +489,7 @@ export class Mao {
         }
         this.encerrarEnvido();
         this.cantosVencidos.push({ jogador: j, canto: 'flor' });
-        this.marcar(j, 3, 'flor');
+        this.marcar(j, this.regrasEnvido[j].florVale ?? 3, 'flor');
         return;
       }
       case 'contraflor':
