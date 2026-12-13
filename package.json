@@ -11,7 +11,8 @@
     "jogar": "tsx src/cli/jogar.ts",
     "dev": "vite --host",
     "build": "vite build",
-    "preview": "vite preview --host"
+    "preview": "vite preview --host",
+    "cartas": "tsx scripts/cartas/gerar.ts"
   },
   "license": "UNLICENSED",
   "devDependencies": {

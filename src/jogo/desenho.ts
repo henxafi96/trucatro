@@ -231,7 +231,12 @@ export function criarCarta(
   const corNaipe = COR_NAIPE[c.naipe];
   const corTexto = COR_TEXTO_NAIPE[c.naipe];
   g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, raio);
-  if (manilha) {
+  const arte = chaveArte(cena, c, larg);
+  if (arte) {
+    // Arte desenhada (public/cartas): só a sombra sai daqui.
+    cont.add(g);
+    cont.add(cena.add.image(0, 0, arte).setDisplaySize(larg, alt));
+  } else if (manilha) {
     // Manilha: fundo claro como as outras (o naipe continua fácil de ver), com arte mais trabalhada
     // na cor do naipe: moldura dupla, raios, medalhão e cantoneiras douradas.
     g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, raio);
@@ -278,7 +283,7 @@ export function criarCarta(
       for (const [px, py] of POSICOES_NAIPE[c.numero]!) desenharNaipe(g, c.naipe, px * larg * 0.2, py * alt * 0.25, t);
     }
   }
-  cont.add(g);
+  if (!arte) cont.add(g);
   const tam = Math.round(larg * 0.2);
   cont.add(texto(cena, -larg / 2 + larg * 0.17, -alt / 2 + larg * 0.18, ROTULO[c.numero]!, tam, corTexto, { fontStyle: 'bold' }));
   cont.add(texto(cena, larg / 2 - larg * 0.17, alt / 2 - larg * 0.18, ROTULO[c.numero]!, tam, corTexto, { fontStyle: 'bold' }).setAngle(180));
@@ -298,6 +303,29 @@ export function criarCarta(
   if (c.marca) cont.add(criarSeloMarca(cena, c.marca, larg / 2 - larg * 0.17, -alt / 2 + larg * 0.17, larg * 0.12));
   cont.setSize(larg, alt);
   return cont;
+}
+
+/** Tamanhos em que a arte das cartas é carregada (largura em pixels). */
+export const TAMANHOS_ARTE = { g: 400, m: 200, p: 100 } as const;
+export const NUMEROS_CARTA = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12] as const;
+export const NAIPES_CARTA = ['espadas', 'paus', 'copas', 'ouros'] as const;
+
+/** Manda o carregador buscar a arte das 40 cartas (chamado no preload da primeira cena). */
+export function carregarArteDasCartas(cena: Phaser.Scene) {
+  for (const n of NAIPES_CARTA) {
+    for (const num of NUMEROS_CARTA) {
+      for (const [t, w] of Object.entries(TAMANHOS_ARTE)) {
+        cena.load.svg(`carta-${n}-${num}-${t}`, `cartas/${n}-${num}.svg`, { width: w, height: Math.round(w * 1.45) });
+      }
+    }
+  }
+}
+
+/** Textura da arte da carta no tamanho mais próximo, ou null se ainda não carregou. */
+function chaveArte(cena: Phaser.Scene, c: Carta, larg: number): string | null {
+  const t = larg >= 110 ? 'g' : larg >= 56 ? 'm' : 'p';
+  const chave = `carta-${c.naipe}-${c.numero}-${t}`;
+  return cena.textures.exists(chave) ? chave : null;
 }
 
 /** Verso da carta. */
