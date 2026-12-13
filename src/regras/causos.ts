@@ -23,7 +23,7 @@ export interface DefinicaoCauso {
 export const CAUSOS: Record<IdCauso, DefinicaoCauso> = {
   ferreiro: {
     nome: 'Causo do Ferreiro',
-    descricao: 'Até 2 cartas sobem um degrau no truco (do mesmo naipe).',
+    descricao: 'Até 2 cartas sobem um degrau no truco, sem trocar de naipe. A mais forte de cada naipe (espadão, pauzão, 7 de ouros e 3 de copas) não sobe.',
     cartas: 2,
     minimo: 1,
   },

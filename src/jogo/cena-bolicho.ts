@@ -381,7 +381,14 @@ export class CenaBolicho extends Phaser.Scene {
             aoConfirmar: (indices) => {
               this.ocupado = false;
               if (!c.podeUsarCauso(i, indices)) {
-                avisar(this, id === 'carneador' ? 'O baralho não pode ficar com menos de 20 cartas.' : 'Não dá para usar assim.');
+                avisar(
+                  this,
+                  id === 'carneador'
+                    ? 'O baralho não pode ficar com menos de 20 cartas.'
+                    : id === 'ferreiro'
+                      ? 'Essa carta já é a mais forte do naipe: o Ferreiro não tem como subir. O causo continua com você.'
+                      : 'Não dá para usar assim.',
+                );
                 this.salvarERedesenhar();
                 return;
               }

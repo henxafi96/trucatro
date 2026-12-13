@@ -96,6 +96,8 @@ export const GUIA: TemaGuia[] = [
       '## Os cantos',
       '• Envido: vale 2 (pode ser cantado duas vezes seguidas).\n• Real envido: vale 3.\n• Falta envido: vale o que falta para o adversário fechar o placar dele.',
       'Os valores somam: envido + real envido querido vale 5. Ganha quem tiver mais pontos; empate fica com quem é mão.',
+      '## Responder subindo',
+      'Quando cantam envido para você, além de Quero e Não quero, dá para subir: Envido envido (vale 4), Real envido ou Falta envido. Aí quem decide é o outro. Se ele não quiser, você leva o que valia antes de subir.',
       '## O envido está primeiro',
       'Se o adversário trucar na primeira vaza, você ainda pode responder com envido. O truco espera o envido terminar.',
     ],

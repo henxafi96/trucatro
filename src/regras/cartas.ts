@@ -127,6 +127,11 @@ export function ehManilha(c: Carta): boolean {
 }
 
 /** Próxima carta mais forte do mesmo naipe (Causo do Ferreiro). Devolve a própria se já for a maior. */
+/** A carta já é a mais forte do naipe (espadão, pauzão, 7 de ouros, 3 de copas) e não tem para onde subir. */
+export function noTopoDoNaipe(c: Carta): boolean {
+  return subirUmDegrau(c) === c;
+}
+
 export function subirUmDegrau(c: Carta): Carta {
   const doNaipe = NUMEROS.map((n) => ({ numero: n, naipe: c.naipe }))
     .filter((x) => forca(x) > forca(c))

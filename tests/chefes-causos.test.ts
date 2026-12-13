@@ -312,6 +312,18 @@ describe('Causos', () => {
     expect(c.causos).toHaveLength(0);
   });
 
+  it('Ferreiro não gasta o causo numa carta que já é a mais forte do naipe', () => {
+    const c = noBolicho(['ferreiro']);
+    for (const topo of [carta(1, 'paus'), carta(1, 'espadas'), carta(7, 'ouros'), carta(3, 'copas')]) {
+      expect(indice(c, topo)).toBeGreaterThanOrEqual(0);
+      expect(c.podeUsarCauso(0, [indice(c, topo)])).toBe(false);
+    }
+    expect(c.podeUsarCauso(0, [indice(c, carta(6, 'copas'))])).toBe(true);
+    expect(c.podeUsarCauso(0, [indice(c, carta(1, 'paus')), indice(c, carta(6, 'copas'))])).toBe(false);
+    expect(() => c.usarCauso(0, [indice(c, carta(1, 'paus'))])).toThrow();
+    expect(c.causos).toEqual(['ferreiro']);
+  });
+
   it('Lavadeira pinta as cartas com o naipe da primeira', () => {
     const c = noBolicho(['lavadeira']);
     const ks = [indice(c, carta(5, 'ouros')), indice(c, carta(4, 'paus')), indice(c, carta(2, 'espadas'))];

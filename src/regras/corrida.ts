@@ -22,6 +22,7 @@ import {
   mesmaCarta,
   nomeCarta,
   subirUmDegrau,
+  noTopoDoNaipe,
 } from './cartas';
 import { BARALHO_MINIMO, CAUSOS, type IdCauso, IDS_CAUSOS, MAX_CAUSOS, PRECO_CAUSO } from './causos';
 import { CHEFES, type IdChefe, sortearChefes } from './chefes';
@@ -651,6 +652,8 @@ export class Corrida {
     if (new Set(cartas).size !== cartas.length || cartas.some((k) => !this.baralho[k])) return false;
     if (id === 'carneador' && this.baralho.length - cartas.length < BARALHO_MINIMO) return false;
     if (id === 'peregrino' && this.amuletos.length >= MAX_AMULETOS) return false;
+    // O Ferreiro não gasta o causo numa carta que já é a mais forte do naipe.
+    if (id === 'ferreiro' && cartas.some((k) => noTopoDoNaipe(this.baralho[k]!))) return false;
     return true;
   }
 

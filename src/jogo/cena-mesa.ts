@@ -340,10 +340,14 @@ export class CenaMesa extends Phaser.Scene {
 
   private reagir(e: Evento) {
     switch (e.tipo) {
-      case 'cantou':
-        this.balao(e.jogador, `${NOME_CANTO[e.canto]}!`, true, e.canto);
+      case 'cantou': {
+        // O segundo envido seguido é o "envido envido" (vale 4).
+        const p = this.mao.pendente;
+        const dobrado = e.canto === 'envido' && p?.tipo === 'envido' && p.cadeia.filter((c) => c === 'envido').length === 2;
+        this.balao(e.jogador, dobrado ? 'Envido envido!' : `${NOME_CANTO[e.canto]}!`, true, e.canto);
         this.cameras.main.shake(140, 0.004);
         break;
+      }
       case 'quis':
         this.balao(e.jogador, 'Quero!');
         break;
@@ -663,7 +667,7 @@ export class CenaMesa extends Phaser.Scene {
     switch (a.tipo) {
       case 'cantar':
         return {
-          rotulo: NOME_CANTO[a.canto],
+          rotulo: a.canto === 'envido' && this.mao.pendente?.tipo === 'envido' ? 'Envido envido' : NOME_CANTO[a.canto],
           cor: a.canto.includes('flor') ? COR_FLOR : ['truco', 'retruco', 'vale_quatro'].includes(a.canto) ? CORES.vermelho : CORES.azul,
         };
       case 'quero':
