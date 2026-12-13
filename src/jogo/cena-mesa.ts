@@ -240,7 +240,13 @@ export class CenaMesa extends Phaser.Scene {
     this.desenhar();
     this.time.delayedCall(esperaBot(), () => {
       this.ocupado = false;
-      this.aplicar(this.bot(this.mao));
+      const mesa = this.mesa;
+      this.aplicar(
+        this.bot(this.mao, Math.random, {
+          tentosFaltando: mesa.alvoAdversario - mesa.tentosAdversarioAoVivo,
+          progressoDoJogador: mesa.gloria / mesa.metaGloria,
+        }),
+      );
     });
   }
 

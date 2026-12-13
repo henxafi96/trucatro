@@ -13,7 +13,7 @@ Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida com
 - Mão completa como máquina de estados: vazas, pardas, truco/retruco/vale quatro, "o envido está primeiro", ir ao baralho.
 - Partida clássica até 12 tentos.
 - Cálculo de Glória: (Lastro + 20 × Tentos) × Gana (vencer a mão dá +1 de Gana), com níveis de benzedura.
-- Bot "Peão" simples e honesto.
+- Adversários com "leitura" de jogo: imaginam as suas cartas pelo que você já jogou e cantou, jogam a mão de cabeça para decidir truco, envido e carta, e cada um tem sua personalidade (Peão honesto e distraído, Capataz fanfarrão, Patrão matreiro, e chefes com jeito próprio).
 - Mesa do Trucatro: juntar 150 de Glória antes que o Peão faça 12 tentos.
 - Tela da mesa em Phaser 4, com cantos por botões, cartas por toque e resumo de Glória a cada mão.
 - Corrida de 8 pagos × 3 mesas (Peão, Capataz e Patrão, cada um com seu jeito de jogar).
@@ -54,7 +54,8 @@ src/regras/   motor de regras (TypeScript puro, sem gráficos)
   chefes.ts   Patrões e Assombrações
   causos.ts   os causos (consumíveis)
   corrida.ts  a corrida: pagos, chefes, recompensas, Bolicho, malas, save
-src/ia/       bots
+src/ia/       adversários (bot.ts: personalidades; leitura.ts: como imaginam a sua mão)
+scripts/ia/   medir.ts compara o equilíbrio da IA nova com a antiga
 src/jogo/     tela do jogo (Phaser 4)
 src/cli/      jogo de teste no terminal
 tests/        testes (vitest)
