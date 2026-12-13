@@ -30,7 +30,10 @@ export const CORES = {
 export const FONTE = '"Lora", Georgia, "Times New Roman", serif';
 /** Letra de título (o logo e os cabeçalhos dos painéis). */
 export const FONTE_TITULO = '"Rye", Georgia, serif';
-const RES = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+/** Nitidez dos textos: tantos pixels de verdade por unidade de desenho (ver `ZOOM`). */
+function res(): number {
+  return Math.min(3, Math.max(1, Math.ceil(ZOOM * 2) / 2));
+}
 
 export function texto(
   cena: Phaser.Scene,
@@ -44,7 +47,7 @@ export function texto(
   // "Texto maior": aumenta os textos pequenos, que são os difíceis de ler no celular.
   if (config.textoMaior && tamanho < 28) tamanho = Math.round(tamanho * 1.18);
   return cena.add
-    .text(x, y, conteudo, { fontFamily: FONTE, fontSize: `${tamanho}px`, color: cor, resolution: RES, ...extra })
+    .text(x, y, conteudo, { fontFamily: FONTE, fontSize: `${tamanho}px`, color: cor, resolution: res(), ...extra })
     .setOrigin(0.5);
 }
 
@@ -59,7 +62,7 @@ export function cabecalho(
   extra: Phaser.Types.GameObjects.Text.TextStyle = {},
 ): Phaser.GameObjects.Text {
   return cena.add
-    .text(x, y, conteudo, { fontFamily: FONTE_TITULO, fontSize: `${Math.round(tamanho * 0.86)}px`, color: cor, resolution: RES, ...extra })
+    .text(x, y, conteudo, { fontFamily: FONTE_TITULO, fontSize: `${Math.round(tamanho * 0.86)}px`, color: cor, resolution: res(), ...extra })
     .setOrigin(0.5);
 }
 
@@ -370,7 +373,7 @@ export function criarVerso(cena: Phaser.Scene, x: number, y: number, larg: numbe
   cont.add(g);
   cont.add(
     cena.add
-      .text(0, larg * 0.01, 'T', { fontFamily: FONTE_TITULO, fontSize: `${Math.round(larg * 0.2)}px`, color: '#ffd76a', resolution: RES })
+      .text(0, larg * 0.01, 'T', { fontFamily: FONTE_TITULO, fontSize: `${Math.round(larg * 0.2)}px`, color: '#ffd76a', resolution: res() })
       .setOrigin(0.5),
   );
   cont.setSize(larg, alt);
@@ -534,18 +537,36 @@ export function larguraDeitada(): number {
   return Math.max(ALTURA, Math.min(LARGURA * 3.4, l));
 }
 
+/**
+ * As cenas são desenhadas em 1280×720 (ou 720×1280), mas num monitor grande ou num celular
+ * de tela fina isso seria esticado e ficaria borrado. `ZOOM` é quantos pixels de verdade
+ * cabem em cada unidade de desenho: o jogo é criado `ZOOM` vezes maior e a câmera amplia.
+ */
+export let ZOOM = 1;
+
+/** Pixels de verdade por unidade de desenho na janela atual, de 1 a 3 (em passos de ¼). */
+export function zoomDaJanela(larg: number, alt: number): number {
+  if (typeof window === 'undefined' || window.innerHeight <= 0) return 1;
+  const cabe = Math.min(window.innerWidth / larg, window.innerHeight / alt) * (window.devicePixelRatio || 1);
+  return Math.min(3, Math.max(1, Math.round(cabe * 4) / 4));
+}
+
 export function definirTela(deitada: boolean, largura = deitada ? larguraDeitada() : LARGURA) {
   PAISAGEM = deitada;
   TELA_L = deitada ? ALTURA : LARGURA;
   TELA_A = deitada ? LARGURA : ALTURA;
   LARG_FUNDO = Math.max(TELA_L, largura);
   SOBRA_X = (LARG_FUNDO - TELA_L) / 2;
+  ZOOM = zoomDaJanela(LARG_FUNDO, TELA_A);
 }
 
-/** Câmera da cena: tela inteira, com o desenho de 1280 no meio. */
+/** Câmera da cena: tela inteira, ampliada por `ZOOM`, com o desenho de 1280 no meio. */
 export function encaixarCamera(cena: Phaser.Scene) {
-  cena.cameras.main.setSize(LARG_FUNDO, TELA_A);
-  cena.cameras.main.setScroll(-SOBRA_X, 0);
+  const cam = cena.cameras.main;
+  cam.setSize(LARG_FUNDO * ZOOM, TELA_A * ZOOM);
+  cam.setOrigin(0, 0);
+  cam.setZoom(ZOOM);
+  cam.setScroll(-SOBRA_X, 0);
 }
 
 /** Um painel com rolagem foi arrastado: o toque que soltar agora não conta como clique. */
@@ -607,7 +628,7 @@ export function abrirPainel(
   };
   const mover = (p: Phaser.Input.Pointer) => {
     if (!rola || !p.isDown) return;
-    const d = p.y - p.prevPosition.y;
+    const d = (p.y - p.prevPosition.y) / ZOOM;
     moveu += Math.abs(d);
     if (moveu > 12) arrastou = true;
     cont.y = Phaser.Math.Clamp(cont.y + d, yMin, yMax);
