@@ -561,3 +561,71 @@ export function criarFichaAmuleto(cena: Phaser.Scene, x: number, y: number, raio
   cont.setSize(raio * 2, raio * 2);
   return cont;
 }
+
+/** Ícones pequenos desenhados à mão para os selos dos painéis. */
+export type IconeSelo = 'gloria' | 'tentos' | 'pila' | 'mao';
+
+function desenharIconeSelo(g: Phaser.GameObjects.Graphics, icone: IconeSelo, x: number, y: number, r: number) {
+  if (icone === 'gloria') {
+    // Estrela de cinco pontas dourada.
+    const pts: { x: number; y: number }[] = [];
+    for (let k = 0; k < 10; k++) {
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      const rr = k % 2 ? r * 0.45 : r;
+      pts.push({ x: x + Math.cos(a) * rr, y: y + Math.sin(a) * rr });
+    }
+    g.fillStyle(0x8a5a08).fillPoints(pts.map((p) => ({ x: p.x + 1, y: p.y + 2 })) as Phaser.Math.Vector2[], true);
+    g.fillStyle(CORES.ouro).fillPoints(pts as Phaser.Math.Vector2[], true);
+  } else if (icone === 'tentos') {
+    // Três tentos (grãos de feijão) vermelhos.
+    for (const [dx, dy] of [[-0.45, 0.25], [0.45, 0.25], [0, -0.4]]) {
+      g.fillStyle(0x5a1a14).fillCircle(x + dx! * r, y + dy! * r + 2, r * 0.42);
+      g.fillStyle(0xc4453a).fillCircle(x + dx! * r, y + dy! * r, r * 0.42);
+      g.fillStyle(0xffffff, 0.35).fillCircle(x + dx! * r - r * 0.12, y + dy! * r - r * 0.14, r * 0.12);
+    }
+  } else if (icone === 'pila') {
+    g.fillStyle(0x8a5a08).fillCircle(x, y + 2, r);
+    g.fillStyle(0xe8b923).fillCircle(x, y, r * 0.86);
+    g.lineStyle(2, 0xb8860b).strokeCircle(x, y, r * 0.55);
+  } else {
+    // Leque de três cartas.
+    for (const ang of [-0.35, 0, 0.35]) {
+      const cx = x + Math.sin(ang) * r * 0.5;
+      const cy = y - Math.cos(ang) * r * 0.1;
+      const w = r * 0.8;
+      const h = r * 1.2;
+      const c = Math.cos(ang);
+      const s = Math.sin(ang);
+      const canto = (px: number, py: number) => ({ x: cx + px * c - py * s, y: cy + px * s + py * c });
+      const pts = [canto(-w / 2, -h / 2), canto(w / 2, -h / 2), canto(w / 2, h / 2), canto(-w / 2, h / 2)];
+      g.fillStyle(0xfaf3e0).fillPoints(pts as Phaser.Math.Vector2[], true);
+      g.lineStyle(1.5, 0x5a4030).strokePoints(pts as Phaser.Math.Vector2[], true);
+    }
+  }
+}
+
+/**
+ * Selo de informação para painéis de papel: ícone, um número grande e um rótulo curto.
+ * Substitui frases como "Junte 250 de Glória antes que...".
+ */
+export function criarSelo(
+  cena: Phaser.Scene,
+  x: number,
+  y: number,
+  larg: number,
+  icone: IconeSelo,
+  valor: string,
+  rotulo: string,
+  corValor = CORES.tinta,
+): Phaser.GameObjects.Container {
+  const alt = 96;
+  const cont = cena.add.container(x, y);
+  const g = cena.add.graphics();
+  g.fillStyle(CORES.papelSombra, 0.55).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
+  g.lineStyle(2, 0x8a5a2a, 0.35).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
+  desenharIconeSelo(g, icone, -larg / 2 + 44, 0, 22);
+  cont.add(g);
+  cont.add(cabecalho(cena, -larg / 2 + 84, -12, valor, 44, corValor).setOrigin(0, 0.5));
+  cont.add(texto(cena, -larg / 2 + 86, 26, rotulo, 19, '#7a5a2a').setOrigin(0, 0.5));
+  return cont;
+}

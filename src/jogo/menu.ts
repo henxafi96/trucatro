@@ -6,26 +6,41 @@ import { GUIA } from './guia';
 export interface ItemMenu {
   rotulo: string;
   cor?: number;
+  /** Ação rara ou perigosa: vira um link pequeno no pé do painel. */
+  discreto?: boolean;
   acao: () => void;
 }
 
 /** Painel com uma coluna de botões. Cada botão fecha o painel antes de agir. */
 export function mostrarListaDeBotoes(cena: Phaser.Scene, titulo: string, itens: ItemMenu[], subtitulo = '') {
-  const alt = 170 + itens.length * 100 + (subtitulo ? 40 : 0);
-  const { cont, topo } = abrirPainel(cena, alt);
-  cont.add(cabecalho(cena, LARGURA / 2, topo + 64, titulo, 42, CORES.tinta));
-  let y = topo + 150;
+  const botoes = itens.filter((it) => !it.discreto);
+  const discretos = itens.filter((it) => it.discreto);
+  const alt = 150 + botoes.length * 90 + (subtitulo ? 40 : 0) + discretos.length * 60;
+  const { cont, topo } = abrirPainel(cena, alt, 560);
+  cont.add(cabecalho(cena, LARGURA / 2, topo + 60, titulo, 40, CORES.tinta));
+  let y = topo + 140;
   if (subtitulo) {
-    cont.add(texto(cena, LARGURA / 2, topo + 112, subtitulo, 22, '#7a5a2a', { align: 'center', wordWrap: { width: 560 } }));
+    cont.add(texto(cena, LARGURA / 2, topo + 106, subtitulo, 21, '#7a5a2a', { align: 'center', wordWrap: { width: 480 } }));
     y += 40;
   }
-  itens.forEach((it, i) => {
+  botoes.forEach((it, i) => {
     cont.add(
-      criarBotao(cena, LARGURA / 2, y + i * 100, 480, 80, it.rotulo, it.cor ?? CORES.couro, () => {
+      criarBotao(cena, LARGURA / 2, y + i * 90, 440, 74, it.rotulo, it.cor ?? CORES.couro, () => {
         cont.destroy();
         it.acao();
       }),
     );
+  });
+  discretos.forEach((it, i) => {
+    const yl = y + botoes.length * 90 - 6 + i * 60;
+    const link = texto(cena, LARGURA / 2, yl, it.rotulo, 22, '#9b2a2a', { fontStyle: 'bold' }).setInteractive({ useHandCursor: true });
+    const g = cena.add.graphics();
+    g.lineStyle(1.5, 0x9b2a2a, 0.6).lineBetween(LARGURA / 2 - link.width / 2, yl + 16, LARGURA / 2 + link.width / 2, yl + 16);
+    link.on('pointerup', () => {
+      cont.destroy();
+      it.acao();
+    });
+    cont.add([g, link]);
   });
   return cont;
 }
@@ -123,19 +138,38 @@ export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void) {
   const paginas = paginar(cena);
   const { cont, topo } = abrirPainel(cena, 1200);
   cont.add(cabecalho(cena, LARGURA / 2, topo + 56, 'Como jogar', 42, CORES.tinta));
-  cont.add(texto(cena, LARGURA / 2, topo + 100, 'Escolha um tema. Dá para seguir lendo de um para o outro.', 20, '#7a5a2a', { align: 'center' }));
-  GUIA.forEach((tema, t) => {
-    const col = t % 2;
-    const lin = Math.floor(t / 2);
-    const x = LARGURA / 2 + (col === 0 ? -150 : 150);
-    const y = topo + 170 + lin * 112;
-    cont.add(
-      criarBotao(cena, x, y, 280, 92, tema.titulo, t < 8 ? CORES.azul : 0x6b4423, () => {
+  // Índice em lista: duas seções, um tema por linha.
+  const secoes: [string, number, number, number][] = [
+    ['O truco', 0, 8, CORES.azul],
+    ['O Trucatro', 8, GUIA.length, 0x6b4423],
+  ];
+  const g = cena.add.graphics();
+  cont.add(g);
+  let y = topo + 118;
+  const esq = 70;
+  const dir = LARGURA - 70;
+  for (const [nome, de, ate, cor] of secoes) {
+    cont.add(texto(cena, esq, y, nome.toUpperCase(), 17, '#7a5a2a', { fontStyle: 'bold', letterSpacing: 3 }).setOrigin(0, 0.5));
+    y += 30;
+    for (let t = de; t < ate; t++) {
+      const yl = y + 29;
+      const zona = cena.add.rectangle(LARGURA / 2, yl, dir - esq, 58, 0x000000, 0).setInteractive({ useHandCursor: true });
+      zona.on('pointerdown', () => zona.setFillStyle(0x8a5a2a, 0.12));
+      zona.on('pointerout', () => zona.setFillStyle(0x000000, 0));
+      zona.on('pointerup', () => {
         cont.destroy();
         mostrarPaginaGuia(cena, paginas, paginas.findIndex((p) => p.tema === t), aoFechar);
-      }),
-    );
-  });
+      });
+      cont.add(zona);
+      g.fillStyle(cor).fillCircle(esq + 20, yl, 17);
+      cont.add(texto(cena, esq + 20, yl, String(t + 1), 17, '#f4ead2', { fontStyle: 'bold' }));
+      cont.add(texto(cena, esq + 52, yl, GUIA[t]!.titulo, 25, CORES.tinta).setOrigin(0, 0.5));
+      cont.add(texto(cena, dir - 8, yl, '›', 34, '#8a5a2a').setOrigin(1, 0.55));
+      g.lineStyle(1, 0x8a5a2a, 0.25).lineBetween(esq, y + 58, dir, y + 58);
+      y += 58;
+    }
+    y += 26;
+  }
   cont.add(
     criarBotao(cena, LARGURA / 2, topo + 1130, 240, 70, 'Fechar', CORES.couroClaro, () => {
       cont.destroy();

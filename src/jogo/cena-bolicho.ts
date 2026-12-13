@@ -18,7 +18,7 @@ import {
 import { COR_RARIDADE, CORES, LARGURA, abrirPainel, criarBotao, criarFichaAmuleto, imagemDoItem, texto, cabecalho } from './desenho';
 import { desenharCouro, desenharMadeira, fundoFixo } from './cenario';
 import { config } from './configuracoes';
-import { confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
+import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, criarFichaCauso, mostrarBaralho, mostrarMala, mostrarOrdemDasCartas } from './paineis';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import { registrarCorrida } from './registro';
@@ -196,7 +196,7 @@ export class CenaBolicho extends Phaser.Scene {
       this.desenhar();
       this.abrirMenu();
     };
-    const itens = [
+    const itens: ItemMenu[] = [
       { rotulo: 'Continuar', cor: CORES.erva, acao: voltar },
       { rotulo: 'Lista de cartas', acao: () => mostrarOrdemDasCartas(this, [], [], reabrir) },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
@@ -232,6 +232,7 @@ export class CenaBolicho extends Phaser.Scene {
     }
     itens.push({
       rotulo: 'Abandonar corrida',
+      discreto: true,
       acao: () =>
         confirmar(this, 'Abandonar esta corrida? Ela não poderá ser continuada.', 'Abandonar', () => {
           registrarCorrida(this.corrida, 'abandonada');

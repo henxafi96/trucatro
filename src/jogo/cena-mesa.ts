@@ -33,11 +33,12 @@ import {
   desenharBarra,
   texto,
   cabecalho,
+  criarSelo,
   tom,
 } from './desenho';
 import { desenharCouro, desenharFeltro, desenharMadeira, fundoFixo } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
-import { confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
+import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, mostrarMala, mostrarOrdemDasCartas } from './paineis';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import { registrarCorrida } from './registro';
@@ -653,39 +654,40 @@ export class CenaMesa extends Phaser.Scene {
     const { corrida, mesa } = this;
     const chefe = corrida.chefeAtual;
     const pular = corrida.podePularCapataz;
-    const { cont, topo } = this.abrir(chefe || pular ? 680 : 560);
+    const alt = chefe ? 640 : pular ? 530 : 480;
+    const { cont, topo } = this.abrir(alt);
     const estilo = chefe
       ? CHEFES[chefe].assombracao
-        ? 'Assombração do último pago.'
-        : 'Patrão: mesa de chefe.'
+        ? 'Assombração do último pago'
+        : 'Patrão: o chefe do pago'
       : corrida.tipoMesa === 'peao'
-        ? 'Canta só com jogo bom e quase não blefa.'
+        ? 'Canta só com jogo bom e quase não blefa'
         : corrida.tipoMesa === 'capataz'
-          ? 'Blefa bastante e sobe o truco com facilidade.'
-          : 'Joga bem e blefa na hora certa.';
+          ? 'Blefa bastante e sobe o truco fácil'
+          : 'Joga bem e blefa na hora certa';
     const retrato = this.chaveRetrato();
     if (retrato) cont.add(this.add.image(LARGURA / 2, topo - 10, retrato).setDisplaySize(170, 170));
-    cont.add(texto(this, LARGURA / 2, topo + 96, `Pago ${corrida.pago} de ${TOTAL_PAGOS}`, 26, '#7a5a2a', { fontStyle: 'italic' }));
-    cont.add(cabecalho(this, LARGURA / 2, topo + 148, chefe ? CHEFES[chefe].nome : `Mesa ${this.adv.do}`, 50, CORES.tinta));
-    cont.add(texto(this, LARGURA / 2, topo + 210, estilo, 26, CORES.tinta, { align: 'center', wordWrap: { width: 560 } }));
-    let y = topo + 290;
+    cont.add(texto(this, LARGURA / 2, topo + 96, `PAGO ${corrida.pago} DE ${TOTAL_PAGOS}`, 18, '#7a5a2a', { fontStyle: 'bold', letterSpacing: 3 }));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 142, chefe ? CHEFES[chefe].nome : `Mesa ${this.adv.do}`, 50, CORES.tinta));
+    cont.add(texto(this, LARGURA / 2, topo + 192, estilo, 22, '#7a5a2a', { fontStyle: 'italic' }));
+    // Meta e limite em dois selos, no lugar da frase comprida.
+    const ys = topo + 280;
+    cont.add(criarSelo(this, LARGURA / 2 - 148, ys, 280, 'gloria', String(mesa.metaGloria), 'Glória para vencer', '#8a6408'));
+    cont.add(criarSelo(this, LARGURA / 2 + 148, ys, 280, 'tentos', String(mesa.alvoAdversario), 'tentos e você perde', '#9b2a2a'));
     if (chefe) {
-      cont.add(texto(this, LARGURA / 2, y, CHEFES[chefe].regra, 30, '#9b2a2a', { fontStyle: 'bold', align: 'center', wordWrap: { width: 560 } }));
-      y += 110;
+      const yr = topo + 400;
+      const g = this.add.graphics();
+      g.fillStyle(0x9b2a2a, 0.08).fillRoundedRect(70, yr - 44, LARGURA - 140, 88, 16);
+      g.lineStyle(2, 0x9b2a2a, 0.6).strokeRoundedRect(70, yr - 44, LARGURA - 140, 88, 16);
+      cont.add(g);
+      cont.add(texto(this, LARGURA / 2, yr, CHEFES[chefe].regra, 24, '#9b2a2a', { fontStyle: 'bold', align: 'center', wordWrap: { width: LARGURA - 180 } }));
     }
-    cont.add(
-      texto(this, LARGURA / 2, y, `Junte ${mesa.metaGloria} de Glória antes que\n${this.adv.o.replace(/^./, (m) => m.toLowerCase())} faça ${mesa.alvoAdversario} tentos.`, 28, CORES.tinta, {
-        align: 'center',
-        lineSpacing: 6,
-      }),
-    );
-    const yb = topo + (chefe || pular ? 600 : 480);
+    const yb = topo + alt - (pular ? 110 : 90);
     const sentar = () => {
       this.fecharPainel();
       this.proximaMao();
     };
     if (pular) {
-      cont.add(texto(this, LARGURA / 2, topo + 470, 'Pular esta mesa: ganha uma prenda e vai direto ao Patrão, sem Bolicho.', 20, '#7a5a2a', { align: 'center', wordWrap: { width: 540 } }));
       cont.add(criarBotao(this, LARGURA / 2 - 150, yb, 270, 86, 'Sentar à mesa', CORES.erva, sentar));
       cont.add(
         criarBotao(this, LARGURA / 2 + 150, yb, 270, 86, 'Pular mesa', CORES.bronze, () => {
@@ -695,6 +697,7 @@ export class CenaMesa extends Phaser.Scene {
           this.mostrarPrendas();
         }),
       );
+      cont.add(texto(this, LARGURA / 2 + 150, yb + 60, 'ganha prenda, sem Bolicho', 17, '#7a5a2a', { fontStyle: 'italic' }));
     } else {
       cont.add(criarBotao(this, LARGURA / 2, yb, 300, 86, 'Sentar à mesa', CORES.erva, sentar));
     }
@@ -710,7 +713,7 @@ export class CenaMesa extends Phaser.Scene {
       this.time.paused = false;
       if (this.mao) this.desenhar();
     };
-    const itens = [
+    const itens: ItemMenu[] = [
       { rotulo: 'Continuar', cor: CORES.erva, acao: voltar },
       { rotulo: 'Lista de cartas', acao: () => { this.time.paused = false; this.mostrarForcaDasCartas(); } },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, () => this.abrirMenuDepois()) },
@@ -719,6 +722,7 @@ export class CenaMesa extends Phaser.Scene {
     if (config.modoTeste) itens.push({ rotulo: 'Ferramentas de teste', acao: () => this.mostrarFerramentas() });
     itens.push({
       rotulo: 'Abandonar corrida',
+      discreto: true,
       acao: () =>
         confirmar(this, 'Abandonar esta corrida? Ela não poderá ser continuada.', 'Abandonar', () => {
           registrarCorrida(this.corrida, 'abandonada');
@@ -1200,43 +1204,50 @@ export class CenaMesa extends Phaser.Scene {
 
   private mostrarResumo(resumo: ResumoGloria) {
     const mao = this.mao;
-    const efeitos = resumo.efeitos ?? [];
-    const { cont, topo } = this.abrir(1000);
+    const mesa = this.mesa;
+    const alt = 720;
+    const { cont, topo } = this.abrir(alt);
     const titulo = mao.vencedor === 0 ? 'Mão sua!' : mao.vencedor === 1 ? `Mão ${this.adv.do}` : 'Fim da mão';
-    cont.add(cabecalho(this, LARGURA / 2, topo + 56, titulo, 46, CORES.tinta));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 58, titulo, 46, mao.vencedor === 1 ? '#9b2a2a' : CORES.tinta));
 
-    const nomeJ = (j: Jogador) => (j === 0 ? 'Você' : this.nomeAdv);
-    const linhas = mao.eventos
-      .filter((e): e is Extract<Evento, { tipo: 'pontos' }> => e.tipo === 'pontos')
-      .map((e) => `${nomeJ(e.jogador)}: +${e.pontos} (${NOME_MOTIVO[e.motivo]})`);
-    cont.add(texto(this, LARGURA / 2, topo + 150, linhas.join('\n') || 'Ninguém marcou tentos.', 24, CORES.tinta, { align: 'center', lineSpacing: 4 }));
+    // Tentos da mão numa linha por jogador: "Você +5 · envido, truco não querido".
+    const pontos = mao.eventos.filter((e): e is Extract<Evento, { tipo: 'pontos' }> => e.tipo === 'pontos');
+    const linha = (j: Jogador) => {
+      const meus = pontos.filter((e) => e.jogador === j);
+      if (meus.length === 0) return null;
+      const total = meus.reduce((t, e) => t + e.pontos, 0);
+      return `${j === 0 ? 'Você' : this.nomeAdv} +${total}  ·  ${meus.map((e) => NOME_MOTIVO[e.motivo]).join(', ')}`;
+    };
+    const linhas = [linha(0), linha(1)].filter((l): l is string => l !== null);
+    cont.add(texto(this, LARGURA / 2, topo + 120, linhas.join('\n') || 'Ninguém marcou tentos', 22, '#5a4030', { align: 'center', lineSpacing: 4 }));
 
-    cont.add(texto(this, LARGURA / 2, topo + 250, `Cartas ${this.adv.do}`, 22, '#7a5a2a'));
-    mao.cartasIniciais[1].forEach((c, i) => cont.add(criarCarta(this, c, LARGURA / 2 + (i - 1) * 124, topo + 350, 104)));
+    // Cartas do adversário, menores.
+    const yc = topo + 250;
+    cont.add(texto(this, LARGURA / 2, yc - 82, `CARTAS ${this.adv.do.toUpperCase()}`, 16, '#7a5a2a', { fontStyle: 'bold', letterSpacing: 2 }));
+    mao.cartasIniciais[1].forEach((c, i) => cont.add(criarCarta(this, c, LARGURA / 2 + (i - 1) * 104, yc, 88)));
 
-    const conquistas = resumo.conquistas.map((c) => NOME_BENZIVEL[c]).join(', ');
+    // Glória da mão, grande, com a conta pequena embaixo.
+    const yg = topo + 400;
+    cont.add(cabecalho(this, LARGURA / 2, yg, `+${resumo.gloria}`, 64, resumo.gloria > 0 ? '#8a6408' : '#7a5a2a'));
     cont.add(
-      texto(this, LARGURA / 2, topo + 478, conquistas ? `Cantos e jogadas: ${conquistas}` : 'Sem cantos vencidos', 22, '#7a5a2a', {
-        align: 'center',
-        wordWrap: { width: 580 },
+      texto(this, LARGURA / 2, yg + 50, `de Glória  ·  (${resumo.lastro} + ${GLORIA_POR_TENTO} × ${resumo.tentos}) × ${String(resumo.gana).replace('.', ',')}`, 20, '#7a5a2a', {
+        fontStyle: 'italic',
       }),
     );
-    const efeitosTxt = efeitos.map((e) => `${e.amuleto}: ${e.texto}`).join('\n');
-    cont.add(texto(this, LARGURA / 2, topo + 575, efeitosTxt || ' ', 22, '#2c4f7c', { align: 'center', lineSpacing: 2 }));
-    cont.add(texto(this, LARGURA / 2, topo + 690, `(${resumo.lastro} + ${GLORIA_POR_TENTO} × ${resumo.tentos}) × ${String(resumo.gana).replace('.', ',')}`, 32, CORES.tinta));
-    cont.add(texto(this, LARGURA / 2, topo + 755, `+${resumo.gloria} de Glória`, 44, '#8a6408', { fontStyle: 'bold' }));
+
+    // Como está a mesa: barra da meta e tentos do adversário.
+    const yp = topo + 520;
+    const g = this.add.graphics();
+    cont.add(g);
+    cont.add(texto(this, 80, yp - 22, 'Glória', 19, '#5a4030').setOrigin(0, 0.5));
+    cont.add(texto(this, LARGURA - 80, yp - 22, `${mesa.gloria} / ${mesa.metaGloria}`, 19, '#8a6408', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    desenharBarra(g, 80, yp - 6, LARGURA - 160, 14, mesa.gloria / mesa.metaGloria, CORES.ouro);
+    cont.add(texto(this, 80, yp + 34, `Tentos ${this.adv.do}`, 19, '#5a4030').setOrigin(0, 0.5));
+    cont.add(texto(this, LARGURA - 80, yp + 34, `${mesa.tentosAdversario} / ${mesa.alvoAdversario}`, 19, '#9b2a2a', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    desenharBarra(g, 80, yp + 50, LARGURA - 160, 14, mesa.tentosAdversario / mesa.alvoAdversario, 0xc4453a);
+
     cont.add(
-      texto(
-        this,
-        LARGURA / 2,
-        topo + 815,
-        `Total: ${this.mesa.gloria} / ${this.mesa.metaGloria}   ·   ${this.adv.curto}: ${this.mesa.tentosAdversario} / ${this.mesa.alvoAdversario}`,
-        22,
-        CORES.tinta,
-      ),
-    );
-    cont.add(
-      criarBotao(this, LARGURA / 2, topo + 910, 300, 86, 'Continuar', CORES.erva, () => {
+      criarBotao(this, LARGURA / 2, topo + alt - 74, 300, 86, 'Continuar', CORES.erva, () => {
         this.fecharPainel();
         this.ocupado = false;
         if (this.mesa.resultado) this.fimDaMesa();
