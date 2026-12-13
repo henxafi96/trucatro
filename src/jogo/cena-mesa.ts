@@ -935,6 +935,7 @@ export class CenaMesa extends Phaser.Scene {
     const mao = this.mao;
     const quem = (j: Jogador) => (j === 0 ? 'Você' : this.adv.curto);
     const linhas: string[] = [];
+    const poncho = this.corrida.amuletosAtivos.some((a) => a.id === 'poncho_velho');
     for (const e of mao.eventos) {
       if (e.tipo === 'cantou') linhas.push(`${quem(e.jogador)}: ${NOME_CANTO[e.canto]}!`);
       else if (e.tipo === 'quis') linhas.push(`${quem(e.jogador)}: Quero.`);
@@ -942,7 +943,14 @@ export class CenaMesa extends Phaser.Scene {
       else if (e.tipo === 'foi_ao_baralho') linhas.push(`${quem(e.jogador)} foi ao baralho.`);
       else if (e.tipo === 'jogou') linhas.push(`${quem(e.jogador)} jogou ${nomeCarta(e.carta)}.`);
       else if (e.tipo === 'vaza') linhas.push(`  → ${e.indice + 1}ª vaza: ${e.vencedor === null ? 'parda' : e.vencedor === 0 ? 'sua' : this.adv.do}`);
-      else if (e.tipo === 'pontos') linhas.push(`  → ${quem(e.jogador)} +${e.pontos} (${NOME_MOTIVO[e.motivo]})`);
+      else if (e.tipo === 'pontos') {
+        // Poncho Velho: o "não quero" rende só metade (arredondada para baixo) ao adversário.
+        const naoQuero = ['truco_nao_querido', 'envido_nao_querido', 'contraflor_nao_querida'].includes(e.motivo);
+        if (poncho && e.jogador === 1 && naoQuero) {
+          const leva = e.pontos - Math.ceil(e.pontos / 2);
+          linhas.push(`  → ${quem(e.jogador)} +${leva} (${NOME_MOTIVO[e.motivo]}: eram ${e.pontos}, o Poncho Velho cortou pela metade)`);
+        } else linhas.push(`  → ${quem(e.jogador)} +${e.pontos} (${NOME_MOTIVO[e.motivo]})`);
+      }
     }
     const { cont, topo } = this.abrir(1000);
     cont.add(cabecalho(this, LARGURA / 2, topo + 60, 'Histórico da mão', 40, CORES.tinta));
