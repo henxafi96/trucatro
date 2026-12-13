@@ -9,7 +9,7 @@ Roguelike de truco gaudério em TypeScript. O dono do projeto não programa: tod
 - Regras de base: truco de cego do Regulamento de Esportes Campeiros do MTG, adaptado para 1 contra 1. Exceções combinadas com o dono: ás de paus se chama "pauzão"; flor contra flor é aceita automaticamente e a maior leva.
 - Baralhos (decisão do dono): híbrido. O jogador tem o próprio baralho e o adversário um baralho padrão, mas nenhuma carta que está com um aparece com o outro. Cartas repetidas só existem quando itens ou chefes as criam de propósito.
 - Toda regra nova ou alterada ganha teste em `tests/`.
-- A tela (`src/jogo/`) é desenhada primeiro para celular em pé (720×1280, toque); nada pode depender de passar o mouse por cima.
+- A tela (`src/jogo/`) é desenhada para celular em pé (720×1280) e deitado (1280×720), com toque; nada pode depender de passar o mouse por cima. As cenas usam `TELA_L`/`TELA_A`/`PAISAGEM` e reagem a `aoGirar`; os painéis (`abrirPainel`) seguem em 720×1280, são centralizados e rolam quando não cabem.
 
 ## Comandos
 

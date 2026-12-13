@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { config, salvarConfig } from './configuracoes';
-import { CORES, LARGURA, abrirPainel, criarBotao, texto, cabecalho } from './desenho';
+import { CORES, LARGURA, abrirPainel, criarBotao, foiArrasto, texto, cabecalho } from './desenho';
 import { GUIA } from './guia';
 
 export interface ItemMenu {
@@ -37,6 +37,7 @@ export function mostrarListaDeBotoes(cena: Phaser.Scene, titulo: string, itens: 
     const g = cena.add.graphics();
     g.lineStyle(1.5, 0x9b2a2a, 0.6).lineBetween(LARGURA / 2 - link.width / 2, yl + 16, LARGURA / 2 + link.width / 2, yl + 16);
     link.on('pointerup', () => {
+      if (foiArrasto()) return;
       cont.destroy();
       it.acao();
     });
@@ -157,6 +158,7 @@ export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void) {
       zona.on('pointerdown', () => zona.setFillStyle(0x8a5a2a, 0.12));
       zona.on('pointerout', () => zona.setFillStyle(0x000000, 0));
       zona.on('pointerup', () => {
+        if (foiArrasto()) return;
         cont.destroy();
         mostrarPaginaGuia(cena, paginas, paginas.findIndex((p) => p.tema === t), aoFechar);
       });

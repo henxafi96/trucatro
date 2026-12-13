@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { Corrida, TOTAL_PAGOS } from '../regras';
-import { CORES, LARGURA, carregarArteDasCartas, carregarIconesDosItens, carregarRetratos, criarBotao, criarCarta, pesponto, texto } from './desenho';
+import { CORES, LARGURA, PAISAGEM, aoGirar, carregarArteDasCartas, carregarIconesDosItens, carregarRetratos, criarBotao, criarCarta, pesponto, texto } from './desenho';
 import { criarLogo, desenharPampa, fundoFixo } from './cenario';
 import { carregarCorrida, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
@@ -20,8 +20,12 @@ export class CenaInicio extends Phaser.Scene {
   }
 
   create() {
-    fundoFixo(this, 'fundo-pampa', (g) => desenharPampa(g, 600));
-    criarLogo(this, LARGURA / 2, 150);
+    aoGirar(this, () => this.scene.restart());
+    const deitada = PAISAGEM;
+    fundoFixo(this, 'fundo-pampa', (g) => desenharPampa(g, deitada ? 430 : 600));
+    // Em pé: logo e leque em cima, painel embaixo. Deitada: logo à esquerda, painel à direita.
+    const lx = deitada ? 330 : LARGURA / 2;
+    criarLogo(this, lx, deitada ? 140 : 150, deitada ? 0.9 : 1);
 
     // Leque de cartas decorativo, sobre o campo.
     const leque = [
@@ -30,28 +34,30 @@ export class CenaInicio extends Phaser.Scene {
       { numero: 1, naipe: 'paus' },
     ] as const;
     leque.forEach((c, i) => {
-      const carta = criarCarta(this, c, LARGURA / 2 + (i - 1) * 118, 410 + Math.abs(i - 1) * 14, 150);
+      const carta = criarCarta(this, c, lx + (i - 1) * (deitada ? 110 : 118), (deitada ? 420 : 410) + Math.abs(i - 1) * 14, deitada ? 140 : 150);
       carta.setAngle((i - 1) * 14);
     });
 
     // Painel de couro com os botões.
+    const p = deitada ? { x: 650, y: 30, l: 600, a: 660 } : { x: 28, y: 590, l: LARGURA - 56, a: 660 };
+    const cx = p.x + p.l / 2;
     const g = this.add.graphics();
-    g.fillStyle(0x000000, 0.4).fillRoundedRect(32, 598, LARGURA - 64, 660, 30);
-    g.fillStyle(CORES.couroEscuro, 0.9).fillRoundedRect(28, 590, LARGURA - 56, 660, 30);
-    g.lineStyle(3, CORES.ouro, 0.8).strokeRoundedRect(28, 590, LARGURA - 56, 660, 30);
-    pesponto(g, 40, 602, LARGURA - 80, 636, 20, 0xe8c9a0, 0.35);
+    g.fillStyle(0x000000, 0.4).fillRoundedRect(p.x + 4, p.y + 8, p.l, p.a, 30);
+    g.fillStyle(CORES.couroEscuro, 0.9).fillRoundedRect(p.x, p.y, p.l, p.a, 30);
+    g.lineStyle(3, CORES.ouro, 0.8).strokeRoundedRect(p.x, p.y, p.l, p.a, 30);
+    pesponto(g, p.x + 12, p.y + 12, p.l - 24, p.a - 24, 20, 0xe8c9a0, 0.35);
     texto(
       this,
-      LARGURA / 2,
-      676,
+      cx,
+      p.y + 86,
       `${TOTAL_PAGOS} pagos de truco. Junte Glória antes que\no adversário feche 12 tentos e, entre as mesas,\ncompre amuletos, causos e malas no Bolicho.`,
-      25,
+      deitada ? 22 : 25,
       '#e8dcb5',
       { align: 'center', lineSpacing: 6, fontStyle: 'italic' },
     );
 
     const salva = carregarCorrida();
-    let y = 820;
+    let y = p.y + 230;
     if (salva) {
       const onde =
         salva.fase === 'bolicho' || salva.fase === 'recompensa'
@@ -59,22 +65,25 @@ export class CenaInicio extends Phaser.Scene {
           : salva.fase === 'prenda'
             ? 'escolhendo a prenda'
             : `mesa ${nomesDoAdversario(salva).do}`;
-      criarBotao(this, LARGURA / 2, y, 420, 96, 'Continuar corrida', CORES.erva, () => this.continuar(salva));
-      texto(this, LARGURA / 2, y + 70, `Pago ${salva.pago}, ${onde} · ${salva.pila} pila`, 22, '#b8ad8f');
+      criarBotao(this, cx, y, 420, 96, 'Continuar corrida', CORES.erva, () => this.continuar(salva));
+      texto(this, cx, y + 70, `Pago ${salva.pago}, ${onde} · ${salva.pila} pila`, 22, '#b8ad8f');
       y += 140;
     }
-    criarBotao(this, LARGURA / 2, y, 420, 96, 'Nova corrida', salva ? CORES.couroClaro : CORES.erva, () => {
+    criarBotao(this, cx, y, 420, 96, 'Nova corrida', salva ? CORES.couroClaro : CORES.erva, () => {
       // Começar outra por cima da salva conta como abandonar a antiga.
       if (salva) registrarCorrida(salva, 'abandonada');
       const c = new Corrida();
       salvarCorrida(c);
       this.scene.start('caminho', { corrida: c });
     });
-    criarBotao(this, LARGURA / 2, y + 106, 420, 64, 'Minhas corridas', CORES.couro, () => mostrarMinhasCorridas(this, () => {}));
+    criarBotao(this, cx, y + 106, 420, 64, 'Minhas corridas', CORES.couro, () => mostrarMinhasCorridas(this, () => {}));
     // Ajuda e configurações também na tela inicial.
-    criarBotao(this, LARGURA / 2 - 214, 1180, 196, 68, 'Como jogar', CORES.azul, () => mostrarComoJogar(this, () => {}));
-    criarBotao(this, LARGURA / 2, 1180, 196, 68, 'Lista de cartas', CORES.azul, () => mostrarOrdemDasCartas(this, [], [], () => {}));
-    criarBotao(this, LARGURA / 2 + 214, 1180, 196, 68, 'Configurações', CORES.couro, () => mostrarConfiguracoes(this, () => {}));
+    const yb = p.y + p.a - 70;
+    const lb = deitada ? 180 : 196;
+    const eb = deitada ? 190 : 214;
+    criarBotao(this, cx - eb, yb, lb, 68, 'Como jogar', CORES.azul, () => mostrarComoJogar(this, () => {}));
+    criarBotao(this, cx, yb, lb, 68, 'Lista de cartas', CORES.azul, () => mostrarOrdemDasCartas(this, [], [], () => {}));
+    criarBotao(this, cx + eb, yb, lb, 68, 'Configurações', CORES.couro, () => mostrarConfiguracoes(this, () => {}));
   }
 
   private continuar(c: Corrida) {

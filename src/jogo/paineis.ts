@@ -11,11 +11,11 @@ import {
   lastro,
   nomeCarta,
 } from '../regras';
-import { CORES, LARGURA, ALTURA, abrirPainel, criarBotao, criarCarta, criarFichaAmuleto, imagemDoItem, sigla, texto, cabecalho } from './desenho';
+import { CORES, LARGURA, TELA_A, TELA_L, abrirPainel, foiArrasto, criarBotao, criarCarta, criarFichaAmuleto, imagemDoItem, sigla, texto, cabecalho } from './desenho';
 import { DESCRICAO_MARCA, NOME_BENZIVEL, NOME_MARCA, NOME_RARIDADE } from './textos';
 
 /** Mensagem curta no meio da tela que some sozinha. */
-export function avisar(cena: Phaser.Scene, msg: string, y = ALTURA / 2, duracao = 2200) {
+export function avisar(cena: Phaser.Scene, msg: string, y = TELA_A / 2, duracao = 2200) {
   const t = texto(cena, 0, 0, msg, 30, CORES.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: 580 } });
   const larg = Math.min(660, t.width + 56);
   const alt = t.height + 32;
@@ -23,7 +23,7 @@ export function avisar(cena: Phaser.Scene, msg: string, y = ALTURA / 2, duracao 
   g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, 20);
   g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, 20);
   g.lineStyle(4, CORES.ouro).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, 20);
-  const cont = cena.add.container(LARGURA / 2, y, [g, t]).setDepth(200).setScale(0.7);
+  const cont = cena.add.container(TELA_L / 2, y, [g, t]).setDepth(200).setScale(0.7);
   cena.tweens.add({ targets: cont, scale: 1, duration: 180, ease: 'Back.easeOut' });
   cena.tweens.add({ targets: cont, alpha: 0, delay: duracao, duration: 400, onComplete: () => cont.destroy() });
 }
@@ -187,6 +187,7 @@ export function mostrarBaralho(cena: Phaser.Scene, corrida: Corrida, selecao: Se
       }
       carta.setInteractive({ useHandCursor: true });
       carta.on('pointerup', () => {
+        if (foiArrasto()) return;
         if (c.marca) info.setText(`${nomeCarta(c)} · ${NOME_MARCA[c.marca]}: ${DESCRICAO_MARCA[c.marca]}`);
         if (!selecao) return;
         const i = escolhidas.indexOf(k);

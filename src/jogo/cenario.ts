@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ALTURA, CORES, FONTE_TITULO, LARGURA, pesponto } from './desenho';
+import { CORES, FONTE_TITULO, TELA_A, TELA_L, pesponto } from './desenho';
 
 /**
  * Cenários desenhados com formas simples: o pampa ao entardecer, a madeira do bolicho,
@@ -11,13 +11,14 @@ import { ALTURA, CORES, FONTE_TITULO, LARGURA, pesponto } from './desenho';
  * formas a cada quadro pesava no celular.
  */
 export function fundoFixo(cena: Phaser.Scene, chave: string, desenhar: (g: Phaser.GameObjects.Graphics) => void): Phaser.GameObjects.Image {
-  if (!cena.textures.exists(chave)) {
+  const nome = `${chave}-${TELA_L}x${TELA_A}`;
+  if (!cena.textures.exists(nome)) {
     const g = cena.make.graphics({ x: 0, y: 0 }, false);
     desenhar(g);
-    g.generateTexture(chave, LARGURA, ALTURA);
+    g.generateTexture(nome, TELA_L, TELA_A);
     g.destroy();
   }
-  return cena.add.image(0, 0, chave).setOrigin(0, 0);
+  return cena.add.image(0, 0, nome).setOrigin(0, 0);
 }
 
 /** Gerador simples e fixo, só para espalhar detalhes do desenho. */
@@ -51,10 +52,10 @@ function degrade(g: Phaser.GameObjects.Graphics, x: number, y: number, larg: num
 /** Uma coxilha: linha ondulada preenchida até embaixo. */
 function coxilha(g: Phaser.GameObjects.Graphics, base: number, amp: number, fase: number, cor: number, fundo: number) {
   const pts: { x: number; y: number }[] = [{ x: 0, y: fundo }];
-  for (let x = 0; x <= LARGURA; x += 12) {
+  for (let x = 0; x <= TELA_L; x += 12) {
     pts.push({ x, y: base + Math.sin(x * 0.006 + fase) * amp + Math.sin(x * 0.017 + fase * 2) * amp * 0.35 });
   }
-  pts.push({ x: LARGURA, y: fundo });
+  pts.push({ x: TELA_L, y: fundo });
   g.fillStyle(cor).fillPoints(pts as Phaser.Math.Vector2[], true);
 }
 
@@ -91,11 +92,11 @@ function rancho(g: Phaser.GameObjects.Graphics, x: number, chao: number, t: numb
  */
 export function desenharPampa(g: Phaser.GameObjects.Graphics, horizonte = 720): Phaser.GameObjects.Graphics {
   const r = sorteio(7);
-  degrade(g, 0, 0, LARGURA, horizonte + 40, [0x141b33, 0x2b2f55, 0x6b3f5f, 0xc8644a, 0xf0a957, 0xf7d58a], 96);
+  degrade(g, 0, 0, TELA_L, horizonte + 40, [0x141b33, 0x2b2f55, 0x6b3f5f, 0xc8644a, 0xf0a957, 0xf7d58a], 96);
   // Estrelas no alto.
   for (let i = 0; i < 40; i++) {
     const y = r() * horizonte * 0.4;
-    g.fillStyle(0xfff4d6, 0.25 + r() * 0.6 * (1 - y / (horizonte * 0.4))).fillCircle(r() * LARGURA, y, r() < 0.15 ? 2.2 : 1.3);
+    g.fillStyle(0xfff4d6, 0.25 + r() * 0.6 * (1 - y / (horizonte * 0.4))).fillCircle(r() * TELA_L, y, r() < 0.15 ? 2.2 : 1.3);
   }
   // Sol se pondo, com halo.
   const sx = 520;
@@ -111,26 +112,26 @@ export function desenharPampa(g: Phaser.GameObjects.Graphics, horizonte = 720): 
     g.fillStyle(0xf6b98a, a! * 0.8).fillEllipse(x! + l! * 0.15, y! - 9, l! * 0.6, 12);
   }
   // Coxilhas, da mais longe para a mais perto.
-  coxilha(g, horizonte - 10, 18, 1.3, 0x6b4a63, ALTURA);
+  coxilha(g, horizonte - 10, 18, 1.3, 0x6b4a63, TELA_A);
   rancho(g, 610, alturaCoxilha(610, horizonte - 10, 18, 1.3) + 2, 26, 0x4f3550, 0xffc75a);
-  coxilha(g, horizonte + 40, 30, 4.1, 0x3f4a33, ALTURA);
+  coxilha(g, horizonte + 40, 30, 4.1, 0x3f4a33, TELA_A);
   const chaoUmbu = alturaCoxilha(140, horizonte + 40, 30, 4.1) + 6;
   umbu(g, 140, chaoUmbu, 58, 0x1c2416);
-  coxilha(g, horizonte + 120, 26, 2.2, 0x29331f, ALTURA);
+  coxilha(g, horizonte + 120, 26, 2.2, 0x29331f, TELA_A);
   // Cerca de arame.
   const postes: { x: number; y: number }[] = [];
-  for (let x = 360; x <= LARGURA + 40; x += 70) postes.push({ x, y: alturaCoxilha(x, horizonte + 120, 26, 2.2) + 8 });
+  for (let x = 360; x <= TELA_L + 40; x += 70) postes.push({ x, y: alturaCoxilha(x, horizonte + 120, 26, 2.2) + 8 });
   g.lineStyle(2, 0x151b10, 0.9);
   for (const fio of [26, 46]) {
     for (let i = 1; i < postes.length; i++) g.lineBetween(postes[i - 1]!.x, postes[i - 1]!.y - fio, postes[i]!.x, postes[i]!.y - fio);
   }
   g.fillStyle(0x151b10);
   for (const p of postes) g.fillRect(p.x - 4, p.y - 58, 8, 62);
-  coxilha(g, horizonte + 230, 20, 5.3, 0x1c2416, ALTURA);
+  coxilha(g, horizonte + 230, 20, 5.3, 0x1c2416, TELA_A);
   // Capim alto no primeiro plano.
   g.lineStyle(3, 0x141a10);
   for (let i = 0; i < 90; i++) {
-    const x = r() * LARGURA;
+    const x = r() * TELA_L;
     const y = alturaCoxilha(x, horizonte + 230, 20, 5.3) + 6;
     const alt = 18 + r() * 30;
     g.lineBetween(x, y, x + (r() - 0.5) * 18, y - alt);
@@ -261,15 +262,15 @@ export const FOGO_FESTA = { x: 200, y: 584 };
  */
 export function desenharFesta(g: Phaser.GameObjects.Graphics, horizonte = 520): Phaser.GameObjects.Graphics {
   const r = sorteio(21);
-  degrade(g, 0, 0, LARGURA, horizonte + 40, [0x0e1430, 0x1f2550, 0x47306a, 0x9a4a5a, 0xe08a4a], 96);
+  degrade(g, 0, 0, TELA_L, horizonte + 40, [0x0e1430, 0x1f2550, 0x47306a, 0x9a4a5a, 0xe08a4a], 96);
   for (let i = 0; i < 70; i++) {
     const y = r() * horizonte * 0.6;
-    g.fillStyle(0xfff4d6, 0.2 + r() * 0.7 * (1 - y / (horizonte * 0.6))).fillCircle(r() * LARGURA, y, r() < 0.12 ? 2.2 : 1.2);
+    g.fillStyle(0xfff4d6, 0.2 + r() * 0.7 * (1 - y / (horizonte * 0.6))).fillCircle(r() * TELA_L, y, r() < 0.12 ? 2.2 : 1.2);
   }
   // Brilho do sol que acabou de se pôr.
   for (let i = 6; i >= 1; i--) g.fillStyle(0xffb066, 0.06).fillEllipse(560, horizonte + 10, 260 + i * 70, 90 + i * 30);
-  coxilha(g, horizonte - 6, 14, 0.7, 0x4a3050, ALTURA);
-  coxilha(g, horizonte + 30, 22, 3.3, 0x2b3322, ALTURA);
+  coxilha(g, horizonte - 6, 14, 0.7, 0x4a3050, TELA_A);
+  coxilha(g, horizonte + 30, 22, 3.3, 0x2b3322, TELA_A);
   umbu(g, 640, alturaCoxilha(640, horizonte + 30, 22, 3.3) + 6, 40, 0x161d12);
 
   // O rancho, grande e aceso.
@@ -314,7 +315,7 @@ export function desenharFesta(g: Phaser.GameObjects.Graphics, horizonte = 520): 
   }
 
   // Chão do terreiro e o fogo de chão (as brasas; as chamas são animadas).
-  coxilha(g, horizonte + 92, 14, 5.1, 0x1c2416, ALTURA);
+  coxilha(g, horizonte + 92, 14, 5.1, 0x1c2416, TELA_A);
   const f = FOGO_FESTA;
   for (let i = 5; i >= 1; i--) g.fillStyle(0xff9a40, 0.05).fillEllipse(f.x, f.y, 140 + i * 40, 40 + i * 12);
   g.fillStyle(0x3a2414).fillRoundedRect(f.x - 46, f.y - 6, 92, 12, 5);
@@ -326,7 +327,7 @@ export function desenharFesta(g: Phaser.GameObjects.Graphics, horizonte = 520): 
   // Capim do primeiro plano.
   g.lineStyle(3, 0x101408);
   for (let i = 0; i < 70; i++) {
-    const x = r() * LARGURA;
+    const x = r() * TELA_L;
     const y = alturaCoxilha(x, horizonte + 92, 14, 5.1) + 40 + r() * 30;
     g.lineBetween(x, y, x + (r() - 0.5) * 16, y - 14 - r() * 22);
   }
@@ -336,10 +337,10 @@ export function desenharFesta(g: Phaser.GameObjects.Graphics, horizonte = 520): 
 /** O pampa à noite: lua cheia, estrelas, o umbu e o rancho apagado ao longe. */
 export function desenharNoite(g: Phaser.GameObjects.Graphics, horizonte = 520): Phaser.GameObjects.Graphics {
   const r = sorteio(33);
-  degrade(g, 0, 0, LARGURA, horizonte + 40, [0x05070f, 0x0b1124, 0x16213c, 0x24324a], 96);
+  degrade(g, 0, 0, TELA_L, horizonte + 40, [0x05070f, 0x0b1124, 0x16213c, 0x24324a], 96);
   for (let i = 0; i < 160; i++) {
     const y = r() * horizonte;
-    g.fillStyle(0xe8eeff, 0.15 + r() * 0.6 * (1 - y / horizonte)).fillCircle(r() * LARGURA, y, r() < 0.08 ? 1.9 : 1.1);
+    g.fillStyle(0xe8eeff, 0.15 + r() * 0.6 * (1 - y / horizonte)).fillCircle(r() * TELA_L, y, r() < 0.08 ? 1.9 : 1.1);
   }
   // Caminho de São Tiago (via láctea), bem de leve.
   for (let i = 0; i < 14; i++) g.fillStyle(0xc8d4ff, 0.025).fillEllipse(80 + i * 46, 60 + i * 22, 220, 60);
@@ -349,14 +350,14 @@ export function desenharNoite(g: Phaser.GameObjects.Graphics, horizonte = 520): 
   for (let i = 6; i >= 1; i--) g.fillStyle(0xd8e2ff, 0.035).fillCircle(lx, ly, 52 + i * 26);
   g.fillStyle(0xeef0e4).fillCircle(lx, ly, 50);
   g.fillStyle(0xcfd2c4, 0.8).fillCircle(lx - 14, ly - 10, 10).fillCircle(lx + 16, ly + 12, 7).fillCircle(lx + 6, ly - 22, 5).fillCircle(lx - 20, ly + 18, 6);
-  coxilha(g, horizonte - 8, 16, 2.1, 0x1a2234, ALTURA);
+  coxilha(g, horizonte - 8, 16, 2.1, 0x1a2234, TELA_A);
   rancho(g, 600, alturaCoxilha(600, horizonte - 8, 16, 2.1) + 2, 24, 0x10172a, 0x10172a);
-  coxilha(g, horizonte + 36, 26, 0.4, 0x121a1c, ALTURA);
+  coxilha(g, horizonte + 36, 26, 0.4, 0x121a1c, TELA_A);
   umbu(g, 150, alturaCoxilha(150, horizonte + 36, 26, 0.4) + 6, 62, 0x070a0c);
   // Cerca caída.
   const postes: { x: number; y: number }[] = [];
-  for (let x = 300; x <= LARGURA + 40; x += 76) postes.push({ x, y: alturaCoxilha(x, horizonte + 96, 18, 4.4) + 8 });
-  coxilha(g, horizonte + 96, 18, 4.4, 0x0b1012, ALTURA);
+  for (let x = 300; x <= TELA_L + 40; x += 76) postes.push({ x, y: alturaCoxilha(x, horizonte + 96, 18, 4.4) + 8 });
+  coxilha(g, horizonte + 96, 18, 4.4, 0x0b1012, TELA_A);
   g.lineStyle(2, 0x05080a, 0.9);
   for (let i = 1; i < postes.length; i++) g.lineBetween(postes[i - 1]!.x, postes[i - 1]!.y - 30, postes[i]!.x, postes[i]!.y - 30);
   g.fillStyle(0x05080a);
@@ -364,7 +365,7 @@ export function desenharNoite(g: Phaser.GameObjects.Graphics, horizonte = 520): 
   // Brilho frio da lua nos capins.
   g.lineStyle(2, 0x2a3a48, 0.7);
   for (let i = 0; i < 80; i++) {
-    const x = r() * LARGURA;
+    const x = r() * TELA_L;
     const y = alturaCoxilha(x, horizonte + 96, 18, 4.4) + 30 + r() * 40;
     g.lineBetween(x, y, x + (r() - 0.5) * 16, y - 12 - r() * 22);
   }

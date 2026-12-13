@@ -423,6 +423,7 @@ export function criarBotao(
   cont.on('pointerup', () => {
     desenhar(false);
     t.y = 0;
+    if (arrastou) return;
     aoTocar();
   });
   return cont;
@@ -493,8 +494,34 @@ export function desenharBarra(
   }
 }
 
+/** Tamanho de desenho em pé. Os painéis são sempre desenhados nesse tamanho. */
 export const LARGURA = 720;
 export const ALTURA = 1280;
+
+/**
+ * Tamanho real da tela de jogo: 720×1280 em pé ou 1280×720 deitada. As cenas usam
+ * estes valores; os painéis continuam em 720×1280 e são centralizados (ou rolam).
+ */
+export let TELA_L = LARGURA;
+export let TELA_A = ALTURA;
+export let PAISAGEM = false;
+
+/** A janela está mais larga que alta? (celular deitado ou computador) */
+export function janelaDeitada(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth > window.innerHeight;
+}
+
+export function definirTela(deitada: boolean) {
+  PAISAGEM = deitada;
+  TELA_L = deitada ? ALTURA : LARGURA;
+  TELA_A = deitada ? LARGURA : ALTURA;
+}
+
+/** Um painel com rolagem foi arrastado: o toque que soltar agora não conta como clique. */
+let arrastou = false;
+export function foiArrasto(): boolean {
+  return arrastou;
+}
 
 /** Painel claro por cima da tela, com fundo escurecido que bloqueia toques. */
 /** Papel envelhecido: bordas mais escuras, moldura dourada dupla e cantos enfeitados. */
@@ -513,14 +540,61 @@ export function desenharPergaminho(g: Phaser.GameObjects.Graphics, esquerda: num
   }
 }
 
-export function abrirPainel(cena: Phaser.Scene, alt: number, larg = LARGURA - 80): { cont: Phaser.GameObjects.Container; topo: number; esquerda: number } {
+export function abrirPainel(
+  cena: Phaser.Scene,
+  alt: number,
+  larg = LARGURA - 80,
+  folgaTopo = 0,
+): { cont: Phaser.GameObjects.Container; topo: number; esquerda: number } {
   const cont = cena.add.container(0, 0).setDepth(100);
-  const fundo = cena.add.rectangle(LARGURA / 2, ALTURA / 2, LARGURA, ALTURA, 0x000000, 0.65).setInteractive();
+  const fundo = cena.add.rectangle(LARGURA / 2, ALTURA / 2, 4000, 4000, 0x000000, 0.65).setInteractive();
   const g = cena.add.graphics();
   const topo = (ALTURA - alt) / 2;
   const esquerda = (LARGURA - larg) / 2;
   desenharPergaminho(g, esquerda, topo, larg, alt);
   cont.add([fundo, g]);
+  // O painel é desenhado em 720×1280 e centralizado na tela real. Se for mais alto que a
+  // tela (deitada), começa no alto e rola arrastando ou com a roda do mouse.
+  let rola = false;
+  let yMin = 0;
+  let yMax = 0;
+  const posicionar = () => {
+    cont.x = (TELA_L - LARGURA) / 2;
+    const dy = (TELA_A - ALTURA) / 2;
+    rola = alt + folgaTopo > TELA_A - 24;
+    if (rola) {
+      yMax = 16 + folgaTopo - topo;
+      yMin = TELA_A - 16 - (topo + alt);
+      cont.y = yMax;
+    } else cont.y = dy + folgaTopo / 2;
+  };
+  posicionar();
+  let moveu = 0;
+  const descer = () => {
+    moveu = 0;
+    arrastou = false;
+  };
+  const mover = (p: Phaser.Input.Pointer) => {
+    if (!rola || !p.isDown) return;
+    const d = p.y - p.prevPosition.y;
+    moveu += Math.abs(d);
+    if (moveu > 12) arrastou = true;
+    cont.y = Phaser.Math.Clamp(cont.y + d, yMin, yMax);
+  };
+  const roda = (_p: unknown, _o: unknown, _dx: number, dyRoda: number) => {
+    if (rola) cont.y = Phaser.Math.Clamp(cont.y - dyRoda, yMin, yMax);
+  };
+  cena.input.on('pointerdown', descer);
+  cena.input.on('pointermove', mover);
+  cena.input.on('wheel', roda);
+  cena.events.on('tela', posicionar);
+  cont.once('destroy', () => {
+    cena.input.off('pointerdown', descer);
+    cena.input.off('pointermove', mover);
+    cena.input.off('wheel', roda);
+    cena.events.off('tela', posicionar);
+    arrastou = false;
+  });
   cont.setAlpha(0);
   cena.tweens.add({ targets: cont, alpha: 1, duration: 180 });
   return { cont, topo, esquerda };
@@ -628,4 +702,10 @@ export function criarSelo(
   cont.add(cabecalho(cena, -larg / 2 + 84, -12, valor, 44, corValor).setOrigin(0, 0.5));
   cont.add(texto(cena, -larg / 2 + 86, 26, rotulo, 19, '#7a5a2a').setOrigin(0, 0.5));
   return cont;
+}
+
+/** Chama `fn` quando a tela gira (em pé ↔ deitada) enquanto a cena está aberta. */
+export function aoGirar(cena: Phaser.Scene, fn: () => void) {
+  cena.events.on('tela', fn);
+  cena.events.once('shutdown', () => cena.events.off('tela', fn));
 }

@@ -15,7 +15,7 @@ import {
   TIPOS_MESA,
   definicao,
 } from '../regras';
-import { COR_RARIDADE, CORES, LARGURA, abrirPainel, criarBotao, criarFichaAmuleto, imagemDoItem, texto, cabecalho } from './desenho';
+import { COR_RARIDADE, CORES, LARGURA, PAISAGEM, TELA_A, TELA_L, aoGirar, abrirPainel, criarBotao, criarFichaAmuleto, imagemDoItem, texto, cabecalho } from './desenho';
 import { desenharCouro, desenharMadeira, fundoFixo } from './cenario';
 import { config } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
@@ -49,10 +49,11 @@ export class CenaBolicho extends Phaser.Scene {
   }
 
   create() {
+    aoGirar(this, () => this.scene.restart({ corrida: this.corrida }));
     // Parede de tábuas do bolicho, com o cabeçalho de couro.
     fundoFixo(this, 'fundo-bolicho', (g) => {
-      desenharMadeira(g, 0, 0, LARGURA, 1280, CORES.madeiraEscura, true, 80);
-      desenharCouro(g, 0, 0, LARGURA, 150, false, true);
+      desenharMadeira(g, 0, 0, TELA_L, TELA_A, CORES.madeiraEscura, true, 80);
+      desenharCouro(g, 0, 0, TELA_L, PAISAGEM ? 120 : 150, false, true);
     });
     this.camada = this.add.container(0, 0);
     this.desenhar();
@@ -60,11 +61,11 @@ export class CenaBolicho extends Phaser.Scene {
   }
 
   /** Título de seção com linha fina e a dica bem discreta à direita. */
-  private secao(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, y: number, titulo: string, dica: string) {
-    const t = add(texto(this, 30, y, titulo.toUpperCase(), 17, '#e8c97a', { fontStyle: 'bold', letterSpacing: 2 }).setOrigin(0, 0.5));
-    const d = add(texto(this, LARGURA - 30, y, dica, 15, '#a89878', { fontStyle: 'italic' }).setOrigin(1, 0.5));
+  private secao(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, y: number, titulo: string, dica: string, x0 = 30, x1 = LARGURA - 30) {
+    const t = add(texto(this, x0, y, titulo.toUpperCase(), 17, '#e8c97a', { fontStyle: 'bold', letterSpacing: 2 }).setOrigin(0, 0.5));
+    const d = add(texto(this, x1, y, dica, 15, '#a89878', { fontStyle: 'italic' }).setOrigin(1, 0.5));
     const g = add(this.add.graphics());
-    g.lineStyle(1, 0xe8c97a, 0.3).lineBetween(30 + t.width + 12, y, d.x - d.width - 12, y);
+    g.lineStyle(1, 0xe8c97a, 0.3).lineBetween(x0 + t.width + 12, y, d.x - d.width - 12, y);
   }
 
   private salvarERedesenhar() {
@@ -87,47 +88,48 @@ export class CenaBolicho extends Phaser.Scene {
       return o;
     };
     const c = this.corrida;
+    const D = PAISAGEM;
 
     add(cabecalho(this, 30, 36, 'Bolicho', 44, '#f4ead2').setOrigin(0, 0.5));
     const moeda = add(this.add.graphics());
-    moeda.fillStyle(0x8a5a08).fillCircle(LARGURA - 214, 38, 17);
-    moeda.fillStyle(0xe8b923).fillCircle(LARGURA - 214, 37, 14.5);
-    add(texto(this, LARGURA - 190, 38, String(c.pila), 32, '#ffd76a', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    moeda.fillStyle(0x8a5a08).fillCircle(TELA_L - 214, 38, 17);
+    moeda.fillStyle(0xe8b923).fillCircle(TELA_L - 214, 37, 14.5);
+    add(texto(this, TELA_L - 190, 38, String(c.pila), 32, '#ffd76a', { fontStyle: 'bold' }).setOrigin(0, 0.5));
     add(
-      criarBotao(this, LARGURA - 62, 38, 112, 54, 'Menu', CORES.couro, () => {
+      criarBotao(this, TELA_L - 62, 38, 112, 54, 'Menu', CORES.couro, () => {
         if (!this.ocupado && !this.painel) this.abrirMenu();
       }),
     );
     const prox = this.proximaMesa();
-    add(texto(this, 30, 84, `Próxima mesa: ${prox.nome}  ·  pago ${prox.pago}  ·  meta ${prox.meta}`, 21, '#c9b994').setOrigin(0, 0.5));
+    add(texto(this, D ? 250 : 30, D ? 36 : 84, `Próxima mesa: ${prox.nome}  ·  pago ${prox.pago}  ·  meta ${prox.meta}`, 21, '#c9b994').setOrigin(0, 0.5));
     const chefe = c.proximoChefe;
     if (chefe) {
       const def = CHEFES[chefe.id];
       add(
-        texto(this, 30, 120, `Chefe do pago ${chefe.pago}: ${def.nome}. ${def.regra}`, 18, '#d99a90', {
+        texto(this, 30, D ? 88 : 120, `Chefe do pago ${chefe.pago}: ${def.nome}. ${def.regra}`, 18, '#d99a90', {
           fontStyle: 'italic',
-          wordWrap: { width: LARGURA - 60 },
+          wordWrap: { width: TELA_L - 60 },
         }).setOrigin(0, 0.5),
       );
     }
 
     // Mercadoria: 2 × 2 e a mala embaixo.
     c.oferta.forEach((item, i) => {
-      if (item.tipo === 'mala') return this.desenharMala(add, item, i, 30, 635);
+      if (item.tipo === 'mala') return D ? this.desenharMala(add, item, i, 720, 130, 530) : this.desenharMala(add, item, i, 30, 635);
       const x = 30 + (i % 2) * 340;
-      const y = 165 + Math.floor(i / 2) * 235;
+      const y = (D ? 136 : 165) + Math.floor(i / 2) * (D ? 232 : 235);
       this.desenharItem(add, item, i, x, y);
     });
 
     add(
-      criarBotao(this, 190, 812, 320, 64, `Trocar mercadoria (${c.custoTroca})`, c.pila >= c.custoTroca ? CORES.bronze : CORES.couro, () => {
+      criarBotao(this, 190, D ? 650 : 812, 320, 64, `Trocar mercadoria (${c.custoTroca})`, c.pila >= c.custoTroca ? CORES.bronze : CORES.couro, () => {
         if (this.ocupado || c.pila < c.custoTroca) return;
         c.trocarMercadoria();
         this.salvarERedesenhar();
       }),
     );
     add(
-      criarBotao(this, 530, 812, 320, 64, `Ver baralho (${c.baralho.length})`, CORES.azul, () => {
+      criarBotao(this, 530, D ? 650 : 812, 320, 64, `Ver baralho (${c.baralho.length})`, CORES.azul, () => {
         if (this.ocupado) return;
         this.ocupado = true;
         mostrarBaralho(this, c, null, () => (this.ocupado = false));
@@ -135,47 +137,53 @@ export class CenaBolicho extends Phaser.Scene {
     );
 
     // Causos do jogador.
-    this.secao(add, 872, `Causos  ${c.causos.length}/${MAX_CAUSOS}`, 'toque para usar');
+    // Deitada: a mala, os causos e os amuletos vão para a coluna da direita.
+    const col = D ? { x0: 720, x1: 1250 } : { x0: 30, x1: LARGURA - 30 };
+    const yCausos = D ? 332 : 872;
+    const largCauso = D ? 255 : 320;
+    this.secao(add, yCausos, `Causos  ${c.causos.length}/${MAX_CAUSOS}`, 'toque para usar', col.x0, col.x1);
     for (let i = 0; i < MAX_CAUSOS; i++) {
-      const x = 190 + i * 340;
+      const x = D ? col.x0 + largCauso / 2 + i * (largCauso + 20) : 190 + i * 340;
       const id = c.causos[i];
       if (!id) {
         const vazio = add(this.add.graphics());
-        vazio.lineStyle(3, 0xffffff, 0.15).strokeRoundedRect(x - 160, 895, 320, 60, 14);
+        vazio.lineStyle(3, 0xffffff, 0.15).strokeRoundedRect(x - largCauso / 2, yCausos + 23, largCauso, 60, 14);
         continue;
       }
       add(
-        criarBotao(this, x, 925, 320, 60, CAUSOS[id].nome, 0x8a5a2a, () => {
+        criarBotao(this, x, yCausos + 53, largCauso, 60, CAUSOS[id].nome, 0x8a5a2a, () => {
           if (!this.ocupado) this.mostrarCauso(i);
         }),
       );
     }
 
     // Amuletos do jogador.
-    this.secao(add, 985, `Amuletos  ${c.amuletos.length}/${MAX_AMULETOS}`, 'toque para vender ou mudar a ordem');
+    const yAm = D ? 446 : 985;
+    this.secao(add, yAm, `Amuletos  ${c.amuletos.length}/${MAX_AMULETOS}`, D ? 'toque para vender ou mover' : 'toque para vender ou mudar a ordem', col.x0, col.x1);
     for (let i = 0; i < MAX_AMULETOS; i++) {
-      const x = 90 + i * 135;
+      const x = D ? col.x0 + 54 + i * 106 : 90 + i * 135;
       const a = c.amuletos[i];
       if (!a) {
         const vazio = add(this.add.graphics());
-        vazio.lineStyle(3, 0xffffff, 0.15).strokeCircle(x, 1040, 36);
+        vazio.lineStyle(3, 0xffffff, 0.15).strokeCircle(x, yAm + 55, 36);
         continue;
       }
       const def = definicao(a.id);
-      const ficha = add(criarFichaAmuleto(this, x, 1040, 36, def.nome, def.raridade, a.estado ? `+${a.estado}` : ''));
+      const ficha = add(criarFichaAmuleto(this, x, yAm + 55, 36, def.nome, def.raridade, a.estado ? `+${a.estado}` : ''));
       ficha.setInteractive({ useHandCursor: true });
       ficha.on('pointerup', () => this.mostrarAmuleto(i));
-      add(texto(this, x, 1082, def.nome, 16, '#e8dcb5', { align: 'center', wordWrap: { width: 128 } }).setOrigin(0.5, 0));
+      add(texto(this, x, yAm + 97, def.nome, 16, '#e8dcb5', { align: 'center', wordWrap: { width: D ? 100 : 128 } }).setOrigin(0.5, 0));
     }
 
     const niveis = Object.entries(c.niveis)
       .filter(([, n]) => (n ?? 1) > 1)
       .map(([k, n]) => `${NOME_BENZIVEL[k as keyof typeof NOME_BENZIVEL]} ${n}`)
       .join(' · ');
-    if (niveis) add(texto(this, LARGURA / 2, 1150, `Benzeduras: ${niveis}`, 20, '#c9b994', { align: 'center', wordWrap: { width: 660 } }));
+    const meioCol = (col.x0 + col.x1) / 2;
+    if (niveis) add(texto(this, meioCol, D ? 598 : 1150, `Benzeduras: ${niveis}`, D ? 18 : 20, '#c9b994', { align: 'center', wordWrap: { width: col.x1 - col.x0 } }));
 
     add(
-      criarBotao(this, LARGURA / 2, 1220, 440, 80, 'Seguir viagem', CORES.erva, () => {
+      criarBotao(this, meioCol, D ? 664 : 1220, D ? 400 : 440, D ? 72 : 80, 'Seguir viagem', CORES.erva, () => {
         if (this.ocupado) return;
         c.seguir();
         salvarCorrida(c);
@@ -313,9 +321,9 @@ export class CenaBolicho extends Phaser.Scene {
     this.botaoComprar(add, item, i, cx, y + alt - 34, 220);
   }
 
-  private desenharMala(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, item: Extract<ItemBolicho, { tipo: 'mala' }>, i: number, x: number, y: number) {
-    const larg = LARGURA - 60;
-    const alt = 140;
+  private desenharMala(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, item: Extract<ItemBolicho, { tipo: 'mala' }>, i: number, x: number, y: number, larg = LARGURA - 60) {
+    // Estreita (deitada), a mala fica mais alta para a descrição não bater no botão.
+    const alt = larg < 600 ? 170 : 140;
     const g = add(this.add.graphics());
     g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 4, y + 6, larg, alt, 20);
     g.fillStyle(item.vendido ? 0x8a8070 : 0xe6d3a8).fillRoundedRect(x, y, larg, alt, 20);
@@ -324,7 +332,7 @@ export class CenaBolicho extends Phaser.Scene {
     g.fillStyle(0x6b4423).fillRoundedRect(x + 24, y + 40, 84, 64, 10);
     g.lineStyle(4, 0x3b2616).strokeRoundedRect(x + 46, y + 26, 40, 22, 8);
     g.fillStyle(CORES.ouro).fillRect(x + 60, y + 64, 12, 14);
-    add(texto(this, x + 130, y + 22, `Mala de mascate · ${NOME_MALA[item.mala]}`, 22, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: 500 } }).setOrigin(0, 0));
+    add(texto(this, x + 130, y + 22, `Mala de mascate · ${NOME_MALA[item.mala]}`, 22, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: larg - 150 } }).setOrigin(0, 0));
     add(texto(this, x + 130, y + 56, DESCRICAO_MALA[item.mala], 18, CORES.tinta, { wordWrap: { width: 300 } }).setOrigin(0, 0));
     this.botaoComprar(add, item, i, x + larg - 120, y + alt - 40, 200);
   }

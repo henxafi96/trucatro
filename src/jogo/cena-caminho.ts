@@ -2,9 +2,12 @@ import Phaser from 'phaser';
 import { CHEFES, type Corrida, NOME_ADVERSARIO, NOME_MALA, TIPOS_MESA, TOTAL_PAGOS } from '../regras';
 import { desenharCouro, desenharPampa, fundoFixo } from './cenario';
 import {
-  ALTURA,
   CORES,
   LARGURA,
+  PAISAGEM,
+  TELA_A,
+  TELA_L,
+  aoGirar,
   abrirPainel,
   cabecalho,
   criarBotao,
@@ -38,8 +41,9 @@ export class CenaCaminho extends Phaser.Scene {
 
   create() {
     const c = this.corrida;
-    fundoFixo(this, 'fundo-pampa', (g) => desenharPampa(g, 600));
-    this.add.rectangle(LARGURA / 2, ALTURA / 2, LARGURA, ALTURA, 0x0b0805, 0.35);
+    aoGirar(this, () => this.scene.restart({ corrida: this.corrida }));
+    fundoFixo(this, 'fundo-pampa', (g) => desenharPampa(g, PAISAGEM ? 430 : 600));
+    this.add.rectangle(TELA_L / 2, TELA_A / 2, TELA_L, TELA_A, 0x0b0805, 0.35);
     this.desenharCabecalho();
     this.desenharEstacoes();
     this.desenharPagos();
@@ -49,25 +53,41 @@ export class CenaCaminho extends Phaser.Scene {
   private desenharCabecalho() {
     const c = this.corrida;
     const g = this.add.graphics();
-    desenharCouro(g, 0, 0, LARGURA, 80, false, true);
+    desenharCouro(g, 0, 0, TELA_L, 80, false, true);
     cabecalho(this, 30, 40, `Pago ${c.pago} de ${TOTAL_PAGOS}`, 40, '#f4ead2').setOrigin(0, 0.5);
     const moeda = this.add.graphics();
-    desenharIconeSelo(moeda, 'pila', LARGURA - 214, 40, 16);
-    texto(this, LARGURA - 190, 40, String(c.pila), 32, '#ffd76a', { fontStyle: 'bold' }).setOrigin(0, 0.5);
-    criarBotao(this, LARGURA - 62, 40, 112, 54, 'Menu', CORES.couro, () => {
+    desenharIconeSelo(moeda, 'pila', TELA_L - 214, 40, 16);
+    texto(this, TELA_L - 190, 40, String(c.pila), 32, '#ffd76a', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    criarBotao(this, TELA_L - 62, 40, 112, 54, 'Menu', CORES.couro, () => {
       if (!this.painel) this.abrirMenu();
     });
-    texto(this, LARGURA / 2, 118, 'O caminho até o Patrão', 24, '#f4ead2', {
+    texto(this, TELA_L / 2, PAISAGEM ? 112 : 118, 'O caminho até o Patrão', 24, '#f4ead2', {
       fontStyle: 'italic',
       stroke: '#000000',
       strokeThickness: 4,
     });
   }
 
-  /** As três mesas do pago, uma embaixo da outra, ligadas por uma estrada. */
+  /** As três mesas do pago ligadas por uma estrada: em fila (em pé) ou lado a lado (deitada). */
   private desenharEstacoes() {
     const c = this.corrida;
     const atual = c.fase === 'prenda' ? -1 : c.mesaIndice;
+    const estrada = this.add.graphics();
+    if (PAISAGEM) {
+      const larg = 380;
+      const vao = 30;
+      const x0 = (TELA_L - (larg * 3 + vao * 2)) / 2;
+      const yEstrada = 330;
+      estrada.fillStyle(0x6b4a2a, 0.85).fillRect(x0 + 100, yEstrada - 22, larg * 2 + vao * 2, 44);
+      estrada.fillStyle(0x4a321c, 0.7);
+      for (let xx = x0 + 110; xx < x0 + larg * 2 + vao * 2 + 100; xx += 26) estrada.fillEllipse(xx, yEstrada + ((xx / 26) % 2 ? -8 : 8), 7, 10);
+      TIPOS_MESA.forEach((_, i) => {
+        const alt = i === atual ? 570 : 470;
+        const topo = i === atual ? 128 : 178;
+        this.desenharEstacao(i, x0 + i * (larg + vao), topo, larg, alt, i === atual);
+      });
+      return;
+    }
     const alturas = TIPOS_MESA.map((tipo, i) => {
       const base = i === atual ? 320 : 196;
       return tipo === 'patrao' ? base + 70 : base;
@@ -81,23 +101,23 @@ export class CenaCaminho extends Phaser.Scene {
       y += h + vao;
     });
     // Estrada de chão batido ligando as mesas, com marcas de casco.
-    const estrada = this.add.graphics();
     const y0 = tops[0]! + 40;
     const y1 = tops[2]! + 40;
     estrada.fillStyle(0x6b4a2a, 0.85).fillRect(LARGURA / 2 - 22, y0, 44, y1 - y0);
     estrada.fillStyle(0x4a321c, 0.7);
     for (let yy = y0 + 10; yy < y1; yy += 26) estrada.fillEllipse(LARGURA / 2 + ((yy / 26) % 2 ? -8 : 8), yy, 10, 7);
 
-    TIPOS_MESA.forEach((_, i) => this.desenharEstacao(i, tops[i]!, alturas[i]!, i === atual));
+    TIPOS_MESA.forEach((_, i) => this.desenharEstacao(i, 40, tops[i]!, LARGURA - 80, alturas[i]!, i === atual));
   }
 
-  private desenharEstacao(i: number, topo: number, alt: number, atual: boolean) {
+  private desenharEstacao(i: number, esq: number, topo: number, larg: number, alt: number, atual: boolean) {
     const c = this.corrida;
     const info = c.infoMesa(i);
     const resultado = c.resultadoNoPago(i);
     const futura = !atual && resultado === null;
-    const esq = 40;
-    const larg = LARGURA - 80;
+    // Deitada, cada mesa é uma coluna: retrato em cima e tudo centralizado.
+    const coluna = PAISAGEM;
+    const meio = esq + larg / 2;
     const cont = this.add.container(0, 0);
     const g = this.add.graphics();
     cont.add(g);
@@ -111,41 +131,44 @@ export class CenaCaminho extends Phaser.Scene {
     }
 
     // Retrato, nome e o que vale.
-    const rx = esq + 92;
-    const ry = topo + 98;
+    const rx = coluna ? meio : esq + 92;
+    const ry = coluna ? topo + 100 : topo + 98;
     const id = info.chefe ?? info.tipo;
     const chave = `retrato-${id}`;
     g.fillStyle(info.chefe ? 0x9b2a2a : CORES.ouro).fillCircle(rx, ry, 70);
     if (this.textures.exists(chave)) cont.add(this.add.image(rx, ry, chave).setDisplaySize(130, 130));
     const nome = info.chefe ? CHEFES[info.chefe].nome : `Mesa ${info.tipo === 'peao' ? 'do Peão' : 'do Capataz'}`;
-    const tx = esq + 186;
-    cont.add(texto(this, tx, topo + 34, info.chefe ? 'PATRÃO · CHEFE' : NOME_ADVERSARIO[info.tipo].toUpperCase(), 16, info.chefe ? '#9b2a2a' : '#7a5a2a', { fontStyle: 'bold', letterSpacing: 2 }).setOrigin(0, 0.5));
-    cont.add(cabecalho(this, tx, topo + 72, nome, nome.length > 16 ? 32 : 38, CORES.tinta).setOrigin(0, 0.5));
+    const tx = coluna ? meio : esq + 186;
+    const ox = coluna ? 0.5 : 0;
+    cont.add(texto(this, tx, coluna ? topo + 194 : topo + 34, info.chefe ? 'PATRÃO · CHEFE' : NOME_ADVERSARIO[info.tipo].toUpperCase(), 16, info.chefe ? '#9b2a2a' : '#7a5a2a', { fontStyle: 'bold', letterSpacing: 2 }).setOrigin(ox, 0.5));
+    cont.add(cabecalho(this, tx, coluna ? topo + 232 : topo + 72, nome, nome.length > 16 ? 32 : 38, CORES.tinta).setOrigin(ox, 0.5));
     // Meta de Glória e prêmio, com ícones.
-    const yi = topo + 128;
+    const yi = coluna ? topo + 290 : topo + 128;
+    const ix = coluna ? esq + 50 : tx;
     const icones = this.add.graphics();
     cont.add(icones);
-    desenharIconeSelo(icones, 'gloria', tx + 16, yi, 17);
-    cont.add(texto(this, tx + 42, yi, String(info.meta), 30, '#8a6408', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    cont.add(texto(this, tx + 44, yi + 30, 'de Glória', 17, '#7a5a2a').setOrigin(0, 0.5));
-    const px = tx + 220;
+    desenharIconeSelo(icones, 'gloria', ix + 16, yi, 17);
+    cont.add(texto(this, ix + 42, yi, String(info.meta), 30, '#8a6408', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    cont.add(texto(this, ix + 44, yi + 30, 'de Glória', 17, '#7a5a2a').setOrigin(0, 0.5));
+    const px = coluna ? esq + 220 : tx + 220;
     desenharIconeSelo(icones, 'pila', px + 14, yi, 15);
     cont.add(texto(this, px + 38, yi, `+${info.premio}`, 30, CORES.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5));
     cont.add(texto(this, px + 40, yi + 30, 'de prêmio', 17, '#7a5a2a').setOrigin(0, 0.5));
 
     // Regra do chefe: sempre à vista, para se preparar no Bolicho.
     if (info.chefe) {
-      const yr = topo + 214;
-      g.fillStyle(0x9b2a2a, 0.08).fillRoundedRect(esq + 24, yr - 34, larg - 48, 68, 14);
-      g.lineStyle(2, 0x9b2a2a, 0.5).strokeRoundedRect(esq + 24, yr - 34, larg - 48, 68, 14);
-      cont.add(texto(this, LARGURA / 2, yr, CHEFES[info.chefe].regra, 20, '#9b2a2a', { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 80 } }));
+      const yr = coluna ? topo + 380 : topo + 214;
+      const hr = coluna ? 100 : 68;
+      g.fillStyle(0x9b2a2a, 0.08).fillRoundedRect(esq + 20, yr - hr / 2, larg - 40, hr, 14);
+      g.lineStyle(2, 0x9b2a2a, 0.5).strokeRoundedRect(esq + 20, yr - hr / 2, larg - 40, hr, 14);
+      cont.add(texto(this, meio, yr, CHEFES[info.chefe].regra, coluna ? 18 : 20, '#9b2a2a', { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 80 } }));
     }
 
     // Selo de situação no canto.
     const selo = resultado === 'vitoria' ? ['VENCIDA', 0x3f7a3a] : resultado === 'pulada' ? ['PULADA', 0x8a6408] : atual ? ['AGORA', 0x9b2a2a] : null;
     if (selo) {
       const [rot, cor] = selo as [string, number];
-      const s = this.add.container(esq + larg - 76, topo + 34).setAngle(atual ? 0 : -8);
+      const s = this.add.container(coluna ? esq + larg - 70 : esq + larg - 76, topo + 34).setAngle(atual ? 0 : -8);
       const sg = this.add.graphics();
       sg.lineStyle(3, cor).strokeRoundedRect(-62, -18, 124, 36, 8);
       if (atual) sg.fillStyle(cor).fillRoundedRect(-62, -18, 124, 36, 8);
@@ -155,13 +178,16 @@ export class CenaCaminho extends Phaser.Scene {
 
     // Botões da mesa da vez.
     if (atual) {
-      const yb = topo + alt - 82;
-      if (c.podePular) {
+      const yb = topo + alt - (coluna ? 76 : 82);
+      if (c.podePular && coluna) {
+        cont.add(criarBotao(this, meio, yb - 74, 300, 76, 'Sentar à mesa', CORES.erva, () => this.jogar()));
+        cont.add(criarBotao(this, meio, yb + 12, 300, 60, 'Pular · ganha prenda', CORES.bronze, () => this.pular()));
+      } else if (c.podePular) {
         cont.add(criarBotao(this, LARGURA / 2 - 140, yb, 250, 80, 'Sentar à mesa', CORES.erva, () => this.jogar()));
         cont.add(criarBotao(this, LARGURA / 2 + 140, yb, 250, 80, 'Pular', CORES.bronze, () => this.pular()));
         cont.add(texto(this, LARGURA / 2 + 140, yb + 54, 'ganha uma prenda', 16, '#7a5a2a', { fontStyle: 'italic' }));
       } else {
-        cont.add(criarBotao(this, LARGURA / 2, yb, 320, 80, info.chefe ? 'Enfrentar o Patrão' : 'Sentar à mesa', info.chefe ? CORES.vermelho : CORES.erva, () => this.jogar()));
+        cont.add(criarBotao(this, meio, yb, coluna ? 300 : 320, 80, info.chefe ? 'Enfrentar o Patrão' : 'Sentar à mesa', info.chefe ? CORES.vermelho : CORES.erva, () => this.jogar()));
       }
     }
     if (futura) cont.setAlpha(0.72);
@@ -175,11 +201,12 @@ export class CenaCaminho extends Phaser.Scene {
   /** Os pagos da corrida como marcos de uma trilha, no pé da tela. */
   private desenharPagos() {
     const c = this.corrida;
-    const y = 1200;
+    // Deitada, a trilha dos pagos vai no cabeçalho, entre o título e a pila.
+    const y = PAISAGEM ? 40 : 1200;
     const g = this.add.graphics();
-    const x0 = 110;
-    const passo = (LARGURA - 220) / (TOTAL_PAGOS - 1);
-    texto(this, LARGURA / 2, y - 48, 'A CORRIDA', 16, '#e8dcb5', { fontStyle: 'bold', letterSpacing: 3 });
+    const x0 = PAISAGEM ? 400 : 110;
+    const passo = PAISAGEM ? 440 / (TOTAL_PAGOS - 1) : (LARGURA - 220) / (TOTAL_PAGOS - 1);
+    if (!PAISAGEM) texto(this, LARGURA / 2, y - 48, 'A CORRIDA', 16, '#e8dcb5', { fontStyle: 'bold', letterSpacing: 3 });
     g.lineStyle(4, 0xe8dcb5, 0.35).lineBetween(x0, y, x0 + passo * (TOTAL_PAGOS - 1), y);
     for (let p = 1; p <= TOTAL_PAGOS; p++) {
       const x = x0 + passo * (p - 1);

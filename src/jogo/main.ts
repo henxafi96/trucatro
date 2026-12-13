@@ -7,7 +7,8 @@ import Phaser from 'phaser';
 import { CenaBolicho } from './cena-bolicho';
 import { CenaCaminho } from './cena-caminho';
 import { CenaInicio } from './cena-inicio';
-import { ALTURA, CenaMesa, LARGURA } from './cena-mesa';
+import { CenaMesa } from './cena-mesa';
+import { definirTela, janelaDeitada, PAISAGEM, TELA_A, TELA_L } from './desenho';
 
 /** O Phaser desenha os textos uma vez: as letras precisam estar carregadas antes. */
 async function carregarLetras() {
@@ -20,6 +21,7 @@ async function carregarLetras() {
 }
 
 void carregarLetras().then(() => {
+  definirTela(janelaDeitada());
   const jogo = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'jogo',
@@ -27,11 +29,29 @@ void carregarLetras().then(() => {
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
-      width: LARGURA,
-      height: ALTURA,
+      width: TELA_L,
+      height: TELA_A,
     },
     scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho],
   });
+
+  // Celular deitado (ou janela larga): troca para 1280×720 e avisa as cenas abertas.
+  let espera: ReturnType<typeof setTimeout> | undefined;
+  const conferir = () => {
+    clearTimeout(espera);
+    espera = setTimeout(() => {
+      const deitada = janelaDeitada();
+      if (deitada === PAISAGEM) return;
+      definirTela(deitada);
+      jogo.scale.setGameSize(TELA_L, TELA_A);
+      for (const cena of jogo.scene.getScenes(true)) {
+        cena.cameras.main.setSize(TELA_L, TELA_A);
+        cena.events.emit('tela');
+      }
+    }, 200);
+  };
+  window.addEventListener('resize', conferir);
+  window.addEventListener('orientationchange', conferir);
 
   // Acesso para testes automáticos no navegador.
   (window as unknown as { trucatro: Phaser.Game }).trucatro = jogo;

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { desenharFesta, desenharNoite, FOGO_FESTA, fundoFixo } from './cenario';
 import { fatorEspera } from './configuracoes';
-import { ALTURA, cabecalho, CORES, criarBotao, desenharPergaminho, LARGURA, texto } from './desenho';
+import { cabecalho, CORES, criarBotao, desenharPergaminho, LARGURA, PAISAGEM, TELA_A, TELA_L, texto } from './desenho';
 
 /**
  * Telas de fim: mesa vencida (rancho em festa), campeão do pampa (festa com fogos)
@@ -91,10 +91,12 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
   if (o.tipo === 'campeao') animarFogos(cena, vivo, timers);
   if (!festa) animarNoite(cena, vivo, timers, animar);
 
+  // Título e retrato: em cima (em pé) ou à esquerda (deitada).
+  const CX = PAISAGEM ? 330 : LARGURA / 2;
   // Título e retrato.
   const corTitulo = festa ? '#ffd76a' : '#dfe6f2';
   const titulo = add(
-    cabecalho(cena, LARGURA / 2, 92, o.titulo, o.titulo.length > 14 ? 56 : 64, corTitulo, {
+    cabecalho(cena, CX, PAISAGEM ? 70 : 92, o.titulo, o.titulo.length > 14 ? 56 : 64, corTitulo, {
       stroke: festa ? '#2a1408' : '#05070f',
       strokeThickness: 8,
       shadow: { offsetX: 0, offsetY: 4, color: '#000000', blur: 6, fill: true },
@@ -102,41 +104,42 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
   );
   titulo.setScale(0.6).setAlpha(0);
   entrada({ targets: titulo, scale: 1, alpha: 1, duration: 420, ease: 'Back.easeOut' }, () => titulo.setScale(1).setAlpha(1));
-  add(texto(cena, LARGURA / 2, 156, o.subtitulo, 24, festa ? '#f6e3b8' : '#b8c4d8', { fontStyle: 'italic', stroke: '#000000', strokeThickness: 4 }));
+  add(texto(cena, CX, PAISAGEM ? 128 : 156, o.subtitulo, 24, festa ? '#f6e3b8' : '#b8c4d8', { fontStyle: 'italic', stroke: '#000000', strokeThickness: 4 }));
 
-  const ry = 290;
+  const ry = PAISAGEM ? 270 : 290;
   const moldura = add(cena.add.graphics());
-  moldura.fillStyle(0x000000, 0.4).fillCircle(LARGURA / 2 + 3, ry + 8, 96);
-  moldura.fillStyle(festa ? 0x8a6408 : 0x3a4458).fillCircle(LARGURA / 2, ry, 96);
-  moldura.lineStyle(4, festa ? CORES.ouro : 0x8a96b0).strokeCircle(LARGURA / 2, ry, 92);
-  if (o.retrato) add(cena.add.image(LARGURA / 2, ry, o.retrato).setDisplaySize(176, 176));
+  moldura.fillStyle(0x000000, 0.4).fillCircle(CX + 3, ry + 8, 96);
+  moldura.fillStyle(festa ? 0x8a6408 : 0x3a4458).fillCircle(CX, ry, 96);
+  moldura.lineStyle(4, festa ? CORES.ouro : 0x8a96b0).strokeCircle(CX, ry, 92);
+  if (o.retrato) add(cena.add.image(CX, ry, o.retrato).setDisplaySize(176, 176));
   // Faixa com o nome.
   const fy = ry + 92;
   const faixa = add(cena.add.graphics());
   const corFaixa = festa ? CORES.vermelho : 0x2c3448;
-  faixa.fillStyle(0x000000, 0.35).fillRect(LARGURA / 2 - 128, fy - 16, 256, 40);
+  faixa.fillStyle(0x000000, 0.35).fillRect(CX - 128, fy - 16, 256, 40);
   faixa.fillStyle(Phaser.Display.Color.IntegerToColor(corFaixa).darken(25).color);
-  faixa.fillTriangle(LARGURA / 2 - 150, fy - 14, LARGURA / 2 - 120, fy + 4, LARGURA / 2 - 150, fy + 22);
-  faixa.fillTriangle(LARGURA / 2 + 150, fy - 14, LARGURA / 2 + 120, fy + 4, LARGURA / 2 + 150, fy + 22);
-  faixa.fillRect(LARGURA / 2 - 150, fy - 14, 30, 36).fillRect(LARGURA / 2 + 120, fy - 14, 30, 36);
-  faixa.fillStyle(corFaixa).fillRect(LARGURA / 2 - 128, fy - 20, 256, 40);
-  faixa.lineStyle(1.5, festa ? CORES.ouro : 0x8a96b0, 0.8).strokeRect(LARGURA / 2 - 122, fy - 15, 244, 30);
-  add(texto(cena, LARGURA / 2, fy, o.nomeRetrato, o.nomeRetrato.length > 18 ? 18 : 22, '#f6ecd6', { fontStyle: 'bold' }));
+  faixa.fillTriangle(CX - 150, fy - 14, CX - 120, fy + 4, CX - 150, fy + 22);
+  faixa.fillTriangle(CX + 150, fy - 14, CX + 120, fy + 4, CX + 150, fy + 22);
+  faixa.fillRect(CX - 150, fy - 14, 30, 36).fillRect(CX + 120, fy - 14, 30, 36);
+  faixa.fillStyle(corFaixa).fillRect(CX - 128, fy - 20, 256, 40);
+  faixa.lineStyle(1.5, festa ? CORES.ouro : 0x8a96b0, 0.8).strokeRect(CX - 122, fy - 15, 244, 30);
+  add(texto(cena, CX, fy, o.nomeRetrato, o.nomeRetrato.length > 18 ? 18 : 22, '#f6ecd6', { fontStyle: 'bold' }));
 
   // Painel de pergaminho com o resumo.
-  const esq = 40;
-  const larg = LARGURA - 80;
-  const passo = o.linhas.length > 5 ? 44 : 50;
+  const esq = PAISAGEM ? 660 : 40;
+  const larg = PAISAGEM ? 580 : LARGURA - 80;
+  const meio = esq + larg / 2;
+  const passo = o.linhas.length > 5 ? (PAISAGEM ? 40 : 44) : PAISAGEM ? 46 : 50;
   const conteudo = 104 + o.linhas.length * passo + (o.pila ? 130 : 0) + (o.frase ? 80 : 0);
   const alt = conteudo + 150;
   // Painel alto sobe um pouco por cima da cena, sem passar do retrato.
-  const topo = Math.max(450, Math.min(TOPO_PAINEL, ALTURA - 40 - alt));
+  const topo = PAISAGEM ? Math.max(16, (TELA_A - alt) / 2) : Math.max(450, Math.min(TOPO_PAINEL, TELA_A - 40 - alt));
   const papel = add(cena.add.graphics());
   desenharPergaminho(papel, esq, topo, larg, alt);
   papel.y = 60;
   papel.alpha = 0;
   entrada({ targets: papel, y: 0, alpha: 1, duration: 360, delay: 150, ease: 'Cubic.easeOut' }, () => papel.setY(0).setAlpha(1));
-  const cabLista = add(texto(cena, LARGURA / 2, topo + 50, o.tituloLista.toUpperCase(), 20, '#7a5a2a', { fontStyle: 'bold', letterSpacing: 3 }));
+  const cabLista = add(texto(cena, meio, topo + 50, o.tituloLista.toUpperCase(), 20, '#7a5a2a', { fontStyle: 'bold', letterSpacing: 3 }));
   cabLista.setAlpha(0);
   entrada({ targets: cabLista, alpha: 1, duration: 300, delay: 350 }, () => cabLista.setAlpha(1));
 
@@ -225,7 +228,7 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
     passos.push({
       espera: 300,
       mostrar: (rapido) => {
-        const t = add(texto(cena, LARGURA / 2, yFrase, o.frase!, 22, '#5a4030', { fontStyle: 'italic', align: 'center', wordWrap: { width: larg - 110 } }));
+        const t = add(texto(cena, meio, yFrase, o.frase!, 22, '#5a4030', { fontStyle: 'italic', align: 'center', wordWrap: { width: larg - 110 } }));
         if (!rapido) {
           t.setAlpha(0);
           entrada({ targets: t, alpha: 1, duration: 500 * f }, () => t.setAlpha(1));
@@ -238,7 +241,7 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
     espera: 0,
     mostrar: (rapido) => {
       botaoPronto = true;
-      const b = add(criarBotao(cena, LARGURA / 2, topo + alt - 76, 340, 88, o.botao.rotulo, o.botao.cor, o.botao.aoTocar));
+      const b = add(criarBotao(cena, meio, topo + alt - 76, 340, 88, o.botao.rotulo, o.botao.cor, o.botao.aoTocar));
       if (!rapido) {
         b.setScale(0.8).setAlpha(0);
         entrada({ targets: b, scale: 1, alpha: 1, duration: 260 * f, ease: 'Back.easeOut' }, () => b.setScale(1).setAlpha(1));
@@ -330,7 +333,7 @@ function animarFogo(
 function animarFogos(cena: Phaser.Scene, vivo: Phaser.GameObjects.Container, timers: Phaser.Time.TimerEvent[]) {
   const cores = [0xffd76a, 0xff6a4a, 0x7ad0ff, 0xb6ff8a, 0xff9ae0, 0xffffff];
   const estourar = () => {
-    const cx = Phaser.Math.Between(80, LARGURA - 80);
+    const cx = Phaser.Math.Between(80, TELA_L - 80);
     const cy = Phaser.Math.Between(60, 420);
     const cor = Phaser.Utils.Array.GetRandom(cores) as number;
     const n = 24;
@@ -382,9 +385,9 @@ function animarNoite(
     animar({ targets: e, alpha: { from: 1, to: 0.15 }, scale: { from: 1, to: 0.6 }, duration: 900 + k * 130, delay: k * 170, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   });
   for (const [y, d] of [[560, 7000], [628, 9000]] as [number, number][]) {
-    const n = cena.add.ellipse(LARGURA / 2, y, LARGURA * 1.3, 60, 0xb8c8e0, 0.07);
+    const n = cena.add.ellipse(TELA_L / 2, y, TELA_L * 1.3, 60, 0xb8c8e0, 0.07);
     vivo.add(n);
-    animar({ targets: n, x: LARGURA / 2 + 70, duration: d, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    animar({ targets: n, x: TELA_L / 2 + 70, duration: d, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
   const cadente = () => {
     const x = Phaser.Math.Between(120, 520);
