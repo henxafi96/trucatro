@@ -30,7 +30,9 @@ import {
   criarVerso,
   desenharBarra,
   texto,
+  cabecalho,
 } from './desenho';
+import { desenharCouro, desenharFeltro, desenharMadeira } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
 import { confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, mostrarMala, mostrarOrdemDasCartas } from './paineis';
@@ -212,11 +214,11 @@ export class CenaMesa extends Phaser.Scene {
 
   private desenharFundo() {
     const g = this.add.graphics();
-    g.fillStyle(CORES.madeira).fillRect(0, 0, LARGURA, ALTURA);
-    g.fillStyle(CORES.feltro).fillRoundedRect(16, 176, LARGURA - 32, 620, 40);
-    g.lineStyle(4, 0x000000, 0.25).strokeRoundedRect(16, 176, LARGURA - 32, 620, 40);
-    g.fillStyle(CORES.feltroEscuro).fillRect(0, 0, LARGURA, 160);
-    g.fillStyle(CORES.feltroEscuro).fillRect(0, 1060, LARGURA, ALTURA - 1060);
+    // Tampo de madeira, o feltro por cima e faixas de couro no placar e nos botões.
+    desenharMadeira(g, 0, 0, LARGURA, ALTURA, CORES.madeira, false, 110);
+    desenharFeltro(g, 16, 176, LARGURA - 32, 620, 40);
+    desenharCouro(g, 0, 0, LARGURA, 160, false, true);
+    desenharCouro(g, 0, 1060, LARGURA, ALTURA - 1060, true, false);
   }
 
   private desenhar() {
@@ -232,7 +234,7 @@ export class CenaMesa extends Phaser.Scene {
     const g = add(this.add.graphics());
     add(texto(this, 30, 28, `Pago ${corrida.pago}  ·  ${this.adv.o}`, 26, '#c9a227', { fontStyle: 'bold' }).setOrigin(0, 0.5));
     add(texto(this, LARGURA - 140, 28, `${corrida.pila} pila`, 26, '#ffd76a', { fontStyle: 'bold' }).setOrigin(1, 0.5));
-    add(criarBotao(this, LARGURA - 62, 30, 112, 54, 'Menu', 0x4a4038, () => this.abrirMenu()));
+    add(criarBotao(this, LARGURA - 62, 30, 112, 54, 'Menu', CORES.couro, () => this.abrirMenu()));
     // Prévia da Glória desta mão (antes dos amuletos, que contam no fim).
     let previa = '';
     this.quadroNestaMao = null;
@@ -262,12 +264,12 @@ export class CenaMesa extends Phaser.Scene {
     // Consulta rápida: força das cartas, histórico e regra do chefe.
     const xs = chefe ? [400, 528, 652] : [528, 652];
     add(
-      criarBotao(this, xs[0]!, 212, 116, 54, 'Cartas', 0x2c4f7c, () => {
+      criarBotao(this, xs[0]!, 212, 116, 54, 'Cartas', CORES.azul, () => {
         if (!this.painel) this.mostrarForcaDasCartas();
       }),
     );
     add(
-      criarBotao(this, xs[1]!, 212, 128, 54, 'Histórico', 0x4a4038, () => {
+      criarBotao(this, xs[1]!, 212, 128, 54, 'Histórico', CORES.couro, () => {
         if (!this.painel) this.mostrarHistorico();
       }),
     );
@@ -359,10 +361,10 @@ export class CenaMesa extends Phaser.Scene {
       botoes = [
         {
           rotulo: trocando.length ? `Trocar ${trocando.length}` : 'Escolha até 2',
-          cor: trocando.length ? 0x3f7a3a : 0x4a4038,
+          cor: trocando.length ? CORES.erva : CORES.couro,
           acao: () => this.confirmarTroca(),
         },
-        { rotulo: 'Cancelar', cor: 0x6b5a4a, acao: () => this.cancelarTroca() },
+        { rotulo: 'Cancelar', cor: CORES.couroClaro, acao: () => this.cancelarTroca() },
       ];
     } else {
       botoes = acoes
@@ -378,7 +380,7 @@ export class CenaMesa extends Phaser.Scene {
               : () => this.aplicar(a),
         }));
       if (vezMinha && mao.pendente === null && mesa.podeTrocar()) {
-        botoes.unshift({ rotulo: `Mate (${mesa.mates})`, cor: 0x8a6408, acao: () => this.iniciarTroca() });
+        botoes.unshift({ rotulo: `Mate (${mesa.mates})`, cor: CORES.bronze, acao: () => this.iniciarTroca() });
       }
     }
     const colunas = 4;
@@ -423,11 +425,11 @@ export class CenaMesa extends Phaser.Scene {
           cor: a.canto.includes('flor') ? 0x7a4a8c : ['truco', 'retruco', 'vale_quatro'].includes(a.canto) ? CORES.vermelho : CORES.azul,
         };
       case 'quero':
-        return { rotulo: 'Quero', cor: 0x3f7a3a };
+        return { rotulo: 'Quero', cor: CORES.erva };
       case 'nao_quero':
-        return { rotulo: 'Não quero', cor: 0x6b5a4a };
+        return { rotulo: 'Não quero', cor: CORES.couroClaro };
       case 'ir_ao_baralho':
-        return { rotulo: 'Ir ao baralho', cor: 0x4a4038 };
+        return { rotulo: 'Ir ao baralho', cor: CORES.couro };
       default:
         return { rotulo: '', cor: 0 };
     }
@@ -515,7 +517,7 @@ export class CenaMesa extends Phaser.Scene {
           ? 'Blefa bastante e sobe o truco com facilidade.'
           : 'Joga bem e blefa na hora certa.';
     cont.add(texto(this, LARGURA / 2, topo + 70, `Pago ${corrida.pago} de ${TOTAL_PAGOS}`, 30, '#7a5a2a', { fontStyle: 'italic' }));
-    cont.add(texto(this, LARGURA / 2, topo + 140, chefe ? CHEFES[chefe].nome : `Mesa ${this.adv.do}`, 50, CORES.tinta, { fontStyle: 'bold' }));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 140, chefe ? CHEFES[chefe].nome : `Mesa ${this.adv.do}`, 50, CORES.tinta));
     cont.add(texto(this, LARGURA / 2, topo + 210, estilo, 26, CORES.tinta, { align: 'center', wordWrap: { width: 560 } }));
     let y = topo + 290;
     if (chefe) {
@@ -535,9 +537,9 @@ export class CenaMesa extends Phaser.Scene {
     };
     if (pular) {
       cont.add(texto(this, LARGURA / 2, topo + 470, 'Pular esta mesa: ganha uma prenda e vai direto ao Patrão, sem Bolicho.', 20, '#7a5a2a', { align: 'center', wordWrap: { width: 540 } }));
-      cont.add(criarBotao(this, LARGURA / 2 - 150, yb, 270, 86, 'Sentar à mesa', 0x3f7a3a, sentar));
+      cont.add(criarBotao(this, LARGURA / 2 - 150, yb, 270, 86, 'Sentar à mesa', CORES.erva, sentar));
       cont.add(
-        criarBotao(this, LARGURA / 2 + 150, yb, 270, 86, 'Pular mesa', 0x8a6408, () => {
+        criarBotao(this, LARGURA / 2 + 150, yb, 270, 86, 'Pular mesa', CORES.bronze, () => {
           corrida.pularCapataz();
           salvarCorrida(corrida);
           this.fecharPainel();
@@ -545,7 +547,7 @@ export class CenaMesa extends Phaser.Scene {
         }),
       );
     } else {
-      cont.add(criarBotao(this, LARGURA / 2, yb, 300, 86, 'Sentar à mesa', 0x3f7a3a, sentar));
+      cont.add(criarBotao(this, LARGURA / 2, yb, 300, 86, 'Sentar à mesa', CORES.erva, sentar));
     }
   }
 
@@ -560,7 +562,7 @@ export class CenaMesa extends Phaser.Scene {
       if (this.mao) this.desenhar();
     };
     const itens = [
-      { rotulo: 'Continuar', cor: 0x3f7a3a, acao: voltar },
+      { rotulo: 'Continuar', cor: CORES.erva, acao: voltar },
       { rotulo: 'Lista de cartas', acao: () => { this.time.paused = false; this.mostrarForcaDasCartas(); } },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, () => this.abrirMenuDepois()) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, () => this.abrirMenuDepois()) },
@@ -608,7 +610,7 @@ export class CenaMesa extends Phaser.Scene {
         },
         {
           rotulo: 'Vencer esta mesa agora',
-          cor: 0x3f7a3a,
+          cor: CORES.erva,
           acao: () => {
             this.time.paused = false;
             this.mesa.gloria = Math.max(this.mesa.gloria, this.mesa.metaGloria);
@@ -646,7 +648,7 @@ export class CenaMesa extends Phaser.Scene {
             recomecar();
           },
         },
-        { rotulo: 'Voltar', cor: 0x6b5a4a, acao: () => this.abrirMenuDepois() },
+        { rotulo: 'Voltar', cor: CORES.couroClaro, acao: () => this.abrirMenuDepois() },
       ],
       'Para testar mais rápido. Desligue em Configurações.',
     );
@@ -684,13 +686,13 @@ export class CenaMesa extends Phaser.Scene {
       else if (e.tipo === 'pontos') linhas.push(`  → ${quem(e.jogador)} +${e.pontos} (${NOME_MOTIVO[e.motivo]})`);
     }
     const { cont, topo } = this.abrir(1000);
-    cont.add(texto(this, LARGURA / 2, topo + 60, 'Histórico da mão', 40, CORES.tinta, { fontStyle: 'bold' }));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 60, 'Histórico da mão', 40, CORES.tinta));
     const ultimas = linhas.slice(-22);
     cont.add(
       texto(this, 70, topo + 120, ultimas.join('\n') || 'Nada ainda.', 22, CORES.tinta, { lineSpacing: 4, wordWrap: { width: LARGURA - 140 } }).setOrigin(0, 0),
     );
     cont.add(
-      criarBotao(this, LARGURA / 2, topo + 920, 240, 76, 'Fechar', 0x6b5a4a, () => {
+      criarBotao(this, LARGURA / 2, topo + 920, 240, 76, 'Fechar', CORES.couroClaro, () => {
         this.fecharPainel();
         this.desenhar();
       }),
@@ -701,10 +703,10 @@ export class CenaMesa extends Phaser.Scene {
     const chefe = this.corrida.chefeAtual;
     if (!chefe) return;
     const { cont, topo } = this.abrir(400);
-    cont.add(texto(this, LARGURA / 2, topo + 80, CHEFES[chefe].nome, 42, CORES.tinta, { fontStyle: 'bold' }));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 80, CHEFES[chefe].nome, 42, CORES.tinta));
     cont.add(texto(this, LARGURA / 2, topo + 180, CHEFES[chefe].regra, 28, '#9b2a2a', { fontStyle: 'bold', align: 'center', wordWrap: { width: 560 } }));
     cont.add(
-      criarBotao(this, LARGURA / 2, topo + 320, 240, 76, 'Fechar', 0x6b5a4a, () => {
+      criarBotao(this, LARGURA / 2, topo + 320, 240, 76, 'Fechar', CORES.couroClaro, () => {
         this.fecharPainel();
         this.desenhar();
       }),
@@ -715,7 +717,7 @@ export class CenaMesa extends Phaser.Scene {
   private mostrarPrendas() {
     const corrida = this.corrida;
     const { cont, topo } = this.abrir(860);
-    cont.add(texto(this, LARGURA / 2, topo + 70, 'Prenda', 50, CORES.tinta, { fontStyle: 'bold' }));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 70, 'Prenda', 50, CORES.tinta));
     cont.add(texto(this, LARGURA / 2, topo + 130, 'Você pulou o Capataz. Escolha uma:', 26, '#7a5a2a', { fontStyle: 'italic' }));
     const seguir = () => {
       salvarCorrida(corrida);
@@ -730,7 +732,7 @@ export class CenaMesa extends Phaser.Scene {
             ? [`Benzedura: ${NOME_BENZIVEL[p.alvo]}`, `Sobe para o nível ${(corrida.niveis[p.alvo] ?? 1) + 1}.`]
             : [`+${p.valor} pila`, 'Dinheiro na guaiaca.'];
       cont.add(
-        criarBotao(this, LARGURA / 2, y, 520, 90, titulo, p.tipo === 'pila' ? 0x8a6408 : p.tipo === 'mala' ? 0x6b4423 : 0x2c4f7c, () => {
+        criarBotao(this, LARGURA / 2, y, 520, 90, titulo, p.tipo === 'pila' ? CORES.bronze : p.tipo === 'mala' ? 0x6b4423 : CORES.azul, () => {
           corrida.escolherPrenda(i);
           salvarCorrida(corrida);
           this.fecharPainel();
@@ -753,11 +755,11 @@ export class CenaMesa extends Phaser.Scene {
     const def = definicao(a.id);
     const { cont, topo } = this.abrir(420);
     cont.add(criarFichaAmuleto(this, LARGURA / 2, topo + 70, 36, def.nome, def.raridade));
-    cont.add(texto(this, LARGURA / 2, topo + 145, def.nome, 38, CORES.tinta, { fontStyle: 'bold' }));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 145, def.nome, 38, CORES.tinta));
     cont.add(texto(this, LARGURA / 2, topo + 185, NOME_RARIDADE[def.raridade]!, 22, '#7a5a2a', { fontStyle: 'italic' }));
     cont.add(texto(this, LARGURA / 2, topo + 250, def.descricao, 26, CORES.tinta, { align: 'center', wordWrap: { width: 560 } }));
     cont.add(
-      criarBotao(this, LARGURA / 2, topo + 355, 240, 76, 'Fechar', 0x6b5a4a, () => {
+      criarBotao(this, LARGURA / 2, topo + 355, 240, 76, 'Fechar', CORES.couroClaro, () => {
         this.fecharPainel();
         this.desenhar();
       }),
@@ -898,7 +900,7 @@ export class CenaMesa extends Phaser.Scene {
     const efeitos = resumo.efeitos ?? [];
     const { cont, topo } = this.abrir(1000);
     const titulo = mao.vencedor === 0 ? 'Mão sua!' : mao.vencedor === 1 ? `Mão ${this.adv.do}` : 'Fim da mão';
-    cont.add(texto(this, LARGURA / 2, topo + 56, titulo, 46, CORES.tinta, { fontStyle: 'bold' }));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 56, titulo, 46, CORES.tinta));
 
     const nomeJ = (j: Jogador) => (j === 0 ? 'Você' : this.nomeAdv);
     const linhas = mao.eventos
@@ -931,7 +933,7 @@ export class CenaMesa extends Phaser.Scene {
       ),
     );
     cont.add(
-      criarBotao(this, LARGURA / 2, topo + 910, 300, 86, 'Continuar', 0x3f7a3a, () => {
+      criarBotao(this, LARGURA / 2, topo + 910, 300, 86, 'Continuar', CORES.erva, () => {
         this.fecharPainel();
         this.ocupado = false;
         if (this.mesa.resultado) this.fimDaMesa();
@@ -957,7 +959,7 @@ export class CenaMesa extends Phaser.Scene {
   private mostrarRecompensa() {
     const r = this.corrida.ultimaRecompensa!;
     const { cont, topo } = this.abrir(720);
-    cont.add(texto(this, LARGURA / 2, topo + 70, 'Mesa vencida!', 52, '#3f7a3a', { fontStyle: 'bold' }));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 70, 'Mesa vencida!', 52, '#3f7a3a'));
     const linhas: [string, number][] = [
       [`Vitória sobre ${this.adv.o.replace(/^./, (m) => m.toLowerCase())}`, r.mesa],
       ['Mates não usados', r.mates],
@@ -977,7 +979,7 @@ export class CenaMesa extends Phaser.Scene {
     const total = r.total >= 0 ? `+${r.total}` : `${r.total}`;
     cont.add(texto(this, LARGURA / 2, topo + 530, `Total: ${total} pila   ·   Agora: ${this.corrida.pila} pila`, 28, CORES.tinta, { fontStyle: 'bold' }));
     cont.add(
-      criarBotao(this, LARGURA / 2, topo + 620, 320, 90, 'Ir ao Bolicho', 0x8a6408, () => {
+      criarBotao(this, LARGURA / 2, topo + 620, 320, 90, 'Ir ao Bolicho', CORES.bronze, () => {
         this.corrida.irAoBolicho();
         salvarCorrida(this.corrida);
         this.scene.start('bolicho', { corrida: this.corrida });
@@ -998,6 +1000,6 @@ export class CenaMesa extends Phaser.Scene {
       ? `Você venceu os ${TOTAL_PAGOS} pagos!\n\nGlória total: ${c.gloriaTotal}`
       : `${this.adv.o} fechou ${this.mesa.alvoAdversario} tentos.\n\nVocê chegou ao pago ${c.pago}, mesa ${this.adv.do}.\nMesas vencidas: ${c.mesasVencidas}  ·  Glória total: ${c.gloriaTotal}`;
     cont.add(texto(this, LARGURA / 2, topo + 280, detalhe, 26, CORES.tinta, { align: 'center', lineSpacing: 6 }));
-    cont.add(criarBotao(this, LARGURA / 2, topo + 520, 320, 90, 'Nova corrida', 0x3f7a3a, () => this.scene.start('inicio')));
+    cont.add(criarBotao(this, LARGURA / 2, topo + 520, 320, 90, 'Nova corrida', CORES.erva, () => this.scene.start('inicio')));
   }
 }

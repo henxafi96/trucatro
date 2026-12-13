@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { AMULETOS, CHEFES, type Corrida, type DiarioCorrida, NOME_ADVERSARIO, type TipoMesa } from '../regras';
-import { CORES, LARGURA, abrirPainel, criarBotao, texto } from './desenho';
+import { CORES, LARGURA, abrirPainel, criarBotao, texto, cabecalho } from './desenho';
 import { avisar } from './paineis';
 
 /** Uma corrida terminada, guardada no aparelho para o jogador (e os testers) acompanharem. */
@@ -106,7 +106,7 @@ async function compartilhar(cena: Phaser.Scene, conteudo: string) {
 export function mostrarMinhasCorridas(cena: Phaser.Scene, aoFechar: () => void) {
   const lista = carregarRegistro();
   const { cont, topo } = abrirPainel(cena, 1200);
-  cont.add(texto(cena, LARGURA / 2, topo + 56, 'Minhas corridas', 40, CORES.tinta, { fontStyle: 'bold' }));
+  cont.add(cabecalho(cena, LARGURA / 2, topo + 56, 'Minhas corridas', 40, CORES.tinta));
   if (lista.length === 0) {
     cont.add(texto(cena, LARGURA / 2, topo + 300, 'Nenhuma corrida terminada ainda.\nQuando uma corrida acabar, ela aparece aqui.', 24, CORES.tinta, { align: 'center' }));
   } else {
@@ -137,13 +137,13 @@ export function mostrarMinhasCorridas(cena: Phaser.Scene, aoFechar: () => void) 
       cont.add(texto(cena, 60, y, linhaCorrida(r), 20, cor, { wordWrap: { width: LARGURA - 130 } }).setOrigin(0, 0.5));
     });
     cont.add(
-      criarBotao(cena, LARGURA / 2 - 150, topo + 1120, 270, 76, 'Copiar e mandar', 0x3f7a3a, () => {
+      criarBotao(cena, LARGURA / 2 - 150, topo + 1120, 270, 76, 'Copiar e mandar', CORES.erva, () => {
         void compartilhar(cena, textoDoRegistro(lista));
       }),
     );
   }
   cont.add(
-    criarBotao(cena, lista.length ? LARGURA / 2 + 150 : LARGURA / 2, topo + 1120, 240, 76, 'Fechar', 0x6b5a4a, () => {
+    criarBotao(cena, lista.length ? LARGURA / 2 + 150 : LARGURA / 2, topo + 1120, 240, 76, 'Fechar', CORES.couroClaro, () => {
       cont.destroy();
       aoFechar();
     }),

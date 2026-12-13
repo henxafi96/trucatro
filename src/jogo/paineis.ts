@@ -11,7 +11,7 @@ import {
   lastro,
   nomeCarta,
 } from '../regras';
-import { CORES, LARGURA, ALTURA, abrirPainel, criarBotao, criarCarta, criarFichaAmuleto, sigla, texto } from './desenho';
+import { CORES, LARGURA, ALTURA, abrirPainel, criarBotao, criarCarta, criarFichaAmuleto, sigla, texto, cabecalho } from './desenho';
 import { DESCRICAO_MARCA, NOME_BENZIVEL, NOME_MARCA, NOME_RARIDADE } from './textos';
 
 /** Mensagem curta no meio da tela que some sozinha. */
@@ -71,7 +71,7 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
     cont.destroy();
     aoFechar();
   };
-  cont.add(texto(cena, LARGURA / 2, topo + 60, NOME_MALA[mala.mala], 42, CORES.tinta, { fontStyle: 'bold' }));
+  cont.add(cabecalho(cena, LARGURA / 2, topo + 60, NOME_MALA[mala.mala], 42, CORES.tinta));
   cont.add(texto(cena, LARGURA / 2, topo + 108, 'Escolha uma coisa para levar.', 24, '#7a5a2a', { fontStyle: 'italic' }));
   mala.opcoes.forEach((e, i) => {
     const y = topo + 150 + i * 270;
@@ -83,14 +83,14 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
     if (e.tipo === 'carta') cont.add(criarCarta(cena, e.carta, ix, iy, 110));
     else if (e.tipo === 'amuleto') cont.add(criarFichaAmuleto(cena, ix, iy, 48, AMULETOS[e.id].nome, AMULETOS[e.id].raridade));
     else if (e.tipo === 'causo') cont.add(criarFichaCauso(cena, ix, iy, 92, CAUSOS[e.id].nome));
-    else cont.add(cena.add.star(ix, iy, 5, 22, 48, 0x8a6408));
+    else cont.add(cena.add.star(ix, iy, 5, 22, 48, CORES.bronze));
     const { titulo, descricao } = descreverEscolha(corrida, e);
     cont.add(texto(cena, 230, y + 28, titulo, 26, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: 400 } }).setOrigin(0, 0));
     cont.add(texto(cena, 230, y + 66, descricao, 21, CORES.tinta, { wordWrap: { width: 400 } }).setOrigin(0, 0));
     const pode = corrida.podeEscolherDaMala(i);
     const rotulo = pode ? 'Levar' : e.tipo === 'causo' ? 'Sem vaga (2 causos)' : 'Sem vaga';
     cont.add(
-      criarBotao(cena, 430, y + 205, 300, 58, rotulo, pode ? 0x3f7a3a : 0x6b6158, () => {
+      criarBotao(cena, 430, y + 205, 300, 58, rotulo, pode ? CORES.erva : 0x6b6158, () => {
         if (!corrida.podeEscolherDaMala(i)) return;
         corrida.escolherDaMala(i);
         fechar();
@@ -98,7 +98,7 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
     );
   });
   cont.add(
-    criarBotao(cena, LARGURA / 2, topo + 1000, 320, 70, 'Não levar nada', 0x6b5a4a, () => {
+    criarBotao(cena, LARGURA / 2, topo + 1000, 320, 70, 'Não levar nada', CORES.couroClaro, () => {
       corrida.escolherDaMala();
       fechar();
     }),
@@ -176,7 +176,7 @@ export function mostrarBaralho(cena: Phaser.Scene, corrida: Corrida, selecao: Se
       if (n >= 0) {
         const g = cena.add.graphics();
         g.lineStyle(5, 0xffd76a).strokeRoundedRect(x - (larg * escala) / 2 - 3, y - (larg * 1.45 * escala) / 2 - 3, larg * escala + 6, larg * 1.45 * escala + 6, 8);
-        g.fillStyle(0x3f7a3a).fillCircle(x, y, 18);
+        g.fillStyle(CORES.erva).fillCircle(x, y, 18);
         grade.add(g);
         grade.add(texto(cena, x, y, String(n + 1), 22, '#ffffff', { fontStyle: 'bold' }));
       }
@@ -194,15 +194,15 @@ export function mostrarBaralho(cena: Phaser.Scene, corrida: Corrida, selecao: Se
     if (selecao) {
       const pronto = escolhidas.length >= selecao.minimo;
       botoes.add(
-        criarBotao(cena, LARGURA / 2 - 150, yb, 270, 76, `${selecao.confirmar} (${escolhidas.length})`, pronto ? 0x3f7a3a : 0x6b6158, () => {
+        criarBotao(cena, LARGURA / 2 - 150, yb, 270, 76, `${selecao.confirmar} (${escolhidas.length})`, pronto ? CORES.erva : 0x6b6158, () => {
           if (escolhidas.length < selecao.minimo) return;
           cont.destroy();
           selecao.aoConfirmar([...escolhidas]);
         }),
       );
-      botoes.add(criarBotao(cena, LARGURA / 2 + 150, yb, 270, 76, 'Cancelar', 0x6b5a4a, fechar));
+      botoes.add(criarBotao(cena, LARGURA / 2 + 150, yb, 270, 76, 'Cancelar', CORES.couroClaro, fechar));
     } else {
-      botoes.add(criarBotao(cena, LARGURA / 2, yb, 280, 76, 'Fechar', 0x6b5a4a, fechar));
+      botoes.add(criarBotao(cena, LARGURA / 2, yb, 280, 76, 'Fechar', CORES.couroClaro, fechar));
     }
   };
   desenhar();
@@ -231,7 +231,7 @@ const NOME_NIVEL: Record<number, string> = {
  */
 export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Carta[], notas: string[], aoFechar: () => void) {
   const { cont, topo } = abrirPainel(cena, 1270, LARGURA - 24);
-  cont.add(texto(cena, LARGURA / 2, topo + 40, 'Lista de cartas', 36, CORES.tinta, { fontStyle: 'bold' }));
+  cont.add(cabecalho(cena, LARGURA / 2, topo + 40, 'Lista de cartas', 36, CORES.tinta));
   cont.add(texto(cena, LARGURA / 2, topo + 76, 'Da mais forte (em cima) para a mais fraca · número à direita = lastro', 18, '#7a5a2a'));
   const porNivel = new Map<number, Carta[]>();
   for (const naipe of NAIPES) {
@@ -255,7 +255,7 @@ export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Car
       cont.add(carta);
       if (destaque.some((d) => d.numero === c.numero && d.naipe === c.naipe)) {
         const b = cena.add.graphics();
-        b.lineStyle(4, 0x3f7a3a).strokeRoundedRect(x - 25, y - 34, 50, 68, 6);
+        b.lineStyle(4, CORES.erva).strokeRoundedRect(x - 25, y - 34, 50, 68, 6);
         cont.add(b);
       }
     });
@@ -266,7 +266,7 @@ export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Car
   const rodape = [destaque.length ? 'Borda verde: cartas na sua mão.' : '', 'Mesma força = parda (empate).', ...notas].filter(Boolean).join('  ');
   cont.add(texto(cena, LARGURA / 2, topo + 1128, rodape, 19, '#9b2a2a', { align: 'center', wordWrap: { width: 640 } }));
   cont.add(
-    criarBotao(cena, LARGURA / 2, topo + 1215, 240, 70, 'Fechar', 0x6b5a4a, () => {
+    criarBotao(cena, LARGURA / 2, topo + 1215, 240, 70, 'Fechar', CORES.couroClaro, () => {
       cont.destroy();
       aoFechar();
     }),

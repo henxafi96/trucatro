@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { config, salvarConfig } from './configuracoes';
-import { CORES, LARGURA, abrirPainel, criarBotao, texto } from './desenho';
+import { CORES, LARGURA, abrirPainel, criarBotao, texto, cabecalho } from './desenho';
 import { GUIA } from './guia';
 
 export interface ItemMenu {
@@ -13,7 +13,7 @@ export interface ItemMenu {
 export function mostrarListaDeBotoes(cena: Phaser.Scene, titulo: string, itens: ItemMenu[], subtitulo = '') {
   const alt = 170 + itens.length * 100 + (subtitulo ? 40 : 0);
   const { cont, topo } = abrirPainel(cena, alt);
-  cont.add(texto(cena, LARGURA / 2, topo + 64, titulo, 42, CORES.tinta, { fontStyle: 'bold' }));
+  cont.add(cabecalho(cena, LARGURA / 2, topo + 64, titulo, 42, CORES.tinta));
   let y = topo + 150;
   if (subtitulo) {
     cont.add(texto(cena, LARGURA / 2, topo + 112, subtitulo, 22, '#7a5a2a', { align: 'center', wordWrap: { width: 560 } }));
@@ -21,7 +21,7 @@ export function mostrarListaDeBotoes(cena: Phaser.Scene, titulo: string, itens: 
   }
   itens.forEach((it, i) => {
     cont.add(
-      criarBotao(cena, LARGURA / 2, y + i * 100, 480, 80, it.rotulo, it.cor ?? 0x4a4038, () => {
+      criarBotao(cena, LARGURA / 2, y + i * 100, 480, 80, it.rotulo, it.cor ?? CORES.couro, () => {
         cont.destroy();
         it.acao();
       }),
@@ -41,7 +41,7 @@ export function confirmar(cena: Phaser.Scene, pergunta: string, rotuloSim: strin
     }),
   );
   cont.add(
-    criarBotao(cena, LARGURA / 2 + 150, topo + 270, 270, 84, 'Voltar', 0x6b5a4a, () => {
+    criarBotao(cena, LARGURA / 2 + 150, topo + 270, 270, 84, 'Voltar', CORES.couroClaro, () => {
       cont.destroy();
       aoNao();
     }),
@@ -69,7 +69,7 @@ export function mostrarConfiguracoes(cena: Phaser.Scene, aoFechar: () => void) {
         { rotulo: `Força nas cartas: ${simNao(config.mostrarForca)}`, acao: mudar(() => (config.mostrarForca = !config.mostrarForca)) },
         { rotulo: `Confirmar "ir ao baralho": ${simNao(config.confirmarBaralho)}`, acao: mudar(() => (config.confirmarBaralho = !config.confirmarBaralho)) },
         { rotulo: `Modo de teste: ${simNao(config.modoTeste)}`, acao: mudar(() => (config.modoTeste = !config.modoTeste)) },
-        { rotulo: 'Pronto', cor: 0x3f7a3a, acao: aoFechar },
+        { rotulo: 'Pronto', cor: CORES.erva, acao: aoFechar },
       ],
       'Toque numa opção para mudar. Fica salvo neste aparelho.',
     );
@@ -122,7 +122,7 @@ function paginar(cena: Phaser.Scene): PaginaGuia[] {
 export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void) {
   const paginas = paginar(cena);
   const { cont, topo } = abrirPainel(cena, 1200);
-  cont.add(texto(cena, LARGURA / 2, topo + 56, 'Como jogar', 42, CORES.tinta, { fontStyle: 'bold' }));
+  cont.add(cabecalho(cena, LARGURA / 2, topo + 56, 'Como jogar', 42, CORES.tinta));
   cont.add(texto(cena, LARGURA / 2, topo + 100, 'Escolha um tema. Dá para seguir lendo de um para o outro.', 20, '#7a5a2a', { align: 'center' }));
   GUIA.forEach((tema, t) => {
     const col = t % 2;
@@ -130,14 +130,14 @@ export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void) {
     const x = LARGURA / 2 + (col === 0 ? -150 : 150);
     const y = topo + 170 + lin * 112;
     cont.add(
-      criarBotao(cena, x, y, 280, 92, tema.titulo, t < 8 ? 0x2c4f7c : 0x6b4423, () => {
+      criarBotao(cena, x, y, 280, 92, tema.titulo, t < 8 ? CORES.azul : 0x6b4423, () => {
         cont.destroy();
         mostrarPaginaGuia(cena, paginas, paginas.findIndex((p) => p.tema === t), aoFechar);
       }),
     );
   });
   cont.add(
-    criarBotao(cena, LARGURA / 2, topo + 1130, 240, 70, 'Fechar', 0x6b5a4a, () => {
+    criarBotao(cena, LARGURA / 2, topo + 1130, 240, 70, 'Fechar', CORES.couroClaro, () => {
       cont.destroy();
       aoFechar();
     }),
@@ -148,7 +148,7 @@ function mostrarPaginaGuia(cena: Phaser.Scene, paginas: PaginaGuia[], i: number,
   const pg = paginas[i]!;
   const tema = GUIA[pg.tema]!;
   const { cont, topo } = abrirPainel(cena, 1200);
-  cont.add(texto(cena, LARGURA / 2, topo + 56, tema.titulo, 38, CORES.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: 600 } }));
+  cont.add(cabecalho(cena, LARGURA / 2, topo + 56, tema.titulo, 38, CORES.tinta, { align: 'center', wordWrap: { width: 600 } }));
   const sub = pg.partes > 1 ? `Tema ${pg.tema + 1} de ${GUIA.length} · parte ${pg.parte + 1} de ${pg.partes}` : `Tema ${pg.tema + 1} de ${GUIA.length}`;
   cont.add(texto(cena, LARGURA / 2, topo + 98, sub, 20, '#7a5a2a', { fontStyle: 'italic' }));
   let y = topo + 135;
@@ -168,10 +168,10 @@ function mostrarPaginaGuia(cena: Phaser.Scene, paginas: PaginaGuia[], i: number,
     cont.destroy();
     mostrarPaginaGuia(cena, paginas, n, aoFechar);
   };
-  if (i > 0) cont.add(criarBotao(cena, 150, yb, 190, 76, '← Antes', 0x4a4038, ir(i - 1)));
-  if (i < paginas.length - 1) cont.add(criarBotao(cena, LARGURA - 150, yb, 190, 76, 'Depois →', 0x3f7a3a, ir(i + 1)));
+  if (i > 0) cont.add(criarBotao(cena, 150, yb, 190, 76, '← Antes', CORES.couro, ir(i - 1)));
+  if (i < paginas.length - 1) cont.add(criarBotao(cena, LARGURA - 150, yb, 190, 76, 'Depois →', CORES.erva, ir(i + 1)));
   cont.add(
-    criarBotao(cena, LARGURA / 2, yb, 170, 76, 'Temas', 0x2c4f7c, () => {
+    criarBotao(cena, LARGURA / 2, yb, 170, 76, 'Temas', CORES.azul, () => {
       cont.destroy();
       mostrarComoJogar(cena, aoFechar);
     }),

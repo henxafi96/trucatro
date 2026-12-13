@@ -2,21 +2,34 @@ import Phaser from 'phaser';
 import { type Carta, type Marca, type Naipe, ehManilha, forca } from '../regras';
 import { config } from './configuracoes';
 
+/**
+ * Paleta do Trucatro: pampa ao entardecer, couro, madeira de bolicho, erva-mate e ouro velho.
+ * Os botões usam as cores com nome de "uso" (erva = seguir/confirmar, couro = neutro, etc.).
+ */
 export const CORES = {
   feltro: 0x1f3a28,
   feltroEscuro: 0x16241a,
   madeira: 0x5a3a22,
+  madeiraEscura: 0x3b2616,
+  couro: 0x5c4030,
+  couroClaro: 0x7a5a3e,
+  couroEscuro: 0x2e1f15,
+  noite: 0x1a120c,
   papel: 0xf4ead2,
   papelSombra: 0xd9c9a3,
   ouro: 0xc9a227,
+  bronze: 0x8a6408,
+  erva: 0x4a7a2c,
   tinta: '#2b1d12',
   textoClaro: '#f4ead2',
   vermelho: 0x9b2a2a,
-  azul: 0x2c4f7c,
+  azul: 0x2c5478,
   verde: 0x3f6b3a,
 };
 
-export const FONTE = 'Georgia, "Times New Roman", serif';
+export const FONTE = '"Lora", Georgia, "Times New Roman", serif';
+/** Letra de título (o logo e os cabeçalhos dos painéis). */
+export const FONTE_TITULO = '"Rye", Georgia, serif';
 const RES = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
 
 export function texto(
@@ -33,6 +46,49 @@ export function texto(
   return cena.add
     .text(x, y, conteudo, { fontFamily: FONTE, fontSize: `${tamanho}px`, color: cor, resolution: RES, ...extra })
     .setOrigin(0.5);
+}
+
+/** Título de painel ou tela, com a letra de cartaz campeiro. */
+export function cabecalho(
+  cena: Phaser.Scene,
+  x: number,
+  y: number,
+  conteudo: string,
+  tamanho: number,
+  cor = CORES.tinta,
+  extra: Phaser.Types.GameObjects.Text.TextStyle = {},
+): Phaser.GameObjects.Text {
+  return cena.add
+    .text(x, y, conteudo, { fontFamily: FONTE_TITULO, fontSize: `${Math.round(tamanho * 0.86)}px`, color: cor, resolution: RES, ...extra })
+    .setOrigin(0.5);
+}
+
+/** Costura tracejada (pesponto) por dentro de um retângulo arredondado. */
+export function pesponto(g: Phaser.GameObjects.Graphics, x: number, y: number, larg: number, alt: number, raio: number, cor: number, alfa: number, passo = 16, espessura = 2) {
+  g.lineStyle(espessura, cor, alfa);
+  const traco = passo * 0.55;
+  const reta = (x1: number, y1: number, x2: number, y2: number) => {
+    const comp = Math.hypot(x2 - x1, y2 - y1);
+    const n = Math.max(1, Math.floor(comp / passo));
+    for (let i = 0; i < n; i++) {
+      const a = (i * passo) / comp;
+      const b = Math.min(1, (i * passo + traco) / comp);
+      g.lineBetween(x1 + (x2 - x1) * a, y1 + (y2 - y1) * a, x1 + (x2 - x1) * b, y1 + (y2 - y1) * b);
+    }
+  };
+  reta(x + raio, y, x + larg - raio, y);
+  reta(x + raio, y + alt, x + larg - raio, y + alt);
+  reta(x, y + raio, x, y + alt - raio);
+  reta(x + larg, y + raio, x + larg, y + alt - raio);
+}
+
+/** Clareia (t > 0) ou escurece (t < 0) uma cor. */
+export function tom(cor: number, t: number): number {
+  const c = Phaser.Display.Color.IntegerToColor(cor);
+  const alvo = t > 0 ? 255 : 0;
+  const k = Math.abs(t);
+  const f = (v: number) => Math.round(v + (alvo - v) * k);
+  return (f(c.red) << 16) | (f(c.green) << 8) | f(c.blue);
 }
 
 const ROTULO: Record<number, string> = { 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 10: '10', 11: '11', 12: '12' };
@@ -228,7 +284,7 @@ export function criarCarta(
   cont.add(texto(cena, larg / 2 - larg * 0.17, alt / 2 - larg * 0.18, ROTULO[c.numero]!, tam, corTexto, { fontStyle: 'bold' }).setAngle(180));
   {
     const figura = FIGURA[c.numero];
-    if (figura && larg >= 80) cont.add(texto(cena, 0, alt * 0.36, figura, Math.round(larg * 0.12), CORES.tinta, { fontStyle: 'bold italic' }));
+    if (figura && larg >= 80) cont.add(texto(cena, 0, alt * 0.36, figura, Math.round(larg * 0.1), CORES.tinta, { fontStyle: 'bold italic' }));
   }
   if (config.mostrarForca && larg >= 100) {
     // Força no truco, de 1 (o 4) a 14 (o espadão).
@@ -250,15 +306,30 @@ export function criarVerso(cena: Phaser.Scene, x: number, y: number, larg: numbe
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
   g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 3, -alt / 2 + 5, larg, alt, larg * 0.08);
-  g.fillStyle(CORES.vermelho).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
-  g.lineStyle(3, CORES.papel).strokeRoundedRect(-larg / 2 + 6, -alt / 2 + 6, larg - 12, alt - 12, larg * 0.06);
-  g.lineStyle(2, CORES.ouro, 0.8);
-  for (let i = -3; i <= 3; i++) g.lineBetween(-larg / 2 + 12, i * alt * 0.12, larg / 2 - 12, i * alt * 0.12 + alt * 0.08);
+  g.fillStyle(0x7a1f1f).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
+  // Losangos dourados, como um poncho, e um medalhão no meio.
+  const m = larg * 0.12;
+  const passo = larg * 0.19;
+  g.lineStyle(Math.max(1, larg * 0.018), CORES.ouro, 0.55);
+  for (let yy = -alt / 2 + m + passo / 2; yy < alt / 2 - m; yy += passo) {
+    for (let xx = -larg / 2 + m + passo / 2; xx < larg / 2 - m; xx += passo) {
+      const r = passo * 0.42;
+      g.strokePoints([{ x: xx, y: yy - r }, { x: xx + r, y: yy }, { x: xx, y: yy + r }, { x: xx - r, y: yy }] as Phaser.Math.Vector2[], true);
+    }
+  }
+  g.lineStyle(Math.max(2, larg * 0.03), CORES.papel).strokeRoundedRect(-larg / 2 + larg * 0.07, -alt / 2 + larg * 0.07, larg * 0.86, alt - larg * 0.14, larg * 0.05);
+  g.fillStyle(CORES.papel).fillCircle(0, 0, larg * 0.22);
+  g.fillStyle(0x7a1f1f).fillCircle(0, 0, larg * 0.18);
+  g.lineStyle(Math.max(1, larg * 0.02), CORES.ouro).strokeCircle(0, 0, larg * 0.15);
   cont.add(g);
+  cont.add(
+    cena.add
+      .text(0, larg * 0.01, 'T', { fontFamily: FONTE_TITULO, fontSize: `${Math.round(larg * 0.2)}px`, color: '#ffd76a', resolution: RES })
+      .setOrigin(0.5),
+  );
   cont.setSize(larg, alt);
   return cont;
 }
-
 /** Botão retangular com texto. */
 export function criarBotao(
   cena: Phaser.Scene,
@@ -272,17 +343,25 @@ export function criarBotao(
 ): Phaser.GameObjects.Container {
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
+  const raio = Math.min(16, alt * 0.28);
   const desenhar = (apertado: boolean) => {
     g.clear();
-    g.fillStyle(0x000000, 0.4).fillRoundedRect(-larg / 2, -alt / 2 + (apertado ? 2 : 6), larg, alt, 14);
-    g.fillStyle(cor).fillRoundedRect(-larg / 2, -alt / 2 + (apertado ? 4 : 0), larg, alt, 14);
-    g.lineStyle(2, 0xffffff, 0.25).strokeRoundedRect(-larg / 2, -alt / 2 + (apertado ? 4 : 0), larg, alt, 14);
+    const dy = apertado ? 4 : 0;
+    // Sombra e "espessura" do botão, como uma plaqueta de couro.
+    g.fillStyle(0x000000, 0.45).fillRoundedRect(-larg / 2 + 1, -alt / 2 + 8, larg, alt, raio);
+    g.fillStyle(tom(cor, -0.45)).fillRoundedRect(-larg / 2, -alt / 2 + 5, larg, alt, raio);
+    g.fillStyle(cor).fillRoundedRect(-larg / 2, -alt / 2 + dy, larg, alt, raio);
+    // Brilho em cima.
+    g.fillStyle(0xffffff, 0.12).fillRoundedRect(-larg / 2 + 3, -alt / 2 + dy + 3, larg - 6, alt * 0.42, { tl: raio - 2, tr: raio - 2, bl: 4, br: 4 });
+    pesponto(g, -larg / 2 + 6, -alt / 2 + dy + 6, larg - 12, alt - 12, Math.max(2, raio - 6), 0xffffff, 0.3, 12, 1.5);
+    g.lineStyle(2, tom(cor, -0.5), 0.9).strokeRoundedRect(-larg / 2, -alt / 2 + dy, larg, alt, raio);
   };
   desenhar(false);
-  const t = texto(cena, 0, 0, rotulo, Math.min(30, Math.round(alt * 0.36)), CORES.textoClaro, {
+  const t = texto(cena, 0, 0, rotulo, Math.min(32, Math.round(alt * 0.37)), CORES.textoClaro, {
     fontStyle: 'bold',
     align: 'center',
-    wordWrap: { width: larg - 12 },
+    wordWrap: { width: larg - 16 },
+    shadow: { offsetX: 0, offsetY: 2, color: '#000000', blur: 2, fill: true },
   });
   cont.add([g, t]);
   cont.setSize(larg, alt);
@@ -313,9 +392,14 @@ export function desenharBarra(
   fracao: number,
   cor: number,
 ) {
-  g.fillStyle(0x000000, 0.45).fillRoundedRect(x, y, larg, alt, alt / 2);
+  g.fillStyle(0x000000, 0.5).fillRoundedRect(x, y, larg, alt, alt / 2);
+  g.lineStyle(2, 0x000000, 0.4).strokeRoundedRect(x, y, larg, alt, alt / 2);
   const f = Math.max(0, Math.min(1, fracao));
-  if (f > 0) g.fillStyle(cor).fillRoundedRect(x, y, Math.max(alt, larg * f), alt, alt / 2);
+  if (f > 0) {
+    const l = Math.max(alt, larg * f);
+    g.fillStyle(cor).fillRoundedRect(x, y, l, alt, alt / 2);
+    g.fillStyle(0xffffff, 0.25).fillRoundedRect(x + 3, y + 2, l - 6, alt * 0.35, alt * 0.18);
+  }
 }
 
 export const LARGURA = 720;
@@ -328,8 +412,19 @@ export function abrirPainel(cena: Phaser.Scene, alt: number, larg = LARGURA - 80
   const g = cena.add.graphics();
   const topo = (ALTURA - alt) / 2;
   const esquerda = (LARGURA - larg) / 2;
+  // Papel envelhecido: bordas mais escuras, moldura dourada dupla e cantos enfeitados.
+  g.fillStyle(0x000000, 0.5).fillRoundedRect(esquerda + 4, topo + 12, larg, alt, 28);
   g.fillStyle(CORES.papel).fillRoundedRect(esquerda, topo, larg, alt, 28);
-  g.lineStyle(5, CORES.ouro).strokeRoundedRect(esquerda, topo, larg, alt, 28);
+  for (let i = 0; i < 8; i++) {
+    g.lineStyle(5, 0x8a5a2a, 0.035).strokeRoundedRect(esquerda + 4 + i * 4, topo + 4 + i * 4, larg - 8 - i * 8, alt - 8 - i * 8, 26 - i * 2);
+  }
+  g.lineStyle(6, CORES.madeiraEscura).strokeRoundedRect(esquerda, topo, larg, alt, 28);
+  g.lineStyle(3, CORES.ouro).strokeRoundedRect(esquerda + 4, topo + 4, larg - 8, alt - 8, 24);
+  g.lineStyle(1.5, CORES.ouro, 0.7).strokeRoundedRect(esquerda + 14, topo + 14, larg - 28, alt - 28, 16);
+  g.fillStyle(CORES.ouro);
+  for (const [cx, cy] of [[esquerda + 14, topo + 14], [esquerda + larg - 14, topo + 14], [esquerda + 14, topo + alt - 14], [esquerda + larg - 14, topo + alt - 14]]) {
+    g.fillPoints([{ x: cx!, y: cy! - 9 }, { x: cx! + 9, y: cy! }, { x: cx!, y: cy! + 9 }, { x: cx! - 9, y: cy! }] as Phaser.Math.Vector2[], true);
+  }
   cont.add([fundo, g]);
   cont.setAlpha(0);
   cena.tweens.add({ targets: cont, alpha: 1, duration: 180 });
@@ -353,7 +448,10 @@ export function criarFichaAmuleto(cena: Phaser.Scene, x: number, y: number, raio
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
   g.fillStyle(0x000000, 0.35).fillCircle(2, 4, raio);
-  g.fillStyle(COR_RARIDADE[raridade] ?? 0x555555).fillCircle(0, 0, raio);
+  const base = COR_RARIDADE[raridade] ?? 0x555555;
+  g.fillStyle(tom(base, -0.35)).fillCircle(0, 0, raio);
+  g.fillStyle(base).fillCircle(0, -raio * 0.06, raio * 0.9);
+  g.fillStyle(0xffffff, 0.14).fillEllipse(0, -raio * 0.42, raio * 1.3, raio * 0.7);
   g.lineStyle(3, CORES.ouro).strokeCircle(0, 0, raio);
   cont.add(g);
   cont.add(texto(cena, 0, 0, sigla(nome), Math.round(raio * 0.8), CORES.textoClaro, { fontStyle: 'bold' }));

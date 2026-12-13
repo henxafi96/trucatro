@@ -15,7 +15,8 @@ import {
   TIPOS_MESA,
   definicao,
 } from '../regras';
-import { COR_RARIDADE, CORES, LARGURA, abrirPainel, criarBotao, criarFichaAmuleto, texto } from './desenho';
+import { COR_RARIDADE, CORES, LARGURA, abrirPainel, criarBotao, criarFichaAmuleto, texto, cabecalho } from './desenho';
+import { desenharCouro, desenharMadeira } from './cenario';
 import { config } from './configuracoes';
 import { confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, criarFichaCauso, mostrarBaralho, mostrarMala, mostrarOrdemDasCartas } from './paineis';
@@ -49,11 +50,9 @@ export class CenaBolicho extends Phaser.Scene {
 
   create() {
     const g = this.add.graphics();
-    g.fillStyle(0x3b2616).fillRect(0, 0, LARGURA, 1280);
-    // Tábuas da parede.
-    g.lineStyle(2, 0x000000, 0.25);
-    for (let y = 0; y < 1280; y += 64) g.lineBetween(0, y, LARGURA, y);
-    g.fillStyle(CORES.feltroEscuro).fillRect(0, 0, LARGURA, 150);
+    // Parede de tábuas do bolicho, com o cabeçalho de couro.
+    desenharMadeira(g, 0, 0, LARGURA, 1280, CORES.madeiraEscura, true, 80);
+    desenharCouro(g, 0, 0, LARGURA, 150, false, true);
     this.camada = this.add.container(0, 0);
     this.desenhar();
     if (this.corrida.malaAberta) this.abrirMala();
@@ -80,10 +79,10 @@ export class CenaBolicho extends Phaser.Scene {
     };
     const c = this.corrida;
 
-    add(texto(this, 30, 36, 'Bolicho', 44, '#f4ead2', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    add(cabecalho(this, 30, 36, 'Bolicho', 44, '#f4ead2').setOrigin(0, 0.5));
     add(texto(this, LARGURA - 140, 36, `${c.pila} pila`, 34, '#ffd76a', { fontStyle: 'bold' }).setOrigin(1, 0.5));
     add(
-      criarBotao(this, LARGURA - 62, 38, 112, 54, 'Menu', 0x4a4038, () => {
+      criarBotao(this, LARGURA - 62, 38, 112, 54, 'Menu', CORES.couro, () => {
         if (!this.ocupado && !this.painel) this.abrirMenu();
       }),
     );
@@ -108,14 +107,14 @@ export class CenaBolicho extends Phaser.Scene {
     });
 
     add(
-      criarBotao(this, 190, 812, 320, 64, `Trocar mercadoria (${c.custoTroca})`, c.pila >= c.custoTroca ? 0x8a6408 : 0x4a4038, () => {
+      criarBotao(this, 190, 812, 320, 64, `Trocar mercadoria (${c.custoTroca})`, c.pila >= c.custoTroca ? CORES.bronze : CORES.couro, () => {
         if (this.ocupado || c.pila < c.custoTroca) return;
         c.trocarMercadoria();
         this.salvarERedesenhar();
       }),
     );
     add(
-      criarBotao(this, 530, 812, 320, 64, `Ver baralho (${c.baralho.length})`, 0x2c4f7c, () => {
+      criarBotao(this, 530, 812, 320, 64, `Ver baralho (${c.baralho.length})`, CORES.azul, () => {
         if (this.ocupado) return;
         this.ocupado = true;
         mostrarBaralho(this, c, null, () => (this.ocupado = false));
@@ -163,7 +162,7 @@ export class CenaBolicho extends Phaser.Scene {
     add(texto(this, LARGURA / 2, 1150, niveis ? `Benzeduras: ${niveis}` : 'Nenhuma benzedura ainda', 20, '#b8ad8f', { align: 'center', wordWrap: { width: 660 } }));
 
     add(
-      criarBotao(this, LARGURA / 2, 1220, 440, 80, 'Seguir para a mesa', 0x3f7a3a, () => {
+      criarBotao(this, LARGURA / 2, 1220, 440, 80, 'Seguir para a mesa', CORES.erva, () => {
         if (this.ocupado) return;
         c.seguir();
         salvarCorrida(c);
@@ -185,7 +184,7 @@ export class CenaBolicho extends Phaser.Scene {
       this.abrirMenu();
     };
     const itens = [
-      { rotulo: 'Continuar', cor: 0x3f7a3a, acao: voltar },
+      { rotulo: 'Continuar', cor: CORES.erva, acao: voltar },
       { rotulo: 'Lista de cartas', acao: () => mostrarOrdemDasCartas(this, [], [], reabrir) },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
@@ -252,7 +251,7 @@ export class CenaBolicho extends Phaser.Scene {
       (item.tipo === 'amuleto' && c.amuletos.length >= MAX_AMULETOS) || (item.tipo === 'causo' && c.causos.length >= MAX_CAUSOS) || c.malaSemVaga(item);
     const rotulo = semVaga ? 'Sem vaga' : `Comprar · ${item.preco}`;
     add(
-      criarBotao(this, x, y, larg, 48, rotulo, pode ? 0x3f7a3a : 0x6b6158, () => {
+      criarBotao(this, x, y, larg, 48, rotulo, pode ? CORES.erva : 0x6b6158, () => {
         if (this.ocupado || !c.podeComprar(i)) return;
         c.comprar(i);
         this.salvarERedesenhar();
@@ -272,7 +271,7 @@ export class CenaBolicho extends Phaser.Scene {
     let titulo = '';
     let subtitulo = '';
     let descricao = '';
-    let cor = 0x8a6408;
+    let cor = CORES.bronze;
     if (item.tipo === 'amuleto') {
       const def = AMULETOS[item.id];
       titulo = def.nome;
@@ -294,7 +293,7 @@ export class CenaBolicho extends Phaser.Scene {
       add(this.add.star(x + 40, y + 38, 5, 11, 24, cor));
     }
     g.lineStyle(4, cor).strokeRoundedRect(x, y, larg, alt, 20);
-    add(texto(this, x + 74, y + 24, titulo, 21, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: larg - 84 } }).setOrigin(0, 0));
+    add(texto(this, x + 74, y + 24, titulo, titulo.length > 20 ? 19 : 21, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: larg - 84 } }).setOrigin(0, 0));
     add(texto(this, x + 74, y + 54, subtitulo, 16, '#7a5a2a', { fontStyle: 'italic' }).setOrigin(0, 0));
     add(texto(this, cx, y + 82, descricao, 17, CORES.tinta, { align: 'center', wordWrap: { width: larg - 28 } }).setOrigin(0.5, 0));
     this.botaoComprar(add, item, i, cx, y + alt - 34, 220);
@@ -334,7 +333,7 @@ export class CenaBolicho extends Phaser.Scene {
     const pode = def.cartas > 0 ? c.baralho.length > 0 : c.podeUsarCauso(i);
     const rotulo = def.cartas > 0 ? 'Escolher cartas' : 'Usar';
     cont.add(
-      criarBotao(this, LARGURA / 2 - 140, topo + 400, 250, 76, pode ? rotulo : 'Agora não dá', pode ? 0x3f7a3a : 0x6b6158, () => {
+      criarBotao(this, LARGURA / 2 - 140, topo + 400, 250, 76, pode ? rotulo : 'Agora não dá', pode ? CORES.erva : 0x6b6158, () => {
         if (!pode) return;
         if (def.cartas === 0) {
           const resultado = c.usarCauso(i);
@@ -373,7 +372,7 @@ export class CenaBolicho extends Phaser.Scene {
         );
       }),
     );
-    cont.add(criarBotao(this, LARGURA / 2 + 140, topo + 400, 250, 76, 'Fechar', 0x6b5a4a, fechar));
+    cont.add(criarBotao(this, LARGURA / 2 + 140, topo + 400, 250, 76, 'Fechar', CORES.couroClaro, fechar));
   }
 
   private mostrarAmuleto(i: number) {
@@ -389,10 +388,10 @@ export class CenaBolicho extends Phaser.Scene {
       this.salvarERedesenhar();
     };
     cont.add(criarFichaAmuleto(this, LARGURA / 2, topo + 70, 36, def.nome, def.raridade));
-    cont.add(texto(this, LARGURA / 2, topo + 145, def.nome, 36, CORES.tinta, { fontStyle: 'bold' }));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 145, def.nome, 36, CORES.tinta));
     cont.add(texto(this, LARGURA / 2, topo + 230, def.descricao, 24, CORES.tinta, { align: 'center', wordWrap: { width: 560 } }));
     cont.add(
-      criarBotao(this, LARGURA / 2 - 160, topo + 340, 140, 70, '← Mover', 0x4a4038, () => {
+      criarBotao(this, LARGURA / 2 - 160, topo + 340, 140, 70, '← Mover', CORES.couro, () => {
         c.moverAmuleto(i, i - 1);
         fechar();
       }),
@@ -404,12 +403,12 @@ export class CenaBolicho extends Phaser.Scene {
       }),
     );
     cont.add(
-      criarBotao(this, LARGURA / 2 + 160, topo + 340, 140, 70, 'Mover →', 0x4a4038, () => {
+      criarBotao(this, LARGURA / 2 + 160, topo + 340, 140, 70, 'Mover →', CORES.couro, () => {
         c.moverAmuleto(i, i + 1);
         fechar();
       }),
     );
     cont.add(texto(this, LARGURA / 2, topo + 410, 'A ordem importa: os amuletos valem da esquerda para a direita.', 18, '#7a5a2a', { align: 'center', wordWrap: { width: 540 } }));
-    cont.add(criarBotao(this, LARGURA / 2, topo + 490, 220, 70, 'Fechar', 0x6b5a4a, fechar));
+    cont.add(criarBotao(this, LARGURA / 2, topo + 490, 220, 70, 'Fechar', CORES.couroClaro, fechar));
   }
 }
