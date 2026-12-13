@@ -7,6 +7,7 @@ import {
   GANA_POR_CANTO,
   IDS_AMULETOS,
   IDS_CAUSOS,
+  IDS_VISAGENS,
   MAX_AMULETOS,
   MAX_CAUSOS,
   METAS,
@@ -165,6 +166,8 @@ export const GUIA: TemaGuia[] = [
     titulo: 'O Bolicho',
     paragrafos: [
       'A venda entre as mesas. Cada visita oferece 4 amuletos, 6 causos e benzeduras (pelo menos 2 de cada) e 1 mala de mascate. Toque num item para ler o que ele faz e comprar.',
+      '## Benfeitorias',
+      'Ao lado da mala fica uma benfeitoria: uma melhoria que vale até o fim da corrida, por 10 pila. Aparece uma por visita, e trocar a mercadoria não muda. Cada uma tem uma versão melhorada, que só aparece depois que você tem a primeira: Prateleira Nova e Cheia (mais amuletos à venda), Poço d\'Água e Açude (mais mates), Livro-Caixa e Cofre de Ferro (teto dos juros), Mascate Amigo e Compadre Mascate (troca de mercadoria mais barata), Capela e Igreja Matriz (benzeduras), Forja Própria e Ferreiro da Casa (serviços do baralho), Sesmaria e Sesmaria Grande (raros e épicos) e Mangueira e Mangueira de Pedra (vagas de amuleto).',
       '## Serviços',
       `No "Ver baralho" do Bolicho, toque numa carta para tirá-la do baralho (${PRECO_TIRAR_CARTA} pila na primeira vez, e 1 a mais a cada carta tirada na corrida; o baralho não fica com menos de 20) ou para gravar nela a marca que você escolher na Ferraria (${PRECO_FERRARIA} pila). O topo mostra a chance de vir flor, o envido médio e as manilhas do baralho.`,
       '## Prêmio do Patrão',
@@ -173,11 +176,12 @@ export const GUIA: TemaGuia[] = [
       `Itens permanentes. Você carrega até ${MAX_AMULETOS}. Valem da esquerda para a direita, então a ordem importa: um "×2 Gana" no fim dobra tudo o que veio antes. Toque num amuleto para mudar a ordem ou vender pela metade do preço.`,
       'Raridade: Comum (efeito simples, para qualquer baralho), Incomum (efeito com condição ou pequena mudança de regra), Raro (multiplicadores e amuletos que crescem), Épico (muito forte, mas só para uma build) e Lendário (quebra uma regra do jogo).',
       'Lendários só saem da Mala de Amuletos, a partir do pago 4, e você carrega no máximo um.',
-      'Estilos: muitos amuletos pertencem a um estilo de jogo (envido, flor, truco, naipe ou miudeza). O segundo amuleto do Bolicho costuma combinar com o estilo dos que você já tem, para as peças de uma build aparecerem juntas.',
+      'Estilos: muitos amuletos pertencem a um estilo de jogo (envido, flor, truco, naipe ou miudeza). O segundo e o quarto amuleto do Bolicho costumam combinar com o estilo dos que você já tem, para as peças de uma build aparecerem juntas.',
+      'Acabamentos: de vez em quando um amuleto do Bolicho vem com acabamento, que custa um pouco mais e soma ao efeito dele. Prateado dá +30 de Lastro, Dourado +2 de Gana e Encantado Gana ×1,5 em toda mão. O raro Assombrado não ocupa vaga.',
       '## Benzeduras',
       `Por ${PRECO_BENZEDURA} pila, um canto ou jogada sobe de nível. Cada nível acima do 1 dá +15 de Lastro e +1 de Gana toda vez que você vencer aquele canto.`,
       '## Causos',
-      `Por ${PRECO_CAUSO} pila. Uso único, só no Bolicho. Você guarda até ${MAX_CAUSOS}.`,
+      `Por ${PRECO_CAUSO} pila. Uso único. Você guarda até ${MAX_CAUSOS}. Os que mudam cartas se usam na mesa, pelo botão Causos, no começo de uma mão: escolha cartas da sua mão, e elas mudam na hora e ficam assim no baralho. Veja a lista em Causos.`,
       '## Malas de mascate',
       `Abra e leve 1 de 3 coisas (ou nenhuma). ${TIPOS_MALA.map((t) => `${NOME_MALA[t]}: ${PRECO_MALA[t]} pila`).join('. ')}.`,
       '## Trocar mercadoria',
@@ -197,13 +201,19 @@ export const GUIA: TemaGuia[] = [
   {
     titulo: 'Marcas nas cartas',
     paragrafos: [
-      'Marcas são melhorias gravadas em cartas do seu baralho. Aparecem como um selo colorido com a inicial no canto da carta. Vêm de malas de cartas e do Causo do Ferrador.',
+      'Marcas são melhorias gravadas em cartas do seu baralho. Aparecem como um selo colorido com a inicial no canto da carta. Vêm de malas de cartas, da Ferraria e dos causos de marca (Ferrador, Garimpeiro, Padre, Pedreiro, Vidraceiro e Mascarado).',
       ...(Object.keys(NOME_MARCA) as (keyof typeof NOME_MARCA)[]).map((m) => `${NOME_MARCA[m]} (${m[0]!.toUpperCase()}): ${DESCRICAO_MARCA[m]}`),
     ],
   },
   {
     titulo: 'Causos',
-    paragrafos: IDS_CAUSOS.map((id) => `${CAUSOS[id].nome}: ${CAUSOS[id].descricao}`),
+    paragrafos: [
+      'Causos de carta: use na mesa, no começo de uma mão, antes de jogar ou cantar (como os mates). Causos de mesa: valem só na mesa em que você usa. Os outros servem na mesa ou no Bolicho.',
+      ...IDS_CAUSOS.map((id) => `${CAUSOS[id].nome}: ${CAUSOS[id].descricao}`),
+      '## Visagens',
+      'Causos raros e muito fortes, quase sempre com um preço. Não ficam na prateleira do Bolicho: só saem da Mala de Causos.',
+      ...IDS_VISAGENS.map((id) => `${CAUSOS[id].nome}: ${CAUSOS[id].descricao}`),
+    ],
   },
   {
     titulo: 'Chefes',

@@ -8,7 +8,6 @@ import {
   NAIPES,
   MARCAS,
   NOME_MALA,
-  PRECO_FERRARIA,
   estatisticasBaralho,
   forca,
   regrasEnvidoDosAmuletos,
@@ -37,9 +36,11 @@ export function avisar(cena: Phaser.Scene, msg: string, y = TELA_A / 2, duracao 
 export function criarFichaCauso(cena: Phaser.Scene, x: number, y: number, lado: number, nome: string): Phaser.GameObjects.Container {
   const g = cena.add.graphics();
   g.fillStyle(0x000000, 0.35).fillRoundedRect(-lado / 2 + 2, -lado / 2 + 4, lado, lado, lado * 0.2);
-  g.fillStyle(0x8a5a2a).fillRoundedRect(-lado / 2, -lado / 2, lado, lado, lado * 0.2);
-  g.lineStyle(3, CORES.ouro).strokeRoundedRect(-lado / 2, -lado / 2, lado, lado, lado * 0.2);
   const id = Object.entries(CAUSOS).find(([, d]) => d.nome === nome)?.[0];
+  // Visagens: moldura roxa escura, para se destacarem dos causos comuns.
+  const visagem = !!id && !!CAUSOS[id as keyof typeof CAUSOS].visagem;
+  g.fillStyle(visagem ? 0x3b2a5a : 0x8a5a2a).fillRoundedRect(-lado / 2, -lado / 2, lado, lado, lado * 0.2);
+  g.lineStyle(3, visagem ? 0xc77dff : CORES.ouro).strokeRoundedRect(-lado / 2, -lado / 2, lado, lado, lado * 0.2);
   const img = id ? imagemDoItem(cena, `causo_${id}`, 0, 0, lado * 0.82) : null;
   if (img) {
     g.fillStyle(CORES.papel).fillRoundedRect(-lado * 0.42, -lado * 0.42, lado * 0.84, lado * 0.84, lado * 0.14);
@@ -54,7 +55,7 @@ export function criarFichaCauso(cena: Phaser.Scene, x: number, y: number, lado: 
 export function descreverEscolha(corrida: Corrida, e: EscolhaMala): { titulo: string; descricao: string } {
   switch (e.tipo) {
     case 'causo':
-      return { titulo: CAUSOS[e.id].nome, descricao: CAUSOS[e.id].descricao };
+      return { titulo: CAUSOS[e.id].visagem ? `${CAUSOS[e.id].nome} (Visagem)` : CAUSOS[e.id].nome, descricao: CAUSOS[e.id].descricao };
     case 'benzedura':
       return {
         titulo: `Benzedura: ${NOME_BENZIVEL[e.alvo]}`,
@@ -98,7 +99,7 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
     cont.add(texto(cena, 230, y + 28, titulo, 26, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: 400 } }).setOrigin(0, 0));
     cont.add(texto(cena, 230, y + 66, descricao, 21, CORES.tinta, { wordWrap: { width: 400 } }).setOrigin(0, 0));
     const pode = corrida.podeEscolherDaMala(i);
-    const rotulo = pode ? 'Levar' : e.tipo === 'causo' ? 'Sem vaga (2 causos)' : 'Sem vaga';
+    const rotulo = pode ? 'Levar' : e.tipo === 'causo' ? `Sem vaga (${corrida.maxCausos} causos)` : 'Sem vaga';
     cont.add(
       criarBotao(cena, 430, y + 205, 300, 58, rotulo, pode ? CORES.erva : 0x6b6158, () => {
         if (!corrida.podeEscolherDaMala(i)) return;
@@ -185,7 +186,7 @@ export function mostrarBaralho(
   };
   if (!selecao) atualizarResumo();
   const dicaInicial = servicos
-    ? `Toque numa carta para tirá-la (${corrida.precoTirarCarta} pila) ou gravar uma marca na Ferraria (${PRECO_FERRARIA} pila).`
+    ? `Toque numa carta para tirá-la (${corrida.precoTirarCarta} pila) ou gravar uma marca na Ferraria (${corrida.precoFerraria} pila).`
     : 'Toque numa carta com marca para ver o que ela faz.';
   const info = texto(cena, LARGURA / 2, topo + 1050, dicaInicial, 20, '#7a5a2a', {
     align: 'center',
@@ -265,9 +266,9 @@ export function mostrarBaralho(
           desenhar();
         }),
       );
-      const podeMarcar = corrida.pila >= PRECO_FERRARIA;
+      const podeMarcar = corrida.pila >= corrida.precoFerraria;
       botoes.add(
-        criarBotao(cena, LARGURA / 2, yb, 200, 76, `Marca · ${PRECO_FERRARIA}`, podeMarcar ? CORES.erva : 0x6b6158, () => {
+        criarBotao(cena, LARGURA / 2, yb, 200, 76, `Marca · ${corrida.precoFerraria}`, podeMarcar ? CORES.erva : 0x6b6158, () => {
           if (!podeMarcar) {
             info.setText('Pila insuficiente.');
             return;

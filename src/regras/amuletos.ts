@@ -42,6 +42,48 @@ export interface AmuletoNaCorrida {
   id: IdAmuleto;
   /** Estado acumulado (ex.: Gana ganha pelo Galo de Briga). */
   estado?: number;
+  /** Acabamento (Prateado, Dourado, Encantado, Assombrado), como as edições dos coringas. */
+  acabamento?: Acabamento;
+}
+
+/** Acabamentos de amuleto: um enfeite raro que soma ao efeito do amuleto. */
+export type Acabamento = 'prateado' | 'dourado' | 'encantado' | 'assombrado';
+export const ACABAMENTOS: readonly Acabamento[] = ['prateado', 'dourado', 'encantado', 'assombrado'];
+export const NOME_ACABAMENTO: Record<Acabamento, string> = {
+  prateado: 'Prateado',
+  dourado: 'Dourado',
+  encantado: 'Encantado',
+  assombrado: 'Assombrado',
+};
+export const DESCRICAO_ACABAMENTO: Record<Acabamento, string> = {
+  prateado: '+30 de Lastro em toda mão.',
+  dourado: '+2 de Gana em toda mão.',
+  encantado: 'Gana ×1,5 em toda mão.',
+  assombrado: 'Não ocupa vaga de amuleto.',
+};
+/** Chance de um amuleto do Bolicho vir com cada acabamento. */
+export const CHANCE_ACABAMENTO: Record<Acabamento, number> = { prateado: 0.08, dourado: 0.05, encantado: 0.02, assombrado: 0.005 };
+/** Quanto o acabamento soma ao preço do amuleto. */
+export const PRECO_ACABAMENTO: Record<Acabamento, number> = { prateado: 2, dourado: 3, encantado: 5, assombrado: 5 };
+export const LASTRO_PRATEADO = 30;
+export const GANA_DOURADO = 2;
+export const MULT_ENCANTADO = 1.5;
+
+/** Aplica o acabamento de um amuleto sobre a pontuação. Devolve o texto do efeito, ou null. */
+function aplicarAcabamento(p: PontuacaoEmAndamento, a: AmuletoNaCorrida): string | null {
+  switch (a.acabamento) {
+    case 'prateado':
+      p.lastro += LASTRO_PRATEADO;
+      return `+${LASTRO_PRATEADO} Lastro`;
+    case 'dourado':
+      p.gana += GANA_DOURADO;
+      return `+${GANA_DOURADO} Gana`;
+    case 'encantado':
+      p.gana *= MULT_ENCANTADO;
+      return `Gana ×${String(MULT_ENCANTADO).replace('.', ',')}`;
+    default:
+      return null;
+  }
 }
 
 /** Pontuação em construção: amuletos mexem em lastro e gana, da esquerda para a direita. */
@@ -1506,18 +1548,20 @@ export function aplicarAmuletos(
   const passos: PassoPontuacao[] = [...(base.passos ?? [])];
   for (const a of ctx.amuletos) {
     const def = definicao(a.id);
-    const texto = def.pontuar?.(p, ctx, a);
-    if (!texto) continue;
-    p.efeitos.push({ amuleto: def.nome, texto });
-    passos.push({
-      origem: 'amuleto',
-      nome: def.nome,
-      idAmuleto: a.id,
-      texto,
-      lastro: p.lastro,
-      gana: Math.round(p.gana * 100) / 100,
-      tentos: base.tentos,
-    });
+    const textos = [def.pontuar?.(p, ctx, a), aplicarAcabamento(p, a)];
+    for (const texto of textos) {
+      if (!texto) continue;
+      p.efeitos.push({ amuleto: def.nome, texto });
+      passos.push({
+        origem: 'amuleto',
+        nome: def.nome,
+        idAmuleto: a.id,
+        texto,
+        lastro: p.lastro,
+        gana: Math.round(p.gana * 100) / 100,
+        tentos: base.tentos,
+      });
+    }
   }
   const gana = Math.round(p.gana * 100) / 100;
   return {

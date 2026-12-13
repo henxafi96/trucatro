@@ -9,3 +9,4 @@ export * from './chefes';
 export * from './causos';
 export * from './corrida';
 export * from './baralho';
+export * from './benfeitorias';

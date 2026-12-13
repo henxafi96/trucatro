@@ -7,7 +7,7 @@ import {
   AMULETOS,
   Corrida,
   IDS_AMULETOS,
-  IDS_CAUSOS,
+  TODOS_OS_CAUSOS,
   Mao,
   aleatorioComSemente,
   aplicarAmuletos,
@@ -57,7 +57,7 @@ describe('Catálogo', () => {
   it('tem mais de 100 amuletos, todos com ícone, e as cinco raridades', () => {
     expect(IDS_AMULETOS.length).toBeGreaterThanOrEqual(100);
     for (const id of IDS_AMULETOS) expect(ICONES[id], id).toBeTruthy();
-    for (const id of IDS_CAUSOS) expect(ICONES[`causo_${id}`], id).toBeTruthy();
+    for (const id of TODOS_OS_CAUSOS) expect(ICONES[`causo_${id}`], id).toBeTruthy();
     const raridades = new Set(IDS_AMULETOS.map((id) => AMULETOS[id].raridade));
     expect([...raridades].sort()).toEqual(['comum', 'epico', 'incomum', 'lendario', 'raro']);
   });
