@@ -42,6 +42,30 @@ describe('Serviços do Bolicho', () => {
 });
 
 describe('Prêmio do Patrão', () => {
+  it('todas as cartas vêm com marca, e trocar custa 0, 1, 2... zerando no próximo prêmio', () => {
+    const c = new Corrida(aleatorioComSemente(4));
+    c.mesaIndice = 2;
+    const mesa = c.iniciarMesa();
+    mesa.gloria = mesa.metaGloria;
+    c.concluirMesa();
+    c.irAoBolicho();
+    c.pila = 3;
+    const cartas = () => c.malaAberta!.opcoes.map((o) => (o.tipo === 'carta' ? o.carta : null));
+    expect(cartas().every((x) => x?.marca)).toBe(true);
+    expect(c.precoTrocaPremio).toBe(0);
+    c.trocarPremio();
+    expect(c.pila).toBe(3);
+    expect(c.precoTrocaPremio).toBe(1);
+    c.trocarPremio();
+    c.trocarPremio();
+    expect(c.pila).toBe(0);
+    expect(c.precoTrocaPremio).toBe(3);
+    expect(c.podeTrocarPremio()).toBe(false);
+    expect(cartas().every((x) => x?.marca)).toBe(true);
+    c.escolherDaMala(0);
+    expect(c.precoTrocaPremio).toBeNull();
+  });
+
   it('ao vencer o Patrão, o Bolicho abre com 3 cartas para escolher', () => {
     const c = new Corrida(aleatorioComSemente(4));
     c.mesaIndice = 2;

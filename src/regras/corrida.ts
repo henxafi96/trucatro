@@ -85,8 +85,6 @@ export const VAGAS_DE_CONSUMIVEIS = 6;
 export const MINIMO_DE_CADA = 2;
 /** Serviço do Bolicho: a Ferraria grava a marca que você escolher numa carta. */
 export const PRECO_FERRARIA = 6;
-/** Chance de cada carta do prêmio do Patrão vir com uma marca. */
-export const CHANCE_MARCA_NO_PREMIO = 0.5;
 /** Chance de o segundo amuleto do Bolicho (e um da mala de amuletos) combinar com o seu estilo. */
 export const CHANCE_DO_ESTILO = 0.6;
 /** Lendários só aparecem (na mala de amuletos) a partir deste pago. */
@@ -122,6 +120,8 @@ export interface MalaAberta {
   /** Título no lugar do nome da mala (prêmio do Patrão). */
   titulo?: string;
   opcoes: EscolhaMala[];
+  /** Prêmio do Patrão: quantas vezes as opções já foram trocadas (cada troca custa 1 pila a mais, começando de graça). */
+  trocas?: number;
 }
 
 /** Prendas oferecidas por pular a mesa do Capataz. */
@@ -801,12 +801,32 @@ export class Corrida {
     if (this.tipoMesa === 'patrao') this.abrirPremioDoPatrao();
   }
 
+  /** 3 cartas, todas com marca, para o prêmio do Patrão. */
+  private cartasDoPremio(): EscolhaMala[] {
+    return this.sortearDiferentes(criarBaralho(), 3).map((c) => ({ tipo: 'carta', carta: carta(c.numero, c.naipe, this.sortear(MARCAS)) }));
+  }
+
   private abrirPremioDoPatrao(): void {
-    const opcoes: EscolhaMala[] = this.sortearDiferentes(criarBaralho(), 3).map((c) => ({
-      tipo: 'carta',
-      carta: carta(c.numero, c.naipe, this.aleatorio() < CHANCE_MARCA_NO_PREMIO ? this.sortear(MARCAS) : undefined),
-    }));
-    this.malaAberta = { mala: 'cartas', titulo: 'Prêmio do Patrão', opcoes };
+    this.malaAberta = { mala: 'cartas', titulo: 'Prêmio do Patrão', opcoes: this.cartasDoPremio(), trocas: 0 };
+  }
+
+  /** Preço para trocar as cartas do prêmio do Patrão (0, 1, 2... a cada troca; zera no próximo prêmio). */
+  get precoTrocaPremio(): number | null {
+    return this.malaAberta?.trocas === undefined ? null : this.malaAberta.trocas;
+  }
+
+  podeTrocarPremio(): boolean {
+    const preco = this.precoTrocaPremio;
+    return preco !== null && this.pila >= preco;
+  }
+
+  /** Sorteia outras 3 cartas para o prêmio do Patrão. */
+  trocarPremio(): void {
+    if (!this.podeTrocarPremio()) throw new Error('Não dá para trocar o prêmio.');
+    const mala = this.malaAberta!;
+    this.pila -= mala.trocas!;
+    this.anotar(`trocou o prêmio do Patrão por ${mala.trocas}`);
+    this.malaAberta = { ...mala, opcoes: this.cartasDoPremio(), trocas: mala.trocas! + 1 };
   }
 
   // ---------- Serviços do Bolicho ----------

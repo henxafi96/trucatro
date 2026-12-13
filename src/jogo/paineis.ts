@@ -83,7 +83,7 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
     aoFechar();
   };
   cont.add(cabecalho(cena, LARGURA / 2, topo + 60, mala.titulo ?? NOME_MALA[mala.mala], 42, CORES.tinta));
-  cont.add(texto(cena, LARGURA / 2, topo + 108, 'Escolha uma coisa para levar.', 24, '#7a5a2a', { fontStyle: 'italic' }));
+  cont.add(texto(cena, LARGURA / 2, topo + 108, mala.trocas !== undefined ? `Escolha uma carta para levar. Você tem ${corrida.pila} pila.` : 'Escolha uma coisa para levar.', 24, '#7a5a2a', { fontStyle: 'italic' }));
   mala.opcoes.forEach((e, i) => {
     const y = topo + 150 + i * 270;
     const g = cena.add.graphics();
@@ -108,8 +108,20 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
       }),
     );
   });
+  const preco = corrida.precoTrocaPremio;
+  if (preco !== null) {
+    // Prêmio do Patrão: dá para trocar as 3 cartas, de graça na primeira vez e 1 pila a mais a cada troca.
+    cont.add(
+      criarBotao(cena, LARGURA / 2 - 170, topo + 1000, 300, 70, preco === 0 ? 'Trocar (grátis)' : `Trocar (${preco} pila)`, corrida.podeTrocarPremio() ? CORES.bronze : 0x6b6158, () => {
+        if (!corrida.podeTrocarPremio()) return;
+        corrida.trocarPremio();
+        cont.destroy();
+        mostrarMala(cena, corrida, aoFechar);
+      }),
+    );
+  }
   cont.add(
-    criarBotao(cena, LARGURA / 2, topo + 1000, 320, 70, 'Não levar nada', CORES.couroClaro, () => {
+    criarBotao(cena, preco !== null ? LARGURA / 2 + 170 : LARGURA / 2, topo + 1000, preco !== null ? 300 : 320, 70, 'Não levar nada', CORES.couroClaro, () => {
       corrida.escolherDaMala();
       fechar();
     }),
