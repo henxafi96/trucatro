@@ -192,6 +192,7 @@ export const GUIA: TemaGuia[] = [
     titulo: 'O caminho e os pulos',
     paragrafos: [
       'Antes de cada mesa aparece o caminho do pago: Peão, Capataz e Patrão em fila, com a meta de Glória e o prêmio de cada um. A regra do chefe já fica à vista, para você se preparar no Bolicho.',
+      'Esqueceu algo? Enquanto não sentar à mesa nem pular, o botão "← Bolicho" leva de volta, com a mesma mercadoria e os mesmos preços.',
       '## Pular',
       'O Peão e o Capataz podem ser pulados no caminho (o Patrão, nunca). Você não joga contra ele e escolhe uma prenda:',
       '• Uma mala de mascate de graça.\n• Uma benzedura.\n• 10 pila.',
@@ -240,6 +241,7 @@ export const GUIA: TemaGuia[] = [
       '1, 2 e 3 jogam a primeira, a segunda e a terceira carta da mão (ou marcam a carta, ao matear ou usar um causo).',
       'Q, W, E, R… apertam os botões da direita, de cima para baixo.',
       'Z, X, C e V abrem os atalhos redondos: Cartas, Histórico, Regra do chefe e Causos.',
+      'No caminho, B volta ao Bolicho.',
       '## Em qualquer tela',
       'Esc abre o menu ou fecha o painel aberto. Enter segue em frente (Continuar, Sentar à mesa, Seguir viagem). As setas passam as páginas.',
       'F liga e desliga a tela cheia. Também dá para instalar o jogo no computador: no Chrome ou no Edge, use o botão de instalar na barra de endereço.',

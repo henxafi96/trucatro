@@ -460,6 +460,7 @@ export class Corrida {
   /** Começa (ou recomeça) a mesa atual com os amuletos e benzeduras da corrida. */
   iniciarMesa(): Mesa {
     if (this.fase !== 'mesa') throw new Error('Não é hora de mesa.');
+    this.fecharBolicho();
     this.pilaDeAmuletos = 0;
     this.pilaDeMarcas = 0;
     this.multas = 0;
@@ -741,6 +742,7 @@ export class Corrida {
   pularMesa(): void {
     if (!this.podePular) throw new Error('Não dá para pular esta mesa.');
     this._mesa = null;
+    this.fecharBolicho();
     this.diario.mesas.push({
       pago: this.pago,
       tipo: this.tipoMesa,
@@ -1387,9 +1389,30 @@ export class Corrida {
       this.mesaIndice = 0;
       this.pago++;
     }
+    // A mercadoria fica guardada: até sentar à mesa (ou pular), dá para voltar ao Bolicho.
+    this.fase = 'mesa';
+  }
+
+  /** Saiu do Bolicho e ainda não sentou à mesa nem pulou: pode voltar lá. */
+  get podeVoltarAoBolicho(): boolean {
+    return this.fase === 'mesa' && !this._mesa && this.oferta.length > 0;
+  }
+
+  /** Volta ao Bolicho com a mesma mercadoria, os mesmos preços e as trocas já feitas. */
+  voltarAoBolicho(): void {
+    if (!this.podeVoltarAoBolicho) throw new Error('Não dá para voltar ao Bolicho agora.');
+    if (this.mesaIndice === 0) {
+      this.pago--;
+      this.mesaIndice = TIPOS_MESA.length - 1;
+    } else this.mesaIndice--;
+    this.fase = 'bolicho';
+    this.anotar('voltou ao Bolicho');
+  }
+
+  /** Fecha o Bolicho de vez (sentou à mesa ou pulou). */
+  private fecharBolicho(): void {
     this.oferta = [];
     this.benfeitoriaAVenda = null;
-    this.fase = 'mesa';
   }
 
   // ---------- Salvar ----------
