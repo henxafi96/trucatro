@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Corrida, TOTAL_PAGOS } from '../regras';
 import { CORES, LARGURA, carregarArteDasCartas, carregarIconesDosItens, criarBotao, criarCarta, pesponto, texto } from './desenho';
-import { criarLogo, desenharPampa } from './cenario';
+import { criarLogo, desenharPampa, fundoFixo } from './cenario';
 import { carregarCorrida, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
 import { mostrarOrdemDasCartas } from './paineis';
@@ -19,7 +19,7 @@ export class CenaInicio extends Phaser.Scene {
   }
 
   create() {
-    desenharPampa(this, 600);
+    fundoFixo(this, 'fundo-pampa', (g) => desenharPampa(g, 600));
     criarLogo(this, LARGURA / 2, 150);
 
     // Leque de cartas decorativo, sobre o campo.

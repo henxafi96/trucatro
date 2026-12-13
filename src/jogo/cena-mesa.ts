@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { botDaMesa } from '../ia/bot';
 import {
   type Acao,
+  type Canto,
   type Carta,
   type Corrida,
   type Evento,
@@ -32,7 +33,7 @@ import {
   texto,
   cabecalho,
 } from './desenho';
-import { desenharCouro, desenharFeltro, desenharMadeira } from './cenario';
+import { desenharCouro, desenharFeltro, desenharMadeira, fundoFixo } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
 import { confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, mostrarMala, mostrarOrdemDasCartas } from './paineis';
@@ -45,6 +46,10 @@ export { ALTURA, LARGURA };
 
 /** Posição horizontal de cada vaza na mesa (a coluna da esquerda fica para o quadro "Nesta mão"). */
 const xVaza = (i: number) => 196 + i * 196;
+/** Onde fica o monte (as cartas saem e voltam para cá). */
+const MONTE = { x: 656, y: 302 };
+/** Intervalo entre uma carta e outra ao dar as cartas (ms). */
+const TEMPO_DAR = 90;
 
 export class CenaMesa extends Phaser.Scene {
   private corrida!: Corrida;
@@ -66,6 +71,14 @@ export class CenaMesa extends Phaser.Scene {
   private ganaAnterior = 1;
   private quadroNestaMao: Phaser.GameObjects.Container | null = null;
   private adv!: NomesAdversario;
+  /** Desenhar a mão nova saindo do monte. */
+  private distribuindo = false;
+  /** Onde cada carta na mão estava no último desenho, para a jogada sair dali. */
+  private posicoes = new Map<Carta, { x: number; y: number; escala: number; dele: boolean }>();
+  /** Quantas vazas já foram destacadas (as novas ganham animação). */
+  private vazasDestacadas = 0;
+  /** Cartas na mesa no último desenho, para recolher no fim da mão. */
+  private cartasNaMesa: Phaser.GameObjects.Container[] = [];
 
   constructor() {
     super('mesa');
@@ -99,11 +112,41 @@ export class CenaMesa extends Phaser.Scene {
   // ---------- Fluxo ----------
 
   private proximaMao() {
+    // Recolhe as cartas da mão anterior para o monte antes de dar as novas.
+    const velhas = this.cartasNaMesa.filter((c) => c.active);
+    this.cartasNaMesa = [];
+    if (velhas.length) {
+      this.ocupado = true;
+      for (const c of velhas) {
+        this.camada.remove(c);
+        this.add.existing(c);
+        this.tweens.add({ targets: c, x: MONTE.x, y: MONTE.y, scale: 0.5, angle: 90, alpha: 0, duration: 320 * fatorEspera(), ease: 'Cubic.easeIn', onComplete: () => c.destroy() });
+      }
+      this.time.delayedCall(340 * fatorEspera(), () => this.darCartas());
+      return;
+    }
+    this.darCartas();
+  }
+
+  private darCartas() {
     this.mao = this.mesa.novaMao();
     this.eventosLidos = 0;
     this.ganaAnterior = 1;
     this.ultimaJogada = null;
     this.selecaoTroca = null;
+    this.vazasDestacadas = 0;
+    this.posicoes.clear();
+    this.ocupado = true;
+    this.distribuindo = true;
+    this.desenhar();
+    this.distribuindo = false;
+    this.time.delayedCall(TEMPO_DAR * 6 * fatorEspera() + 250, () => {
+      this.ocupado = false;
+      this.depoisDeDar();
+    });
+  }
+
+  private depoisDeDar() {
     this.desenhar();
     if (this.mesa.avisoDaMao) {
       // Assombração mexeu nesta mão: avisa antes de o bot jogar.
@@ -188,7 +231,8 @@ export class CenaMesa extends Phaser.Scene {
   private reagir(e: Evento) {
     switch (e.tipo) {
       case 'cantou':
-        this.balao(e.jogador, `${NOME_CANTO[e.canto]}!`, true);
+        this.balao(e.jogador, `${NOME_CANTO[e.canto]}!`, true, e.canto);
+        this.cameras.main.shake(140, 0.004);
         break;
       case 'quis':
         this.balao(e.jogador, 'Quero!');
@@ -213,12 +257,13 @@ export class CenaMesa extends Phaser.Scene {
   // ---------- Desenho ----------
 
   private desenharFundo() {
-    const g = this.add.graphics();
     // Tampo de madeira, o feltro por cima e faixas de couro no placar e nos botões.
-    desenharMadeira(g, 0, 0, LARGURA, ALTURA, CORES.madeira, false, 110);
-    desenharFeltro(g, 16, 176, LARGURA - 32, 620, 40);
-    desenharCouro(g, 0, 0, LARGURA, 160, false, true);
-    desenharCouro(g, 0, 1060, LARGURA, ALTURA - 1060, true, false);
+    fundoFixo(this, 'fundo-mesa', (g) => {
+      desenharMadeira(g, 0, 0, LARGURA, ALTURA, CORES.madeira, false, 110);
+      desenharFeltro(g, 16, 176, LARGURA - 32, 620, 40);
+      desenharCouro(g, 0, 0, LARGURA, 160, false, true);
+      desenharCouro(g, 0, 1060, LARGURA, ALTURA - 1060, true, false);
+    });
   }
 
   private desenhar() {
@@ -288,9 +333,15 @@ export class CenaMesa extends Phaser.Scene {
     // Cartas do adversário (o Rádio de Pilha mostra a primeira).
     const dele = mao.cartasNaMao(1);
     const revelada = corrida.revelaCarta ? mao.cartasIniciais[1][0] : undefined;
+    // Monte: algumas cartas de costas, levemente desalinhadas.
+    for (let k = 0; k < 3; k++) add(criarVerso(this, MONTE.x - k * 2, MONTE.y - k * 3, 62).setAngle(k * 3 - 3));
+    this.cartasNaMesa = [];
+    const novasPosicoes = new Map<Carta, { x: number; y: number; escala: number; dele: boolean }>();
     dele.forEach((c, i) => {
       const x = LARGURA / 2 + (i - (dele.length - 1) / 2) * 100;
-      add(c === revelada ? criarCarta(this, c, x, 292, 86) : criarVerso(this, x, 292, 86));
+      const carta = add(c === revelada ? criarCarta(this, c, x, 292, 86) : criarVerso(this, x, 292, 86));
+      novasPosicoes.set(c, { x, y: 292, escala: 86 / 120, dele: true });
+      if (this.distribuindo) this.voarDoMonte(carta, x, 292, (mao.mao === 1 ? 2 * i : 2 * i + 1) * TEMPO_DAR);
     });
     add(texto(this, 70, 292, mao.mao === 1 ? `${this.nomeAdv}\n(mão)` : this.nomeAdv, 20, CORES.textoClaro, { align: 'center' }));
 
@@ -301,20 +352,48 @@ export class CenaMesa extends Phaser.Scene {
         const c = vaza.cartas[j];
         if (!c) continue;
         const y = j === 1 ? 456 : 650;
+        const resolvida = vaza.vencedor !== undefined;
+        const nova = resolvida && i >= this.vazasDestacadas;
+        const venceu = resolvida && vaza.vencedor === j;
+        if (venceu) {
+          // Moldura dourada na carta que levou a vaza.
+          const brilho = add(this.add.graphics());
+          brilho.lineStyle(5, 0xffd76a, 0.9).strokeRoundedRect(x - 64, y - 91, 128, 182, 14);
+          if (nova) {
+            brilho.setAlpha(0);
+            this.tweens.add({ targets: brilho, alpha: 1, delay: 300, duration: 250 });
+          }
+        }
         const carta = add(criarCarta(this, c, x, y, 120));
-        if (vaza.vencedor !== undefined && vaza.vencedor !== j) carta.setAlpha(vaza.vencedor === null ? 0.85 : 0.5);
-        if (this.ultimaJogada && this.ultimaJogada.jogador === j && this.ultimaJogada.vaza === i) {
-          carta.y = j === 1 ? 292 : 930;
-          carta.setScale(j === 1 ? 0.7 : 1.3);
-          this.tweens.add({ targets: carta, y, scale: 1, duration: 260, ease: 'Cubic.easeOut' });
+        this.cartasNaMesa.push(carta);
+        const alvoAlfa = resolvida && !venceu ? (vaza.vencedor === null ? 0.85 : 0.5) : 1;
+        const jogadaAgora = this.ultimaJogada && this.ultimaJogada.jogador === j && this.ultimaJogada.vaza === i;
+        if (jogadaAgora) {
+          // A carta sai de onde estava (na mão ou com o adversário) e desliza até a vaza.
+          const origem = this.posicoes.get(c) ?? { x, y: j === 1 ? 292 : 930, escala: j === 1 ? 0.7 : 1.4, dele: j === 1 };
+          carta.setPosition(origem.x, origem.y).setScale(origem.escala);
+          if (origem.dele) carta.scaleX = 0.01; // vira enquanto vem
+          carta.setAngle(j === 1 ? -8 : 8);
+          this.tweens.add({ targets: carta, x, y, scaleX: 1, scaleY: 1, angle: 0, duration: 300, ease: 'Cubic.easeOut' });
+        }
+        if (nova && alvoAlfa < 1) {
+          this.tweens.add({ targets: carta, alpha: alvoAlfa, delay: 350, duration: 300 });
+        } else carta.setAlpha(alvoAlfa);
+        if (nova && venceu) {
+          this.tweens.add({ targets: carta, scale: 1.12, delay: 300, duration: 160, yoyo: true, ease: 'Quad.easeOut' });
         }
       }
       if (vaza.vencedor !== undefined) {
         const marca = vaza.vencedor === null ? 'parda' : vaza.vencedor === 0 ? 'sua' : this.adv.do;
         const cor = vaza.vencedor === 0 ? '#9fe09a' : vaza.vencedor === 1 ? '#f0a0a0' : '#e8dcb5';
-        add(texto(this, x, 553, marca, 20, cor, { fontStyle: 'bold', stroke: '#16241a', strokeThickness: 4 }));
+        const rotulo = add(texto(this, x, 553, marca, 20, cor, { fontStyle: 'bold', stroke: '#16241a', strokeThickness: 4 }));
+        if (i >= this.vazasDestacadas) {
+          rotulo.setScale(0);
+          this.tweens.add({ targets: rotulo, scale: 1, delay: 350, duration: 220, ease: 'Back.easeOut' });
+        }
       }
     });
+    this.vazasDestacadas = mao.vazas.filter((v) => v.vencedor !== undefined).length;
 
     // Informações do jogador.
     const escondida = corrida.escondeCartas;
@@ -337,6 +416,8 @@ export class CenaMesa extends Phaser.Scene {
       const marcada = trocando?.includes(c) ?? false;
       const y = marcada ? 912 : 930;
       const carta = add(criarCarta(this, c, x, y, 172, { escondida }));
+      novasPosicoes.set(c, { x, y, escala: 172 / 120, dele: false });
+      if (this.distribuindo) this.voarDoMonte(carta, x, y, (mao.mao === 0 ? 2 * i : 2 * i + 1) * TEMPO_DAR);
       if (marcada) {
         const borda = add(this.add.graphics());
         borda.lineStyle(6, 0xffd76a).strokeRoundedRect(x - 90, y - 129, 180, 258, 16);
@@ -353,6 +434,8 @@ export class CenaMesa extends Phaser.Scene {
         carta.on('pointerup', () => this.aplicar(acao));
       }
     });
+
+    this.posicoes = novasPosicoes;
 
     // Botões.
     type Botao = { rotulo: string; cor: number; acao: () => void };
@@ -464,15 +547,40 @@ export class CenaMesa extends Phaser.Scene {
 
   // ---------- Efeitos ----------
 
-  private balao(j: Jogador, fala: string, grande = false) {
-    const y = j === 1 ? 372 : 820;
+  /** Carta que sai do monte e vai para o lugar dela, girando. */
+  private voarDoMonte(carta: Phaser.GameObjects.Container, x: number, y: number, atraso: number) {
+    const escala = carta.scale;
+    carta.setPosition(MONTE.x, MONTE.y).setScale(0.45).setAngle(-30).setAlpha(0);
+    this.tweens.add({
+      targets: carta,
+      x,
+      y,
+      scale: escala,
+      angle: 0,
+      alpha: 1,
+      delay: atraso * fatorEspera(),
+      duration: 260 * fatorEspera(),
+      ease: 'Cubic.easeOut',
+    });
+  }
+
+  private balao(j: Jogador, fala: string, grande = false, canto?: Canto) {
+    const y = j === 1 ? 380 : 822;
     const t = texto(this, 0, 0, fala, grande ? 40 : 32, CORES.tinta, { fontStyle: 'bold' });
     const larg = t.width + 48;
     const alt = t.height + 24;
+    // A borda diz o tipo do canto: vermelho truco, azul envido, verde flor.
+    const borda = !canto ? CORES.ouro : canto.includes('envido') ? CORES.azul : canto.includes('flor') ? CORES.erva : CORES.vermelho;
     const g = this.add.graphics();
+    // Ponta do balão apontando para quem falou.
+    const py = j === 1 ? -alt / 2 : alt / 2;
+    const dir = j === 1 ? -1 : 1;
     g.fillStyle(0x000000, 0.3).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, 18);
+    g.fillStyle(CORES.papel).fillTriangle(-16, py, 16, py, 0, py + dir * 22);
+    g.lineStyle(4, borda).lineBetween(-16, py, 0, py + dir * 22).lineBetween(16, py, 0, py + dir * 22);
     g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
-    g.lineStyle(3, CORES.ouro).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
+    g.lineStyle(4, borda).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
+    g.fillStyle(CORES.papel).fillRect(-14, py - (j === 1 ? -1 : 3), 28, 4);
     const cont = this.add.container(LARGURA / 2, y, [g, t]).setDepth(50).setScale(0.6);
     this.tweens.add({ targets: cont, scale: 1, duration: 160, ease: 'Back.easeOut' });
     this.tweens.add({ targets: cont, alpha: 0, delay: 1400, duration: 300, onComplete: () => cont.destroy() });

@@ -16,7 +16,7 @@ import {
   definicao,
 } from '../regras';
 import { COR_RARIDADE, CORES, LARGURA, abrirPainel, criarBotao, criarFichaAmuleto, imagemDoItem, texto, cabecalho } from './desenho';
-import { desenharCouro, desenharMadeira } from './cenario';
+import { desenharCouro, desenharMadeira, fundoFixo } from './cenario';
 import { config } from './configuracoes';
 import { confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, criarFichaCauso, mostrarBaralho, mostrarMala, mostrarOrdemDasCartas } from './paineis';
@@ -49,10 +49,11 @@ export class CenaBolicho extends Phaser.Scene {
   }
 
   create() {
-    const g = this.add.graphics();
     // Parede de tábuas do bolicho, com o cabeçalho de couro.
-    desenharMadeira(g, 0, 0, LARGURA, 1280, CORES.madeiraEscura, true, 80);
-    desenharCouro(g, 0, 0, LARGURA, 150, false, true);
+    fundoFixo(this, 'fundo-bolicho', (g) => {
+      desenharMadeira(g, 0, 0, LARGURA, 1280, CORES.madeiraEscura, true, 80);
+      desenharCouro(g, 0, 0, LARGURA, 150, false, true);
+    });
     this.camada = this.add.container(0, 0);
     this.desenhar();
     if (this.corrida.malaAberta) this.abrirMala();

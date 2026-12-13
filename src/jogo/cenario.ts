@@ -6,6 +6,20 @@ import { ALTURA, CORES, FONTE_TITULO, LARGURA, pesponto } from './desenho';
  * o feltro da mesa e as faixas de couro. Tudo determinístico (mesma tela sempre igual).
  */
 
+/**
+ * Desenha um fundo uma vez só, guarda como imagem e reaproveita. Redesenhar milhares de
+ * formas a cada quadro pesava no celular.
+ */
+export function fundoFixo(cena: Phaser.Scene, chave: string, desenhar: (g: Phaser.GameObjects.Graphics) => void): Phaser.GameObjects.Image {
+  if (!cena.textures.exists(chave)) {
+    const g = cena.make.graphics({ x: 0, y: 0 }, false);
+    desenhar(g);
+    g.generateTexture(chave, LARGURA, ALTURA);
+    g.destroy();
+  }
+  return cena.add.image(0, 0, chave).setOrigin(0, 0);
+}
+
 /** Gerador simples e fixo, só para espalhar detalhes do desenho. */
 function sorteio(semente: number) {
   let s = semente >>> 0;
@@ -75,8 +89,7 @@ function rancho(g: Phaser.GameObjects.Graphics, x: number, chao: number, t: numb
  * O pampa ao entardecer: céu, sol baixo, coxilhas, um umbu, um rancho e a cerca.
  * `horizonte` é onde o céu encontra o campo.
  */
-export function desenharPampa(cena: Phaser.Scene, horizonte = 720): Phaser.GameObjects.Graphics {
-  const g = cena.add.graphics();
+export function desenharPampa(g: Phaser.GameObjects.Graphics, horizonte = 720): Phaser.GameObjects.Graphics {
   const r = sorteio(7);
   degrade(g, 0, 0, LARGURA, horizonte + 40, [0x141b33, 0x2b2f55, 0x6b3f5f, 0xc8644a, 0xf0a957, 0xf7d58a], 96);
   // Estrelas no alto.
