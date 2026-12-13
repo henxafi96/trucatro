@@ -112,12 +112,27 @@ export class CenaBolicho extends Phaser.Scene {
       );
     }
 
-    // Mercadoria: 2 × 2 e a mala embaixo.
+    // Mercadoria: uma fileira de amuletos, duas de causos e benzeduras, e a mala.
+    // Cada ficha mostra ícone, nome e preço; tocar abre a descrição e o botão de comprar.
+    const x0 = 30;
+    const largura = 660;
+    const amuletosAVenda = c.oferta.map((item, i) => ({ item, i })).filter(({ item }) => item.tipo === 'amuleto');
+    const consumiveis = c.oferta.map((item, i) => ({ item, i })).filter(({ item }) => item.tipo === 'causo' || item.tipo === 'benzedura');
+    const yA = D ? 122 : 160;
+    this.secao(add, yA, 'Amuletos', 'toque para ver', x0, x0 + largura);
+    const altA = D ? 136 : 150;
+    const nA = Math.max(4, amuletosAVenda.length);
+    const largA = (largura - 12 * (nA - 1)) / nA;
+    amuletosAVenda.forEach(({ item, i }, k) => this.desenharFicha(add, item, i, x0 + k * (largA + 12), yA + 16, largA, altA));
+    const yC = yA + 16 + altA + (D ? 24 : 30);
+    this.secao(add, yC, 'Causos e benzeduras', '', x0, x0 + largura);
+    const altC = D ? 108 : 118;
+    const largC = (largura - 24) / 3;
+    consumiveis.forEach(({ item, i }, k) =>
+      this.desenharFicha(add, item, i, x0 + (k % 3) * (largC + 12), yC + 16 + Math.floor(k / 3) * (altC + 12), largC, altC),
+    );
     c.oferta.forEach((item, i) => {
-      if (item.tipo === 'mala') return D ? this.desenharMala(add, item, i, 720, 130, 530) : this.desenharMala(add, item, i, 30, 635);
-      const x = 30 + (i % 2) * 340;
-      const y = (D ? 136 : 165) + Math.floor(i / 2) * (D ? 232 : 235);
-      this.desenharItem(add, item, i, x, y);
+      if (item.tipo === 'mala') D ? this.desenharMala(add, item, i, 720, 130, 530) : this.desenharMala(add, item, i, 30, 632);
     });
 
     add(
@@ -291,43 +306,89 @@ export class CenaBolicho extends Phaser.Scene {
     );
   }
 
-  private desenharItem(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, item: ItemBolicho, i: number, x: number, y: number) {
+  /** Dados de um item à venda, para a ficha e para o painel de detalhes. */
+  private infoDoItem(item: ItemBolicho) {
     const c = this.corrida;
-    const larg = 320;
-    const alt = 220;
-    const g = add(this.add.graphics());
-    g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 4, y + 6, larg, alt, 20);
-    g.fillStyle(item.vendido ? 0x8a8070 : CORES.papel).fillRoundedRect(x, y, larg, alt, 20);
-    const cx = x + larg / 2;
-    let titulo = '';
-    let subtitulo = '';
-    let descricao = '';
-    let cor = CORES.bronze;
     if (item.tipo === 'amuleto') {
       const def = AMULETOS[item.id];
-      titulo = def.nome;
-      subtitulo = `Amuleto · ${NOME_RARIDADE[def.raridade]}`;
-      descricao = def.descricao;
-      cor = COR_RARIDADE[def.raridade]!;
-      add(criarFichaAmuleto(this, x + 40, y + 38, 24, def.nome, def.raridade));
-    } else if (item.tipo === 'causo') {
-      const def = CAUSOS[item.id];
-      titulo = def.nome;
-      subtitulo = 'Causo · uso único';
-      descricao = def.descricao;
-      cor = 0x8a5a2a;
-      add(criarFichaCauso(this, x + 40, y + 38, 44, def.nome));
-    } else if (item.tipo === 'benzedura') {
-      titulo = `Benzedura: ${NOME_BENZIVEL[item.alvo]}`;
-      subtitulo = `Sobe para o nível ${(c.niveis[item.alvo] ?? 1) + 1}`;
-      descricao = '+15 de Lastro e +1 de Gana por nível acima do 1, cada vez que vencer.';
-      add(imagemDoItem(this, 'benzedura', x + 40, y + 38, 56) ?? this.add.star(x + 40, y + 38, 5, 11, 24, cor));
+      return { titulo: def.nome, curto: def.nome, subtitulo: `Amuleto · ${NOME_RARIDADE[def.raridade]}`, descricao: def.descricao, cor: COR_RARIDADE[def.raridade]! };
     }
-    g.lineStyle(4, cor).strokeRoundedRect(x, y, larg, alt, 20);
-    add(texto(this, x + 74, y + 24, titulo, titulo.length > 20 ? 19 : 21, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: larg - 84 } }).setOrigin(0, 0));
-    add(texto(this, x + 74, y + 54, subtitulo, 16, '#7a5a2a', { fontStyle: 'italic' }).setOrigin(0, 0));
-    add(texto(this, cx, y + 82, descricao, 17, CORES.tinta, { align: 'center', wordWrap: { width: larg - 28 } }).setOrigin(0.5, 0));
-    this.botaoComprar(add, item, i, cx, y + alt - 34, 220);
+    if (item.tipo === 'causo') {
+      const def = CAUSOS[item.id];
+      return { titulo: def.nome, curto: def.nome.replace('Causo d', '').replace(/^[oa] /, ''), subtitulo: 'Causo · uso único', descricao: def.descricao, cor: 0x8a5a2a };
+    }
+    if (item.tipo === 'benzedura') {
+      return {
+        titulo: `Benzedura: ${NOME_BENZIVEL[item.alvo]}`,
+        curto: NOME_BENZIVEL[item.alvo],
+        subtitulo: `Benzedura · sobe para o nível ${(c.niveis[item.alvo] ?? 1) + 1}`,
+        descricao: '+15 de Lastro e +1 de Gana por nível acima do 1, cada vez que você vencer este canto ou jogada.',
+        cor: CORES.bronze,
+      };
+    }
+    return { titulo: NOME_MALA[item.mala], curto: NOME_MALA[item.mala], subtitulo: 'Mala de mascate', descricao: DESCRICAO_MALA[item.mala], cor: 0x5a3a22 };
+  }
+
+  /** Ícone de um item à venda, centrado em (x, y). */
+  private iconeDoItem(item: ItemBolicho, x: number, y: number, tam: number): Phaser.GameObjects.GameObject {
+    if (item.tipo === 'amuleto') return criarFichaAmuleto(this, x, y, tam / 2, AMULETOS[item.id].nome, AMULETOS[item.id].raridade);
+    if (item.tipo === 'causo') return criarFichaCauso(this, x, y, tam, CAUSOS[item.id].nome);
+    return imagemDoItem(this, 'benzedura', x, y, tam) ?? this.add.star(x, y, 5, tam * 0.2, tam * 0.45, CORES.bronze);
+  }
+
+  /** Ficha compacta de um item à venda: ícone, nome e preço. */
+  private desenharFicha(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, item: ItemBolicho, i: number, x: number, y: number, larg: number, alt: number) {
+    const c = this.corrida;
+    const info = this.infoDoItem(item);
+    const g = add(this.add.graphics());
+    g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 3, y + 5, larg, alt, 16);
+    g.fillStyle(item.vendido ? 0x8a8070 : CORES.papel).fillRoundedRect(x, y, larg, alt, 16);
+    g.lineStyle(4, info.cor).strokeRoundedRect(x, y, larg, alt, 16);
+    const cx = x + larg / 2;
+    const tam = Math.min(56, alt * 0.4);
+    add(this.iconeDoItem(item, cx, y + 10 + tam / 2, tam));
+    add(texto(this, cx, y + 16 + tam, info.curto, 16, CORES.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 12 } }).setOrigin(0.5, 0));
+    const semVaga =
+      (item.tipo === 'amuleto' && c.amuletos.length >= c.maxAmuletos) || (item.tipo === 'causo' && c.causos.length >= c.maxCausos);
+    const preco = item.vendido ? 'Comprado' : semVaga ? 'Sem vaga' : `${item.preco} pila`;
+    const corPreco = item.vendido || semVaga ? '#5a4a3a' : c.pila >= item.preco ? '#2f6b2a' : '#9b2a2a';
+    add(texto(this, cx, y + alt - 16, preco, 16, corPreco, { fontStyle: 'bold' }));
+    const zona = add(this.add.zone(cx, y + alt / 2, larg, alt).setInteractive({ useHandCursor: true }));
+    zona.on('pointerup', () => {
+      if (!this.ocupado && !this.painel) this.mostrarItem(i);
+    });
+  }
+
+  /** Painel com a descrição completa de um item à venda e o botão de comprar. */
+  private mostrarItem(i: number) {
+    const c = this.corrida;
+    const item = c.oferta[i];
+    if (!item) return;
+    const info = this.infoDoItem(item);
+    const { cont, topo } = abrirPainel(this, 520);
+    this.painel = cont;
+    const fechar = () => {
+      this.painel?.destroy();
+      this.painel = null;
+      this.salvarERedesenhar();
+    };
+    cont.add(this.iconeDoItem(item, LARGURA / 2, topo + 70, 84));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 150, info.titulo, 34, CORES.tinta));
+    cont.add(texto(this, LARGURA / 2, topo + 195, info.subtitulo, 22, '#7a5a2a', { fontStyle: 'italic' }));
+    cont.add(texto(this, LARGURA / 2, topo + 230, info.descricao, 25, CORES.tinta, { align: 'center', wordWrap: { width: 580 } }).setOrigin(0.5, 0));
+    const semVaga =
+      (item.tipo === 'amuleto' && c.amuletos.length >= c.maxAmuletos) || (item.tipo === 'causo' && c.causos.length >= c.maxCausos) || c.malaSemVaga(item);
+    const pode = c.podeComprar(i);
+    const rotulo = item.vendido ? 'Comprado' : semVaga ? 'Sem vaga' : c.pila < item.preco ? `Falta pila (${item.preco})` : `Comprar · ${item.preco}`;
+    cont.add(
+      criarBotao(this, LARGURA / 2 - 140, topo + 440, 250, 76, rotulo, pode ? CORES.erva : 0x6b6158, () => {
+        if (!c.podeComprar(i)) return;
+        c.comprar(i);
+        fechar();
+        if (item.tipo === 'mala') this.abrirMala();
+      }),
+    );
+    cont.add(criarBotao(this, LARGURA / 2 + 140, topo + 440, 250, 76, 'Fechar', CORES.couroClaro, fechar));
   }
 
   private desenharMala(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, item: Extract<ItemBolicho, { tipo: 'mala' }>, i: number, x: number, y: number, larg = LARGURA - 60) {

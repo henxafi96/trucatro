@@ -164,7 +164,7 @@ export const GUIA: TemaGuia[] = [
   {
     titulo: 'O Bolicho',
     paragrafos: [
-      'A venda entre as mesas. Cada visita oferece 2 amuletos, 2 causos ou benzeduras e 1 mala de mascate.',
+      'A venda entre as mesas. Cada visita oferece 4 amuletos, 6 causos e benzeduras (pelo menos 2 de cada) e 1 mala de mascate. Toque num item para ler o que ele faz e comprar.',
       '## Serviços',
       `No "Ver baralho" do Bolicho, toque numa carta para tirá-la do baralho (${PRECO_TIRAR_CARTA} pila na primeira vez, e 1 a mais a cada carta tirada na corrida; o baralho não fica com menos de 20) ou para gravar nela a marca que você escolher na Ferraria (${PRECO_FERRARIA} pila). O topo mostra a chance de vir flor, o envido médio e as manilhas do baralho.`,
       '## Prêmio do Patrão',

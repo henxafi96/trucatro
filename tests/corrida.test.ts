@@ -37,7 +37,7 @@ describe('Corrida', () => {
     expect(c.ultimaRecompensa?.total).toBe(8);
     expect(c.pila).toBe(12);
     c.irAoBolicho();
-    expect(c.oferta).toHaveLength(5);
+    expect(c.oferta).toHaveLength(11);
   });
 
   it('comprar, vender, trocar mercadoria e seguir', () => {
