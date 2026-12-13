@@ -497,13 +497,8 @@ export const LARGURA = 720;
 export const ALTURA = 1280;
 
 /** Painel claro por cima da tela, com fundo escurecido que bloqueia toques. */
-export function abrirPainel(cena: Phaser.Scene, alt: number, larg = LARGURA - 80): { cont: Phaser.GameObjects.Container; topo: number; esquerda: number } {
-  const cont = cena.add.container(0, 0).setDepth(100);
-  const fundo = cena.add.rectangle(LARGURA / 2, ALTURA / 2, LARGURA, ALTURA, 0x000000, 0.65).setInteractive();
-  const g = cena.add.graphics();
-  const topo = (ALTURA - alt) / 2;
-  const esquerda = (LARGURA - larg) / 2;
-  // Papel envelhecido: bordas mais escuras, moldura dourada dupla e cantos enfeitados.
+/** Papel envelhecido: bordas mais escuras, moldura dourada dupla e cantos enfeitados. */
+export function desenharPergaminho(g: Phaser.GameObjects.Graphics, esquerda: number, topo: number, larg: number, alt: number) {
   g.fillStyle(0x000000, 0.5).fillRoundedRect(esquerda + 4, topo + 12, larg, alt, 28);
   g.fillStyle(CORES.papel).fillRoundedRect(esquerda, topo, larg, alt, 28);
   for (let i = 0; i < 8; i++) {
@@ -516,6 +511,15 @@ export function abrirPainel(cena: Phaser.Scene, alt: number, larg = LARGURA - 80
   for (const [cx, cy] of [[esquerda + 14, topo + 14], [esquerda + larg - 14, topo + 14], [esquerda + 14, topo + alt - 14], [esquerda + larg - 14, topo + alt - 14]]) {
     g.fillPoints([{ x: cx!, y: cy! - 9 }, { x: cx! + 9, y: cy! }, { x: cx!, y: cy! + 9 }, { x: cx! - 9, y: cy! }] as Phaser.Math.Vector2[], true);
   }
+}
+
+export function abrirPainel(cena: Phaser.Scene, alt: number, larg = LARGURA - 80): { cont: Phaser.GameObjects.Container; topo: number; esquerda: number } {
+  const cont = cena.add.container(0, 0).setDepth(100);
+  const fundo = cena.add.rectangle(LARGURA / 2, ALTURA / 2, LARGURA, ALTURA, 0x000000, 0.65).setInteractive();
+  const g = cena.add.graphics();
+  const topo = (ALTURA - alt) / 2;
+  const esquerda = (LARGURA - larg) / 2;
+  desenharPergaminho(g, esquerda, topo, larg, alt);
   cont.add([fundo, g]);
   cont.setAlpha(0);
   cena.tweens.add({ targets: cont, alpha: 1, duration: 180 });

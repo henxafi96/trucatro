@@ -40,6 +40,7 @@ import { confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes
 import { avisar, mostrarMala, mostrarOrdemDasCartas } from './paineis';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import { registrarCorrida } from './registro';
+import { type LinhaFim, mostrarTelaFim } from './fim';
 import { NOME_BENZIVEL, NOME_CANTO, NOME_MOTIVO, NOME_RARIDADE, type NomesAdversario, nomesDoAdversario } from './textos';
 
 export { ALTURA, LARGURA };
@@ -1105,48 +1106,65 @@ export class CenaMesa extends Phaser.Scene {
 
   private mostrarRecompensa() {
     const r = this.corrida.ultimaRecompensa!;
-    const { cont, topo } = this.abrir(720);
-    cont.add(cabecalho(this, LARGURA / 2, topo + 70, 'Mesa vencida!', 52, '#3f7a3a'));
-    const linhas: [string, number][] = [
-      [`Vitória sobre ${this.adv.o.replace(/^./, (m) => m.toLowerCase())}`, r.mesa],
-      ['Mates não usados', r.mates],
-      ['Folga no placar', r.folga],
-      ['Juros (1 a cada 5 pila)', r.juros],
-      ['Amuletos', r.amuletos],
-      ['Cartas com marca de Ouro', r.marcas ?? 0],
-      ['Multas do Bolicheiro', r.multas ?? 0],
-    ];
-    linhas
+    const c = this.corrida;
+    const linhas: LinhaFim[] = (
+      [
+        [`Vitória sobre ${this.adv.o.replace(/^./, (m) => m.toLowerCase())}`, r.mesa],
+        ['Mates não usados', r.mates],
+        ['Folga no placar', r.folga],
+        ['Juros (1 a cada 5 pila)', r.juros],
+        ['Amuletos', r.amuletos],
+        ['Cartas com marca de Ouro', r.marcas ?? 0],
+        ['Multas do Bolicheiro', r.multas ?? 0],
+      ] as [string, number][]
+    )
       .filter(([, v]) => v !== 0)
-      .forEach(([rotulo, v], i) => {
-        const y = topo + 160 + i * 50;
-        cont.add(texto(this, 90, y, rotulo, 26, CORES.tinta).setOrigin(0, 0.5));
-        cont.add(texto(this, LARGURA - 90, y, v > 0 ? `+${v}` : `${v}`, 26, v > 0 ? '#8a6408' : '#9b2a2a', { fontStyle: 'bold' }).setOrigin(1, 0.5));
-      });
-    const total = r.total >= 0 ? `+${r.total}` : `${r.total}`;
-    cont.add(texto(this, LARGURA / 2, topo + 530, `Total: ${total} pila   ·   Agora: ${this.corrida.pila} pila`, 28, CORES.tinta, { fontStyle: 'bold' }));
-    cont.add(
-      criarBotao(this, LARGURA / 2, topo + 620, 320, 90, 'Ir ao Bolicho', CORES.bronze, () => {
-        this.corrida.irAoBolicho();
-        salvarCorrida(this.corrida);
-        this.scene.start('bolicho', { corrida: this.corrida });
-      }),
-    );
+      .map(([rotulo, valor]) => ({ rotulo, valor, sinal: true }));
+    this.fecharPainel();
+    this.painel = mostrarTelaFim(this, {
+      tipo: 'mesa',
+      titulo: 'Mesa vencida!',
+      subtitulo: `Pago ${c.pago}  ·  ${this.mesa.gloria} de Glória (meta ${this.mesa.metaGloria})`,
+      retrato: this.chaveRetrato(),
+      nomeRetrato: this.nomeAdv,
+      tituloLista: 'Pagamento',
+      linhas,
+      pila: { ganho: r.total, antes: c.pila - r.total, depois: c.pila },
+      botao: {
+        rotulo: 'Ir ao Bolicho',
+        cor: CORES.bronze,
+        aoTocar: () => {
+          this.corrida.irAoBolicho();
+          salvarCorrida(this.corrida);
+          this.scene.start('bolicho', { corrida: this.corrida });
+        },
+      },
+    });
   }
 
   private mostrarFimDaCorrida() {
     const c = this.corrida;
     const venceu = c.fase === 'vitoria';
-    const { cont, topo } = this.abrir(620);
-    cont.add(
-      texto(this, LARGURA / 2, topo + 90, venceu ? 'Campeão do pampa!' : 'Fim da corrida', 50, venceu ? '#3f7a3a' : '#9b2a2a', {
-        fontStyle: 'bold',
-      }),
-    );
-    const detalhe = venceu
-      ? `Você venceu os ${TOTAL_PAGOS} pagos!\n\nGlória total: ${c.gloriaTotal}`
-      : `${this.adv.o} fechou ${this.mesa.alvoAdversario} tentos.\n\nVocê chegou ao pago ${c.pago}, mesa ${this.adv.do}.\nMesas vencidas: ${c.mesasVencidas}  ·  Glória total: ${c.gloriaTotal}`;
-    cont.add(texto(this, LARGURA / 2, topo + 280, detalhe, 26, CORES.tinta, { align: 'center', lineSpacing: 6 }));
-    cont.add(criarBotao(this, LARGURA / 2, topo + 520, 320, 90, 'Nova corrida', CORES.erva, () => this.scene.start('inicio')));
+    const melhor = Math.max(0, ...c.diario.mesas.map((m) => m.maiorMao));
+    const linhas: LinhaFim[] = [
+      venceu ? { rotulo: 'Pagos vencidos', fixo: `${TOTAL_PAGOS} de ${TOTAL_PAGOS}` } : { rotulo: 'Chegou ao pago', fixo: `${c.pago} de ${TOTAL_PAGOS}` },
+      { rotulo: 'Mesas vencidas', valor: c.mesasVencidas },
+      { rotulo: 'Glória total', valor: c.gloriaTotal },
+      { rotulo: 'Melhor mão', valor: melhor },
+    ];
+    this.fecharPainel();
+    this.painel = mostrarTelaFim(this, {
+      tipo: venceu ? 'campeao' : 'derrota',
+      titulo: venceu ? 'Campeão do pampa!' : 'Fim da corrida',
+      subtitulo: venceu ? `Você venceu os ${TOTAL_PAGOS} pagos!` : `${this.adv.o} fechou ${this.mesa.alvoAdversario} tentos`,
+      retrato: this.chaveRetrato(),
+      nomeRetrato: this.nomeAdv,
+      tituloLista: venceu ? 'A corrida' : 'Até onde você foi',
+      linhas,
+      frase: venceu
+        ? 'Teu nome vai correr de bolicho em bolicho.'
+        : 'Amanhã tem mais carteado. Quem perde uma, ganha outra.',
+      botao: { rotulo: 'Nova corrida', cor: CORES.erva, aoTocar: () => this.scene.start('inicio') },
+    });
   }
 }

@@ -241,3 +241,132 @@ export function criarLogo(cena: Phaser.Scene, x: number, y: number, escala = 1):
   cont.add([g, nome, faixa]);
   return cont;
 }
+
+/** Pontos de uma curva caída (fio de bandeirinhas) entre dois pontos. */
+function fioCaido(x1: number, y1: number, x2: number, y2: number, queda: number, n: number) {
+  const pts: { x: number; y: number }[] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    pts.push({ x: x1 + (x2 - x1) * t, y: y1 + (y2 - y1) * t + Math.sin(Math.PI * t) * queda });
+  }
+  return pts;
+}
+
+/** Onde fica o fogo de chão na cena de festa (para animar as chamas por cima). */
+export const FOGO_FESTA = { x: 200, y: 584 };
+
+/**
+ * Rancho em festa: começo de noite, rancho de santa-fé com as janelas acesas,
+ * bandeirinhas e o fogo de chão na frente. O fogo em si é animado à parte.
+ */
+export function desenharFesta(g: Phaser.GameObjects.Graphics, horizonte = 520): Phaser.GameObjects.Graphics {
+  const r = sorteio(21);
+  degrade(g, 0, 0, LARGURA, horizonte + 40, [0x0e1430, 0x1f2550, 0x47306a, 0x9a4a5a, 0xe08a4a], 96);
+  for (let i = 0; i < 70; i++) {
+    const y = r() * horizonte * 0.6;
+    g.fillStyle(0xfff4d6, 0.2 + r() * 0.7 * (1 - y / (horizonte * 0.6))).fillCircle(r() * LARGURA, y, r() < 0.12 ? 2.2 : 1.2);
+  }
+  // Brilho do sol que acabou de se pôr.
+  for (let i = 6; i >= 1; i--) g.fillStyle(0xffb066, 0.06).fillEllipse(560, horizonte + 10, 260 + i * 70, 90 + i * 30);
+  coxilha(g, horizonte - 6, 14, 0.7, 0x4a3050, ALTURA);
+  coxilha(g, horizonte + 30, 22, 3.3, 0x2b3322, ALTURA);
+  umbu(g, 640, alturaCoxilha(640, horizonte + 30, 22, 3.3) + 6, 40, 0x161d12);
+
+  // O rancho, grande e aceso.
+  const rx = 440;
+  const chao = alturaCoxilha(rx, horizonte + 30, 22, 3.3) + 26;
+  const lar = 120;
+  // Luz que vaza para o chão.
+  g.fillStyle(0xffc060, 0.12).fillEllipse(rx, chao + 6, lar * 3.2, 46);
+  g.fillStyle(0x6b4a30).fillRect(rx - lar, chao - 92, lar * 2, 92);
+  g.lineStyle(2, 0x4a3220, 0.8);
+  for (let x = rx - lar + 12; x < rx + lar; x += 16) g.lineBetween(x, chao - 90, x, chao);
+  // Telhado de santa-fé.
+  g.fillStyle(0xa8823a).fillTriangle(rx - lar - 26, chao - 88, rx + lar + 26, chao - 88, rx, chao - 168);
+  g.lineStyle(2, 0x7a5a24, 0.8);
+  for (let i = 1; i < 12; i++) {
+    const t = i / 12;
+    g.lineBetween(rx, chao - 168, rx - lar - 26 + (lar * 2 + 52) * t, chao - 88);
+  }
+  g.fillStyle(0x5a4020).fillRect(rx - lar - 26, chao - 92, lar * 2 + 52, 6);
+  // Porta e janelas acesas.
+  g.fillStyle(0xffd27a).fillRect(rx - 18, chao - 62, 36, 62);
+  g.fillStyle(0xffe6a8, 0.6).fillRect(rx - 12, chao - 56, 24, 56);
+  for (const jx of [rx - 76, rx + 50]) {
+    g.fillStyle(0xffc860).fillRect(jx, chao - 70, 28, 26);
+    g.fillStyle(0x4a3220).fillRect(jx + 12, chao - 70, 4, 26).fillRect(jx, chao - 59, 28, 3);
+  }
+  // Palanque com o cavalo encilhado, em silhueta.
+  g.fillStyle(0x161d12).fillRect(rx + lar + 40, chao - 50, 6, 52).fillRect(rx + lar + 90, chao - 50, 6, 52).fillRect(rx + lar + 36, chao - 46, 64, 5);
+
+  // Bandeirinhas do rancho até um poste à esquerda.
+  const poste = { x: 40, y: chao - 120 };
+  g.fillStyle(0x2a1d12).fillRect(poste.x - 4, poste.y, 8, chao - poste.y + 30);
+  const cores = [0xc0392b, 0xe8b923, 0x2c6e9b, 0x3f7a3a, 0xf2e6c8];
+  for (const [y1, y2, queda] of [[poste.y + 4, chao - 150, 44], [poste.y + 34, chao - 118, 36]] as [number, number, number][]) {
+    const pts = fioCaido(poste.x, y1, rx - 30, y2, queda, 16);
+    g.lineStyle(1.5, 0x1a120c, 0.9);
+    for (let i = 1; i < pts.length; i++) g.lineBetween(pts[i - 1]!.x, pts[i - 1]!.y, pts[i]!.x, pts[i]!.y);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const p = pts[i]!;
+      g.fillStyle(cores[i % cores.length]!, 0.95).fillTriangle(p.x - 9, p.y, p.x + 9, p.y, p.x, p.y + 20);
+    }
+  }
+
+  // Chão do terreiro e o fogo de chão (as brasas; as chamas são animadas).
+  coxilha(g, horizonte + 92, 14, 5.1, 0x1c2416, ALTURA);
+  const f = FOGO_FESTA;
+  for (let i = 5; i >= 1; i--) g.fillStyle(0xff9a40, 0.05).fillEllipse(f.x, f.y, 140 + i * 40, 40 + i * 12);
+  g.fillStyle(0x3a2414).fillRoundedRect(f.x - 46, f.y - 6, 92, 12, 5);
+  g.fillStyle(0x2a1a0e).fillRoundedRect(f.x - 30, f.y - 2, 70, 10, 4);
+  for (let i = 0; i < 9; i++) g.fillStyle(0xff7a30, 0.8).fillCircle(f.x - 30 + i * 8, f.y + 2 + (i % 2) * 2, 3);
+  // Chaleira e cuia ao lado do fogo.
+  g.fillStyle(0x15100a).fillEllipse(f.x + 74, f.y + 2, 34, 22).fillRect(f.x + 64, f.y - 20, 20, 12);
+  g.fillStyle(0x15100a).fillCircle(f.x - 70, f.y + 2, 10).fillRect(f.x - 72, f.y - 14, 4, 12);
+  // Capim do primeiro plano.
+  g.lineStyle(3, 0x101408);
+  for (let i = 0; i < 70; i++) {
+    const x = r() * LARGURA;
+    const y = alturaCoxilha(x, horizonte + 92, 14, 5.1) + 40 + r() * 30;
+    g.lineBetween(x, y, x + (r() - 0.5) * 16, y - 14 - r() * 22);
+  }
+  return g;
+}
+
+/** O pampa à noite: lua cheia, estrelas, o umbu e o rancho apagado ao longe. */
+export function desenharNoite(g: Phaser.GameObjects.Graphics, horizonte = 520): Phaser.GameObjects.Graphics {
+  const r = sorteio(33);
+  degrade(g, 0, 0, LARGURA, horizonte + 40, [0x05070f, 0x0b1124, 0x16213c, 0x24324a], 96);
+  for (let i = 0; i < 160; i++) {
+    const y = r() * horizonte;
+    g.fillStyle(0xe8eeff, 0.15 + r() * 0.6 * (1 - y / horizonte)).fillCircle(r() * LARGURA, y, r() < 0.08 ? 1.9 : 1.1);
+  }
+  // Caminho de São Tiago (via láctea), bem de leve.
+  for (let i = 0; i < 14; i++) g.fillStyle(0xc8d4ff, 0.025).fillEllipse(80 + i * 46, 60 + i * 22, 220, 60);
+  // Lua com halo.
+  const lx = 612;
+  const ly = 250;
+  for (let i = 6; i >= 1; i--) g.fillStyle(0xd8e2ff, 0.035).fillCircle(lx, ly, 52 + i * 26);
+  g.fillStyle(0xeef0e4).fillCircle(lx, ly, 50);
+  g.fillStyle(0xcfd2c4, 0.8).fillCircle(lx - 14, ly - 10, 10).fillCircle(lx + 16, ly + 12, 7).fillCircle(lx + 6, ly - 22, 5).fillCircle(lx - 20, ly + 18, 6);
+  coxilha(g, horizonte - 8, 16, 2.1, 0x1a2234, ALTURA);
+  rancho(g, 600, alturaCoxilha(600, horizonte - 8, 16, 2.1) + 2, 24, 0x10172a, 0x10172a);
+  coxilha(g, horizonte + 36, 26, 0.4, 0x121a1c, ALTURA);
+  umbu(g, 150, alturaCoxilha(150, horizonte + 36, 26, 0.4) + 6, 62, 0x070a0c);
+  // Cerca caída.
+  const postes: { x: number; y: number }[] = [];
+  for (let x = 300; x <= LARGURA + 40; x += 76) postes.push({ x, y: alturaCoxilha(x, horizonte + 96, 18, 4.4) + 8 });
+  coxilha(g, horizonte + 96, 18, 4.4, 0x0b1012, ALTURA);
+  g.lineStyle(2, 0x05080a, 0.9);
+  for (let i = 1; i < postes.length; i++) g.lineBetween(postes[i - 1]!.x, postes[i - 1]!.y - 30, postes[i]!.x, postes[i]!.y - 30);
+  g.fillStyle(0x05080a);
+  postes.forEach((p, i) => g.fillRect(p.x - 4, p.y - 54 + (i === 2 ? 10 : 0), 8, 58));
+  // Brilho frio da lua nos capins.
+  g.lineStyle(2, 0x2a3a48, 0.7);
+  for (let i = 0; i < 80; i++) {
+    const x = r() * LARGURA;
+    const y = alturaCoxilha(x, horizonte + 96, 18, 4.4) + 30 + r() * 40;
+    g.lineBetween(x, y, x + (r() - 0.5) * 16, y - 12 - r() * 22);
+  }
+  return g;
+}
