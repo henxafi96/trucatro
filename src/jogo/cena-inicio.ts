@@ -5,6 +5,7 @@ import { carregarCorrida, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
 import { mostrarOrdemDasCartas } from './paineis';
 import { nomesDoAdversario } from './textos';
+import { mostrarMinhasCorridas, registrarCorrida } from './registro';
 
 export class CenaInicio extends Phaser.Scene {
   constructor() {
@@ -40,7 +41,7 @@ export class CenaInicio extends Phaser.Scene {
     );
 
     const salva = carregarCorrida();
-    let y = 880;
+    let y = 860;
     if (salva) {
       const onde =
         salva.fase === 'bolicho' || salva.fase === 'recompensa'
@@ -50,13 +51,16 @@ export class CenaInicio extends Phaser.Scene {
             : `mesa ${nomesDoAdversario(salva).do}`;
       criarBotao(this, LARGURA / 2, y, 420, 96, 'Continuar corrida', 0x3f7a3a, () => this.continuar(salva));
       texto(this, LARGURA / 2, y + 70, `Pago ${salva.pago}, ${onde} · ${salva.pila} pila`, 22, '#b8ad8f');
-      y += 160;
+      y += 140;
     }
     criarBotao(this, LARGURA / 2, y, 420, 96, 'Nova corrida', salva ? 0x6b5a4a : 0x3f7a3a, () => {
+      // Começar outra por cima da salva conta como abandonar a antiga.
+      if (salva) registrarCorrida(salva, 'abandonada');
       const c = new Corrida();
       salvarCorrida(c);
       this.scene.start('mesa', { corrida: c });
     });
+    criarBotao(this, LARGURA / 2, y + 106, 420, 64, 'Minhas corridas', 0x5a4a2c, () => mostrarMinhasCorridas(this, () => {}));
     // Ajuda e configurações também na tela inicial.
     criarBotao(this, LARGURA / 2 - 230, 1210, 210, 70, 'Como jogar', 0x2c4f7c, () => mostrarComoJogar(this, () => {}));
     criarBotao(this, LARGURA / 2, 1210, 210, 70, 'Lista de cartas', 0x2c4f7c, () => mostrarOrdemDasCartas(this, [], [], () => {}));

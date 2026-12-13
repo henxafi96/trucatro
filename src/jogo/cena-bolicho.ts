@@ -20,6 +20,7 @@ import { config } from './configuracoes';
 import { confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, criarFichaCauso, mostrarBaralho, mostrarMala, mostrarOrdemDasCartas } from './paineis';
 import { apagarCorrida, salvarCorrida } from './salvar';
+import { registrarCorrida } from './registro';
 import { NOME_BENZIVEL, NOME_RARIDADE } from './textos';
 
 const DESCRICAO_MALA = {
@@ -221,6 +222,7 @@ export class CenaBolicho extends Phaser.Scene {
       rotulo: 'Abandonar corrida',
       acao: () =>
         confirmar(this, 'Abandonar esta corrida? Ela não poderá ser continuada.', 'Abandonar', () => {
+          registrarCorrida(this.corrida, 'abandonada');
           apagarCorrida();
           this.scene.start('inicio');
         }, reabrir),

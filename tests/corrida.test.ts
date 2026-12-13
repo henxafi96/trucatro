@@ -114,3 +114,34 @@ describe('Corrida', () => {
     expect(media).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe('Diário da corrida', () => {
+  it('guarda cada mesa e cada compra, e volta igual do save', () => {
+    const rnd = aleatorioComSemente(21);
+    const c = new Corrida(rnd);
+    jogarMesa(c, rnd);
+    expect(c.diario.mesas).toHaveLength(1);
+    const m = c.diario.mesas[0]!;
+    expect(m.pago).toBe(1);
+    expect(m.tipo).toBe('peao');
+    expect(m.maos).toBeGreaterThan(0);
+    expect(['vitoria', 'derrota']).toContain(m.resultado);
+    if (c.fase === 'recompensa') {
+      c.pila = 50;
+      c.irAoBolicho();
+      const i = c.oferta.findIndex((_, k) => c.podeComprar(k) && c.oferta[k]!.tipo !== 'mala');
+      c.comprar(i);
+      expect(c.diario.acoes.at(-1)).toMatch(/^P1 Peão: comprou /);
+    }
+    expect(Corrida.deDados(c.paraDados()).diario).toEqual(c.diario);
+  });
+
+  it('pular o Capataz fica anotado como mesa pulada', () => {
+    const c = new Corrida(aleatorioComSemente(2));
+    c.mesaIndice = 1;
+    c.pularCapataz();
+    c.escolherPrenda(2);
+    expect(c.diario.mesas.at(-1)?.resultado).toBe('pulada');
+    expect(c.diario.acoes.at(-1)).toContain('prenda: 10 pila');
+  });
+});

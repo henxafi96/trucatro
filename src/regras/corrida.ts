@@ -107,6 +107,29 @@ export interface Recompensa {
   total: number;
 }
 
+/** Uma mesa jogada (ou pulada), para o registro da corrida. */
+export interface RegistroMesa {
+  pago: number;
+  tipo: TipoMesa;
+  chefe: IdChefe | null;
+  meta: number;
+  gloria: number;
+  tentosAdversario: number;
+  alvoAdversario: number;
+  maos: number;
+  /** Maior Glória numa mão desta mesa. */
+  maiorMao: number;
+  resultado: 'vitoria' | 'derrota' | 'pulada';
+  amuletos: IdAmuleto[];
+}
+
+/** Diário da corrida: mesas e o que o jogador fez entre elas. Serve para equilibrar o jogo. */
+export interface DiarioCorrida {
+  mesas: RegistroMesa[];
+  /** Ações em texto curto, na ordem: compras, causos usados, prendas, vendas. */
+  acoes: string[];
+}
+
 /** Estado salvo da corrida: só dados simples. */
 export interface DadosCorrida {
   versao: 1;
@@ -128,6 +151,20 @@ export interface DadosCorrida {
   malaAberta?: MalaAberta | null;
   prendas?: Prenda[];
   vitoriasPorCanto?: Partial<Record<Benzivel, number>>;
+  diario?: DiarioCorrida;
+}
+
+function descreverItem(item: ItemBolicho): string {
+  switch (item.tipo) {
+    case 'amuleto':
+      return AMULETOS[item.id].nome;
+    case 'benzedura':
+      return `benzedura de ${item.alvo}`;
+    case 'causo':
+      return CAUSOS[item.id].nome;
+    case 'mala':
+      return NOME_MALA[item.mala];
+  }
 }
 
 export class Corrida {
@@ -152,6 +189,9 @@ export class Corrida {
   prendas: Prenda[] = [];
   /** Quantas vezes cada canto ou jogada foi vencido na corrida (Causo da Benzedeira). */
   vitoriasPorCanto: Partial<Record<Benzivel, number>> = {};
+  diario: DiarioCorrida = { mesas: [], acoes: [] };
+  /** Maior Glória numa mão da mesa atual. */
+  private maiorMaoDaMesa = 0;
 
   private _mesa: Mesa | null = null;
   /** Pila ganho por amuletos durante a mesa atual. */
@@ -216,6 +256,7 @@ export class Corrida {
     this.pilaDeAmuletos = 0;
     this.pilaDeMarcas = 0;
     this.multas = 0;
+    this.maiorMaoDaMesa = 0;
     const chefe = this.chefeAtual;
     const amuletos = this.amuletosAtivos;
     const tentosAdv = amuletos.map((a) => definicao(a.id).tentosAdversario).filter((f) => !!f);
@@ -272,6 +313,7 @@ export class Corrida {
           }
         }
         for (const c of resumo.conquistas) this.vitoriasPorCanto[c] = (this.vitoriasPorCanto[c] ?? 0) + 1;
+        this.maiorMaoDaMesa = Math.max(this.maiorMaoDaMesa, resumo.gloria);
         return resumo;
       },
     };
@@ -327,6 +369,19 @@ export class Corrida {
     if (!mesa || !mesa.resultado) throw new Error('A mesa não terminou.');
     this.gloriaTotal += mesa.gloria;
     this._mesa = null;
+    this.diario.mesas.push({
+      pago: this.pago,
+      tipo: this.tipoMesa,
+      chefe: this.chefeAtual,
+      meta: mesa.metaGloria,
+      gloria: mesa.gloria,
+      tentosAdversario: mesa.tentosAdversario,
+      alvoAdversario: mesa.alvoAdversario,
+      maos: mesa.historico.length,
+      maiorMao: this.maiorMaoDaMesa,
+      resultado: mesa.resultado,
+      amuletos: this.amuletos.map((a) => a.id),
+    });
     if (mesa.resultado === 'derrota') {
       this.fase = 'derrota';
       return;
@@ -363,6 +418,19 @@ export class Corrida {
   pularCapataz(): void {
     if (!this.podePularCapataz) throw new Error('Não dá para pular esta mesa.');
     this._mesa = null;
+    this.diario.mesas.push({
+      pago: this.pago,
+      tipo: 'capataz',
+      chefe: null,
+      meta: this.meta,
+      gloria: 0,
+      tentosAdversario: 0,
+      alvoAdversario: 12,
+      maos: 0,
+      maiorMao: 0,
+      resultado: 'pulada',
+      amuletos: this.amuletos.map((a) => a.id),
+    });
     this.fase = 'prenda';
     this.prendas = [
       { tipo: 'mala', mala: this.sortear(TIPOS_MALA) },
@@ -375,6 +443,7 @@ export class Corrida {
     const p = this.prendas[i];
     if (this.fase !== 'prenda' || !p || this.malaAberta) throw new Error('Não dá para escolher isso.');
     this.prendas = [];
+    this.anotar(`prenda: ${p.tipo === 'pila' ? `${p.valor} pila` : p.tipo === 'benzedura' ? `benzedura de ${p.alvo}` : NOME_MALA[p.mala]}`);
     if (p.tipo === 'pila') this.pila += p.valor;
     else if (p.tipo === 'benzedura') this.benzer(p.alvo);
     else {
@@ -464,6 +533,7 @@ export class Corrida {
     const item = this.oferta[i]!;
     this.pila -= item.preco;
     item.vendido = true;
+    this.anotar(`comprou ${descreverItem(item)} por ${item.preco}`);
     switch (item.tipo) {
       case 'amuleto':
         this.amuletos.push({ id: item.id });
@@ -478,6 +548,11 @@ export class Corrida {
         this.abrirMala(item.mala);
         break;
     }
+  }
+
+  /** Anota uma ação no diário, com o pago e a mesa em que aconteceu. */
+  private anotar(texto: string): void {
+    this.diario.acoes.push(`P${this.pago} ${NOME_ADVERSARIO[this.tipoMesa]}: ${texto}`);
   }
 
   private benzer(alvo: Benzivel): void {
@@ -528,6 +603,7 @@ export class Corrida {
     if (i !== undefined) {
       if (!this.podeEscolherDaMala(i)) throw new Error('Não dá para levar isso.');
       const e = this.malaAberta.opcoes[i]!;
+      this.anotar(`levou da mala: ${e.tipo === 'carta' ? `${nomeCarta(e.carta)}${e.carta.marca ? ` (${e.carta.marca})` : ''}` : e.tipo === 'benzedura' ? `benzedura de ${e.alvo}` : e.tipo === 'causo' ? CAUSOS[e.id].nome : AMULETOS[e.id].nome}`);
       if (e.tipo === 'causo') this.causos.push(e.id);
       else if (e.tipo === 'benzedura') this.benzer(e.alvo);
       else if (e.tipo === 'carta') this.baralho.push(e.carta);
@@ -555,6 +631,7 @@ export class Corrida {
   usarCauso(i: number, cartas: readonly number[] = []): string {
     if (!this.podeUsarCauso(i, cartas)) throw new Error('Não dá para usar este causo assim.');
     const id = this.causos.splice(i, 1)[0]!;
+    this.anotar(`usou ${CAUSOS[id].nome}`);
     const escolhidas = cartas.map((k) => this.baralho[k]!);
     switch (id) {
       case 'ferreiro': {
@@ -627,6 +704,7 @@ export class Corrida {
   vender(i: number): void {
     if (this.fase !== 'bolicho' || !this.amuletos[i]) throw new Error('Não dá para vender isso.');
     this.pila += this.precoVenda(i);
+    this.anotar(`vendeu ${AMULETOS[this.amuletos[i]!.id].nome} por ${this.precoVenda(i)}`);
     this.amuletos.splice(i, 1);
   }
 
@@ -681,6 +759,7 @@ export class Corrida {
       malaAberta: this.malaAberta,
       prendas: this.prendas,
       vitoriasPorCanto: this.vitoriasPorCanto,
+      diario: this.diario,
     });
   }
 
@@ -705,6 +784,7 @@ export class Corrida {
     c.malaAberta = dados.malaAberta ?? null;
     c.prendas = dados.prendas ?? [];
     c.vitoriasPorCanto = dados.vitoriasPorCanto ?? {};
+    c.diario = dados.diario ?? { mesas: [], acoes: [] };
     return c;
   }
 }

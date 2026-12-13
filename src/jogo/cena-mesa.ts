@@ -35,6 +35,7 @@ import { config, esperaBot, fatorEspera } from './configuracoes';
 import { confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, mostrarMala, mostrarOrdemDasCartas } from './paineis';
 import { apagarCorrida, salvarCorrida } from './salvar';
+import { registrarCorrida } from './registro';
 import { NOME_BENZIVEL, NOME_CANTO, NOME_MOTIVO, NOME_RARIDADE, type NomesAdversario, nomesDoAdversario } from './textos';
 
 export { ALTURA, LARGURA };
@@ -569,6 +570,7 @@ export class CenaMesa extends Phaser.Scene {
       rotulo: 'Abandonar corrida',
       acao: () =>
         confirmar(this, 'Abandonar esta corrida? Ela não poderá ser continuada.', 'Abandonar', () => {
+          registrarCorrida(this.corrida, 'abandonada');
           apagarCorrida();
           this.time.paused = false;
           this.scene.start('inicio');
@@ -946,6 +948,7 @@ export class CenaMesa extends Phaser.Scene {
       salvarCorrida(corrida);
       this.mostrarRecompensa();
     } else {
+      registrarCorrida(corrida, corrida.fase === 'vitoria' ? 'vitoria' : 'derrota');
       apagarCorrida();
       this.mostrarFimDaCorrida();
     }
