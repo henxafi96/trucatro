@@ -12,11 +12,12 @@ describe('Diário para o relatório completo', () => {
     const c = new Corrida(aleatorioComSemente(5));
     const mesa = c.iniciarMesa();
     const bot = botDaMesa('peao', null);
+    const rnd = aleatorioComSemente(11); // o bot com sorte fixa: o teste não varia
     let guarda = 0;
     while (!mesa.resultado && guarda++ < 40) {
       const m = mesa.novaMao();
       while (!m.terminada) {
-        const acao = m.quemDecide === 0 ? m.acoesValidas().find((a) => a.tipo === 'jogar') ?? m.acoesValidas()[0]! : bot(m);
+        const acao = m.quemDecide === 0 ? m.acoesValidas().find((a) => a.tipo === 'jogar') ?? m.acoesValidas()[0]! : bot(m, rnd);
         m.aplicar(acao);
       }
       mesa.encerrarMao();
@@ -27,7 +28,8 @@ describe('Diário para o relatório completo', () => {
     expect(h).toMatchObject({ pago: 1, tipo: 'peao', n: 1 });
     expect(h.minhas).toHaveLength(3);
     expect(h.jogadas.some((j) => j.startsWith('você '))).toBe(true);
-    expect(h.passos.length).toBeGreaterThan(0);
+    // Mão perdida não tem passos de Glória; alguma mão da mesa tem.
+    expect(maos.some((x) => x.passos.length > 0)).toBe(true);
     expect(h.gloria).toBe(mesa.historico[0]!.gloria.gloria);
     if (mesa.resultado === 'vitoria') {
       c.concluirMesa();
