@@ -422,6 +422,51 @@ export function criarBotao(
   return cont;
 }
 
+/** Botão redondo com desenho e legenda pequena embaixo (atalhos da mesa). */
+export function criarAtalho(
+  cena: Phaser.Scene,
+  x: number,
+  y: number,
+  rotulo: string,
+  desenho: 'cartas' | 'lista' | 'aviso',
+  cor: number,
+  aoTocar: () => void,
+): Phaser.GameObjects.Container {
+  const cont = cena.add.container(x, y);
+  const g = cena.add.graphics();
+  const r = 26;
+  g.fillStyle(0x000000, 0.4).fillCircle(1, 4, r);
+  g.fillStyle(tom(cor, -0.4)).fillCircle(0, 3, r);
+  g.fillStyle(cor).fillCircle(0, 0, r);
+  g.lineStyle(2, CORES.ouro, 0.8).strokeCircle(0, 0, r);
+  g.fillStyle(CORES.papel);
+  g.lineStyle(2, CORES.papel);
+  if (desenho === 'cartas') {
+    g.fillStyle(tom(CORES.papel, -0.25)).fillRoundedRect(-13, -12, 15, 21, 3);
+    g.fillStyle(CORES.papel).fillRoundedRect(-4, -9, 15, 21, 3);
+    g.fillStyle(cor).fillCircle(3.5, 1.5, 3.5);
+  } else if (desenho === 'lista') {
+    for (const yy of [-8, 0, 8]) {
+      g.fillCircle(-9, yy, 2.2);
+      g.lineBetween(-4, yy, 11, yy);
+    }
+  } else {
+    g.fillRoundedRect(-2.5, -13, 5, 16, 2);
+    g.fillCircle(0, 9, 3);
+  }
+  cont.add(g);
+  cont.add(texto(cena, 0, r + 12, rotulo, 15, '#e8dcb5'));
+  cont.setSize(r * 2 + 8, r * 2 + 24);
+  cont.setInteractive({ useHandCursor: true });
+  cont.on('pointerdown', () => cont.setScale(0.92));
+  cont.on('pointerout', () => cont.setScale(1));
+  cont.on('pointerup', () => {
+    cont.setScale(1);
+    aoTocar();
+  });
+  return cont;
+}
+
 /** Barra de progresso horizontal. */
 export function desenharBarra(
   g: Phaser.GameObjects.Graphics,

@@ -59,6 +59,14 @@ export class CenaBolicho extends Phaser.Scene {
     if (this.corrida.malaAberta) this.abrirMala();
   }
 
+  /** Título de seção com linha fina e a dica bem discreta à direita. */
+  private secao(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, y: number, titulo: string, dica: string) {
+    const t = add(texto(this, 30, y, titulo.toUpperCase(), 17, '#e8c97a', { fontStyle: 'bold', letterSpacing: 2 }).setOrigin(0, 0.5));
+    const d = add(texto(this, LARGURA - 30, y, dica, 15, '#a89878', { fontStyle: 'italic' }).setOrigin(1, 0.5));
+    const g = add(this.add.graphics());
+    g.lineStyle(1, 0xe8c97a, 0.3).lineBetween(30 + t.width + 12, y, d.x - d.width - 12, y);
+  }
+
   private salvarERedesenhar() {
     salvarCorrida(this.corrida);
     this.desenhar();
@@ -81,19 +89,23 @@ export class CenaBolicho extends Phaser.Scene {
     const c = this.corrida;
 
     add(cabecalho(this, 30, 36, 'Bolicho', 44, '#f4ead2').setOrigin(0, 0.5));
-    add(texto(this, LARGURA - 140, 36, `${c.pila} pila`, 34, '#ffd76a', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    const moeda = add(this.add.graphics());
+    moeda.fillStyle(0x8a5a08).fillCircle(LARGURA - 214, 38, 17);
+    moeda.fillStyle(0xe8b923).fillCircle(LARGURA - 214, 37, 14.5);
+    add(texto(this, LARGURA - 190, 38, String(c.pila), 32, '#ffd76a', { fontStyle: 'bold' }).setOrigin(0, 0.5));
     add(
       criarBotao(this, LARGURA - 62, 38, 112, 54, 'Menu', CORES.couro, () => {
         if (!this.ocupado && !this.painel) this.abrirMenu();
       }),
     );
     const prox = this.proximaMesa();
-    add(texto(this, 30, 84, `Próxima: pago ${prox.pago}, mesa do ${prox.nome} (meta ${prox.meta})`, 22, '#b8ad8f').setOrigin(0, 0.5));
+    add(texto(this, 30, 84, `Próxima mesa: ${prox.nome}  ·  pago ${prox.pago}  ·  meta ${prox.meta}`, 21, '#c9b994').setOrigin(0, 0.5));
     const chefe = c.proximoChefe;
     if (chefe) {
       const def = CHEFES[chefe.id];
       add(
-        texto(this, 30, 120, `Chefe do pago ${chefe.pago}: ${def.nome} · ${def.regra}`, 19, '#f0a0a0', {
+        texto(this, 30, 120, `Chefe do pago ${chefe.pago}: ${def.nome}. ${def.regra}`, 18, '#d99a90', {
+          fontStyle: 'italic',
           wordWrap: { width: LARGURA - 60 },
         }).setOrigin(0, 0.5),
       );
@@ -123,7 +135,7 @@ export class CenaBolicho extends Phaser.Scene {
     );
 
     // Causos do jogador.
-    add(texto(this, 30, 872, `Seus causos (${c.causos.length}/${MAX_CAUSOS}) · toque para usar`, 20, '#e8dcb5').setOrigin(0, 0.5));
+    this.secao(add, 872, `Causos  ${c.causos.length}/${MAX_CAUSOS}`, 'toque para usar');
     for (let i = 0; i < MAX_CAUSOS; i++) {
       const x = 190 + i * 340;
       const id = c.causos[i];
@@ -140,7 +152,7 @@ export class CenaBolicho extends Phaser.Scene {
     }
 
     // Amuletos do jogador.
-    add(texto(this, 30, 985, `Seus amuletos (${c.amuletos.length}/${MAX_AMULETOS}) · toque para vender ou mudar a ordem`, 20, '#e8dcb5').setOrigin(0, 0.5));
+    this.secao(add, 985, `Amuletos  ${c.amuletos.length}/${MAX_AMULETOS}`, 'toque para vender ou mudar a ordem');
     for (let i = 0; i < MAX_AMULETOS; i++) {
       const x = 90 + i * 135;
       const a = c.amuletos[i];
@@ -160,7 +172,7 @@ export class CenaBolicho extends Phaser.Scene {
       .filter(([, n]) => (n ?? 1) > 1)
       .map(([k, n]) => `${NOME_BENZIVEL[k as keyof typeof NOME_BENZIVEL]} ${n}`)
       .join(' · ');
-    add(texto(this, LARGURA / 2, 1150, niveis ? `Benzeduras: ${niveis}` : 'Nenhuma benzedura ainda', 20, '#b8ad8f', { align: 'center', wordWrap: { width: 660 } }));
+    if (niveis) add(texto(this, LARGURA / 2, 1150, `Benzeduras: ${niveis}`, 20, '#c9b994', { align: 'center', wordWrap: { width: 660 } }));
 
     add(
       criarBotao(this, LARGURA / 2, 1220, 440, 80, 'Seguir para a mesa', CORES.erva, () => {

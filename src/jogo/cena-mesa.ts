@@ -29,6 +29,7 @@ import {
   criarCarta,
   criarFichaAmuleto,
   criarVerso,
+  criarAtalho,
   desenharBarra,
   texto,
   cabecalho,
@@ -47,9 +48,11 @@ export { ALTURA, LARGURA };
 /** Posição horizontal de cada vaza na mesa (a coluna da esquerda fica para o quadro "Nesta mão"). */
 const xVaza = (i: number) => 196 + i * 196;
 /** Onde fica o monte (as cartas saem e voltam para cá). */
-const MONTE = { x: 656, y: 302 };
+const MONTE = { x: 656, y: 318 };
 /** Intervalo entre uma carta e outra ao dar as cartas (ms). */
 const TEMPO_DAR = 90;
+/** Cor dos botões e balões de flor. */
+const COR_FLOR = 0x2f6b5a;
 
 export class CenaMesa extends Phaser.Scene {
   private corrida!: Corrida;
@@ -77,6 +80,8 @@ export class CenaMesa extends Phaser.Scene {
   private posicoes = new Map<Carta, { x: number; y: number; escala: number; dele: boolean }>();
   /** Quantas vazas já foram destacadas (as novas ganham animação). */
   private vazasDestacadas = 0;
+  /** O botão "Envido…" foi aberto e mostra os três envidos. */
+  private envidoAberto = false;
   /** Cartas na mesa no último desenho, para recolher no fim da mão. */
   private cartasNaMesa: Phaser.GameObjects.Container[] = [];
 
@@ -165,6 +170,7 @@ export class CenaMesa extends Phaser.Scene {
 
   private aplicar(acao: Acao) {
     if (this.mao.terminada) return;
+    this.envidoAberto = false;
     this.selecaoTroca = null;
     this.mao.aplicar(acao);
     this.processarEventos();
@@ -277,24 +283,35 @@ export class CenaMesa extends Phaser.Scene {
     // Placar.
     const tentosAdv = mesa.maoAtual === mao ? mesa.tentosAdversarioAoVivo : mesa.tentosAdversario;
     const g = add(this.add.graphics());
-    add(texto(this, 30, 28, `Pago ${corrida.pago}  ·  ${this.adv.o}`, 26, '#c9a227', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    add(texto(this, LARGURA - 140, 28, `${corrida.pila} pila`, 26, '#ffd76a', { fontStyle: 'bold' }).setOrigin(1, 0.5));
-    add(criarBotao(this, LARGURA - 62, 30, 112, 54, 'Menu', CORES.couro, () => this.abrirMenu()));
+    add(texto(this, 30, 30, `Pago ${corrida.pago}  ·  ${this.adv.o}`, 22, '#c9a227', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    // Pila como moeda.
+    g.fillStyle(0x8a5a08).fillCircle(LARGURA - 200, 30, 14);
+    g.fillStyle(0xe8b923).fillCircle(LARGURA - 200, 29, 12);
+    add(texto(this, LARGURA - 180, 30, String(corrida.pila), 26, '#ffd76a', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    add(criarBotao(this, LARGURA - 62, 30, 104, 50, 'Menu', CORES.couro, () => this.abrirMenu()));
     // Prévia da Glória desta mão (antes dos amuletos, que contam no fim).
     let previa = '';
     this.quadroNestaMao = null;
     if (mesa.maoAtual === mao && this.gloriaExibida === null) {
       const g0 = calcularGloria(mao, 0, mesa.niveis);
-      if (g0.gloria > 0) previa = `   ·   nesta mão: ~${g0.gloria}`;
+      if (g0.gloria > 0) previa = `+${g0.gloria} nesta mão`;
       this.quadroNestaMao = add(this.criarQuadroNestaMao(g0.lastro, g0.tentos, g0.gana));
     }
-    add(texto(this, 30, 72, `Glória${previa}`, 24).setOrigin(0, 0.5));
     const gloria = this.gloriaExibida ?? mesa.gloria;
-    add(texto(this, LARGURA - 30, 72, `${gloria} / ${mesa.metaGloria}`, 24).setOrigin(1, 0.5));
-    desenharBarra(g, 30, 90, LARGURA - 60, 18, gloria / mesa.metaGloria, CORES.ouro);
-    add(texto(this, 30, 132, `Tentos ${this.adv.do}`, 22).setOrigin(0, 0.5));
-    add(texto(this, LARGURA - 30, 132, `${tentosAdv} / ${mesa.alvoAdversario}`, 22).setOrigin(1, 0.5));
-    desenharBarra(g, 290, 124, 300, 16, tentosAdv / mesa.alvoAdversario, CORES.vermelho);
+    add(texto(this, 30, 76, 'Glória', 22, '#e8dcb5').setOrigin(0, 0.5));
+    if (previa) add(texto(this, 112, 76, previa, 20, '#9fe09a', { fontStyle: 'italic' }).setOrigin(0, 0.5));
+    add(texto(this, LARGURA - 30, 76, `${gloria} / ${mesa.metaGloria}`, 26, '#ffd76a', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    desenharBarra(g, 30, 96, LARGURA - 60, 16, gloria / mesa.metaGloria, CORES.ouro);
+    // Tentos do adversário como marcas: cada bolinha cheia é um tento dele.
+    add(texto(this, 30, 136, `Tentos ${this.adv.do}`, 20, '#e8dcb5').setOrigin(0, 0.5));
+    const alvo = mesa.alvoAdversario;
+    const passo = Math.min(32, 400 / alvo);
+    for (let i = 0; i < alvo; i++) {
+      const x = LARGURA - 30 - 9 - (alvo - 1 - i) * passo;
+      g.fillStyle(0x000000, 0.45).fillCircle(x, 136, 10);
+      if (i < tentosAdv) g.fillStyle(0xc4453a).fillCircle(x, 136, 8);
+      else g.lineStyle(1.5, 0xe8dcb5, 0.25).strokeCircle(x, 136, 8);
+    }
 
     // Amuletos (toque para ver o que fazem).
     const ativos = corrida.amuletosAtivos;
@@ -307,27 +324,23 @@ export class CenaMesa extends Phaser.Scene {
     });
     const chefe = corrida.chefeAtual;
     // Consulta rápida: força das cartas, histórico e regra do chefe.
-    const xs = chefe ? [400, 528, 652] : [528, 652];
-    add(
-      criarBotao(this, xs[0]!, 212, 116, 54, 'Cartas', CORES.azul, () => {
-        if (!this.painel) this.mostrarForcaDasCartas();
-      }),
-    );
-    add(
-      criarBotao(this, xs[1]!, 212, 128, 54, 'Histórico', CORES.couro, () => {
-        if (!this.painel) this.mostrarHistorico();
-      }),
-    );
-    if (chefe) {
-      // Regra do chefe sempre à mão.
-      add(
-        criarBotao(this, 652, 212, 112, 54, 'Regra', CORES.vermelho, () => {
-          if (!this.painel) this.mostrarRegraDoChefe();
-        }),
-      );
-    }
+    // Atalhos redondos, com legenda pequena.
+    const atalhos: { rotulo: string; desenho: Parameters<typeof criarAtalho>[4]; cor: number; acao: () => void }[] = [
+      { rotulo: 'Cartas', desenho: 'cartas', cor: CORES.azul, acao: () => this.mostrarForcaDasCartas() },
+      { rotulo: 'Histórico', desenho: 'lista', cor: CORES.couro, acao: () => this.mostrarHistorico() },
+    ];
+    if (chefe) atalhos.push({ rotulo: 'Regra', desenho: 'aviso', cor: CORES.vermelho, acao: () => this.mostrarRegraDoChefe() });
+    atalhos.forEach((a, i) => {
+      const x = LARGURA - 50 - (atalhos.length - 1 - i) * 70;
+      add(criarAtalho(this, x, 206, a.rotulo, a.desenho, a.cor, () => {
+        if (!this.painel) a.acao();
+      }));
+    });
     if (mao.nivelTruco > 1) {
-      add(texto(this, 70, 350, `Valendo\n${mao.nivelTruco}`, 24, '#ffd76a', { fontStyle: 'bold', align: 'center', stroke: '#16241a', strokeThickness: 4 }));
+      const gv = add(this.add.graphics());
+      gv.fillStyle(CORES.vermelho).fillRoundedRect(22, 360, 104, 40, 20);
+      gv.lineStyle(2, 0xffd76a).strokeRoundedRect(22, 360, 104, 40, 20);
+      add(texto(this, 74, 380, `vale ${mao.nivelTruco}`, 22, '#ffd76a', { fontStyle: 'bold' }));
     }
 
     // Cartas do adversário (o Rádio de Pilha mostra a primeira).
@@ -343,7 +356,10 @@ export class CenaMesa extends Phaser.Scene {
       novasPosicoes.set(c, { x, y: 292, escala: 86 / 120, dele: true });
       if (this.distribuindo) this.voarDoMonte(carta, x, 292, (mao.mao === 1 ? 2 * i : 2 * i + 1) * TEMPO_DAR);
     });
-    add(texto(this, 70, 292, mao.mao === 1 ? `${this.nomeAdv}\n(mão)` : this.nomeAdv, 20, CORES.textoClaro, { align: 'center' }));
+    const placa = add(this.add.graphics());
+    placa.fillStyle(0x000000, 0.3).fillRoundedRect(22, 270, 104, mao.mao === 1 ? 62 : 44, 12);
+    add(texto(this, 74, 292, this.nomeAdv, 20, CORES.textoClaro, { fontStyle: 'bold' }));
+    if (mao.mao === 1) add(texto(this, 74, 318, 'é mão', 16, '#c9a227', { fontStyle: 'italic' }));
 
     // Vazas na mesa.
     mao.vazas.forEach((vaza, i) => {
@@ -399,7 +415,7 @@ export class CenaMesa extends Phaser.Scene {
     const escondida = corrida.escondeCartas;
     let info = mao.temFlorDe(0) ? `Você tem flor (${mao.pontosFlorDe(0)})` : mao.semEnvido ? 'Sem envido' : `Seu envido: ${mao.pontosEnvidoDe(0)}`;
     if (escondida) info = mao.temFlorDe(0) ? 'Você tem flor (?)' : mao.semEnvido ? 'Sem envido' : 'Seu envido: ?';
-    add(texto(this, LARGURA / 2, 772, `${info}${mao.mao === 0 ? '  ·  você é mão' : ''}  ·  mates: ${mesa.mates}`, 21, '#e8dcb5'));
+    add(texto(this, LARGURA / 2, 772, `${info}${mao.mao === 0 ? '  ·  você é mão' : ''}`, 21, '#e8dcb5'));
     if (mesa.avisoDaMao && mesa.maoAtual === mao) {
       add(texto(this, LARGURA / 2, 740, mesa.avisoDaMao, 19, '#f0a0a0', { fontStyle: 'bold', align: 'center', wordWrap: { width: 640 } }));
     }
@@ -462,7 +478,21 @@ export class CenaMesa extends Phaser.Scene {
                   )
               : () => this.aplicar(a),
         }));
-      if (vezMinha && mao.pendente === null && mesa.podeTrocar()) {
+      // Os envidos ficam juntos num botão só quando é você quem começa o canto.
+      const ehEnvido = (a: Acao) => a.tipo === 'cantar' && a.canto.includes('envido');
+      const envidos = acoes.filter(ehEnvido);
+      if (mao.pendente === null && envidos.length > 1) {
+        if (this.envidoAberto) {
+          botoes = botoes.filter((_, i) => ehEnvido(acoes.filter((a) => a.tipo !== 'jogar')[i]!));
+          botoes.push({ rotulo: 'Voltar', cor: CORES.couroClaro, acao: () => ((this.envidoAberto = false), this.desenhar()) });
+        } else {
+          const lista = acoes.filter((a) => a.tipo !== 'jogar');
+          const primeiro = lista.findIndex(ehEnvido);
+          botoes = botoes.filter((_, i) => !ehEnvido(lista[i]!));
+          botoes.splice(primeiro, 0, { rotulo: 'Envido…', cor: CORES.azul, acao: () => ((this.envidoAberto = true), this.desenhar()) });
+        }
+      }
+      if (vezMinha && mao.pendente === null && mesa.podeTrocar() && !this.envidoAberto) {
         botoes.unshift({ rotulo: `Mate (${mesa.mates})`, cor: CORES.bronze, acao: () => this.iniciarTroca() });
       }
     }
@@ -484,28 +514,28 @@ export class CenaMesa extends Phaser.Scene {
   }
 
   /** Quadro fixo à esquerda da mesa: quanto a mão em andamento já vale para você. */
-  private criarQuadroNestaMao(lastro: number, tentos: number, gana: number): Phaser.GameObjects.Container {
-    const cont = this.add.container(73, 545);
+  private criarQuadroNestaMao(_lastro: number, _tentos: number, gana: number): Phaser.GameObjects.Container {
+    // Medalhão da Gana da mão: quanto a Glória desta mão vai ser multiplicada.
+    const cont = this.add.container(74, 560);
     const turbinada = gana > 1;
     const g = this.add.graphics();
-    g.fillStyle(turbinada ? 0x5a1f1f : 0x0d1610, 0.85).fillRoundedRect(-56, -100, 112, 200, 14);
-    g.lineStyle(turbinada ? 4 : 2, turbinada ? 0xffd76a : 0xffffff, turbinada ? 1 : 0.25).strokeRoundedRect(-56, -100, 112, 200, 14);
+    g.fillStyle(0x000000, 0.35).fillCircle(2, 4, 50);
+    g.fillStyle(turbinada ? 0x6b1f1f : 0x0d1610, 0.9).fillCircle(0, 0, 50);
+    g.lineStyle(turbinada ? 4 : 2, turbinada ? 0xffd76a : 0xffffff, turbinada ? 1 : 0.3).strokeCircle(0, 0, 50);
     cont.add(g);
-    cont.add(texto(this, 0, -80, 'Nesta mão', 17, '#e8dcb5', { fontStyle: 'italic' }));
-    cont.add(texto(this, 0, -52, 'Gana', 17, '#f0a0a0'));
-    cont.add(texto(this, 0, -18, `×${String(gana).replace('.', ',')}`, turbinada ? 40 : 32, turbinada ? '#ffd76a' : '#f4ead2', { fontStyle: 'bold' }));
-    cont.add(texto(this, 0, 28, `Tentos ${tentos}`, 18, '#f4ead2'));
-    cont.add(texto(this, 0, 60, `Lastro ${lastro}`, 18, '#9fd0ff'));
-    cont.setSize(112, 200);
+    cont.add(texto(this, 0, -26, 'Gana', 17, turbinada ? '#ffd76a' : '#e8dcb5', { fontStyle: 'italic' }));
+    cont.add(texto(this, 0, 10, `×${String(gana).replace('.', ',')}`, turbinada ? 38 : 32, turbinada ? '#ffd76a' : '#f4ead2', { fontStyle: 'bold' }));
+    cont.setSize(100, 100);
     return cont;
   }
+
 
   private rotuloBotao(a: Acao): { rotulo: string; cor: number } {
     switch (a.tipo) {
       case 'cantar':
         return {
           rotulo: NOME_CANTO[a.canto],
-          cor: a.canto.includes('flor') ? 0x7a4a8c : ['truco', 'retruco', 'vale_quatro'].includes(a.canto) ? CORES.vermelho : CORES.azul,
+          cor: a.canto.includes('flor') ? COR_FLOR : ['truco', 'retruco', 'vale_quatro'].includes(a.canto) ? CORES.vermelho : CORES.azul,
         };
       case 'quero':
         return { rotulo: 'Quero', cor: CORES.erva };
@@ -570,7 +600,7 @@ export class CenaMesa extends Phaser.Scene {
     const larg = t.width + 48;
     const alt = t.height + 24;
     // A borda diz o tipo do canto: vermelho truco, azul envido, verde flor.
-    const borda = !canto ? CORES.ouro : canto.includes('envido') ? CORES.azul : canto.includes('flor') ? CORES.erva : CORES.vermelho;
+    const borda = !canto ? CORES.ouro : canto.includes('envido') ? CORES.azul : canto.includes('flor') ? COR_FLOR : CORES.vermelho;
     const g = this.add.graphics();
     // Ponta do balão apontando para quem falou.
     const py = j === 1 ? -alt / 2 : alt / 2;
