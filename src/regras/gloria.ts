@@ -1,4 +1,4 @@
-import { lastro as lastroDaCarta } from './cartas';
+import { type Carta, lastro as lastroDaCarta, nomeCarta } from './cartas';
 import type { Canto, Jogador, Mao } from './mao';
 
 /** Jogadas sem canto que também podem ser benzidas (ganhar nível). */
@@ -83,6 +83,13 @@ const NOME_MARCA_PASSO = { ferro: 'Marca de Ferro', benta: 'Marca Benta', vidro:
  * Glória = (Lastro + 20 × Tentos) × Gana. Vencer a mão dá +1 de Gana.
  * Também devolve os passos, na ordem: cartas (e suas marcas), tentos, cantos, benzeduras e vidros.
  */
+/** Cartas que ficaram na mão de quem venceu por "não quero" ou porque o outro foi ao baralho. */
+export function cartasGuardadas(mao: Mao, jogador: Jogador): readonly Carta[] {
+  if (mao.vencedor !== jogador) return [];
+  if (mao.motivoFim !== 'nao_quero' && mao.motivoFim !== 'baralho') return [];
+  return mao.cartasNaMao(jogador);
+}
+
 export function calcularGloria(
   mao: Mao,
   jogador: Jogador,
@@ -113,6 +120,27 @@ export function calcularGloria(
       efeitos.push({ amuleto: NOME_MARCA_PASSO.vidro, texto: '×2 Gana' });
     }
   });
+
+  // Mão ganha no "não quero" (ou com o adversário indo ao baralho): as cartas que você
+  // ainda tinha também contam, como se tivessem vencido vaza. Assim pedir truco com
+  // mão forte não faz perder o lastro dela.
+  const guardadas = cartasGuardadas(mao, jogador);
+  for (const c of guardadas) {
+    const l = lastroDaCarta(c);
+    lastro += l;
+    passo({ origem: 'carta', nome: `${nomeCarta(c)} (guardada)`, texto: `+${l} Lastro` });
+    if (c.marca === 'ferro') {
+      lastro += LASTRO_FERRO;
+      efeitos.push({ amuleto: NOME_MARCA_PASSO.ferro, texto: `+${LASTRO_FERRO} Lastro` });
+      passo({ origem: 'marca', nome: NOME_MARCA_PASSO.ferro, texto: `+${LASTRO_FERRO} Lastro` });
+    } else if (c.marca === 'benta') {
+      gana += GANA_BENTA;
+      efeitos.push({ amuleto: NOME_MARCA_PASSO.benta, texto: `+${GANA_BENTA} Gana` });
+      passo({ origem: 'marca', nome: NOME_MARCA_PASSO.benta, texto: `+${GANA_BENTA} Gana` });
+    } else if (c.marca === 'vidro') {
+      efeitos.push({ amuleto: NOME_MARCA_PASSO.vidro, texto: '×2 Gana' });
+    }
+  }
 
   tentos = mao.pontos[jogador];
   if (tentos > 0) passo({ origem: 'tentos', texto: `+${tentos} tento${tentos > 1 ? 's' : ''} (×${GLORIA_POR_TENTO})` });
@@ -156,6 +184,11 @@ export function calcularGloria(
     gana *= 2;
     passo({ origem: 'marca', nome: NOME_MARCA_PASSO.vidro, texto: '×2 Gana', vaza: i });
   });
+  for (const c of guardadas) {
+    if (c.marca !== 'vidro') continue;
+    gana *= 2;
+    passo({ origem: 'marca', nome: NOME_MARCA_PASSO.vidro, texto: '×2 Gana' });
+  }
 
   const resumo: ResumoGloria = { lastro, tentos, gana, gloria: (lastro + GLORIA_POR_TENTO * tentos) * gana, conquistas, passos };
   if (efeitos.length) resumo.efeitos = efeitos;

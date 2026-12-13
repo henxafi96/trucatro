@@ -129,6 +129,7 @@ export const GUIA: TemaGuia[] = [
       'Glória = (Lastro + 20 × Tentos) × Gana',
       '## Lastro',
       'A soma das cartas suas que venceram vazas. Cada carta tem um lastro: espadão 21, pauzão 19, 7 de espadas 17, 7 de ouros 15, os 3 13, os 2 12, ases de copas e ouros 11, figuras 10, 7 de copas e paus 7, e do 4 ao 6 o próprio número.',
+      'Se você vence a mão porque o adversário disse "não quero" ao seu truco, ou foi ao baralho, as cartas que ainda estavam na sua mão também contam o lastro (e as marcas), como se tivessem vencido vaza. Pedir truco com mão forte não faz perder o lastro dela.',
       '## Tentos',
       'Os tentos que você marcou na mão (truco, envido, flor...). Cada um vale 20.',
       '## Gana',

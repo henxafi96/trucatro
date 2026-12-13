@@ -74,3 +74,42 @@ describe('Partida', () => {
     expect(p.valorFalta()).toBe(3);
   });
 });
+
+describe('Cartas guardadas', () => {
+  const nova = () =>
+    new Mao({
+      cartas: [
+        [carta(1, 'espadas'), carta(3, 'copas', 'ferro'), carta(7, 'copas')],
+        [carta(4, 'ouros'), carta(5, 'paus'), carta(6, 'espadas')],
+      ],
+      mao: 0,
+    });
+
+  it('truco não querido: as cartas que ficaram na mão contam o lastro e as marcas', () => {
+    const m = nova();
+    m.aplicar({ tipo: 'cantar', canto: 'truco' });
+    m.aplicar({ tipo: 'nao_quero' });
+    const r = calcularGloria(m, 0);
+    // 21 + 13 + 7 + 20 (ferro) = 61 de lastro, 1 tento, Gana 2 (mão vencida)
+    expect(r.lastro).toBe(61);
+    expect(r.gloria).toBe((61 + 20) * 2);
+    expect(r.passos?.filter((p) => p.nome?.includes('guardada'))).toHaveLength(3);
+  });
+
+  it('adversário indo ao baralho também conta as guardadas, inclusive a jogada antes', () => {
+    const m = nova();
+    m.aplicar({ tipo: 'jogar', carta: m.cartasNaMao(0)[0]! }); // espadão
+    m.aplicar({ tipo: 'ir_ao_baralho' });
+    const r = calcularGloria(m, 0);
+    // A vaza não terminou, então o espadão (já na mesa) não conta; ficam 3 de copas com ferro e 7 de copas.
+    expect(r.lastro).toBe(13 + 20 + 7);
+  });
+
+  it('quem perde a mão não ganha nada pelas guardadas', () => {
+    const m = nova();
+    m.aplicar({ tipo: 'ir_ao_baralho' });
+    expect(calcularGloria(m, 0).lastro).toBe(0);
+    // Quem ganhou com o baralho do outro leva as suas: 4 + 5 + 6.
+    expect(calcularGloria(m, 1).lastro).toBe(15);
+  });
+});

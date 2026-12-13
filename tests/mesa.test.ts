@@ -12,9 +12,9 @@ describe('Mesa', () => {
     m.aplicar({ tipo: 'cantar', canto: 'truco' });
     m.aplicar({ tipo: 'nao_quero' });
     const r = mesa.encerrarMao();
-    // Só o tento do truco não querido, e a mão vencida: (0 + 20) × 2
-    expect(r.gloria).toBe(40);
-    expect(mesa.gloria).toBe(40);
+    // Cartas guardadas (21 + 13 + 7), o tento do truco não querido e a mão vencida: (41 + 20) × 2
+    expect(r.gloria).toBe(122);
+    expect(mesa.gloria).toBe(122);
     expect(mesa.tentosAdversario).toBe(0);
   });
 
