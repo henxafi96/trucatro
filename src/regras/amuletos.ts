@@ -62,7 +62,7 @@ export const DESCRICAO_ACABAMENTO: Record<Acabamento, string> = {
   assombrado: 'Não ocupa vaga de amuleto.',
 };
 /** Chance de um amuleto do Bolicho vir com cada acabamento. */
-export const CHANCE_ACABAMENTO: Record<Acabamento, number> = { prateado: 0.08, dourado: 0.05, encantado: 0.02, assombrado: 0.005 };
+export const CHANCE_ACABAMENTO: Record<Acabamento, number> = { prateado: 0.08, dourado: 0.05, encantado: 0.01, assombrado: 0.005 };
 /** Quanto o acabamento soma ao preço do amuleto. */
 export const PRECO_ACABAMENTO: Record<Acabamento, number> = { prateado: 2, dourado: 3, encantado: 5, assombrado: 5 };
 export const LASTRO_PRATEADO = 30;
@@ -1120,11 +1120,12 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   faixa_de_campeao: {
     nome: 'Faixa de Campeão',
-    descricao: '+1 Gana permanente a cada mesa vencida com o adversário em 6 tentos ou menos.',
+    descricao: '+0,5 Gana permanente a cada mesa vencida com o adversário em 6 tentos ou menos.',
     raridade: 'raro',
     preco: 9,
+    mostrarEstado: (n) => `+${String(n).replace('.', ',')}`,
     aoVencerMesa: (eu, { tentosAdversario }) => {
-      if (tentosAdversario <= 6) eu.estado = (eu.estado ?? 0) + 1;
+      if (tentosAdversario <= 6) eu.estado = (eu.estado ?? 0) + 0.5;
     },
     pontuar: (p, _ctx, eu) => {
       if (!eu.estado) return null;
@@ -1402,11 +1403,12 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   pago_prometido: {
     nome: 'Pago Prometido',
-    descricao: 'Cada mate que sobra no fim de uma mesa vencida vira +1 Gana permanente.',
+    descricao: 'Cada mate que sobra no fim de uma mesa vencida vira +0,5 Gana permanente.',
     raridade: 'epico',
     preco: 12,
+    mostrarEstado: (n) => `+${String(n).replace('.', ',')}`,
     aoVencerMesa: (eu, { matesSobrando }) => {
-      eu.estado = (eu.estado ?? 0) + matesSobrando;
+      eu.estado = (eu.estado ?? 0) + matesSobrando * 0.5;
     },
     pontuar: (p, _ctx, eu) => {
       if (!eu.estado) return null;

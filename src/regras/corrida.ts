@@ -38,22 +38,25 @@ import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_V
 import { CHEFES, type IdChefe, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
 import { BENZIVEIS, type Benzivel, type NiveisBenzedura } from './gloria';
-import type { Mao } from './mao';
+import type { Jogador, Mao } from './mao';
 import { Mesa, type OpcoesMesa } from './mesa';
+import { estatisticasBaralho } from './baralho';
 
 /**
  * Metas de Glória por pago (linhas) e mesa (Peão, Capataz, Patrão).
  * Subiram 10% quando envido e flor passaram a dar Lastro (a mão média rende ~8% mais).
+ * Do pago 5 em diante crescem em escala (quase dobram a cada pago), porque as builds
+ * que multiplicam Gana passavam do fim com sobra.
  */
 export const METAS: readonly (readonly [number, number, number])[] = [
   [160, 280, 440],
   [440, 660, 1000],
   [900, 1300, 2000],
   [1650, 2400, 3650],
-  [2750, 4200, 6000],
-  [4400, 6600, 9900],
-  [7200, 10500, 15500],
-  [11000, 16500, 24000],
+  [3500, 5200, 8000],
+  [7000, 10500, 16000],
+  [14000, 21000, 34000],
+  [30000, 48000, 80000],
 ];
 export const TOTAL_PAGOS = METAS.length;
 
@@ -72,8 +75,9 @@ export const CHANCE_VIDRO_QUEBRAR = 0.25;
 /** Multa do Bolicheiro por "não quero". */
 export const MULTA_BOLICHEIRO = 2;
 export const PILA_DA_PRENDA = 10;
-/** Serviço do Bolicho: tirar 1 carta do baralho. O preço sobe 1 a cada uso na corrida. */
+/** Serviço do Bolicho: tirar 1 carta do baralho. O preço sobe AUMENTO_TIRAR_CARTA a cada uso na corrida. */
 export const PRECO_TIRAR_CARTA = 3;
+export const AUMENTO_TIRAR_CARTA = 2;
 /** Quantos amuletos o Bolicho oferece. */
 export const AMULETOS_NO_BOLICHO = 4;
 /** Vagas de causos e benzeduras no Bolicho, com pelo menos MINIMO_DE_CADA de cada. */
@@ -81,8 +85,6 @@ export const VAGAS_DE_CONSUMIVEIS = 6;
 export const MINIMO_DE_CADA = 2;
 /** Serviço do Bolicho: a Ferraria grava a marca que você escolher numa carta. */
 export const PRECO_FERRARIA = 6;
-/** Chance de cada carta do prêmio do Patrão vir com uma marca. */
-export const CHANCE_MARCA_NO_PREMIO = 0.5;
 /** Chance de o segundo amuleto do Bolicho (e um da mala de amuletos) combinar com o seu estilo. */
 export const CHANCE_DO_ESTILO = 0.6;
 /** Lendários só aparecem (na mala de amuletos) a partir deste pago. */
@@ -118,6 +120,8 @@ export interface MalaAberta {
   /** Título no lugar do nome da mala (prêmio do Patrão). */
   titulo?: string;
   opcoes: EscolhaMala[];
+  /** Prêmio do Patrão: quantas vezes as opções já foram trocadas (cada troca custa 1 pila a mais, começando de graça). */
+  trocas?: number;
 }
 
 /** Prendas oferecidas por pular a mesa do Capataz. */
@@ -162,6 +166,52 @@ export interface DiarioCorrida {
   mesas: RegistroMesa[];
   /** Ações em texto curto, na ordem: compras, causos usados, prendas, vendas. */
   acoes: string[];
+  /** Cada mão jogada, com cartas, jogadas e os passos da Glória (relatório completo). */
+  maos?: RegistroMao[];
+  /** Cada visita ao Bolicho (e cada troca de mercadoria): oferta, amuletos e baralho. */
+  bolichos?: RegistroBolicho[];
+}
+
+/** Uma mão jogada, para o relatório. Cartas em sigla curta (ex.: 1e = espadão, 7o+ferro). */
+export interface RegistroMao {
+  pago: number;
+  tipo: TipoMesa;
+  /** Número da mão na mesa (1 = primeira). */
+  n: number;
+  minhas: string[];
+  dele: string[];
+  /** Mates que sobraram ao fim da mão. */
+  mates: number;
+  /** Cantos, respostas, cartas jogadas e vazas, na ordem. */
+  jogadas: string[];
+  tentos: [number, number];
+  /** Cada passo da Glória: de onde veio, o efeito e o Lastro e a Gana até ali. */
+  passos: string[];
+  lastro: number;
+  gana: number;
+  gloria: number;
+}
+
+export interface RegistroBolicho {
+  pago: number;
+  /** Mesa que acabou de ser vencida. */
+  tipo: TipoMesa;
+  /** Visita (false) ou troca de mercadoria (true). */
+  troca: boolean;
+  pila: number;
+  oferta: string[];
+  benfeitoria: string | null;
+  amuletos: string[];
+  causos: string[];
+  benfeitorias: string[];
+  niveis: string;
+  baralho: string;
+  estatisticas: string;
+}
+
+/** Sigla curta de uma carta para o relatório: número, inicial do naipe e marca. */
+export function siglaCarta(c: Carta): string {
+  return `${c.numero}${c.naipe[0]}${c.marca ? `+${c.marca}` : ''}`;
 }
 
 /** Estado salvo da corrida: só dados simples. */
@@ -506,6 +556,7 @@ export class Corrida {
         }
         for (const c of resumo.conquistas) this.vitoriasPorCanto[c] = (this.vitoriasPorCanto[c] ?? 0) + 1;
         this.ultimasConquistas = [...new Set(resumo.conquistas)];
+        this.registrarMao(ctx.mao, ctx.indiceMao, ctx.matesRestantes, resumo);
         this.maiorMaoDaMesa = Math.max(this.maiorMaoDaMesa, resumo.gloria);
         return resumo;
       },
@@ -549,6 +600,67 @@ export class Corrida {
     if (alvoExtra) opcoes.alvoAdversario = (opcoes.alvoAdversario ?? 12) + alvoExtra;
     this._mesa = new Mesa(opcoes);
     return this._mesa;
+  }
+
+  /** Guarda a mão no diário, para o relatório completo. */
+  private registrarMao(mao: Mao, indice: number, mates: number, resumo: ReturnType<typeof aplicarAmuletos>): void {
+    const quem = (j: Jogador) => (j === 0 ? 'você' : 'ele');
+    const jogadas: string[] = [];
+    for (const e of mao.eventos) {
+      if (e.tipo === 'jogou') jogadas.push(`${quem(e.jogador)} ${siglaCarta(e.carta)}`);
+      else if (e.tipo === 'cantou') jogadas.push(`${quem(e.jogador)} canta ${e.canto}`);
+      else if (e.tipo === 'quis') jogadas.push(`${quem(e.jogador)} quer`);
+      else if (e.tipo === 'nao_quis') jogadas.push(`${quem(e.jogador)} não quer`);
+      else if (e.tipo === 'foi_ao_baralho') jogadas.push(`${quem(e.jogador)} vai ao baralho`);
+      else if (e.tipo === 'vaza') jogadas.push(`[vaza ${e.indice + 1}: ${e.vencedor === null ? 'parda' : quem(e.vencedor)}]`);
+      else if (e.tipo === 'pontos') jogadas.push(`(${quem(e.jogador)} +${e.pontos} ${e.motivo})`);
+      else if (e.tipo === 'saci') jogadas.push(`saci: ${siglaCarta(e.sai)} → ${siglaCarta(e.entra)}`);
+    }
+    const passos = resumo.passos.map(
+      (p) => `${p.origem}${p.nome ? ` ${p.nome}` : ''}${p.vaza !== undefined ? ` (vaza ${p.vaza + 1})` : ''}: ${p.texto} → L${p.lastro} G${p.gana}${p.tentos ? ` T${p.tentos}` : ''}`,
+    );
+    (this.diario.maos ??= []).push({
+      pago: this.pago,
+      tipo: this.tipoMesa,
+      n: indice + 1,
+      minhas: mao.cartasIniciais[0].map(siglaCarta),
+      dele: mao.cartasIniciais[1].map(siglaCarta),
+      mates,
+      jogadas,
+      tentos: [mao.pontos[0], mao.pontos[1]],
+      passos,
+      lastro: resumo.lastro,
+      gana: resumo.gana,
+      gloria: resumo.gloria,
+    });
+  }
+
+  /** Guarda a visita ao Bolicho no diário: oferta, amuletos, baralho e estatísticas. */
+  private registrarBolicho(troca: boolean): void {
+    const e = estatisticasBaralho(this.baralho, regrasEnvidoDosAmuletos(this.amuletos));
+    const porNaipe = (['espadas', 'paus', 'ouros', 'copas'] as const).map((n) => `${n[0]}${this.baralho.filter((c) => c.naipe === n).length}`).join(' ');
+    (this.diario.bolichos ??= []).push({
+      pago: this.pago,
+      tipo: this.tipoMesa,
+      troca,
+      pila: this.pila,
+      oferta: this.oferta.map((i) => `${descreverItem(i)} (${i.preco})`),
+      benfeitoria: this.benfeitoriaAVenda ? BENFEITORIAS[this.benfeitoriaAVenda.id].nome : null,
+      amuletos: this.amuletos.map(
+        (a) => `${AMULETOS[a.id].nome}${a.acabamento ? ` ${NOME_ACABAMENTO[a.acabamento].toLowerCase()}` : ''}${a.estado ? ` [${a.estado}]` : ''}`,
+      ),
+      causos: this.causos.map((id) => CAUSOS[id].nome),
+      benfeitorias: this.benfeitorias.map((b) => BENFEITORIAS[b].nome),
+      niveis: Object.entries(this.niveis)
+        .filter(([, n]) => (n ?? 1) > 1)
+        .map(([k, n]) => `${k} ${n}`)
+        .join(', '),
+      baralho: [...this.baralho]
+        .sort((a, b) => a.naipe.localeCompare(b.naipe) || a.numero - b.numero)
+        .map(siglaCarta)
+        .join(' '),
+      estatisticas: `${e.cartas} cartas (${porNaipe}) · ${e.manilhas} manilhas · flor ${Math.round(e.chanceFlor * 100)}% · envido médio ${e.mediaEnvido.toFixed(1)} · manilha na mão ${Math.round(e.chanceManilha * 100)}%`,
+    });
   }
 
   /** Tira uma carta do baralho do jogador (a mesma peça, se der; senão uma igual com a mesma marca). */
@@ -684,22 +796,43 @@ export class Corrida {
     this.gerarOferta();
     const livres = benfeitoriasDisponiveis(this.benfeitorias);
     this.benfeitoriaAVenda = livres.length ? { id: this.sortear(livres), preco: PRECO_BENFEITORIA } : null;
+    this.registrarBolicho(false);
     // Venceu o Patrão: escolhe 1 de 3 cartas para o baralho (ou nenhuma).
     if (this.tipoMesa === 'patrao') this.abrirPremioDoPatrao();
   }
 
+  /** 3 cartas, todas com marca, para o prêmio do Patrão. */
+  private cartasDoPremio(): EscolhaMala[] {
+    return this.sortearDiferentes(criarBaralho(), 3).map((c) => ({ tipo: 'carta', carta: carta(c.numero, c.naipe, this.sortear(MARCAS)) }));
+  }
+
   private abrirPremioDoPatrao(): void {
-    const opcoes: EscolhaMala[] = this.sortearDiferentes(criarBaralho(), 3).map((c) => ({
-      tipo: 'carta',
-      carta: carta(c.numero, c.naipe, this.aleatorio() < CHANCE_MARCA_NO_PREMIO ? this.sortear(MARCAS) : undefined),
-    }));
-    this.malaAberta = { mala: 'cartas', titulo: 'Prêmio do Patrão', opcoes };
+    this.malaAberta = { mala: 'cartas', titulo: 'Prêmio do Patrão', opcoes: this.cartasDoPremio(), trocas: 0 };
+  }
+
+  /** Preço para trocar as cartas do prêmio do Patrão (0, 1, 2... a cada troca; zera no próximo prêmio). */
+  get precoTrocaPremio(): number | null {
+    return this.malaAberta?.trocas === undefined ? null : this.malaAberta.trocas;
+  }
+
+  podeTrocarPremio(): boolean {
+    const preco = this.precoTrocaPremio;
+    return preco !== null && this.pila >= preco;
+  }
+
+  /** Sorteia outras 3 cartas para o prêmio do Patrão. */
+  trocarPremio(): void {
+    if (!this.podeTrocarPremio()) throw new Error('Não dá para trocar o prêmio.');
+    const mala = this.malaAberta!;
+    this.pila -= mala.trocas!;
+    this.anotar(`trocou o prêmio do Patrão por ${mala.trocas}`);
+    this.malaAberta = { ...mala, opcoes: this.cartasDoPremio(), trocas: mala.trocas! + 1 };
   }
 
   // ---------- Serviços do Bolicho ----------
 
   get precoTirarCarta(): number {
-    return PRECO_TIRAR_CARTA + (this.tem('ferreiro_da_casa') ? 0 : this.carneacoes);
+    return PRECO_TIRAR_CARTA + (this.tem('ferreiro_da_casa') ? 0 : AUMENTO_TIRAR_CARTA * this.carneacoes);
   }
 
   podeTirarCarta(k: number): boolean {
@@ -1242,6 +1375,7 @@ export class Corrida {
     this.pila -= this.custoTroca;
     this.trocasNoBolicho++;
     this.gerarOferta();
+    this.registrarBolicho(true);
   }
 
   /** Sai do Bolicho e vai para a próxima mesa. */
