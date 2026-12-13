@@ -38,8 +38,9 @@ import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_V
 import { CHEFES, type IdChefe, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
 import { BENZIVEIS, type Benzivel, type NiveisBenzedura } from './gloria';
-import type { Mao } from './mao';
+import type { Jogador, Mao } from './mao';
 import { Mesa, type OpcoesMesa } from './mesa';
+import { estatisticasBaralho } from './baralho';
 
 /**
  * Metas de Glória por pago (linhas) e mesa (Peão, Capataz, Patrão).
@@ -165,6 +166,52 @@ export interface DiarioCorrida {
   mesas: RegistroMesa[];
   /** Ações em texto curto, na ordem: compras, causos usados, prendas, vendas. */
   acoes: string[];
+  /** Cada mão jogada, com cartas, jogadas e os passos da Glória (relatório completo). */
+  maos?: RegistroMao[];
+  /** Cada visita ao Bolicho (e cada troca de mercadoria): oferta, amuletos e baralho. */
+  bolichos?: RegistroBolicho[];
+}
+
+/** Uma mão jogada, para o relatório. Cartas em sigla curta (ex.: 1e = espadão, 7o+ferro). */
+export interface RegistroMao {
+  pago: number;
+  tipo: TipoMesa;
+  /** Número da mão na mesa (1 = primeira). */
+  n: number;
+  minhas: string[];
+  dele: string[];
+  /** Mates que sobraram ao fim da mão. */
+  mates: number;
+  /** Cantos, respostas, cartas jogadas e vazas, na ordem. */
+  jogadas: string[];
+  tentos: [number, number];
+  /** Cada passo da Glória: de onde veio, o efeito e o Lastro e a Gana até ali. */
+  passos: string[];
+  lastro: number;
+  gana: number;
+  gloria: number;
+}
+
+export interface RegistroBolicho {
+  pago: number;
+  /** Mesa que acabou de ser vencida. */
+  tipo: TipoMesa;
+  /** Visita (false) ou troca de mercadoria (true). */
+  troca: boolean;
+  pila: number;
+  oferta: string[];
+  benfeitoria: string | null;
+  amuletos: string[];
+  causos: string[];
+  benfeitorias: string[];
+  niveis: string;
+  baralho: string;
+  estatisticas: string;
+}
+
+/** Sigla curta de uma carta para o relatório: número, inicial do naipe e marca. */
+export function siglaCarta(c: Carta): string {
+  return `${c.numero}${c.naipe[0]}${c.marca ? `+${c.marca}` : ''}`;
 }
 
 /** Estado salvo da corrida: só dados simples. */
@@ -509,6 +556,7 @@ export class Corrida {
         }
         for (const c of resumo.conquistas) this.vitoriasPorCanto[c] = (this.vitoriasPorCanto[c] ?? 0) + 1;
         this.ultimasConquistas = [...new Set(resumo.conquistas)];
+        this.registrarMao(ctx.mao, ctx.indiceMao, ctx.matesRestantes, resumo);
         this.maiorMaoDaMesa = Math.max(this.maiorMaoDaMesa, resumo.gloria);
         return resumo;
       },
@@ -552,6 +600,67 @@ export class Corrida {
     if (alvoExtra) opcoes.alvoAdversario = (opcoes.alvoAdversario ?? 12) + alvoExtra;
     this._mesa = new Mesa(opcoes);
     return this._mesa;
+  }
+
+  /** Guarda a mão no diário, para o relatório completo. */
+  private registrarMao(mao: Mao, indice: number, mates: number, resumo: ReturnType<typeof aplicarAmuletos>): void {
+    const quem = (j: Jogador) => (j === 0 ? 'você' : 'ele');
+    const jogadas: string[] = [];
+    for (const e of mao.eventos) {
+      if (e.tipo === 'jogou') jogadas.push(`${quem(e.jogador)} ${siglaCarta(e.carta)}`);
+      else if (e.tipo === 'cantou') jogadas.push(`${quem(e.jogador)} canta ${e.canto}`);
+      else if (e.tipo === 'quis') jogadas.push(`${quem(e.jogador)} quer`);
+      else if (e.tipo === 'nao_quis') jogadas.push(`${quem(e.jogador)} não quer`);
+      else if (e.tipo === 'foi_ao_baralho') jogadas.push(`${quem(e.jogador)} vai ao baralho`);
+      else if (e.tipo === 'vaza') jogadas.push(`[vaza ${e.indice + 1}: ${e.vencedor === null ? 'parda' : quem(e.vencedor)}]`);
+      else if (e.tipo === 'pontos') jogadas.push(`(${quem(e.jogador)} +${e.pontos} ${e.motivo})`);
+      else if (e.tipo === 'saci') jogadas.push(`saci: ${siglaCarta(e.sai)} → ${siglaCarta(e.entra)}`);
+    }
+    const passos = resumo.passos.map(
+      (p) => `${p.origem}${p.nome ? ` ${p.nome}` : ''}${p.vaza !== undefined ? ` (vaza ${p.vaza + 1})` : ''}: ${p.texto} → L${p.lastro} G${p.gana}${p.tentos ? ` T${p.tentos}` : ''}`,
+    );
+    (this.diario.maos ??= []).push({
+      pago: this.pago,
+      tipo: this.tipoMesa,
+      n: indice + 1,
+      minhas: mao.cartasIniciais[0].map(siglaCarta),
+      dele: mao.cartasIniciais[1].map(siglaCarta),
+      mates,
+      jogadas,
+      tentos: [mao.pontos[0], mao.pontos[1]],
+      passos,
+      lastro: resumo.lastro,
+      gana: resumo.gana,
+      gloria: resumo.gloria,
+    });
+  }
+
+  /** Guarda a visita ao Bolicho no diário: oferta, amuletos, baralho e estatísticas. */
+  private registrarBolicho(troca: boolean): void {
+    const e = estatisticasBaralho(this.baralho, regrasEnvidoDosAmuletos(this.amuletos));
+    const porNaipe = (['espadas', 'paus', 'ouros', 'copas'] as const).map((n) => `${n[0]}${this.baralho.filter((c) => c.naipe === n).length}`).join(' ');
+    (this.diario.bolichos ??= []).push({
+      pago: this.pago,
+      tipo: this.tipoMesa,
+      troca,
+      pila: this.pila,
+      oferta: this.oferta.map((i) => `${descreverItem(i)} (${i.preco})`),
+      benfeitoria: this.benfeitoriaAVenda ? BENFEITORIAS[this.benfeitoriaAVenda.id].nome : null,
+      amuletos: this.amuletos.map(
+        (a) => `${AMULETOS[a.id].nome}${a.acabamento ? ` ${NOME_ACABAMENTO[a.acabamento].toLowerCase()}` : ''}${a.estado ? ` [${a.estado}]` : ''}`,
+      ),
+      causos: this.causos.map((id) => CAUSOS[id].nome),
+      benfeitorias: this.benfeitorias.map((b) => BENFEITORIAS[b].nome),
+      niveis: Object.entries(this.niveis)
+        .filter(([, n]) => (n ?? 1) > 1)
+        .map(([k, n]) => `${k} ${n}`)
+        .join(', '),
+      baralho: [...this.baralho]
+        .sort((a, b) => a.naipe.localeCompare(b.naipe) || a.numero - b.numero)
+        .map(siglaCarta)
+        .join(' '),
+      estatisticas: `${e.cartas} cartas (${porNaipe}) · ${e.manilhas} manilhas · flor ${Math.round(e.chanceFlor * 100)}% · envido médio ${e.mediaEnvido.toFixed(1)} · manilha na mão ${Math.round(e.chanceManilha * 100)}%`,
+    });
   }
 
   /** Tira uma carta do baralho do jogador (a mesma peça, se der; senão uma igual com a mesma marca). */
@@ -687,6 +796,7 @@ export class Corrida {
     this.gerarOferta();
     const livres = benfeitoriasDisponiveis(this.benfeitorias);
     this.benfeitoriaAVenda = livres.length ? { id: this.sortear(livres), preco: PRECO_BENFEITORIA } : null;
+    this.registrarBolicho(false);
     // Venceu o Patrão: escolhe 1 de 3 cartas para o baralho (ou nenhuma).
     if (this.tipoMesa === 'patrao') this.abrirPremioDoPatrao();
   }
@@ -1245,6 +1355,7 @@ export class Corrida {
     this.pila -= this.custoTroca;
     this.trocasNoBolicho++;
     this.gerarOferta();
+    this.registrarBolicho(true);
   }
 
   /** Sai do Bolicho e vai para a próxima mesa. */

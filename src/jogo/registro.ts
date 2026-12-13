@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { AMULETOS, CHEFES, type Corrida, type DiarioCorrida, NOME_ADVERSARIO, type TipoMesa } from '../regras';
 import { CORES, LARGURA, abrirPainel, criarBotao, texto, cabecalho } from './desenho';
 import { avisar } from './paineis';
+import { carregarCorrida } from './salvar';
 
 /** Uma corrida terminada, guardada no aparelho para o jogador (e os testers) acompanharem. */
 export interface CorridaRegistrada {
@@ -17,6 +18,8 @@ export interface CorridaRegistrada {
 
 const CHAVE = 'trucatro.registro.v1';
 const MAXIMO = 50;
+/** Só as corridas mais recentes guardam o diário de cada mão (para não encher o aparelho). */
+const COM_DETALHE = 10;
 
 export function carregarRegistro(): CorridaRegistrada[] {
   try {
@@ -41,7 +44,10 @@ export function registrarCorrida(c: Corrida, resultado: CorridaRegistrada['resul
       amuletos: c.amuletos.map((a) => AMULETOS[a.id].nome),
       diario: structuredClone(c.diario),
     });
-    localStorage.setItem(CHAVE, JSON.stringify(lista.slice(0, MAXIMO)));
+    const guardar = lista.slice(0, MAXIMO).map((r, i) =>
+      i < COM_DETALHE ? r : { ...r, diario: { mesas: r.diario.mesas, acoes: r.diario.acoes } },
+    );
+    localStorage.setItem(CHAVE, JSON.stringify(guardar));
   } catch {
     // sem armazenamento: não registra
   }
@@ -78,6 +84,88 @@ export function textoDoRegistro(lista: CorridaRegistrada[]): string {
     if (r.diario.acoes.length) partes.push(`  Ações: ${r.diario.acoes.join('; ')}`);
   });
   return partes.join('\n');
+}
+
+/** Uma corrida (terminada ou em andamento) contada mesa a mesa, mão a mão, com cada visita ao Bolicho. */
+function relatorioDaCorrida(titulo: string, r: Pick<CorridaRegistrada, 'amuletos' | 'diario'>): string[] {
+  const linhas = [titulo];
+  const d = r.diario;
+  const maos = d.maos ?? [];
+  const bolichos = d.bolichos ?? [];
+  if (!maos.length && !bolichos.length) linhas.push('  (corrida de antes do relatório completo: só o resumo)');
+  const usados = new Set<object>();
+  const contarBolicho = (b: NonNullable<DiarioCorrida['bolichos']>[number]) => {
+    usados.add(b);
+    linhas.push(`  ${b.troca ? 'Troca de mercadoria' : 'Bolicho'} · ${b.pila} pila`);
+    linhas.push(`    À venda: ${b.oferta.join('; ')}${b.benfeitoria ? `; benfeitoria ${b.benfeitoria}` : ''}`);
+    if (!b.troca) {
+      linhas.push(`    Amuletos: ${b.amuletos.join(', ') || '-'}`);
+      linhas.push(`    Causos: ${b.causos.join(', ') || '-'} · Benfeitorias: ${b.benfeitorias.join(', ') || '-'} · Benzeduras: ${b.niveis || '-'}`);
+      linhas.push(`    Baralho: ${b.estatisticas}`);
+      linhas.push(`      ${b.baralho}`);
+    }
+  };
+  for (const m of d.mesas) {
+    const res =
+      m.resultado === 'pulada'
+        ? 'pulada'
+        : `${m.resultado === 'vitoria' ? 'venceu' : 'perdeu'} ${m.gloria}/${m.meta}, adv ${m.tentosAdversario}/${m.alvoAdversario}, ${m.maos} mãos`;
+    linhas.push('', `P${m.pago} ${nomeMesa(m)}: ${res}`);
+    if (m.amuletos.length) linhas.push(`  Amuletos na mesa: ${m.amuletos.map((id) => AMULETOS[id]?.nome ?? id).join(', ')}`);
+    for (const h of maos.filter((x) => x.pago === m.pago && x.tipo === m.tipo && !usados.has(x))) {
+      usados.add(h);
+      linhas.push(`  Mão ${h.n}: você ${h.minhas.join(' ')} × ele ${h.dele.join(' ')} · tentos ${h.tentos[0]}×${h.tentos[1]} · sobraram ${h.mates} mates`);
+      linhas.push(`    Jogo: ${h.jogadas.join(', ')}`);
+      linhas.push(`    Glória ${h.gloria} = (Lastro ${h.lastro} + 20×${h.tentos[0]}) × Gana ${h.gana}`);
+      for (const p of h.passos) linhas.push(`      ${p}`);
+    }
+    for (const b of bolichos.filter((x) => x.pago === m.pago && x.tipo === m.tipo && !usados.has(x))) contarBolicho(b);
+  }
+  const acoes = d.acoes;
+  if (acoes.length) linhas.push('', 'Ações:', ...acoes.map((a) => `  ${a}`));
+  if (r.amuletos.length) linhas.push(`Amuletos no fim: ${r.amuletos.join(', ')}`);
+  return linhas;
+}
+
+/** Relatório completo: a corrida em andamento (se houver) e as terminadas, das mais novas às mais velhas. */
+export function relatorioCompleto(lista: CorridaRegistrada[], atual: Corrida | null): string {
+  const partes = [`Trucatro · relatório completo · ${data(new Date().toISOString())}`, ''];
+  if (atual) {
+    partes.push(
+      ...relatorioDaCorrida(`=== Corrida em andamento · pago ${atual.pago} · ${atual.pila} pila · Glória ${atual.gloriaTotal} ===`, {
+        amuletos: atual.amuletos.map((a) => AMULETOS[a.id].nome),
+        diario: atual.diario,
+      }),
+      '',
+    );
+  }
+  lista.forEach((r, i) => partes.push(...relatorioDaCorrida(`=== #${i + 1} ${linhaCorrida(r)} ===`, r), ''));
+  return partes.join('\n');
+}
+
+/** Salva o relatório num arquivo: no celular abre o "Compartilhar" com o arquivo; no computador, baixa. */
+async function baixarRelatorio(cena: Phaser.Scene, conteudo: string) {
+  const hoje = new Date();
+  const nome = `trucatro-relatorio-${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}.txt`;
+  const arquivo = new File([conteudo], nome, { type: 'text/plain' });
+  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean; share?: (d: { files?: File[]; title?: string }) => Promise<void> };
+  try {
+    if (nav.canShare?.({ files: [arquivo] }) && nav.share) {
+      await nav.share({ files: [arquivo], title: 'Relatório do Trucatro' });
+      return;
+    }
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return;
+  }
+  const url = URL.createObjectURL(arquivo);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nome;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  avisar(cena, 'Relatório baixado. Mande o arquivo na conversa.');
 }
 
 /** Copia (ou abre o "Compartilhar" do celular) com o registro em texto. */
@@ -137,13 +225,21 @@ export function mostrarMinhasCorridas(cena: Phaser.Scene, aoFechar: () => void) 
       cont.add(texto(cena, 60, y, linhaCorrida(r), 20, cor, { wordWrap: { width: LARGURA - 130 } }).setOrigin(0, 0.5));
     });
     cont.add(
-      criarBotao(cena, LARGURA / 2 - 150, topo + 1120, 270, 76, 'Copiar e mandar', CORES.erva, () => {
+      criarBotao(cena, LARGURA / 2 - 225, topo + 1120, 200, 76, 'Copiar resumo', CORES.bronze, () => {
         void compartilhar(cena, textoDoRegistro(lista));
       }),
     );
   }
+  const atual = carregarCorrida();
+  if (lista.length || atual) {
+    cont.add(
+      criarBotao(cena, lista.length ? LARGURA / 2 : LARGURA / 2 - 130, topo + 1120, 230, 76, 'Baixar relatório', CORES.erva, () => {
+        void baixarRelatorio(cena, relatorioCompleto(lista, carregarCorrida()));
+      }),
+    );
+  }
   cont.add(
-    criarBotao(cena, lista.length ? LARGURA / 2 + 150 : LARGURA / 2, topo + 1120, 240, 76, 'Fechar', CORES.couroClaro, () => {
+    criarBotao(cena, lista.length ? LARGURA / 2 + 225 : atual ? LARGURA / 2 + 130 : LARGURA / 2, topo + 1120, lista.length ? 200 : 230, 76, 'Fechar', CORES.couroClaro, () => {
       cont.destroy();
       aoFechar();
     }),
