@@ -15,7 +15,7 @@ import {
   TIPOS_MESA,
   definicao,
 } from '../regras';
-import { COR_RARIDADE, CORES, LARGURA, abrirPainel, criarBotao, criarFichaAmuleto, texto, cabecalho } from './desenho';
+import { COR_RARIDADE, CORES, LARGURA, abrirPainel, criarBotao, criarFichaAmuleto, imagemDoItem, texto, cabecalho } from './desenho';
 import { desenharCouro, desenharMadeira } from './cenario';
 import { config } from './configuracoes';
 import { confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
@@ -290,7 +290,7 @@ export class CenaBolicho extends Phaser.Scene {
       titulo = `Benzedura: ${NOME_BENZIVEL[item.alvo]}`;
       subtitulo = `Sobe para o nível ${(c.niveis[item.alvo] ?? 1) + 1}`;
       descricao = '+15 de Lastro e +1 de Gana por nível acima do 1, cada vez que vencer.';
-      add(this.add.star(x + 40, y + 38, 5, 11, 24, cor));
+      add(imagemDoItem(this, 'benzedura', x + 40, y + 38, 56) ?? this.add.star(x + 40, y + 38, 5, 11, 24, cor));
     }
     g.lineStyle(4, cor).strokeRoundedRect(x, y, larg, alt, 20);
     add(texto(this, x + 74, y + 24, titulo, titulo.length > 20 ? 19 : 21, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: larg - 84 } }).setOrigin(0, 0));

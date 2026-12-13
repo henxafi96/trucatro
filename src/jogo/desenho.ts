@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { type Carta, type Marca, type Naipe, ehManilha, forca } from '../regras';
+import { AMULETOS, CAUSOS, type Carta, type Marca, type Naipe, ehManilha, forca } from '../regras';
 import { config } from './configuracoes';
 
 /**
@@ -321,6 +321,18 @@ export function carregarArteDasCartas(cena: Phaser.Scene) {
   }
 }
 
+/** Ícones de amuletos, causos e benzedura (public/itens). */
+export function carregarIconesDosItens(cena: Phaser.Scene) {
+  const ids = [...Object.keys(AMULETOS), ...Object.keys(CAUSOS).map((c) => `causo_${c}`), 'benzedura'];
+  for (const id of ids) cena.load.svg(`item-${id}`, `itens/${id}.svg`, { width: 128, height: 128 });
+}
+
+/** Imagem de um ícone de item, ou null se não carregou. */
+export function imagemDoItem(cena: Phaser.Scene, id: string, x: number, y: number, lado: number): Phaser.GameObjects.Image | null {
+  const chave = `item-${id}`;
+  return cena.textures.exists(chave) ? cena.add.image(x, y, chave).setDisplaySize(lado, lado) : null;
+}
+
 /** Textura da arte da carta no tamanho mais próximo, ou null se ainda não carregou. */
 function chaveArte(cena: Phaser.Scene, c: Carta, larg: number): string | null {
   const t = larg >= 110 ? 'g' : larg >= 56 ? 'm' : 'p';
@@ -478,11 +490,18 @@ export function criarFichaAmuleto(cena: Phaser.Scene, x: number, y: number, raio
   g.fillStyle(0x000000, 0.35).fillCircle(2, 4, raio);
   const base = COR_RARIDADE[raridade] ?? 0x555555;
   g.fillStyle(tom(base, -0.35)).fillCircle(0, 0, raio);
-  g.fillStyle(base).fillCircle(0, -raio * 0.06, raio * 0.9);
-  g.fillStyle(0xffffff, 0.14).fillEllipse(0, -raio * 0.42, raio * 1.3, raio * 0.7);
+  g.fillStyle(base).fillCircle(0, -raio * 0.04, raio * 0.94);
+  const id = Object.entries(AMULETOS).find(([, d]) => d.nome === nome)?.[0];
+  const icone = id && cena.textures.exists(`item-${id}`) ? `item-${id}` : null;
+  if (icone) {
+    // Disco de papel com o desenho; a cor da raridade fica no anel.
+    g.fillStyle(CORES.papel).fillCircle(0, 0, raio * 0.76);
+    g.lineStyle(Math.max(1, raio * 0.05), tom(base, -0.4)).strokeCircle(0, 0, raio * 0.76);
+  } else g.fillStyle(0xffffff, 0.14).fillEllipse(0, -raio * 0.42, raio * 1.3, raio * 0.7);
   g.lineStyle(3, CORES.ouro).strokeCircle(0, 0, raio);
   cont.add(g);
-  cont.add(texto(cena, 0, 0, sigla(nome), Math.round(raio * 0.8), CORES.textoClaro, { fontStyle: 'bold' }));
+  if (icone) cont.add(cena.add.image(0, 0, icone).setDisplaySize(raio * 1.5, raio * 1.5));
+  else cont.add(texto(cena, 0, 0, sigla(nome), Math.round(raio * 0.8), CORES.textoClaro, { fontStyle: 'bold' }));
   if (extra) cont.add(texto(cena, raio * 0.75, raio * 0.75, extra, Math.round(raio * 0.5), '#ffd76a', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }));
   cont.setSize(raio * 2, raio * 2);
   return cont;

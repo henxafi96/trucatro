@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { Corrida, TOTAL_PAGOS } from '../regras';
-import { CORES, LARGURA, carregarArteDasCartas, criarBotao, criarCarta, pesponto, texto } from './desenho';
+import { CORES, LARGURA, carregarArteDasCartas, carregarIconesDosItens, criarBotao, criarCarta, pesponto, texto } from './desenho';
 import { criarLogo, desenharPampa } from './cenario';
 import { carregarCorrida, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
@@ -15,6 +15,7 @@ export class CenaInicio extends Phaser.Scene {
 
   preload() {
     if (!this.textures.exists('carta-ouros-1-g')) carregarArteDasCartas(this);
+    if (!this.textures.exists('item-benzedura')) carregarIconesDosItens(this);
   }
 
   create() {

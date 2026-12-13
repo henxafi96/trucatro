@@ -11,7 +11,7 @@ import {
   lastro,
   nomeCarta,
 } from '../regras';
-import { CORES, LARGURA, ALTURA, abrirPainel, criarBotao, criarCarta, criarFichaAmuleto, sigla, texto, cabecalho } from './desenho';
+import { CORES, LARGURA, ALTURA, abrirPainel, criarBotao, criarCarta, criarFichaAmuleto, imagemDoItem, sigla, texto, cabecalho } from './desenho';
 import { DESCRICAO_MARCA, NOME_BENZIVEL, NOME_MARCA, NOME_RARIDADE } from './textos';
 
 /** Mensagem curta no meio da tela que some sozinha. */
@@ -34,7 +34,12 @@ export function criarFichaCauso(cena: Phaser.Scene, x: number, y: number, lado: 
   g.fillStyle(0x000000, 0.35).fillRoundedRect(-lado / 2 + 2, -lado / 2 + 4, lado, lado, lado * 0.2);
   g.fillStyle(0x8a5a2a).fillRoundedRect(-lado / 2, -lado / 2, lado, lado, lado * 0.2);
   g.lineStyle(3, CORES.ouro).strokeRoundedRect(-lado / 2, -lado / 2, lado, lado, lado * 0.2);
-  const t = texto(cena, 0, 0, sigla(nome.replace(/^Causo d[oa] /, '')), Math.round(lado * 0.42), CORES.textoClaro, { fontStyle: 'bold' });
+  const id = Object.entries(CAUSOS).find(([, d]) => d.nome === nome)?.[0];
+  const img = id ? imagemDoItem(cena, `causo_${id}`, 0, 0, lado * 0.82) : null;
+  if (img) {
+    g.fillStyle(CORES.papel).fillRoundedRect(-lado * 0.42, -lado * 0.42, lado * 0.84, lado * 0.84, lado * 0.14);
+  }
+  const t = img ?? texto(cena, 0, 0, sigla(nome.replace(/^Causo d[oa] /, '')), Math.round(lado * 0.42), CORES.textoClaro, { fontStyle: 'bold' });
   const cont = cena.add.container(x, y, [g, t]);
   cont.setSize(lado, lado);
   return cont;
@@ -83,7 +88,7 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
     if (e.tipo === 'carta') cont.add(criarCarta(cena, e.carta, ix, iy, 110));
     else if (e.tipo === 'amuleto') cont.add(criarFichaAmuleto(cena, ix, iy, 48, AMULETOS[e.id].nome, AMULETOS[e.id].raridade));
     else if (e.tipo === 'causo') cont.add(criarFichaCauso(cena, ix, iy, 92, CAUSOS[e.id].nome));
-    else cont.add(cena.add.star(ix, iy, 5, 22, 48, CORES.bronze));
+    else cont.add(imagemDoItem(cena, 'benzedura', ix, iy, 100) ?? cena.add.star(ix, iy, 5, 22, 48, CORES.bronze));
     const { titulo, descricao } = descreverEscolha(corrida, e);
     cont.add(texto(cena, 230, y + 28, titulo, 26, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: 400 } }).setOrigin(0, 0));
     cont.add(texto(cena, 230, y + 66, descricao, 21, CORES.tinta, { wordWrap: { width: 400 } }).setOrigin(0, 0));
