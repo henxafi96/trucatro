@@ -204,6 +204,22 @@ export interface BenfeitoriaAVenda {
 /** Chance de cada raridade num sorteio de amuleto (antes das benfeitorias). */
 export const PESO_RARIDADE: Record<Raridade, number> = { comum: 55, incomum: 28, raro: 12, epico: 4, lendario: 1 };
 
+/** Causos que mudaram de nome (saves antigos). */
+const CAUSO_RENOMEADO: Record<string, IdCauso> = { peregrino: 'andarilho', carneador: 'gaiteiro' };
+
+/**
+ * Item de save antigo: troca causos renomeados e descarta o que não existe mais
+ * (amuleto ou causo removido do jogo).
+ */
+function atualizarItem<T extends ItemBolicho | EscolhaMala>(item: T): T | null {
+  if (item.tipo === 'causo') {
+    const id = CAUSO_RENOMEADO[item.id] ?? item.id;
+    return id in CAUSOS ? { ...item, id } : null;
+  }
+  if (item.tipo === 'amuleto') return item.id in AMULETOS ? item : null;
+  return item;
+}
+
 function descreverItem(item: ItemBolicho): string {
   switch (item.tipo) {
     case 'amuleto':
@@ -719,7 +735,8 @@ export class Corrida {
     this.anotar(`gravou ${marca} em ${nomeCarta(c)}`);
   }
 
-  private sortear<T>(itens: readonly T[]): T {
+  /** @internal */
+  sortear<T>(itens: readonly T[]): T {
     return itens[Math.floor(this.aleatorio() * itens.length)]!;
   }
 
@@ -1284,14 +1301,17 @@ export class Corrida {
     c.niveis = dados.niveis;
     c.baralho = dados.baralho;
     c.fase = dados.fase;
-    c.oferta = dados.oferta;
+    c.oferta = dados.oferta.map(atualizarItem).filter((i): i is ItemBolicho => !!i);
     c.trocasNoBolicho = dados.trocasNoBolicho;
     c.ultimaRecompensa = dados.ultimaRecompensa;
     c.gloriaTotal = dados.gloriaTotal;
     c.mesasVencidas = dados.mesasVencidas;
     if (dados.chefes?.length === TOTAL_PAGOS && dados.chefes.every((id) => id in CHEFES)) c.chefes = dados.chefes;
-    c.causos = (dados.causos ?? []).filter((id) => id in CAUSOS);
-    c.malaAberta = dados.malaAberta ?? null;
+    c.causos = (dados.causos ?? []).map((id) => CAUSO_RENOMEADO[id] ?? id).filter((id) => id in CAUSOS);
+    if (dados.malaAberta) {
+      const opcoes = dados.malaAberta.opcoes.map(atualizarItem).filter((e): e is EscolhaMala => !!e);
+      c.malaAberta = opcoes.length ? { ...dados.malaAberta, opcoes } : null;
+    } else c.malaAberta = null;
     c.prendas = dados.prendas ?? [];
     c.vitoriasPorCanto = dados.vitoriasPorCanto ?? {};
     c.diario = dados.diario ?? { mesas: [], acoes: [] };
@@ -1301,6 +1321,11 @@ export class Corrida {
     c.ultimasConquistas = dados.ultimasConquistas ?? [];
     c.matesPerdidos = dados.matesPerdidos ?? 0;
     c.benfeitoriaAVenda = dados.benfeitoriaAVenda && dados.benfeitoriaAVenda.id in BENFEITORIAS ? dados.benfeitoriaAVenda : null;
+    // Save de antes das benfeitorias, parado no Bolicho: oferece uma agora.
+    if (dados.benfeitoriaAVenda === undefined && c.fase === 'bolicho') {
+      const livres = benfeitoriasDisponiveis(c.benfeitorias);
+      if (livres.length) c.benfeitoriaAVenda = { id: c.sortear(livres), preco: PRECO_BENFEITORIA };
+    }
     return c;
   }
 }
