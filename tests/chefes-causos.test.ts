@@ -646,6 +646,24 @@ describe('Salvar com as novidades', () => {
     expect(d.vitoriasPorCanto).toEqual({ truco: 2 });
   });
 
+  it('save de antes dos causos novos abre: causos renomeados ou removidos não quebram o Bolicho', () => {
+    const c = new Corrida(aleatorioComSemente(3));
+    c.fase = 'recompensa';
+    c.irAoBolicho();
+    const d = c.paraDados() as unknown as Record<string, unknown> & { oferta: unknown[] };
+    delete d.benfeitorias;
+    delete d.benfeitoriaAVenda;
+    d.causos = ['carneador', 'peregrino'];
+    d.oferta = [{ tipo: 'causo', id: 'carneador', preco: 3 }, { tipo: 'amuleto', id: 'nao_existe', preco: 3 }, ...d.oferta];
+    d.malaAberta = { mala: 'causos', opcoes: [{ tipo: 'causo', id: 'peregrino' }] };
+    const r = Corrida.deDados(d as never);
+    expect(r.causos).toEqual(['gaiteiro', 'andarilho']);
+    expect(r.oferta.every((i) => i.tipo !== 'causo' || i.id in CAUSOS)).toBe(true);
+    expect(r.oferta.some((i) => i.tipo === 'amuleto' && !(i.id in AMULETOS))).toBe(false);
+    expect(r.malaAberta?.opcoes).toEqual([{ tipo: 'causo', id: 'andarilho' }]);
+    expect(r.benfeitoriaAVenda).not.toBeNull();
+  });
+
   it('save antigo, sem chefes, ganha chefes novos', () => {
     const dados = new Corrida(aleatorioComSemente(8)).paraDados();
     delete dados.chefes;
