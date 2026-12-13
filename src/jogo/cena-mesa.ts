@@ -110,6 +110,13 @@ export class CenaMesa extends Phaser.Scene {
     this.mostrarAbertura();
   }
 
+  /** Textura do retrato do adversário desta mesa (chefe ou tipo de mesa). */
+  private chaveRetrato(): string | null {
+    const id = this.corrida.chefeAtual ?? this.corrida.tipoMesa;
+    const chave = `retrato-${id}`;
+    return this.textures.exists(chave) ? chave : null;
+  }
+
   private get nomeAdv(): string {
     return this.adv.curto;
   }
@@ -338,9 +345,9 @@ export class CenaMesa extends Phaser.Scene {
     });
     if (mao.nivelTruco > 1) {
       const gv = add(this.add.graphics());
-      gv.fillStyle(CORES.vermelho).fillRoundedRect(22, 360, 104, 40, 20);
-      gv.lineStyle(2, 0xffd76a).strokeRoundedRect(22, 360, 104, 40, 20);
-      add(texto(this, 74, 380, `vale ${mao.nivelTruco}`, 22, '#ffd76a', { fontStyle: 'bold' }));
+      gv.fillStyle(CORES.vermelho).fillRoundedRect(22, 396, 104, 40, 20);
+      gv.lineStyle(2, 0xffd76a).strokeRoundedRect(22, 396, 104, 40, 20);
+      add(texto(this, 74, 416, `vale ${mao.nivelTruco}`, 22, '#ffd76a', { fontStyle: 'bold' }));
     }
 
     // Cartas do adversário (o Rádio de Pilha mostra a primeira).
@@ -356,10 +363,10 @@ export class CenaMesa extends Phaser.Scene {
       novasPosicoes.set(c, { x, y: 292, escala: 86 / 120, dele: true });
       if (this.distribuindo) this.voarDoMonte(carta, x, 292, (mao.mao === 1 ? 2 * i : 2 * i + 1) * TEMPO_DAR);
     });
-    const placa = add(this.add.graphics());
-    placa.fillStyle(0x000000, 0.3).fillRoundedRect(22, 270, 104, mao.mao === 1 ? 62 : 44, 12);
-    add(texto(this, 74, 292, this.nomeAdv, 20, CORES.textoClaro, { fontStyle: 'bold' }));
-    if (mao.mao === 1) add(texto(this, 74, 318, 'é mão', 16, '#c9a227', { fontStyle: 'italic' }));
+    const retrato = this.chaveRetrato();
+    if (retrato) add(this.add.image(74, 296, retrato).setDisplaySize(84, 84));
+    add(texto(this, 74, 352, this.nomeAdv, 19, CORES.textoClaro, { fontStyle: 'bold', stroke: '#16241a', strokeThickness: 4 }));
+    if (mao.mao === 1) add(texto(this, 74, 374, 'é mão', 16, '#c9a227', { fontStyle: 'italic' }));
 
     // Vazas na mesa.
     mao.vazas.forEach((vaza, i) => {
@@ -654,8 +661,10 @@ export class CenaMesa extends Phaser.Scene {
         : corrida.tipoMesa === 'capataz'
           ? 'Blefa bastante e sobe o truco com facilidade.'
           : 'Joga bem e blefa na hora certa.';
-    cont.add(texto(this, LARGURA / 2, topo + 70, `Pago ${corrida.pago} de ${TOTAL_PAGOS}`, 30, '#7a5a2a', { fontStyle: 'italic' }));
-    cont.add(cabecalho(this, LARGURA / 2, topo + 140, chefe ? CHEFES[chefe].nome : `Mesa ${this.adv.do}`, 50, CORES.tinta));
+    const retrato = this.chaveRetrato();
+    if (retrato) cont.add(this.add.image(LARGURA / 2, topo - 10, retrato).setDisplaySize(170, 170));
+    cont.add(texto(this, LARGURA / 2, topo + 96, `Pago ${corrida.pago} de ${TOTAL_PAGOS}`, 26, '#7a5a2a', { fontStyle: 'italic' }));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 148, chefe ? CHEFES[chefe].nome : `Mesa ${this.adv.do}`, 50, CORES.tinta));
     cont.add(texto(this, LARGURA / 2, topo + 210, estilo, 26, CORES.tinta, { align: 'center', wordWrap: { width: 560 } }));
     let y = topo + 290;
     if (chefe) {

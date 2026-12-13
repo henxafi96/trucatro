@@ -12,7 +12,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "cartas": "tsx scripts/cartas/gerar.ts && tsx scripts/itens/gerar.ts"
+    "cartas": "tsx scripts/cartas/gerar.ts && tsx scripts/itens/gerar.ts && tsx scripts/retratos/gerar.ts"
   },
   "license": "UNLICENSED",
   "devDependencies": {

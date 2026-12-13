@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="240" height="240">
+<clipPath id="medalhao"><circle cx="100" cy="100" r="97"/></clipPath>
+<g clip-path="url(#medalhao)"><defs><radialGradient id="gF" cx="0.5" cy="0.35" r="0.75"><stop offset="0" stop-color="#3d3355"/><stop offset="1" stop-color="#15101f"/></radialGradient></defs>
+       <circle cx="100" cy="100" r="98" fill="url(#gF)"/>
+       <circle cx="40" cy="50" r="1.4" fill="#fff4d6" opacity="0.7"/><circle cx="150" cy="40" r="1.4" fill="#fff4d6" opacity="0.7"/><circle cx="60" cy="30" r="1.4" fill="#fff4d6" opacity="0.7"/><circle cx="168" cy="80" r="1.4" fill="#fff4d6" opacity="0.7"/><circle cx="30" cy="90" r="1.4" fill="#fff4d6" opacity="0.7"/><circle cx="130" cy="24" r="1.4" fill="#fff4d6" opacity="0.7"/>
+       <path d="M2,160 C50,148 90,156 130,150 C160,146 180,152 198,150 L198,200 L2,200 Z" fill="#0c0a12"/>
+    <path d="M30,190 C20,150 60,140 90,150 C130,164 170,150 160,120 C152,96 120,100 110,82" fill="none" stroke="#ff8a2a" stroke-width="26" stroke-linecap="round" opacity="0.35"/>
+    <path d="M30,190 C20,150 60,140 90,150 C130,164 170,150 160,120 C152,96 120,100 110,82" fill="none" stroke="#e8582a" stroke-width="16" stroke-linecap="round"/>
+    <path d="M30,190 C20,150 60,140 90,150 C130,164 170,150 160,120 C152,96 120,100 110,82" fill="none" stroke="#ffd76a" stroke-width="5" stroke-linecap="round" stroke-dasharray="6 10"/>
+    <path d="M88,80 C88,58 132,56 134,78 C136,96 120,104 104,100 C94,98 88,92 88,80 Z" fill="#e8582a" stroke="#7a2010" stroke-width="2"/>
+    <circle cx="104" cy="76" r="9" fill="#fff4b0"/><circle cx="104" cy="76" r="4" fill="#ff8a2a"/>
+    <circle cx="124" cy="78" r="7" fill="#fff4b0"/><circle cx="124" cy="78" r="3" fill="#ff8a2a"/>
+    <path d="M88,90 L74,96 M74,96 L68,92 M74,96 L68,100" stroke="#ff8a2a" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M60,60 C54,50 60,42 62,36 C68,46 66,54 60,60 Z" fill="#ff8a2a" opacity="0.6"/><path d="M150,54 C144,44 150,36 152,30 C158,40 156,48 150,54 Z" fill="#ff8a2a" opacity="0.6"/><path d="M44,120 C38,110 44,102 46,96 C52,106 50,114 44,120 Z" fill="#ff8a2a" opacity="0.6"/><path d="M170,170 C164,160 170,152 172,146 C178,156 176,164 170,170 Z" fill="#ff8a2a" opacity="0.6"/></g>
+<circle cx="100" cy="100" r="97" fill="none" stroke="#6a4a8c" stroke-width="5"/>
+<circle cx="100" cy="100" r="91" fill="none" stroke="#c9a227" stroke-width="1.5"/>
+</svg>

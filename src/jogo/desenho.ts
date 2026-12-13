@@ -327,6 +327,12 @@ export function carregarIconesDosItens(cena: Phaser.Scene) {
   for (const id of ids) cena.load.svg(`item-${id}`, `itens/${id}.svg`, { width: 128, height: 128 });
 }
 
+/** Retratos dos adversários (public/retratos). */
+export const IDS_RETRATO = ['peao', 'capataz', 'delegado', 'bolicheiro', 'tropeiro', 'comadre', 'juiz_de_paz', 'castelhano', 'charlatao', 'agiota', 'domador', 'posteiro', 'boitata', 'teiniagua', 'lobisomem', 'mula_sem_cabeca'];
+export function carregarRetratos(cena: Phaser.Scene) {
+  for (const id of IDS_RETRATO) cena.load.svg(`retrato-${id}`, `retratos/${id}.svg`, { width: 240, height: 240 });
+}
+
 /** Imagem de um ícone de item, ou null se não carregou. */
 export function imagemDoItem(cena: Phaser.Scene, id: string, x: number, y: number, lado: number): Phaser.GameObjects.Image | null {
   const chave = `item-${id}`;
