@@ -169,7 +169,7 @@ export const GUIA: TemaGuia[] = [
       '## Benfeitorias',
       'Ao lado da mala fica uma benfeitoria: uma melhoria que vale até o fim da corrida, por 10 pila. Aparece uma por visita, e trocar a mercadoria não muda. Cada uma tem uma versão melhorada, que só aparece depois que você tem a primeira: Prateleira Nova e Cheia (mais amuletos à venda), Poço d\'Água e Açude (mais mates), Livro-Caixa e Cofre de Ferro (teto dos juros), Mascate Amigo e Compadre Mascate (troca de mercadoria mais barata), Capela e Igreja Matriz (benzeduras), Forja Própria e Ferreiro da Casa (serviços do baralho), Sesmaria e Sesmaria Grande (raros e épicos) e Mangueira e Mangueira de Pedra (vagas de amuleto).',
       '## Serviços',
-      `No "Ver baralho" do Bolicho, toque numa carta para tirá-la do baralho (${PRECO_TIRAR_CARTA} pila na primeira vez, e 1 a mais a cada carta tirada na corrida; o baralho não fica com menos de 20) ou para gravar nela a marca que você escolher na Ferraria (${PRECO_FERRARIA} pila). O topo mostra a chance de vir flor, o envido médio e as manilhas do baralho.`,
+      `No "Ver baralho" do Bolicho, toque numa carta para tirá-la do baralho (${PRECO_TIRAR_CARTA} pila na primeira vez, e 2 a mais a cada carta tirada na corrida; o baralho não fica com menos de 20) ou para gravar nela a marca que você escolher na Ferraria (${PRECO_FERRARIA} pila). O topo mostra a chance de vir flor, o envido médio e as manilhas do baralho.`,
       '## Prêmio do Patrão',
       'Ao vencer o Patrão, você escolhe 1 de 3 cartas para o seu baralho (ou nenhuma). Metade delas vem com marca.',
       '## Amuletos',

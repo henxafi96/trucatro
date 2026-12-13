@@ -44,16 +44,18 @@ import { Mesa, type OpcoesMesa } from './mesa';
 /**
  * Metas de Glória por pago (linhas) e mesa (Peão, Capataz, Patrão).
  * Subiram 10% quando envido e flor passaram a dar Lastro (a mão média rende ~8% mais).
+ * Do pago 5 em diante crescem em escala (quase dobram a cada pago), porque as builds
+ * que multiplicam Gana passavam do fim com sobra.
  */
 export const METAS: readonly (readonly [number, number, number])[] = [
   [160, 280, 440],
   [440, 660, 1000],
   [900, 1300, 2000],
   [1650, 2400, 3650],
-  [2750, 4200, 6000],
-  [4400, 6600, 9900],
-  [7200, 10500, 15500],
-  [11000, 16500, 24000],
+  [3500, 5200, 8000],
+  [7000, 10500, 16000],
+  [14000, 21000, 34000],
+  [30000, 48000, 80000],
 ];
 export const TOTAL_PAGOS = METAS.length;
 
@@ -72,8 +74,9 @@ export const CHANCE_VIDRO_QUEBRAR = 0.25;
 /** Multa do Bolicheiro por "não quero". */
 export const MULTA_BOLICHEIRO = 2;
 export const PILA_DA_PRENDA = 10;
-/** Serviço do Bolicho: tirar 1 carta do baralho. O preço sobe 1 a cada uso na corrida. */
+/** Serviço do Bolicho: tirar 1 carta do baralho. O preço sobe AUMENTO_TIRAR_CARTA a cada uso na corrida. */
 export const PRECO_TIRAR_CARTA = 3;
+export const AUMENTO_TIRAR_CARTA = 2;
 /** Quantos amuletos o Bolicho oferece. */
 export const AMULETOS_NO_BOLICHO = 4;
 /** Vagas de causos e benzeduras no Bolicho, com pelo menos MINIMO_DE_CADA de cada. */
@@ -699,7 +702,7 @@ export class Corrida {
   // ---------- Serviços do Bolicho ----------
 
   get precoTirarCarta(): number {
-    return PRECO_TIRAR_CARTA + (this.tem('ferreiro_da_casa') ? 0 : this.carneacoes);
+    return PRECO_TIRAR_CARTA + (this.tem('ferreiro_da_casa') ? 0 : AUMENTO_TIRAR_CARTA * this.carneacoes);
   }
 
   podeTirarCarta(k: number): boolean {

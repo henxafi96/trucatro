@@ -9,15 +9,15 @@ function noBolicho(pila = 30) {
 }
 
 describe('Serviços do Bolicho', () => {
-  it('tirar carta custa 3 pila e fica 1 mais caro a cada uso', () => {
+  it('tirar carta custa 3 pila e fica 2 mais caro a cada uso', () => {
     const c = noBolicho();
     expect(c.precoTirarCarta).toBe(3);
     c.tirarCarta(0);
     expect(c.baralho).toHaveLength(39);
     expect(c.pila).toBe(27);
-    expect(c.precoTirarCarta).toBe(4);
+    expect(c.precoTirarCarta).toBe(5);
     c.tirarCarta(0);
-    expect(c.pila).toBe(23);
+    expect(c.pila).toBe(22);
   });
 
   it('não tira carta sem pila nem abaixo de 20 cartas, e o preço fica salvo', () => {
@@ -28,7 +28,7 @@ describe('Serviços do Bolicho', () => {
     expect(c.podeTirarCarta(0)).toBe(false);
     const d = noBolicho();
     d.tirarCarta(0);
-    expect(Corrida.deDados(d.paraDados()).precoTirarCarta).toBe(4);
+    expect(Corrida.deDados(d.paraDados()).precoTirarCarta).toBe(5);
   });
 
   it('a Ferraria grava a marca escolhida', () => {

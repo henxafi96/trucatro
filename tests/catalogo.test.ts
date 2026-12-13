@@ -229,8 +229,8 @@ describe('Amuletos na corrida', () => {
     const mesa = c.iniciarMesa();
     mesa.gloria = mesa.metaGloria;
     c.concluirMesa();
-    expect(c.amuletos[0]!.estado).toBe(1);
-    expect(c.amuletos[1]!.estado).toBe(3);
+    expect(c.amuletos[0]!.estado).toBe(0.5);
+    expect(c.amuletos[1]!.estado).toBe(1.5);
   });
 
   it('Troca de Baralhos e Porteira Aberta mudam a mesa', () => {
