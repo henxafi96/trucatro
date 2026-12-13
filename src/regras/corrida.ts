@@ -34,7 +34,7 @@ import {
   descerUmDegrau,
   noFundoDoNaipe,
 } from './cartas';
-import { BARALHO_MINIMO, CAUSOS, type IdCauso, IDS_CAUSOS, MAX_CAUSOS, PRECO_CAUSO } from './causos';
+import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_VISAGENS, MAX_CAUSOS, PRECO_CAUSO } from './causos';
 import { CHEFES, type IdChefe, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
 import { BENZIVEIS, type Benzivel, type NiveisBenzedura } from './gloria';
@@ -189,6 +189,9 @@ export interface DadosCorrida {
   carneacoes?: number;
   benfeitorias?: IdBenfeitoria[];
   benfeitoriaAVenda?: BenfeitoriaAVenda | null;
+  ultimoCauso?: IdCauso | null;
+  ultimasConquistas?: Benzivel[];
+  matesPerdidos?: number;
 }
 
 /** A benfeitoria oferecida nesta visita ao Bolicho. */
@@ -243,6 +246,16 @@ export class Corrida {
   benfeitorias: IdBenfeitoria[] = [];
   /** Benfeitoria à venda nesta visita (uma por visita; a troca de mercadoria não muda). */
   benfeitoriaAVenda: BenfeitoriaAVenda | null = null;
+  /** Último causo comum usado (Causo do Papagaio). */
+  ultimoCauso: IdCauso | null = null;
+  /** Cantos e jogadas vencidos na última mão (Causo da Benzedeira). */
+  ultimasConquistas: Benzivel[] = [];
+  /** Mates por mesa perdidos para a Pisadeira. */
+  matesPerdidos = 0;
+  /** Causos da Carreira e da Romaria usados na mão em andamento. */
+  private efeitosDaMao: { mao: Mao; carreira: number; romaria: number } | null = null;
+  /** Carta do adversário espiada (Causo do Bombeiro). */
+  private espiada: { mao: Mao; carta: Carta } | null = null;
   /** Maior Glória numa mão da mesa atual. */
   private maiorMaoDaMesa = 0;
 
@@ -306,8 +319,8 @@ export class Corrida {
   }
   get matesPorMesa(): number {
     if (this.chefeAtual === 'posteiro') return 1;
-    const benf = this.tem('acude') ? 2 : this.tem('poco_dagua') ? 1 : 0;
-    return 3 + benf + this.amuletosAtivos.reduce((s, a) => s + (definicao(a.id).matesExtras ?? 0), 0);
+    const benf = (this.tem('acude') ? 2 : this.tem('poco_dagua') ? 1 : 0) - this.matesPerdidos;
+    return Math.max(0, 3 + benf) + this.amuletosAtivos.reduce((s, a) => s + (definicao(a.id).matesExtras ?? 0), 0);
   }
   /** Rebenque: o adversário aceita menos os trucos do jogador. */
   get adversarioMedroso(): boolean {
@@ -421,16 +434,33 @@ export class Corrida {
         for (const a of amuletos) this.pilaDeAmuletos += definicao(a.id).pilaPorMao?.(ctx.mao) ?? 0;
         const venceu = ctx.mao.vazas.filter((v) => v.vencedor === 0 && v.cartas[0]).map((v) => v.cartas[0]!);
         let ajustada = base;
+        const causos = this.efeitosDaMao?.mao === ctx.mao ? this.efeitosDaMao : null;
+        if (causos) {
+          const passos = [...(base.passos ?? [])];
+          const efeitos = [...(base.efeitos ?? [])];
+          let { lastro: l, gana: g } = base;
+          for (let k = 0; k < causos.carreira; k++) {
+            l *= 2;
+            efeitos.push({ amuleto: 'Causo da Carreira', texto: 'Lastro ×2' });
+            passos.push({ origem: 'causo', nome: 'Causo da Carreira', texto: 'Lastro ×2', lastro: l, gana: g, tentos: base.tentos });
+          }
+          for (let k = 0; k < causos.romaria; k++) {
+            g += 3;
+            efeitos.push({ amuleto: 'Causo da Romaria', texto: '+3 Gana' });
+            passos.push({ origem: 'causo', nome: 'Causo da Romaria', texto: '+3 Gana', lastro: l, gana: g, tentos: base.tentos });
+          }
+          ajustada = { ...base, lastro: l, gana: g, efeitos, passos };
+        }
         if (chefe === 'castelhano') {
           const tirar = venceu.filter((c) => c.naipe === 'ouros').reduce((s, c) => s + lastro(c), 0);
           if (tirar) {
-            const efeitos = [...(base.efeitos ?? []), { amuleto: 'O Castelhano', texto: `−${tirar} Lastro` }];
-            const lastroNovo = base.lastro - tirar;
+            const efeitos = [...(ajustada.efeitos ?? []), { amuleto: 'O Castelhano', texto: `−${tirar} Lastro` }];
+            const lastroNovo = ajustada.lastro - tirar;
             const passos = [
-              ...(base.passos ?? []),
-              { origem: 'chefe' as const, nome: 'O Castelhano', texto: `−${tirar} Lastro`, lastro: lastroNovo, gana: base.gana, tentos: base.tentos },
+              ...(ajustada.passos ?? []),
+              { origem: 'chefe' as const, nome: 'O Castelhano', texto: `−${tirar} Lastro`, lastro: lastroNovo, gana: ajustada.gana, tentos: ajustada.tentos },
             ];
-            ajustada = { ...base, lastro: lastroNovo, efeitos, passos };
+            ajustada = { ...ajustada, lastro: lastroNovo, efeitos, passos };
           }
         }
         const resumo = aplicarAmuletos(ajustada, { ...ctx, amuletos, pila: this.pila, baralho: this.baralho });
@@ -459,6 +489,7 @@ export class Corrida {
           }
         }
         for (const c of resumo.conquistas) this.vitoriasPorCanto[c] = (this.vitoriasPorCanto[c] ?? 0) + 1;
+        this.ultimasConquistas = [...new Set(resumo.conquistas)];
         this.maiorMaoDaMesa = Math.max(this.maiorMaoDaMesa, resumo.gloria);
         return resumo;
       },
@@ -749,6 +780,20 @@ export class Corrida {
     return undefined;
   }
 
+  /** 3 causos para a Mala de Causos: cada um pode ser uma visagem (a Anhangá com metade da chance). */
+  private sortearCausosDaMala(): IdCauso[] {
+    const saida: IdCauso[] = [];
+    while (saida.length < 3) {
+      let id: IdCauso;
+      if (this.aleatorio() < CHANCE_VISAGEM) {
+        id = this.sortear(IDS_VISAGENS);
+        if (id === 'anhanga' && this.aleatorio() < 0.5) id = this.sortear(IDS_VISAGENS.filter((v) => v !== 'anhanga'));
+      } else id = this.sortear(IDS_CAUSOS);
+      if (!saida.includes(id)) saida.push(id);
+    }
+    return saida;
+  }
+
   private sortearDiferentes<T>(itens: readonly T[], n: number): T[] {
     const livres = [...itens];
     const saida: T[] = [];
@@ -860,7 +905,7 @@ export class Corrida {
     let opcoes: EscolhaMala[] = [];
     switch (mala) {
       case 'causos':
-        opcoes = this.sortearDiferentes(IDS_CAUSOS, 3).map((id) => ({ tipo: 'causo', id }));
+        opcoes = this.sortearCausosDaMala().map((id) => ({ tipo: 'causo', id }));
         break;
       case 'benzeduras':
         opcoes = this.sortearDiferentes(BENZIVEIS, 3).map((alvo) => ({ tipo: 'benzedura', alvo }));
@@ -911,56 +956,126 @@ export class Corrida {
 
   // ---------- Causos ----------
 
-  /** Pode usar o causo `i` com estas cartas (índices do baralho)? */
+  /** Cartas da sua mão agora, se der para usar um causo de mão (antes de jogar e de cantar). */
+  private maoParaCausos(): readonly Carta[] | null {
+    const mao = this._mesa?.maoAtual;
+    if (this.fase !== 'mesa' || !mao || !mao.podeTrocar(0)) return null;
+    return mao.cartasNaMao(0);
+  }
+
+  /** Dá para usar causos de mão agora? */
+  get podeCausoDeMao(): boolean {
+    return !!this.maoParaCausos();
+  }
+
+  /** Pode usar o causo `i` agora? `cartas` são índices das cartas da sua mão. */
   podeUsarCauso(i: number, cartas: readonly number[] = []): boolean {
     const id = this.causos[i];
-    if (!id || this.fase !== 'bolicho' || this.malaAberta) return false;
+    if (!id || this.malaAberta) return false;
     const def = CAUSOS[id];
-    if (cartas.length < def.minimo || cartas.length > def.cartas) return false;
-    if (new Set(cartas).size !== cartas.length || cartas.some((k) => !this.baralho[k])) return false;
-    if (id === 'carneador' && this.baralho.length - cartas.length < BARALHO_MINIMO) return false;
-    if (id === 'peregrino' && !this.cabeAmuleto) return false;
-    // O Ferreiro não gasta o causo numa carta que já é a mais forte do naipe.
-    if (id === 'ferreiro' && cartas.some((k) => noTopoDoNaipe(this.baralho[k]!))) return false;
-    if (id === 'payador' && cartas.some((k) => noFundoDoNaipe(this.baralho[k]!))) return false;
+    const naMesa = this.fase === 'mesa' && !!this._mesa;
+    if (def.uso === 'mesa' && !(naMesa && this._mesa!.maoAtual && !this._mesa!.maoAtual.terminada)) return false;
+    if (def.uso === 'livre' && !(naMesa || this.fase === 'bolicho')) return false;
+    if (def.uso === 'mao') {
+      const mao = this.maoParaCausos();
+      if (!mao) return false;
+      if (cartas.length < def.minimo || cartas.length > def.cartas) return false;
+      if (new Set(cartas).size !== cartas.length || cartas.some((k) => !mao[k])) return false;
+      const escolhidas = cartas.map((k) => mao[k]!);
+      // Ferreiro e Payador não gastam o causo numa carta que já está no topo (ou no fundo) do naipe.
+      if (id === 'ferreiro' && escolhidas.some(noTopoDoNaipe)) return false;
+      if (id === 'payador' && escolhidas.some(noFundoDoNaipe)) return false;
+      if ((id === 'corpo_seco' || id === 'boiuna') && this.baralho.length <= BARALHO_MINIMO) return false;
+      if (id === 'curupira' && mao.length < 2) return false;
+      return true;
+    }
+    switch (id) {
+      case 'benzedeira':
+        return this.ultimasConquistas.length > 0;
+      case 'tropeiro':
+        return this.amuletos.length > 0;
+      case 'andarilho':
+        return this.cabeAmuleto;
+      case 'papagaio':
+        return !!this.ultimoCauso;
+      case 'caipora':
+        return this.amuletos.some((a) => !a.acabamento);
+      case 'pisadeira':
+        return this.amuletos.some((a) => a.acabamento !== 'assombrado');
+      case 'bombeiro':
+        return !this.espiada || this.espiada.mao !== this._mesa?.maoAtual;
+    }
     return true;
+  }
+
+  /** Índice no baralho da carta `c` da mão (a mesma peça, ou uma igual com a mesma marca). */
+  private indiceNoBaralho(c: Carta): number {
+    const k = this.baralho.indexOf(c);
+    return k >= 0 ? k : this.baralho.findIndex((x) => mesmaCarta(x, c) && x.marca === c.marca);
+  }
+
+  /** Muda uma carta da mão e a mesma carta no baralho. */
+  private mudarNaMao(c: Carta, nova: Carta): void {
+    const k = this.indiceNoBaralho(c);
+    if (k >= 0) this.baralho[k] = nova;
+    this._mesa!.maoAtual!.trocarCartas(0, [c], [nova]);
+  }
+
+  /** Destrói uma carta ao acaso do baralho, menos as da lista. Devolve a carta. */
+  private destruirAoAcaso(poupar: readonly Carta[]): Carta | null {
+    const livres = this.baralho.filter((c) => !poupar.includes(c));
+    if (!livres.length) return null;
+    const c = this.sortear(livres);
+    this.baralho.splice(this.baralho.indexOf(c), 1);
+    return c;
   }
 
   /** Usa o causo `i`. Devolve um texto curto do que aconteceu. */
   usarCauso(i: number, cartas: readonly number[] = []): string {
     if (!this.podeUsarCauso(i, cartas)) throw new Error('Não dá para usar este causo assim.');
-    const id = this.causos.splice(i, 1)[0]!;
-    this.anotar(`usou ${CAUSOS[id].nome}`);
-    const escolhidas = cartas.map((k) => this.baralho[k]!);
+    const id = this.causos[i]!;
+    const def = CAUSOS[id];
+    const mao = def.uso === 'mao' ? this.maoParaCausos()! : [];
+    const escolhidas = cartas.map((k) => mao[k]!);
+    this.causos.splice(i, 1);
+    this.anotar(`usou ${def.nome}`);
+    if (!def.visagem && id !== 'papagaio') this.ultimoCauso = id;
+    const marcar = (m: Marca) => {
+      for (const c of escolhidas) this.mudarNaMao(c, carta(c.numero, c.naipe, m));
+      return `${escolhidas.map(nomeCarta).join(' e ')}: marca ${m}.`;
+    };
     switch (id) {
-      case 'ferreiro': {
-        for (const k of cartas) this.baralho[k] = subirUmDegrau(this.baralho[k]!);
-        return cartas.map((k) => nomeCarta(this.baralho[k]!)).join(', ');
-      }
+      case 'ferreiro':
       case 'payador': {
-        for (const k of cartas) this.baralho[k] = descerUmDegrau(this.baralho[k]!);
-        return cartas.map((k) => nomeCarta(this.baralho[k]!)).join(', ');
+        const novas = escolhidas.map((c) => (id === 'ferreiro' ? subirUmDegrau(c) : descerUmDegrau(c)));
+        escolhidas.forEach((c, k) => this.mudarNaMao(c, novas[k]!));
+        return novas.map(nomeCarta).join(', ');
       }
       case 'lavadeira': {
         const naipe = escolhidas[0]!.naipe;
-        for (const k of cartas) {
-          const c = this.baralho[k]!;
-          this.baralho[k] = carta(c.numero, naipe, c.marca);
-        }
+        for (const c of escolhidas.slice(1)) this.mudarNaMao(c, carta(c.numero, naipe, c.marca));
         return `Tudo de ${naipe}.`;
       }
       case 'gaiteiro': {
         const c = escolhidas[0]!;
         this.baralho.push(carta(c.numero, c.naipe, c.marca));
-        return `Mais um ${nomeCarta(c)}.`;
+        return `Mais um ${nomeCarta(c)} no baralho.`;
       }
-      case 'carneador': {
-        for (const c of escolhidas) this.baralho.splice(this.baralho.indexOf(c), 1);
-        return `Saíram ${escolhidas.map(nomeCarta).join(' e ')}.`;
-      }
+      case 'ferrador':
+        return marcar('ferro');
+      case 'garimpeiro':
+        return marcar('ouro');
+      case 'padre':
+        return marcar('benta');
+      case 'pedreiro':
+        return marcar('pedra');
+      case 'vidraceiro':
+        return marcar('vidro');
+      case 'mascarado':
+        return marcar('coringa');
       case 'benzedeira': {
-        const alvo = this.cantoMaisVencido();
-        this.benzer(alvo);
+        const alvo = [...this.ultimasConquistas].sort((a, b) => (this.niveis[b] ?? 1) - (this.niveis[a] ?? 1))[0]!;
+        this.niveis[alvo] = (this.niveis[alvo] ?? 1) + 1;
         return `${alvo} subiu para o nível ${this.niveis[alvo]}.`;
       }
       case 'contrabandista': {
@@ -968,21 +1083,96 @@ export class Corrida {
         this.pila += ganho;
         return `+${ganho} pila.`;
       }
-      case 'peregrino': {
+      case 'tropeiro': {
+        const ganho = Math.min(20, this.amuletos.reduce((s, _a, k) => s + this.precoVenda(k), 0));
+        this.pila += ganho;
+        return `+${ganho} pila.`;
+      }
+      case 'contador': {
+        const novos: IdCauso[] = [];
+        for (const novo of this.sortearDiferentes(IDS_CAUSOS, 2)) {
+          if (this.causos.length >= this.maxCausos) break;
+          this.causos.push(novo);
+          novos.push(novo);
+        }
+        return novos.length ? `Ganhou ${novos.map((n) => CAUSOS[n].nome).join(' e ')}.` : 'Sem vaga para causos.';
+      }
+      case 'andarilho': {
         const excluir = new Set<IdAmuleto>(this.amuletos.map((a) => a.id));
-        const id = this.sortearAmuleto(excluir, 'comum');
-        if (!id) return 'Nada na estrada.';
-        this.amuletos.push({ id });
-        return `Achou ${AMULETOS[id].nome}.`;
+        const novo = this.sortearAmuleto(excluir, 'incomum');
+        if (!novo) return 'Nada na estrada.';
+        this.amuletos.push({ id: novo });
+        return `Achou ${AMULETOS[novo].nome}.`;
       }
-      case 'ferrador': {
-        const k = cartas[0]!;
-        const c = this.baralho[k]!;
-        const marca: Marca = this.sortear(MARCAS);
-        this.baralho[k] = carta(c.numero, c.naipe, marca);
-        return `${nomeCarta(c)} ganhou a marca ${marca}.`;
+      case 'papagaio': {
+        const copia = this.ultimoCauso!;
+        this.causos.splice(i, 0, copia);
+        return `Virou ${CAUSOS[copia].nome}.`;
       }
+      case 'chimarrao':
+        this._mesa!.mates += 2;
+        return '+2 mates nesta mesa.';
+      case 'bombeiro': {
+        const m = this._mesa!.maoAtual!;
+        const dele = m.cartasNaMao(1);
+        if (!dele.length) return 'Ele não tem mais cartas.';
+        const c = this.sortear(dele);
+        this.espiada = { mao: m, carta: c };
+        return `Ele tem ${nomeCarta(c)}.`;
+      }
+      case 'carreira':
+      case 'romaria': {
+        const m = this._mesa!.maoAtual!;
+        if (this.efeitosDaMao?.mao !== m) this.efeitosDaMao = { mao: m, carreira: 0, romaria: 0 };
+        this.efeitosDaMao[id]++;
+        return id === 'carreira' ? 'Lastro em dobro nesta mão.' : '+3 de Gana nesta mão.';
+      }
+      case 'corpo_seco': {
+        const c = escolhidas[0]!;
+        const nova = carta(1, 'espadas', c.marca);
+        this.mudarNaMao(c, nova);
+        const morta = this.destruirAoAcaso([nova]);
+        return `${nomeCarta(c)} virou espadão${morta ? `; ${nomeCarta(morta)} sumiu do baralho` : ''}.`;
+      }
+      case 'boiuna': {
+        const [some, copia] = escolhidas as [Carta, Carta];
+        this.tirarDoBaralho(some);
+        this.baralho.push(carta(copia.numero, copia.naipe, copia.marca), carta(copia.numero, copia.naipe, copia.marca));
+        return `${nomeCarta(some)} sumiu; mais 2 ${nomeCarta(copia)}.`;
+      }
+      case 'caipora': {
+        const alvo = this.sortear(this.amuletos.filter((a) => !a.acabamento));
+        alvo.acabamento = this.sortear(['prateado', 'dourado', 'encantado'] as const);
+        const outros = this.amuletos.filter((a) => a !== alvo);
+        let texto = `${AMULETOS[alvo.id].nome} ficou ${NOME_ACABAMENTO[alvo.acabamento].toLowerCase()}`;
+        if (outros.length) {
+          const morto = this.sortear(outros);
+          this.amuletos.splice(this.amuletos.indexOf(morto), 1);
+          texto += `; ${AMULETOS[morto.id].nome} sumiu`;
+        }
+        return `${texto}.`;
+      }
+      case 'curupira': {
+        const modelo = escolhidas[0]!;
+        for (const c of mao.filter((c) => c !== modelo)) this.mudarNaMao(c, carta(modelo.numero, modelo.naipe, modelo.marca));
+        this.pila = 0;
+        return `Três ${nomeCarta(modelo)}. O pila sumiu.`;
+      }
+      case 'pisadeira': {
+        const alvo = this.sortear(this.amuletos.filter((a) => a.acabamento !== 'assombrado'));
+        alvo.acabamento = 'assombrado';
+        this.matesPerdidos++;
+        return `${AMULETOS[alvo.id].nome} ficou assombrado; -1 mate por mesa.`;
+      }
+      case 'anhanga':
+        for (const b of BENZIVEIS) this.niveis[b] = (this.niveis[b] ?? 1) + 1;
+        return 'Todos os cantos e jogadas subiram 1 nível.';
     }
+  }
+
+  /** Carta do adversário espiada pelo Causo do Bombeiro nesta mão. */
+  cartaEspiada(mao: Mao): Carta | undefined {
+    return this.espiada?.mao === mao && mao.cartasNaMao(1).includes(this.espiada.carta) ? this.espiada.carta : undefined;
   }
 
   /** O canto ou jogada que o jogador mais venceu na corrida (truco, se ainda não venceu nenhum). */
@@ -1077,6 +1267,9 @@ export class Corrida {
       carneacoes: this.carneacoes,
       benfeitorias: this.benfeitorias,
       benfeitoriaAVenda: this.benfeitoriaAVenda,
+      ultimoCauso: this.ultimoCauso,
+      ultimasConquistas: this.ultimasConquistas,
+      matesPerdidos: this.matesPerdidos,
     });
   }
 
@@ -1104,6 +1297,9 @@ export class Corrida {
     c.diario = dados.diario ?? { mesas: [], acoes: [] };
     c.carneacoes = dados.carneacoes ?? 0;
     c.benfeitorias = (dados.benfeitorias ?? []).filter((id) => id in BENFEITORIAS);
+    c.ultimoCauso = dados.ultimoCauso && dados.ultimoCauso in CAUSOS ? dados.ultimoCauso : null;
+    c.ultimasConquistas = dados.ultimasConquistas ?? [];
+    c.matesPerdidos = dados.matesPerdidos ?? 0;
     c.benfeitoriaAVenda = dados.benfeitoriaAVenda && dados.benfeitoriaAVenda.id in BENFEITORIAS ? dados.benfeitoriaAVenda : null;
     return c;
   }

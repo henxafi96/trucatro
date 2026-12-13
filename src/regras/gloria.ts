@@ -79,7 +79,7 @@ export function florVencida(mao: Mao, jogador: Jogador): number {
  * `lastro`, `gana` e `tentos` são os valores depois do passo.
  */
 export interface PassoPontuacao {
-  origem: 'carta' | 'marca' | 'tentos' | 'vitoria' | 'canto' | 'benzedura' | 'chefe' | 'amuleto' | 'pila';
+  origem: 'carta' | 'marca' | 'tentos' | 'vitoria' | 'canto' | 'benzedura' | 'chefe' | 'amuleto' | 'pila' | 'causo';
   /** O que mudou, em texto curto: "+17 Lastro", "×2 Gana". */
   texto: string;
   /** Nome de quem agiu (amuleto, marca, chefe). */

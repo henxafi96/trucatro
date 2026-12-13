@@ -435,7 +435,7 @@ export function criarAtalho(
   x: number,
   y: number,
   rotulo: string,
-  desenho: 'cartas' | 'lista' | 'aviso',
+  desenho: 'cartas' | 'lista' | 'aviso' | 'causo',
   cor: number,
   aoTocar: () => void,
 ): Phaser.GameObjects.Container {
@@ -457,6 +457,12 @@ export function criarAtalho(
       g.fillCircle(-9, yy, 2.2);
       g.lineBetween(-4, yy, 11, yy);
     }
+  } else if (desenho === 'causo') {
+    // Balão de conversa: quem conta um causo.
+    g.fillRoundedRect(-13, -12, 26, 18, 6);
+    g.fillTriangle(-6, 5, 2, 5, -9, 13);
+    g.fillStyle(cor);
+    for (const xx of [-6, 0, 6]) g.fillCircle(xx, -3, 2.2);
   } else {
     g.fillRoundedRect(-2.5, -13, 5, 16, 2);
     g.fillCircle(0, 9, 3);

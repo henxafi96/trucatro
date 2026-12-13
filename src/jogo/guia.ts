@@ -7,6 +7,7 @@ import {
   GANA_POR_CANTO,
   IDS_AMULETOS,
   IDS_CAUSOS,
+  IDS_VISAGENS,
   MAX_AMULETOS,
   MAX_CAUSOS,
   METAS,
@@ -180,7 +181,7 @@ export const GUIA: TemaGuia[] = [
       '## Benzeduras',
       `Por ${PRECO_BENZEDURA} pila, um canto ou jogada sobe de nível. Cada nível acima do 1 dá +15 de Lastro e +1 de Gana toda vez que você vencer aquele canto.`,
       '## Causos',
-      `Por ${PRECO_CAUSO} pila. Uso único, só no Bolicho. Você guarda até ${MAX_CAUSOS}.`,
+      `Por ${PRECO_CAUSO} pila. Uso único. Você guarda até ${MAX_CAUSOS}. Os que mudam cartas se usam na mesa, pelo botão Causos, no começo de uma mão: escolha cartas da sua mão, e elas mudam na hora e ficam assim no baralho. Veja a lista em Causos.`,
       '## Malas de mascate',
       `Abra e leve 1 de 3 coisas (ou nenhuma). ${TIPOS_MALA.map((t) => `${NOME_MALA[t]}: ${PRECO_MALA[t]} pila`).join('. ')}.`,
       '## Trocar mercadoria',
@@ -200,13 +201,19 @@ export const GUIA: TemaGuia[] = [
   {
     titulo: 'Marcas nas cartas',
     paragrafos: [
-      'Marcas são melhorias gravadas em cartas do seu baralho. Aparecem como um selo colorido com a inicial no canto da carta. Vêm de malas de cartas e do Causo do Ferrador.',
+      'Marcas são melhorias gravadas em cartas do seu baralho. Aparecem como um selo colorido com a inicial no canto da carta. Vêm de malas de cartas, da Ferraria e dos causos de marca (Ferrador, Garimpeiro, Padre, Pedreiro, Vidraceiro e Mascarado).',
       ...(Object.keys(NOME_MARCA) as (keyof typeof NOME_MARCA)[]).map((m) => `${NOME_MARCA[m]} (${m[0]!.toUpperCase()}): ${DESCRICAO_MARCA[m]}`),
     ],
   },
   {
     titulo: 'Causos',
-    paragrafos: IDS_CAUSOS.map((id) => `${CAUSOS[id].nome}: ${CAUSOS[id].descricao}`),
+    paragrafos: [
+      'Causos de carta: use na mesa, no começo de uma mão, antes de jogar ou cantar (como os mates). Causos de mesa: valem só na mesa em que você usa. Os outros servem na mesa ou no Bolicho.',
+      ...IDS_CAUSOS.map((id) => `${CAUSOS[id].nome}: ${CAUSOS[id].descricao}`),
+      '## Visagens',
+      'Causos raros e muito fortes, quase sempre com um preço. Não ficam na prateleira do Bolicho: só saem da Mala de Causos.',
+      ...IDS_VISAGENS.map((id) => `${CAUSOS[id].nome}: ${CAUSOS[id].descricao}`),
+    ],
   },
   {
     titulo: 'Chefes',

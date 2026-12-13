@@ -23,7 +23,7 @@ import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostr
 import { avisar, criarFichaCauso, mostrarBaralho, mostrarMala, mostrarOrdemDasCartas } from './paineis';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import { registrarCorrida } from './registro';
-import { NOME_BENZIVEL, descricaoAmuleto, rotuloAmuleto } from './textos';
+import { NOME_BENZIVEL, descricaoAmuleto, ondeUsarCauso, rotuloAmuleto } from './textos';
 
 const DESCRICAO_MALA = {
   causos: 'Abra e escolha 1 de 3 causos.',
@@ -310,7 +310,7 @@ export class CenaBolicho extends Phaser.Scene {
     }
     if (item.tipo === 'causo') {
       const def = CAUSOS[item.id];
-      return { titulo: def.nome, curto: def.nome.replace('Causo d', '').replace(/^[oa] /, ''), subtitulo: 'Causo · uso único', descricao: def.descricao, cor: 0x8a5a2a };
+      return { titulo: def.nome, curto: def.nome.replace('Causo d', '').replace(/^[oa] /, ''), subtitulo: def.visagem ? 'Visagem · uso único' : 'Causo · uso único', descricao: `${def.descricao}\n${ondeUsarCauso(def)}`, cor: 0x8a5a2a };
     }
     if (item.tipo === 'benzedura') {
       return {
@@ -515,56 +515,16 @@ export class CenaBolicho extends Phaser.Scene {
     };
     cont.add(criarFichaCauso(this, LARGURA / 2, topo + 70, 70, def.nome));
     cont.add(texto(this, LARGURA / 2, topo + 150, def.nome, 34, CORES.tinta, { fontStyle: 'bold' }));
-    cont.add(texto(this, LARGURA / 2, topo + 230, def.descricao, 26, CORES.tinta, { align: 'center', wordWrap: { width: 560 } }));
-    const pode = def.cartas > 0 ? c.baralho.length > 0 : c.podeUsarCauso(i);
-    const rotulo = def.cartas > 0 ? 'Escolher cartas' : 'Usar';
+    cont.add(texto(this, LARGURA / 2, topo + 230, def.descricao, 25, CORES.tinta, { align: 'center', wordWrap: { width: 560 } }));
+    cont.add(texto(this, LARGURA / 2, topo + 330, ondeUsarCauso(def), 20, '#7a5a2a', { fontStyle: 'italic', align: 'center', wordWrap: { width: 560 } }));
+    const pode = def.uso === 'livre' && c.podeUsarCauso(i);
+    const rotulo = def.uso !== 'livre' ? 'Só na mesa' : pode ? 'Usar' : 'Agora não dá';
     cont.add(
-      criarBotao(this, LARGURA / 2 - 140, topo + 400, 250, 76, pode ? rotulo : 'Agora não dá', pode ? CORES.erva : 0x6b6158, () => {
+      criarBotao(this, LARGURA / 2 - 140, topo + 400, 250, 76, rotulo, pode ? CORES.erva : 0x6b6158, () => {
         if (!pode) return;
-        if (def.cartas === 0) {
-          const resultado = c.usarCauso(i);
-          fechar();
-          avisar(this, `${def.nome}: ${resultado}`);
-          return;
-        }
-        this.painel?.destroy();
-        this.painel = null;
-        this.ocupado = true;
-        const titulo =
-          id === 'lavadeira'
-            ? `${def.nome}: toque primeiro na carta com o naipe que você quer (${def.minimo} a ${def.cartas} cartas)`
-            : `${def.nome}: escolha ${def.minimo === def.cartas ? def.cartas : `até ${def.cartas}`} carta${def.cartas > 1 ? 's' : ''}`;
-        mostrarBaralho(
-          this,
-          c,
-          {
-            titulo,
-            minimo: def.minimo,
-            maximo: def.cartas,
-            confirmar: 'Usar',
-            aoConfirmar: (indices) => {
-              this.ocupado = false;
-              if (!c.podeUsarCauso(i, indices)) {
-                avisar(
-                  this,
-                  id === 'carneador'
-                    ? 'O baralho não pode ficar com menos de 20 cartas.'
-                    : id === 'ferreiro'
-                      ? 'Essa carta já é a mais forte do naipe: o Ferreiro não tem como subir. O causo continua com você.'
-                      : id === 'payador'
-                        ? 'O 4 já é a carta mais fraca do naipe: o Payador não tem como descer. O causo continua com você.'
-                        : 'Não dá para usar assim.',
-                );
-                this.salvarERedesenhar();
-                return;
-              }
-              const resultado = c.usarCauso(i, indices);
-              this.salvarERedesenhar();
-              avisar(this, `${def.nome}: ${resultado}`);
-            },
-          },
-          () => (this.ocupado = false),
-        );
+        const resultado = c.usarCauso(i);
+        fechar();
+        avisar(this, `${def.nome}: ${resultado}`);
       }),
     );
     cont.add(criarBotao(this, LARGURA / 2 + 140, topo + 400, 250, 76, 'Fechar', CORES.couroClaro, fechar));

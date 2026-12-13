@@ -17,6 +17,7 @@ import {
   TOTAL_PAGOS,
   chaveAcao,
   definicao,
+  CAUSOS,
   nomeCarta,
   textoDoEstado,
 } from '../regras';
@@ -45,7 +46,7 @@ import {
 import { desenharCouro, desenharFeltro, desenharMadeira, fundoFixo } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
-import { avisar, mostrarOrdemDasCartas } from './paineis';
+import { avisar, criarFichaCauso, mostrarOrdemDasCartas } from './paineis';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import { registrarCorrida } from './registro';
 import { type LinhaFim, mostrarTelaFim } from './fim';
@@ -138,6 +139,8 @@ export class CenaMesa extends Phaser.Scene {
   private ultimaJogada: { jogador: Jogador; vaza: number } | null = null;
   /** Cartas escolhidas para trocar com mate; `null` = fora do modo de troca. */
   private selecaoTroca: Carta[] | null = null;
+  /** Causo de mão sendo usado: o índice dele e as cartas escolhidas, na ordem. */
+  private selecaoCauso: { i: number; cartas: Carta[] } | null = null;
   private bot!: ReturnType<typeof botDaMesa>;
   /** Glória mostrada no placar durante a animação (antes de somar a mão). */
   private gloriaExibida: number | null = null;
@@ -175,6 +178,7 @@ export class CenaMesa extends Phaser.Scene {
     this.painel = null;
     this.ocupado = false;
     this.selecaoTroca = null;
+    this.selecaoCauso = null;
   }
 
   create() {
@@ -240,6 +244,7 @@ export class CenaMesa extends Phaser.Scene {
     this.ganaAnterior = 1;
     this.ultimaJogada = null;
     this.selecaoTroca = null;
+    this.selecaoCauso = null;
     this.vazasDestacadas = 0;
     this.posicoes.clear();
     this.ocupado = true;
@@ -273,6 +278,7 @@ export class CenaMesa extends Phaser.Scene {
     if (this.mao.terminada) return;
     this.envidoAberto = false;
     this.selecaoTroca = null;
+    this.selecaoCauso = null;
     this.mao.aplicar(acao);
     this.processarEventos();
   }
@@ -458,6 +464,9 @@ export class CenaMesa extends Phaser.Scene {
       { rotulo: 'Histórico', desenho: 'lista', cor: CORES.couro, acao: () => this.mostrarHistorico() },
     ];
     if (chefe) atalhos.push({ rotulo: 'Regra', desenho: 'aviso', cor: CORES.vermelho, acao: () => this.mostrarRegraDoChefe() });
+    if (corrida.causos.length) {
+      atalhos.push({ rotulo: `Causos (${corrida.causos.length})`, desenho: 'causo', cor: 0x8a5a2a, acao: () => this.mostrarCausos() });
+    }
     atalhos.forEach((a, i) => {
       const x = D ? 46 + i * 80 : LARGURA - 50 - (atalhos.length - 1 - i) * 70;
       add(criarAtalho(this, x, D ? 400 : 206, a.rotulo, a.desenho, a.cor, () => {
@@ -474,13 +483,14 @@ export class CenaMesa extends Phaser.Scene {
     // Cartas do adversário (o Rádio de Pilha mostra a primeira).
     const dele = mao.cartasNaMao(1);
     const revelada = corrida.revelaCarta ? mao.cartasIniciais[1][0] : undefined;
+    const espiada = corrida.cartaEspiada(mao);
     // Monte: algumas cartas de costas, levemente desalinhadas.
     for (let k = 0; k < 3; k++) add(criarVerso(this, L.monte.x - k * 2, L.monte.y - k * 3, 62).setAngle(k * 3 - 3));
     this.cartasNaMesa = [];
     const novasPosicoes = new Map<Carta, { x: number; y: number; escala: number; dele: boolean }>();
     dele.forEach((c, i) => {
       const x = L.centro + (i - (dele.length - 1) / 2) * L.passoDele;
-      const carta = add(c === revelada ? criarCarta(this, c, x, L.yDele, L.largDele) : criarVerso(this, x, L.yDele, L.largDele));
+      const carta = add(c === revelada || c === espiada ? criarCarta(this, c, x, L.yDele, L.largDele) : criarVerso(this, x, L.yDele, L.largDele));
       novasPosicoes.set(c, { x, y: L.yDele, escala: L.largDele / 120, dele: true });
       if (this.distribuindo) this.voarDoMonte(carta, x, L.yDele, (mao.mao === 1 ? 2 * i : 2 * i + 1) * TEMPO_DAR);
     });
@@ -555,7 +565,8 @@ export class CenaMesa extends Phaser.Scene {
     const vezMinha = !this.ocupado && !this.painel && !mao.terminada && mao.quemDecide === 0;
     const acoes = vezMinha ? mao.acoesValidas() : [];
     const podeJogar = new Set(acoes.filter((a) => a.tipo === 'jogar').map(chaveAcao));
-    const trocando = this.selecaoTroca;
+    const trocando = this.selecaoTroca ?? this.selecaoCauso?.cartas ?? null;
+    const comCauso = !!this.selecaoCauso;
     // Durante a contagem da Glória, a mão sai da frente do placar.
     const minhasAgora = this.gloriaExibida === null ? mao.cartasNaMao(0) : [];
     minhasAgora.forEach((c, i) => {
@@ -570,10 +581,17 @@ export class CenaMesa extends Phaser.Scene {
         const borda = add(this.add.graphics());
         borda.lineStyle(6, 0xffd76a).strokeRoundedRect(x - lm / 2 - 4, y - lm * 0.725 - 4, lm + 8, lm * 1.45 + 8, 16);
         borda.setDepth(1);
+        // Com causo, a ordem da escolha importa (Lavadeira, Boiúna): mostra o número.
+        if (comCauso && trocando!.length > 1) {
+          const n = trocando!.indexOf(c) + 1;
+          const sel = add(this.add.graphics()).setDepth(2);
+          sel.fillStyle(0xffd76a).fillCircle(x + lm / 2 - 6, y - lm * 0.725 + 6, 16);
+          add(texto(this, x + lm / 2 - 6, y - lm * 0.725 + 6, String(n), 20, '#3b2616', { fontStyle: 'bold' }).setDepth(3));
+        }
       }
       if (trocando && vezMinha) {
         carta.setInteractive({ useHandCursor: true });
-        carta.on('pointerup', () => this.alternarTroca(c));
+        carta.on('pointerup', () => (comCauso ? this.alternarCarta(c) : this.alternarTroca(c)));
         return;
       }
       const acao: Acao = { tipo: 'jogar', carta: c };
@@ -588,7 +606,15 @@ export class CenaMesa extends Phaser.Scene {
     // Botões.
     type Botao = { rotulo: string; cor: number; acao: () => void };
     let botoes: Botao[];
-    if (trocando && vezMinha) {
+    if (comCauso && vezMinha) {
+      const sel = this.selecaoCauso!;
+      const def = CAUSOS[corrida.causos[sel.i]!];
+      const pode = corrida.podeUsarCauso(sel.i, this.indicesNaMao(sel.cartas));
+      botoes = [
+        { rotulo: pode ? 'Usar' : `Escolha ${def.minimo === def.cartas ? def.cartas : `${def.minimo} a ${def.cartas}`}`, cor: pode ? CORES.erva : CORES.couro, acao: () => this.confirmarCauso() },
+        { rotulo: 'Cancelar', cor: CORES.couroClaro, acao: () => ((this.selecaoCauso = null), this.desenhar()) },
+      ];
+    } else if (trocando && vezMinha) {
       botoes = [
         {
           rotulo: trocando.length ? `Trocar ${trocando.length}` : `Escolha até ${this.mesa.limiteTroca}`,
@@ -646,7 +672,8 @@ export class CenaMesa extends Phaser.Scene {
     }
     const colB = D ? { x: 1141, yDica: 40, yEspera: TELA_A / 2, larg: 240 } : { x: LARGURA / 2, yDica: 1066, yEspera: 1160, larg: 640 };
     if (trocando && vezMinha) {
-      add(texto(this, colB.x, colB.yDica, 'Toque nas cartas que quer trocar', 20, '#e8dcb5', { fontStyle: 'italic', align: 'center', wordWrap: { width: colB.larg } }).setOrigin(0.5, 0));
+      const dica = comCauso ? (CAUSOS[corrida.causos[this.selecaoCauso!.i]!].dica ?? '') : 'Toque nas cartas que quer trocar';
+      add(texto(this, colB.x, colB.yDica, dica, 20, '#e8dcb5', { fontStyle: 'italic', align: 'center', wordWrap: { width: colB.larg } }).setOrigin(0.5, 0));
     } else if (botoes.length === 0 && !mao.terminada) {
       const aguardando = mao.quemDecide === 1 ? `${this.adv.o} está pensando...` : 'Toque numa carta para jogar';
       add(texto(this, colB.x, colB.yEspera, aguardando, D ? 22 : 24, '#b8ad8f', { fontStyle: 'italic', align: 'center', wordWrap: { width: colB.larg } }));
@@ -688,9 +715,97 @@ export class CenaMesa extends Phaser.Scene {
     }
   }
 
+  // ---------- Causos ----------
+
+  private indicesNaMao(cartas: readonly Carta[]): number[] {
+    const naMao = this.mao.cartasNaMao(0);
+    return cartas.map((c) => naMao.indexOf(c));
+  }
+
+  /** Lista dos causos do jogador, com o botão de usar cada um. */
+  private mostrarCausos() {
+    const c = this.corrida;
+    const n = c.causos.length;
+    if (!n) return;
+    const alt = 190 + n * 230;
+    const { cont, topo } = this.abrir(alt);
+    cont.add(cabecalho(this, LARGURA / 2, topo + 56, 'Seus causos', 38, CORES.tinta));
+    c.causos.forEach((id, i) => {
+      const def = CAUSOS[id];
+      const y = topo + 100 + i * 230;
+      const g = this.add.graphics();
+      g.fillStyle(CORES.papelSombra).fillRoundedRect(50, y, LARGURA - 100, 210, 18);
+      cont.add(g);
+      cont.add(criarFichaCauso(this, 120, y + 80, 84, def.nome));
+      cont.add(texto(this, 190, y + 20, def.nome, 25, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: 470 } }).setOrigin(0, 0));
+      cont.add(texto(this, 190, y + 56, def.descricao, 19, CORES.tinta, { wordWrap: { width: 470 } }).setOrigin(0, 0));
+      let rotulo: string;
+      let pode: boolean;
+      if (def.uso === 'mao') {
+        pode = c.podeCausoDeMao && this.mao.quemDecide === 0 && !this.mao.terminada && !this.ocupado;
+        rotulo = pode ? 'Escolher cartas' : 'Só no começo da mão';
+      } else {
+        pode = c.podeUsarCauso(i) && !this.ocupado;
+        rotulo = pode ? 'Usar' : 'Agora não dá';
+      }
+      cont.add(
+        criarBotao(this, LARGURA / 2 + 60, y + 170, 300, 56, rotulo, pode ? CORES.erva : 0x6b6158, () => {
+          if (!pode) return;
+          this.fecharPainel();
+          if (def.uso === 'mao') {
+            this.selecaoTroca = null;
+            this.selecaoCauso = { i, cartas: [] };
+            this.desenhar();
+            return;
+          }
+          this.usarCauso(i, []);
+        }),
+      );
+    });
+    cont.add(
+      criarBotao(this, LARGURA / 2, topo + alt - 50, 240, 64, 'Fechar', CORES.couroClaro, () => {
+        this.fecharPainel();
+        this.desenhar();
+      }),
+    );
+  }
+
+  private alternarCarta(c: Carta) {
+    const sel = this.selecaoCauso;
+    if (!sel) return;
+    const def = CAUSOS[this.corrida.causos[sel.i]!];
+    const k = sel.cartas.indexOf(c);
+    if (k >= 0) sel.cartas.splice(k, 1);
+    else if (sel.cartas.length < def.cartas) sel.cartas.push(c);
+    this.desenhar();
+  }
+
+  private confirmarCauso() {
+    const sel = this.selecaoCauso;
+    if (!sel) return;
+    const indices = this.indicesNaMao(sel.cartas);
+    if (!this.corrida.podeUsarCauso(sel.i, indices)) {
+      const id = this.corrida.causos[sel.i];
+      if (id === 'ferreiro' && sel.cartas.length) avisar(this, 'A mais forte do naipe não sobe. Escolha outra carta.');
+      else if (id === 'payador' && sel.cartas.length) avisar(this, 'O 4 não desce. Escolha outra carta.');
+      return;
+    }
+    this.selecaoCauso = null;
+    this.usarCauso(sel.i, indices);
+  }
+
+  private usarCauso(i: number, indices: number[]) {
+    const def = CAUSOS[this.corrida.causos[i]!];
+    const resultado = this.corrida.usarCauso(i, indices);
+    salvarCorrida(this.corrida);
+    avisar(this, `${def.nome}: ${resultado}`);
+    this.desenhar();
+  }
+
   // ---------- Mates ----------
 
   private iniciarTroca() {
+    this.selecaoCauso = null;
     this.selecaoTroca = [];
     this.desenhar();
   }
