@@ -49,7 +49,7 @@ import { avisar, mostrarOrdemDasCartas } from './paineis';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import { registrarCorrida } from './registro';
 import { type LinhaFim, mostrarTelaFim } from './fim';
-import { NOME_BENZIVEL, NOME_CANTO, NOME_MOTIVO, NOME_RARIDADE, type NomesAdversario, nomesDoAdversario } from './textos';
+import { NOME_BENZIVEL, NOME_CANTO, NOME_MOTIVO, type NomesAdversario, descricaoAmuleto, nomesDoAdversario, rotuloAmuleto } from './textos';
 
 export { ALTURA, LARGURA };
 
@@ -445,7 +445,7 @@ export class CenaMesa extends Phaser.Scene {
     corrida.amuletos.forEach((a, i) => {
       const def = definicao(a.id);
       const pa = L.amuleto(i);
-      const ficha = add(criarFichaAmuleto(this, pa.x, pa.y, pa.r, def.nome, def.raridade, textoDoEstado(a)));
+      const ficha = add(criarFichaAmuleto(this, pa.x, pa.y, pa.r, def.nome, def.raridade, textoDoEstado(a), a.acabamento));
       if (!ativos.includes(a)) ficha.setAlpha(0.3); // o Domador desligou
       ficha.setInteractive({ useHandCursor: true });
       ficha.on('pointerup', () => this.mostrarAmuleto(i));
@@ -997,10 +997,10 @@ export class CenaMesa extends Phaser.Scene {
     if (!a || this.painel) return;
     const def = definicao(a.id);
     const { cont, topo } = this.abrir(420);
-    cont.add(criarFichaAmuleto(this, LARGURA / 2, topo + 70, 36, def.nome, def.raridade));
+    cont.add(criarFichaAmuleto(this, LARGURA / 2, topo + 70, 36, def.nome, def.raridade, '', a.acabamento));
     cont.add(cabecalho(this, LARGURA / 2, topo + 145, def.nome, 38, CORES.tinta));
-    cont.add(texto(this, LARGURA / 2, topo + 185, NOME_RARIDADE[def.raridade]!, 22, '#7a5a2a', { fontStyle: 'italic' }));
-    cont.add(texto(this, LARGURA / 2, topo + 250, def.descricao, 26, CORES.tinta, { align: 'center', wordWrap: { width: 560 } }));
+    cont.add(texto(this, LARGURA / 2, topo + 185, rotuloAmuleto(def.raridade, a.acabamento), 22, '#7a5a2a', { fontStyle: 'italic' }));
+    cont.add(texto(this, LARGURA / 2, topo + 250, descricaoAmuleto(def.descricao, a.acabamento), 26, CORES.tinta, { align: 'center', wordWrap: { width: 560 } }));
     cont.add(
       criarBotao(this, LARGURA / 2, topo + 355, 240, 76, 'Fechar', CORES.couroClaro, () => {
         this.fecharPainel();

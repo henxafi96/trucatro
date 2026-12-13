@@ -8,7 +8,6 @@ import {
   NAIPES,
   MARCAS,
   NOME_MALA,
-  PRECO_FERRARIA,
   estatisticasBaralho,
   forca,
   regrasEnvidoDosAmuletos,
@@ -185,7 +184,7 @@ export function mostrarBaralho(
   };
   if (!selecao) atualizarResumo();
   const dicaInicial = servicos
-    ? `Toque numa carta para tirá-la (${corrida.precoTirarCarta} pila) ou gravar uma marca na Ferraria (${PRECO_FERRARIA} pila).`
+    ? `Toque numa carta para tirá-la (${corrida.precoTirarCarta} pila) ou gravar uma marca na Ferraria (${corrida.precoFerraria} pila).`
     : 'Toque numa carta com marca para ver o que ela faz.';
   const info = texto(cena, LARGURA / 2, topo + 1050, dicaInicial, 20, '#7a5a2a', {
     align: 'center',
@@ -265,9 +264,9 @@ export function mostrarBaralho(
           desenhar();
         }),
       );
-      const podeMarcar = corrida.pila >= PRECO_FERRARIA;
+      const podeMarcar = corrida.pila >= corrida.precoFerraria;
       botoes.add(
-        criarBotao(cena, LARGURA / 2, yb, 200, 76, `Marca · ${PRECO_FERRARIA}`, podeMarcar ? CORES.erva : 0x6b6158, () => {
+        criarBotao(cena, LARGURA / 2, yb, 200, 76, `Marca · ${corrida.precoFerraria}`, podeMarcar ? CORES.erva : 0x6b6158, () => {
           if (!podeMarcar) {
             info.setText('Pila insuficiente.');
             return;

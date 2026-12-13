@@ -1,3 +1,4 @@
+import { type Acabamento, DESCRICAO_ACABAMENTO, NOME_ACABAMENTO } from '../regras';
 import { type Benzivel, type Canto, CHEFES, type Corrida, type Marca, type MotivoPontos, NOME_ADVERSARIO } from '../regras';
 
 export const NOME_CANTO: Record<Canto, string> = {
@@ -67,4 +68,14 @@ export function nomesDoAdversario(corrida: Corrida): NomesAdversario {
   const feminino = nome.startsWith('A ');
   const curto = nome.slice(2);
   return { o: nome, do: `${feminino ? 'da' : 'do'} ${curto}`, curto };
+}
+
+/** Raridade do amuleto, com o acabamento quando tem ("Raro · Prateado"). */
+export function rotuloAmuleto(raridade: string, acabamento?: Acabamento): string {
+  return NOME_RARIDADE[raridade]! + (acabamento ? ` · ${NOME_ACABAMENTO[acabamento]}` : '');
+}
+
+/** Descrição do amuleto, com o efeito do acabamento no fim. */
+export function descricaoAmuleto(descricao: string, acabamento?: Acabamento): string {
+  return acabamento ? `${descricao}\n${NOME_ACABAMENTO[acabamento]}: ${DESCRICAO_ACABAMENTO[acabamento]}` : descricao;
 }

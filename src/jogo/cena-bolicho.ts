@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import {
   AMULETOS,
+  BENFEITORIAS,
   CAUSOS,
   CHEFES,
   type Corrida,
@@ -9,19 +10,20 @@ import {
   type ItemBolicho,
   METAS,
   NOME_ADVERSARIO,
+  NOME_ACABAMENTO,
   NOME_MALA,
   TIPOS_MESA,
   definicao,
   textoDoEstado,
 } from '../regras';
-import { COR_RARIDADE, CORES, LARG_FUNDO, LARGURA, PAISAGEM, TELA_A, TELA_L, aoGirar, abrirPainel, criarBotao, criarFichaAmuleto, imagemDoItem, texto, cabecalho } from './desenho';
+import { COR_ACABAMENTO, COR_RARIDADE, CORES, LARG_FUNDO, LARGURA, PAISAGEM, TELA_A, TELA_L, aoGirar, abrirPainel, criarBotao, criarFichaAmuleto, imagemDoItem, texto, cabecalho } from './desenho';
 import { desenharCouro, desenharMadeira, fundoFixo } from './cenario';
 import { config } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, criarFichaCauso, mostrarBaralho, mostrarMala, mostrarOrdemDasCartas } from './paineis';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import { registrarCorrida } from './registro';
-import { NOME_BENZIVEL, NOME_RARIDADE } from './textos';
+import { NOME_BENZIVEL, descricaoAmuleto, rotuloAmuleto } from './textos';
 
 const DESCRICAO_MALA = {
   causos: 'Abra e escolha 1 de 3 causos.',
@@ -123,7 +125,7 @@ export class CenaBolicho extends Phaser.Scene {
     const altA = D ? 136 : 150;
     const nA = Math.max(4, amuletosAVenda.length);
     const largA = (largura - 12 * (nA - 1)) / nA;
-    amuletosAVenda.forEach(({ item, i }, k) => this.desenharFicha(add, item, i, x0 + k * (largA + 12), yA + 16, largA, altA));
+    amuletosAVenda.forEach(({ item, i }, k) => this.desenharFicha(add, item, i, x0 + k * (largA + 12), yA + 16, largA, altA, nA > 4 ? 14 : 16));
     const yC = yA + 16 + altA + (D ? 24 : 30);
     this.secao(add, yC, 'Causos e benzeduras', '', x0, x0 + largura);
     const altC = D ? 108 : 118;
@@ -131,9 +133,15 @@ export class CenaBolicho extends Phaser.Scene {
     consumiveis.forEach(({ item, i }, k) =>
       this.desenharFicha(add, item, i, x0 + (k % 3) * (largC + 12), yC + 16 + Math.floor(k / 3) * (altC + 12), largC, altC),
     );
+    // Mala de mascate e benfeitoria, lado a lado.
+    const yM = D ? 130 : 632;
+    const xM = D ? 720 : 30;
+    const largM = D ? 259 : 324;
+    const altM = D ? 150 : 140;
     c.oferta.forEach((item, i) => {
-      if (item.tipo === 'mala') D ? this.desenharMala(add, item, i, 720, 130, 530) : this.desenharMala(add, item, i, 30, 632);
+      if (item.tipo === 'mala') this.desenharCartao(add, 'mala', xM, yM, largM, altM, i);
     });
+    this.desenharCartao(add, 'benfeitoria', xM + largM + 12, yM, largM, altM);
 
     add(
       criarBotao(this, 190, D ? 650 : 812, 320, 64, `Trocar mercadoria (${c.custoTroca})`, c.pila >= c.custoTroca ? CORES.bronze : CORES.couro, () => {
@@ -179,8 +187,9 @@ export class CenaBolicho extends Phaser.Scene {
 
     // Amuletos do jogador.
     const yAm = D ? 446 : 985;
-    const nAm = c.maxAmuletos;
-    this.secao(add, yAm, `Amuletos  ${c.amuletos.length}/${nAm}`, D ? 'toque para vender ou mover' : 'toque para vender ou mudar a ordem', col.x0, col.x1);
+    // Assombrados não ocupam vaga: ganham uma ficha a mais na fileira.
+    const nAm = c.maxAmuletos + (c.amuletos.length - c.vagasUsadas);
+    this.secao(add, yAm, `Amuletos  ${c.vagasUsadas}/${c.maxAmuletos}`, D ? 'toque para vender ou mover' : 'toque para vender ou mudar a ordem', col.x0, col.x1);
     // Com 5 vagas fica como sempre; com mais (Arca do Tropeiro), as fichas se apertam.
     const passoAm = Math.min(D ? 106 : 135, (col.x1 - col.x0) / nAm);
     const rAm = Math.min(36, passoAm / 2 - 3);
@@ -193,7 +202,7 @@ export class CenaBolicho extends Phaser.Scene {
         continue;
       }
       const def = definicao(a.id);
-      const ficha = add(criarFichaAmuleto(this, x, yAm + 55, rAm, def.nome, def.raridade, textoDoEstado(a)));
+      const ficha = add(criarFichaAmuleto(this, x, yAm + 55, rAm, def.nome, def.raridade, textoDoEstado(a), a.acabamento));
       ficha.setInteractive({ useHandCursor: true });
       ficha.on('pointerup', () => this.mostrarAmuleto(i));
       add(texto(this, x, yAm + 97, def.nome, nAm > 5 ? 14 : 16, '#e8dcb5', { align: 'center', wordWrap: { width: Math.min(D ? 100 : 128, passoAm - 6) } }).setOrigin(0.5, 0));
@@ -286,32 +295,18 @@ export class CenaBolicho extends Phaser.Scene {
     return { pago, nome: NOME_ADVERSARIO[TIPOS_MESA[indice]!], meta: METAS[pago - 1]?.[indice] ?? 0 };
   }
 
-  private botaoComprar(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, item: ItemBolicho, i: number, x: number, y: number, larg: number) {
-    const c = this.corrida;
-    if (item.vendido) {
-      add(texto(this, x, y, 'Comprado', 24, '#3b2616', { fontStyle: 'bold' }));
-      return;
-    }
-    const pode = c.podeComprar(i);
-    const semVaga =
-      (item.tipo === 'amuleto' && c.amuletos.length >= c.maxAmuletos) || (item.tipo === 'causo' && c.causos.length >= c.maxCausos) || c.malaSemVaga(item);
-    const rotulo = semVaga ? 'Sem vaga' : `Comprar · ${item.preco}`;
-    add(
-      criarBotao(this, x, y, larg, 48, rotulo, pode ? CORES.erva : 0x6b6158, () => {
-        if (this.ocupado || !c.podeComprar(i)) return;
-        c.comprar(i);
-        this.salvarERedesenhar();
-        if (item.tipo === 'mala') this.abrirMala();
-      }),
-    );
-  }
-
   /** Dados de um item à venda, para a ficha e para o painel de detalhes. */
   private infoDoItem(item: ItemBolicho) {
     const c = this.corrida;
     if (item.tipo === 'amuleto') {
       const def = AMULETOS[item.id];
-      return { titulo: def.nome, curto: def.nome, subtitulo: `Amuleto · ${NOME_RARIDADE[def.raridade]}`, descricao: def.descricao, cor: COR_RARIDADE[def.raridade]! };
+      return {
+        titulo: def.nome,
+        curto: def.nome,
+        subtitulo: `Amuleto · ${rotuloAmuleto(def.raridade, item.acabamento)}`,
+        descricao: descricaoAmuleto(def.descricao, item.acabamento),
+        cor: COR_RARIDADE[def.raridade]!,
+      };
     }
     if (item.tipo === 'causo') {
       const def = CAUSOS[item.id];
@@ -321,7 +316,7 @@ export class CenaBolicho extends Phaser.Scene {
       return {
         titulo: `Benzedura: ${NOME_BENZIVEL[item.alvo]}`,
         curto: NOME_BENZIVEL[item.alvo],
-        subtitulo: `Benzedura · sobe para o nível ${(c.niveis[item.alvo] ?? 1) + 1}`,
+        subtitulo: `Benzedura · sobe para o nível ${(c.niveis[item.alvo] ?? 1) + c.passoBenzedura}`,
         descricao: '+15 de Lastro e +1 de Gana por nível acima do 1, cada vez que você vencer este canto ou jogada.',
         cor: CORES.bronze,
       };
@@ -331,13 +326,14 @@ export class CenaBolicho extends Phaser.Scene {
 
   /** Ícone de um item à venda, centrado em (x, y). */
   private iconeDoItem(item: ItemBolicho, x: number, y: number, tam: number): Phaser.GameObjects.GameObject {
-    if (item.tipo === 'amuleto') return criarFichaAmuleto(this, x, y, tam / 2, AMULETOS[item.id].nome, AMULETOS[item.id].raridade);
+    if (item.tipo === 'amuleto') return criarFichaAmuleto(this, x, y, tam / 2, AMULETOS[item.id].nome, AMULETOS[item.id].raridade, '', item.acabamento);
     if (item.tipo === 'causo') return criarFichaCauso(this, x, y, tam, CAUSOS[item.id].nome);
+    if (item.tipo === 'mala') return this.iconeMala(x, y, tam);
     return imagemDoItem(this, 'benzedura', x, y, tam) ?? this.add.star(x, y, 5, tam * 0.2, tam * 0.45, CORES.bronze);
   }
 
   /** Ficha compacta de um item à venda: ícone, nome e preço. */
-  private desenharFicha(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, item: ItemBolicho, i: number, x: number, y: number, larg: number, alt: number) {
+  private desenharFicha(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, item: ItemBolicho, i: number, x: number, y: number, larg: number, alt: number, fonte = 16) {
     const c = this.corrida;
     const info = this.infoDoItem(item);
     const g = add(this.add.graphics());
@@ -347,9 +343,13 @@ export class CenaBolicho extends Phaser.Scene {
     const cx = x + larg / 2;
     const tam = Math.min(56, alt * 0.4);
     add(this.iconeDoItem(item, cx, y + 10 + tam / 2, tam));
-    add(texto(this, cx, y + 16 + tam, info.curto, 16, CORES.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 12 } }).setOrigin(0.5, 0));
+    if (item.tipo === 'amuleto' && item.acabamento) {
+      const cor = '#' + COR_ACABAMENTO[item.acabamento]!.toString(16).padStart(6, '0');
+      add(texto(this, cx, y + 8 + tam, NOME_ACABAMENTO[item.acabamento], 13, cor, { fontStyle: 'bold', stroke: '#2a1a0e', strokeThickness: 4 }));
+    }
+    add(texto(this, cx, y + 16 + tam, info.curto, fonte, CORES.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 12 } }).setOrigin(0.5, 0));
     const semVaga =
-      (item.tipo === 'amuleto' && c.amuletos.length >= c.maxAmuletos) || (item.tipo === 'causo' && c.causos.length >= c.maxCausos);
+      (item.tipo === 'amuleto' && item.acabamento !== 'assombrado' && !c.cabeAmuleto) || (item.tipo === 'causo' && c.causos.length >= c.maxCausos) || c.malaSemVaga(item);
     const preco = item.vendido ? 'Comprado' : semVaga ? 'Sem vaga' : `${item.preco} pila`;
     const corPreco = item.vendido || semVaga ? '#5a4a3a' : c.pila >= item.preco ? '#2f6b2a' : '#9b2a2a';
     add(texto(this, cx, y + alt - 16, preco, 16, corPreco, { fontStyle: 'bold' }));
@@ -377,7 +377,7 @@ export class CenaBolicho extends Phaser.Scene {
     cont.add(texto(this, LARGURA / 2, topo + 195, info.subtitulo, 22, '#7a5a2a', { fontStyle: 'italic' }));
     cont.add(texto(this, LARGURA / 2, topo + 230, info.descricao, 25, CORES.tinta, { align: 'center', wordWrap: { width: 580 } }).setOrigin(0.5, 0));
     const semVaga =
-      (item.tipo === 'amuleto' && c.amuletos.length >= c.maxAmuletos) || (item.tipo === 'causo' && c.causos.length >= c.maxCausos) || c.malaSemVaga(item);
+      (item.tipo === 'amuleto' && item.acabamento !== 'assombrado' && !c.cabeAmuleto) || (item.tipo === 'causo' && c.causos.length >= c.maxCausos) || c.malaSemVaga(item);
     const pode = c.podeComprar(i);
     const rotulo = item.vendido ? 'Comprado' : semVaga ? 'Sem vaga' : c.pila < item.preco ? `Falta pila (${item.preco})` : `Comprar · ${item.preco}`;
     cont.add(
@@ -391,20 +391,114 @@ export class CenaBolicho extends Phaser.Scene {
     cont.add(criarBotao(this, LARGURA / 2 + 140, topo + 440, 250, 76, 'Fechar', CORES.couroClaro, fechar));
   }
 
-  private desenharMala(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, item: Extract<ItemBolicho, { tipo: 'mala' }>, i: number, x: number, y: number, larg = LARGURA - 60) {
-    // Estreita (deitada), a mala fica mais alta para a descrição não bater no botão.
-    const alt = larg < 600 ? 170 : 140;
+  /** Mala de couro desenhada, centrada em (x, y). */
+  private iconeMala(x: number, y: number, tam: number): Phaser.GameObjects.Graphics {
+    const g = this.add.graphics({ x, y });
+    const k = tam / 84;
+    g.fillStyle(0x6b4423).fillRoundedRect(-42 * k, -22 * k, 84 * k, 64 * k, 10 * k);
+    g.lineStyle(4 * k, 0x3b2616).strokeRoundedRect(-20 * k, -36 * k, 40 * k, 22 * k, 8 * k);
+    g.fillStyle(CORES.ouro).fillRect(-6 * k, 2 * k, 12 * k, 14 * k);
+    return g;
+  }
+
+  /** Casinha de estância com cerca: o ícone das benfeitorias. */
+  private iconeBenfeitoria(x: number, y: number, tam: number): Phaser.GameObjects.Graphics {
+    const g = this.add.graphics({ x, y });
+    const k = tam / 84;
+    g.fillStyle(0xe6d3a8).fillRect(-30 * k, -6 * k, 60 * k, 40 * k);
+    g.lineStyle(3 * k, 0x3b2616).strokeRect(-30 * k, -6 * k, 60 * k, 40 * k);
+    g.fillStyle(0x9b3a2a).fillTriangle(-40 * k, -4 * k, 40 * k, -4 * k, 0, -38 * k);
+    g.lineStyle(3 * k, 0x3b2616).strokeTriangle(-40 * k, -4 * k, 40 * k, -4 * k, 0, -38 * k);
+    g.fillStyle(0x6b4423).fillRect(-8 * k, 10 * k, 16 * k, 24 * k);
+    g.fillStyle(0x4d7fa8).fillRect(14 * k, 4 * k, 10 * k, 10 * k);
+    g.lineStyle(3 * k, 0x8a6a42).lineBetween(-46 * k, 28 * k, 46 * k, 28 * k);
+    for (const px of [-44, -36, 36, 44]) g.lineBetween(px * k, 18 * k, px * k, 36 * k);
+    return g;
+  }
+
+  /** Cartão da mala de mascate ou da benfeitoria: ícone, nome e preço; tocar abre os detalhes. */
+  private desenharCartao(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, tipo: 'mala' | 'benfeitoria', x: number, y: number, larg: number, alt: number, i = -1) {
+    const c = this.corrida;
     const g = add(this.add.graphics());
-    g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 4, y + 6, larg, alt, 20);
-    g.fillStyle(item.vendido ? 0x8a8070 : 0xe6d3a8).fillRoundedRect(x, y, larg, alt, 20);
-    g.lineStyle(4, 0x5a3a22).strokeRoundedRect(x, y, larg, alt, 20);
-    // Mala de couro.
-    g.fillStyle(0x6b4423).fillRoundedRect(x + 24, y + 40, 84, 64, 10);
-    g.lineStyle(4, 0x3b2616).strokeRoundedRect(x + 46, y + 26, 40, 22, 8);
-    g.fillStyle(CORES.ouro).fillRect(x + 60, y + 64, 12, 14);
-    add(texto(this, x + 130, y + 22, `Mala de mascate · ${NOME_MALA[item.mala]}`, 22, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: larg - 150 } }).setOrigin(0, 0));
-    add(texto(this, x + 130, y + 56, DESCRICAO_MALA[item.mala], 18, CORES.tinta, { wordWrap: { width: 300 } }).setOrigin(0, 0));
-    this.botaoComprar(add, item, i, x + larg - 120, y + alt - 40, 200);
+    g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 4, y + 6, larg, alt, 18);
+    let rotulo: string;
+    let nome: string;
+    let preco: string;
+    let corPreco: string;
+    let vendido = false;
+    const tam = 68;
+    if (tipo === 'mala') {
+      const item = c.oferta[i] as Extract<ItemBolicho, { tipo: 'mala' }>;
+      vendido = !!item.vendido;
+      rotulo = 'Mala de mascate';
+      nome = NOME_MALA[item.mala];
+      const semVaga = c.malaSemVaga(item);
+      preco = vendido ? 'Comprada' : semVaga ? 'Sem vaga' : `${item.preco} pila`;
+      corPreco = vendido || semVaga ? '#5a4a3a' : c.pila >= item.preco ? '#2f6b2a' : '#9b2a2a';
+    } else {
+      const b = c.benfeitoriaAVenda;
+      vendido = !b || !!b.vendida;
+      rotulo = 'Benfeitoria';
+      nome = b ? BENFEITORIAS[b.id].nome : 'Estância completa';
+      preco = !b ? '' : b.vendida ? 'Comprada' : `${b.preco} pila`;
+      corPreco = vendido ? '#5a4a3a' : c.pila >= b!.preco ? '#2f6b2a' : '#9b2a2a';
+    }
+    g.fillStyle(vendido ? 0x8a8070 : 0xe6d3a8).fillRoundedRect(x, y, larg, alt, 18);
+    g.lineStyle(4, tipo === 'mala' ? 0x5a3a22 : 0x2f6b2a).strokeRoundedRect(x, y, larg, alt, 18);
+    add(tipo === 'mala' ? this.iconeMala(x + 52, y + alt / 2 + 4, tam) : this.iconeBenfeitoria(x + 52, y + alt / 2 + 4, tam));
+    const tx = x + 100;
+    add(texto(this, tx, y + 18, rotulo, 15, '#7a5a2a', { fontStyle: 'italic' }).setOrigin(0, 0));
+    add(texto(this, tx, y + 40, nome, 20, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: larg - 112 } }).setOrigin(0, 0));
+    if (preco) add(texto(this, tx, y + alt - 18, preco, 17, corPreco, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    const zona = add(this.add.zone(x + larg / 2, y + alt / 2, larg, alt).setInteractive({ useHandCursor: true }));
+    zona.on('pointerup', () => {
+      if (this.ocupado || this.painel) return;
+      if (tipo === 'mala') this.mostrarItem(i);
+      else this.mostrarBenfeitoria();
+    });
+  }
+
+  /** Painel da benfeitoria à venda, com as que você já tem. */
+  private mostrarBenfeitoria() {
+    const c = this.corrida;
+    const b = c.benfeitoriaAVenda;
+    const { cont, topo } = abrirPainel(this, 560);
+    this.painel = cont;
+    const fechar = () => {
+      this.painel?.destroy();
+      this.painel = null;
+      this.salvarERedesenhar();
+    };
+    cont.add(this.iconeBenfeitoria(LARGURA / 2, topo + 74, 96));
+    if (b) {
+      const def = BENFEITORIAS[b.id];
+      cont.add(cabecalho(this, LARGURA / 2, topo + 150, def.nome, 34, CORES.tinta));
+      cont.add(texto(this, LARGURA / 2, topo + 192, def.requer ? `Benfeitoria · melhora ${BENFEITORIAS[def.requer].nome}` : 'Benfeitoria · para sempre', 22, '#7a5a2a', { fontStyle: 'italic' }));
+      cont.add(texto(this, LARGURA / 2, topo + 230, def.descricao, 25, CORES.tinta, { align: 'center', wordWrap: { width: 580 } }).setOrigin(0.5, 0));
+    } else {
+      cont.add(cabecalho(this, LARGURA / 2, topo + 150, 'Estância completa', 34, CORES.tinta));
+      cont.add(texto(this, LARGURA / 2, topo + 230, 'Você já tem todas as benfeitorias.', 25, CORES.tinta).setOrigin(0.5, 0));
+    }
+    const minhas = c.benfeitorias.map((id) => BENFEITORIAS[id].nome).join(', ');
+    cont.add(
+      texto(this, LARGURA / 2, topo + 320, minhas ? `Suas benfeitorias: ${minhas}.` : 'Benfeitorias valem até o fim da corrida. Uma por visita ao Bolicho.', 19, '#5a4a3a', {
+        align: 'center',
+        fontStyle: 'italic',
+        wordWrap: { width: 580 },
+      }).setOrigin(0.5, 0),
+    );
+    if (b) {
+      const pode = c.podeComprarBenfeitoria();
+      const rotulo = b.vendida ? 'Comprada' : c.pila < b.preco ? `Falta pila (${b.preco})` : `Comprar · ${b.preco}`;
+      cont.add(
+        criarBotao(this, LARGURA / 2 - 140, topo + 470, 250, 76, rotulo, pode ? CORES.erva : 0x6b6158, () => {
+          if (!c.podeComprarBenfeitoria()) return;
+          c.comprarBenfeitoria();
+          fechar();
+        }),
+      );
+    }
+    cont.add(criarBotao(this, b ? LARGURA / 2 + 140 : LARGURA / 2, topo + 470, 250, 76, 'Fechar', CORES.couroClaro, fechar));
   }
 
   private mostrarCauso(i: number) {
@@ -488,9 +582,10 @@ export class CenaBolicho extends Phaser.Scene {
       this.painel = null;
       this.salvarERedesenhar();
     };
-    cont.add(criarFichaAmuleto(this, LARGURA / 2, topo + 70, 36, def.nome, def.raridade));
+    cont.add(criarFichaAmuleto(this, LARGURA / 2, topo + 70, 36, def.nome, def.raridade, '', a.acabamento));
     cont.add(cabecalho(this, LARGURA / 2, topo + 145, def.nome, 36, CORES.tinta));
-    cont.add(texto(this, LARGURA / 2, topo + 230, def.descricao, 24, CORES.tinta, { align: 'center', wordWrap: { width: 560 } }));
+    cont.add(texto(this, LARGURA / 2, topo + 182, rotuloAmuleto(def.raridade, a.acabamento), 20, '#7a5a2a', { fontStyle: 'italic' }));
+    cont.add(texto(this, LARGURA / 2, topo + 240, descricaoAmuleto(def.descricao, a.acabamento), 24, CORES.tinta, { align: 'center', wordWrap: { width: 560 } }));
     cont.add(
       criarBotao(this, LARGURA / 2 - 160, topo + 340, 140, 70, '← Mover', CORES.couro, () => {
         c.moverAmuleto(i, i - 1);

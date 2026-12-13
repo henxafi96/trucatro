@@ -638,7 +638,19 @@ export function sigla(nome: string): string {
 }
 
 /** Ficha redonda de amuleto. */
-export function criarFichaAmuleto(cena: Phaser.Scene, x: number, y: number, raio: number, nome: string, raridade: string, extra = ''): Phaser.GameObjects.Container {
+/** Cores do anel de cada acabamento de amuleto. */
+export const COR_ACABAMENTO: Record<string, number> = { prateado: 0xdfe7ec, dourado: 0xffcf3a, encantado: 0xc77dff, assombrado: 0x7fe0c8 };
+
+export function criarFichaAmuleto(
+  cena: Phaser.Scene,
+  x: number,
+  y: number,
+  raio: number,
+  nome: string,
+  raridade: string,
+  extra = '',
+  acabamento?: string,
+): Phaser.GameObjects.Container {
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
   g.fillStyle(0x000000, 0.35).fillCircle(2, 4, raio);
@@ -653,10 +665,25 @@ export function criarFichaAmuleto(cena: Phaser.Scene, x: number, y: number, raio
     g.lineStyle(Math.max(1, raio * 0.05), tom(base, -0.4)).strokeCircle(0, 0, raio * 0.76);
   } else g.fillStyle(0xffffff, 0.14).fillEllipse(0, -raio * 0.42, raio * 1.3, raio * 0.7);
   g.lineStyle(3, CORES.ouro).strokeCircle(0, 0, raio);
+  if (acabamento === 'encantado') {
+    // Anel de várias cores, como um arco-íris.
+    const cores = [0xff6b6b, 0xffc93c, 0x6bcb77, 0x4d96ff, 0xc77dff, 0xff6bd6];
+    cores.forEach((cor, k) => {
+      g.lineStyle(Math.max(3, raio * 0.14), cor).beginPath();
+      g.arc(0, 0, raio + 2, (k * Math.PI) / 3, ((k + 1) * Math.PI) / 3).strokePath();
+    });
+  } else if (acabamento && COR_ACABAMENTO[acabamento]) {
+    g.lineStyle(Math.max(3, raio * 0.14), COR_ACABAMENTO[acabamento]!).strokeCircle(0, 0, raio + 2);
+    if (acabamento !== 'assombrado') {
+      // Brilho pequeno no alto, à direita.
+      g.fillStyle(0xffffff, 0.9).fillCircle(raio * 0.62, -raio * 0.62, Math.max(2, raio * 0.1));
+    }
+  }
   cont.add(g);
   if (icone) cont.add(cena.add.image(0, 0, icone).setDisplaySize(raio * 1.5, raio * 1.5));
   else cont.add(texto(cena, 0, 0, sigla(nome), Math.round(raio * 0.8), CORES.textoClaro, { fontStyle: 'bold' }));
   if (extra) cont.add(texto(cena, raio * 0.75, raio * 0.75, extra, Math.round(raio * 0.5), '#ffd76a', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }));
+  if (acabamento === 'assombrado') cont.setAlpha(0.72);
   cont.setSize(raio * 2, raio * 2);
   return cont;
 }
