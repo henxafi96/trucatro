@@ -33,6 +33,7 @@ import {
   desenharBarra,
   texto,
   cabecalho,
+  tom,
 } from './desenho';
 import { desenharCouro, desenharFeltro, desenharMadeira, fundoFixo } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
@@ -938,6 +939,139 @@ export class CenaMesa extends Phaser.Scene {
     this.tweens.add({ targets: g, alpha: 0, delay: 250, duration: 500, onComplete: () => g.destroy() });
   }
 
+  /** Ficha de truco (para a contagem): disco com borda listrada. */
+  private criarFicha(cor: number): Phaser.GameObjects.Graphics {
+    const g = this.add.graphics().setDepth(92);
+    g.fillStyle(0x000000, 0.35).fillCircle(1, 3, 13);
+    g.fillStyle(cor).fillCircle(0, 0, 13);
+    g.lineStyle(3, 0xffffff, 0.85);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      g.beginPath();
+      g.arc(0, 0, 11.5, a, a + 0.42);
+      g.strokePath();
+    }
+    g.fillStyle(tom(cor, 0.25)).fillCircle(0, 0, 7);
+    g.lineStyle(1.5, 0xffffff, 0.5).strokeCircle(0, 0, 7);
+    return g;
+  }
+
+  /**
+   * Fichas voando em arco de `de` até `para`, uma atrás da outra. A caixa de destino
+   * pisca a cada chegada. Devolve em quantos ms a última chega.
+   */
+  private fichas(de: { x: number; y: number }, para: { x: number; y: number }, n: number, cor: number): number {
+    const rapido = this.acelerar;
+    const dur = rapido ? 140 : 520 * fatorEspera();
+    const intervalo = rapido ? 15 : 55 * fatorEspera();
+    for (let k = 0; k < n; k++) {
+      const f = this.criarFicha(cor);
+      const x0 = de.x + Phaser.Math.Between(-30, 30);
+      const y0 = de.y + Phaser.Math.Between(-30, 30);
+      const x2 = para.x + Phaser.Math.Between(-14, 14);
+      const y2 = para.y + Phaser.Math.Between(-8, 8);
+      // Ponto de controle do arco: para o lado e para cima.
+      const cx = (x0 + x2) / 2 + Phaser.Math.Between(-140, 140);
+      const cy = Math.min(y0, y2) - Phaser.Math.Between(60, 160);
+      f.setPosition(x0, y0).setScale(0.2);
+      this.tweens.addCounter({
+        from: 0,
+        to: 1,
+        delay: k * intervalo,
+        duration: dur,
+        ease: 'Sine.easeIn',
+        onUpdate: (tw) => {
+          const t = tw.getValue() ?? 1;
+          const u = 1 - t;
+          f.setPosition(u * u * x0 + 2 * u * t * cx + t * t * x2, u * u * y0 + 2 * u * t * cy + t * t * y2);
+          f.setScale(t < 0.2 ? 0.2 + t * 5 : 1 - (t - 0.2) * 0.35);
+          f.setAngle(t * 540);
+        },
+        onComplete: () => {
+          f.destroy();
+          // Faísca na chegada.
+          const c = this.add.circle(x2, y2, 10, 0xffffff, 0.8).setDepth(93);
+          this.tweens.add({ targets: c, scale: 2.4, alpha: 0, duration: 220, onComplete: () => c.destroy() });
+        },
+      });
+    }
+    return (n - 1) * intervalo + dur;
+  }
+
+  /** O total da mão no meio da mesa: sobe girando, estoura e voa para o placar. */
+  private async mostrarTotal(gloria: number) {
+    const cx = LARGURA / 2;
+    const cy = 560;
+    const f = this.acelerar ? 0.25 : fatorEspera();
+    const grande = gloria >= this.mesa.metaGloria * 0.25;
+    const sombra = this.add.rectangle(cx, ALTURA / 2, LARGURA, ALTURA, 0x000000, 0).setDepth(86);
+    this.tweens.add({ targets: sombra, fillAlpha: 0.45, duration: 200 });
+    // Raios de sol girando atrás do número.
+    const raios = this.add.graphics({ x: cx, y: cy }).setDepth(87);
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      raios.fillStyle(k % 2 ? 0xffd76a : 0xffb030, 0.22);
+      raios.fillTriangle(0, 0, Math.cos(a - 0.12) * 330, Math.sin(a - 0.12) * 330, Math.cos(a + 0.12) * 330, Math.sin(a + 0.12) * 330);
+    }
+    raios.setScale(0);
+    this.tweens.add({ targets: raios, scale: 1, duration: 400 * f, ease: 'Back.easeOut' });
+    const giro = this.tweens.add({ targets: raios, angle: 360, duration: 9000, repeat: -1 });
+    const num = cabecalho(this, cx, cy, '+0', 150, '#ffd76a', {
+      stroke: '#3a1f08',
+      strokeThickness: 12,
+      shadow: { offsetX: 0, offsetY: 6, color: '#000000', blur: 10, fill: true },
+    })
+      .setDepth(89)
+      .setScale(0.4);
+    const sub = texto(this, cx, cy + 96, 'de Glória', 34, '#f4ead2', { fontStyle: 'italic', stroke: '#000000', strokeThickness: 6 }).setDepth(89).setAlpha(0);
+    // Sobe rolando, com um tranco a cada dezena.
+    let ultimo = 0;
+    await new Promise<void>((ok) =>
+      this.tweens.addCounter({
+        from: 0,
+        to: gloria,
+        duration: Math.min(1400, 500 + gloria * 3) * f,
+        ease: 'Cubic.easeOut',
+        onUpdate: (tw) => {
+          const v = Math.round(tw.getValue() ?? gloria);
+          num.setText(`+${v}`);
+          num.setScale(0.4 + 0.6 * (v / Math.max(1, gloria)));
+          if (Math.floor(v / 10) !== Math.floor(ultimo / 10)) num.setAngle(Phaser.Math.Between(-4, 4));
+          ultimo = v;
+        },
+        onComplete: () => {
+          num.setText(`+${gloria}`).setAngle(0);
+          ok();
+        },
+      }),
+    );
+    // Estouro: o número incha, fichas para todo lado e a mesa treme se foi grande.
+    this.tweens.add({ targets: num, scale: { from: 1.3, to: 1 }, duration: 320, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: sub, alpha: 1, duration: 200 });
+    const cores = [0x3a78b0, 0xc9a227, 0xc4453a, 0xffd76a];
+    for (let k = 0; k < 18; k++) {
+      const fi = this.criarFicha(cores[k % cores.length]!).setPosition(cx, cy).setDepth(88);
+      const a = (k / 18) * Math.PI * 2 + Math.random() * 0.2;
+      const d = Phaser.Math.Between(170, 300);
+      this.tweens.add({ targets: fi, x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, angle: 720, alpha: 0, scale: 0.5, duration: 700, ease: 'Cubic.easeOut', onComplete: () => fi.destroy() });
+    }
+    if (grande) this.cameras.main.shake(260, 0.008);
+    const fecha = this.mesa.gloria >= this.mesa.metaGloria;
+    if (fecha) {
+      const meta = cabecalho(this, cx, cy - 120, 'Meta batida!', 52, '#9fe09a', { stroke: '#0d1610', strokeThickness: 8 }).setDepth(89).setScale(0);
+      this.tweens.add({ targets: meta, scale: 1, duration: 300, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: meta, alpha: 0, delay: 900 * f, duration: 300, onComplete: () => meta.destroy() });
+    }
+    await this.esperar(fecha ? 1100 : 750);
+    // Voa para o placar de cima.
+    this.tweens.add({ targets: [raios, sub, sombra], alpha: 0, duration: 250 });
+    await new Promise<void>((ok) =>
+      this.tweens.add({ targets: num, x: LARGURA - 110, y: 76, scale: 0.28, duration: this.acelerar ? 150 : 420, ease: 'Cubic.easeIn', onComplete: () => ok() }),
+    );
+    giro.stop();
+    for (const o of [raios, num, sub, sombra]) o.destroy();
+  }
+
   /**
    * Monta a Glória da mão na frente do jogador, passo a passo: cada carta soma o lastro,
    * cada canto e amuleto acende, os contadores sobem e no fim a barra enche.
@@ -986,17 +1120,37 @@ export class CenaMesa extends Phaser.Scene {
       t.setScale(1.45);
       this.tweens.add({ targets: t, scale: 1, duration: 260, ease: 'Cubic.easeOut' });
     };
+    const ALVO = { lastro: { x: 130, y: 1170 }, tentos: { x: LARGURA / 2, y: 1170 }, gana: { x: LARGURA - 130, y: 1170 } };
+    const COR_FICHA = { lastro: 0x3a78b0, tentos: 0xc9a227, gana: 0xc4453a };
+    /** O número rola do valor antigo ao novo depois que as fichas chegam. */
+    const rolar = (t: Phaser.GameObjects.Text, de: number, ate: number, atraso: number, fmt = (v: number) => String(Math.round(v))) => {
+      const dur = this.acelerar ? 80 : 320 * fatorEspera();
+      this.tweens.addCounter({
+        from: de,
+        to: ate,
+        delay: this.acelerar ? 0 : atraso,
+        duration: dur,
+        ease: 'Cubic.easeOut',
+        onStart: () => pulsar(t),
+        onUpdate: (tw) => t.setText(fmt(tw.getValue() ?? ate)),
+        onComplete: () => t.setText(fmt(ate)),
+      });
+    };
+    const fmtGana = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
 
     let antes = { lastro: 0, gana: 1, tentos: 0 };
     for (const p of passos) {
       // De onde veio o ponto.
+      let origem = { x: LARGURA / 2, y: 540 };
       if (p.vaza !== undefined) {
         const x = xVaza(p.vaza);
+        origem = { x, y: 650 };
         this.brilhar(x, 650, 132, 186);
         this.subir(x, 640, p.nome ? `${p.nome}\n${p.texto}` : p.texto, p.origem === 'pila' ? '#ffd76a' : '#9fd0ff', p.nome ? 22 : 30);
       } else if (p.origem === 'amuleto') {
         const i = this.corrida.amuletos.findIndex((a) => a.id === p.idAmuleto);
         const x = 52 + Math.max(0, i) * 62;
+        origem = { x, y: 212 };
         this.brilhar(x, 212, 60, 60, true);
         this.subir(Math.max(170, Math.min(LARGURA - 170, x)), 290, `${p.nome}: ${p.texto}`, '#ffd76a', 26);
       } else if (p.origem === 'vitoria') {
@@ -1010,34 +1164,35 @@ export class CenaMesa extends Phaser.Scene {
       } else {
         this.subir(LARGURA / 2, 520, `${p.nome ?? ''}: ${p.texto}`, p.origem === 'chefe' ? '#ff9f9f' : '#ffd76a', 28);
       }
-      // Os contadores.
+      // Fichas voam até a caixa e o número rola quando elas chegam.
+      let chegada = 0;
       if (p.lastro !== antes.lastro) {
-        vLastro.setText(String(p.lastro));
-        pulsar(vLastro);
+        const n = Math.min(8, Math.max(1, Math.ceil(Math.abs(p.lastro - antes.lastro) / 4)));
+        chegada = this.fichas(origem, ALVO.lastro, n, COR_FICHA.lastro);
+        rolar(vLastro, antes.lastro, p.lastro, chegada);
       }
       if (p.tentos !== antes.tentos) {
-        vTentos.setText(String(p.tentos * GLORIA_POR_TENTO));
-        pulsar(vTentos);
+        const n = Math.min(8, Math.max(2, (p.tentos - antes.tentos) * 2));
+        chegada = this.fichas(origem, ALVO.tentos, n, COR_FICHA.tentos);
+        rolar(vTentos, antes.tentos * GLORIA_POR_TENTO, p.tentos * GLORIA_POR_TENTO, chegada);
       }
       if (p.gana !== antes.gana) {
-        vGana.setText(String(p.gana).replace('.', ','));
-        pulsar(vGana);
+        const n = Math.min(8, Math.max(2, Math.round((p.gana - antes.gana) * 4)));
+        chegada = this.fichas(origem, ALVO.gana, n, COR_FICHA.gana);
+        rolar(vGana, antes.gana, p.gana, chegada, fmtGana);
       }
       antes = p;
-      await this.esperar(650);
+      await this.esperar(Math.max(650, chegada / Math.max(0.5, fatorEspera()) + 300));
     }
 
-    // O total.
-    legenda.setText(`= ${resumo.gloria} de Glória`).setFontSize(config.textoMaior ? 40 : 36).setColor('#ffd76a').setFontStyle('bold');
-    pulsar(legenda);
-    await this.esperar(700);
-    const voa = texto(this, LARGURA / 2, 1078, `+${resumo.gloria}`, 40, '#ffd76a', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setDepth(95);
-    this.tweens.add({ targets: voa, x: LARGURA - 120, y: 72, scale: 0.6, duration: this.acelerar ? 150 : 450, ease: 'Cubic.easeIn', onComplete: () => voa.destroy() });
-    await this.esperar(480);
+    // O total: número grande no meio da mesa, subindo, com raios atrás.
+    legenda.setText('(Lastro + Tentos) × Gana').setColor('#ffd76a');
+    await this.esperar(250);
+    await this.mostrarTotal(resumo.gloria);
     this.gloriaExibida = null;
     this.desenhar();
     this.brilhar(LARGURA / 2, 99, LARGURA - 50, 34);
-    await this.esperar(600);
+    await this.esperar(500);
     placar.destroy();
     pegaToque.destroy();
     this.mostrarResumo(resumo);
