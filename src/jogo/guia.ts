@@ -1,4 +1,6 @@
 import {
+  PRECO_FERRARIA,
+  PRECO_TIRAR_CARTA,
   AMULETOS,
   CAUSOS,
   CHEFES,
@@ -163,6 +165,10 @@ export const GUIA: TemaGuia[] = [
     titulo: 'O Bolicho',
     paragrafos: [
       'A venda entre as mesas. Cada visita oferece 2 amuletos, 2 causos ou benzeduras e 1 mala de mascate.',
+      '## Serviços',
+      `No "Ver baralho" do Bolicho, toque numa carta para tirá-la do baralho (${PRECO_TIRAR_CARTA} pila na primeira vez, e 1 a mais a cada carta tirada na corrida; o baralho não fica com menos de 20) ou para gravar nela a marca que você escolher na Ferraria (${PRECO_FERRARIA} pila). O topo mostra a chance de vir flor, o envido médio e as manilhas do baralho.`,
+      '## Prêmio do Patrão',
+      'Ao vencer o Patrão, você escolhe 1 de 3 cartas para o seu baralho (ou nenhuma). Metade delas vem com marca.',
       '## Amuletos',
       `Itens permanentes. Você carrega até ${MAX_AMULETOS}. Valem da esquerda para a direita, então a ordem importa: um "×2 Gana" no fim dobra tudo o que veio antes. Toque num amuleto para mudar a ordem ou vender pela metade do preço.`,
       'Raridade: Comum (efeito simples, para qualquer baralho), Incomum (efeito com condição ou pequena mudança de regra), Raro (multiplicadores e amuletos que crescem), Épico (muito forte, mas só para uma build) e Lendário (quebra uma regra do jogo).',

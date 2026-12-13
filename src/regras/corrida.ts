@@ -66,6 +66,12 @@ export const CHANCE_VIDRO_QUEBRAR = 0.25;
 /** Multa do Bolicheiro por "não quero". */
 export const MULTA_BOLICHEIRO = 2;
 export const PILA_DA_PRENDA = 10;
+/** Serviço do Bolicho: tirar 1 carta do baralho. O preço sobe 1 a cada uso na corrida. */
+export const PRECO_TIRAR_CARTA = 3;
+/** Serviço do Bolicho: a Ferraria grava a marca que você escolher numa carta. */
+export const PRECO_FERRARIA = 6;
+/** Chance de cada carta do prêmio do Patrão vir com uma marca. */
+export const CHANCE_MARCA_NO_PREMIO = 0.5;
 /** Chance de o segundo amuleto do Bolicho (e um da mala de amuletos) combinar com o seu estilo. */
 export const CHANCE_DO_ESTILO = 0.6;
 /** Lendários só aparecem (na mala de amuletos) a partir deste pago. */
@@ -98,6 +104,8 @@ export type EscolhaMala =
 
 export interface MalaAberta {
   mala: TipoMala;
+  /** Título no lugar do nome da mala (prêmio do Patrão). */
+  titulo?: string;
   opcoes: EscolhaMala[];
 }
 
@@ -167,6 +175,7 @@ export interface DadosCorrida {
   prendas?: Prenda[];
   vitoriasPorCanto?: Partial<Record<Benzivel, number>>;
   diario?: DiarioCorrida;
+  carneacoes?: number;
 }
 
 function descreverItem(item: ItemBolicho): string {
@@ -205,6 +214,8 @@ export class Corrida {
   /** Quantas vezes cada canto ou jogada foi vencido na corrida (Causo da Benzedeira). */
   vitoriasPorCanto: Partial<Record<Benzivel, number>> = {};
   diario: DiarioCorrida = { mesas: [], acoes: [] };
+  /** Quantas cartas o jogador já tirou no Bolicho (o preço sobe a cada uma). */
+  carneacoes = 0;
   /** Maior Glória numa mão da mesa atual. */
   private maiorMaoDaMesa = 0;
 
@@ -568,6 +579,55 @@ export class Corrida {
     this.fase = 'bolicho';
     this.trocasNoBolicho = 0;
     this.gerarOferta();
+    // Venceu o Patrão: escolhe 1 de 3 cartas para o baralho (ou nenhuma).
+    if (this.tipoMesa === 'patrao') this.abrirPremioDoPatrao();
+  }
+
+  private abrirPremioDoPatrao(): void {
+    const opcoes: EscolhaMala[] = this.sortearDiferentes(criarBaralho(), 3).map((c) => ({
+      tipo: 'carta',
+      carta: carta(c.numero, c.naipe, this.aleatorio() < CHANCE_MARCA_NO_PREMIO ? this.sortear(MARCAS) : undefined),
+    }));
+    this.malaAberta = { mala: 'cartas', titulo: 'Prêmio do Patrão', opcoes };
+  }
+
+  // ---------- Serviços do Bolicho ----------
+
+  get precoTirarCarta(): number {
+    return PRECO_TIRAR_CARTA + this.carneacoes;
+  }
+
+  podeTirarCarta(k: number): boolean {
+    return (
+      this.fase === 'bolicho' &&
+      !this.malaAberta &&
+      !!this.baralho[k] &&
+      this.pila >= this.precoTirarCarta &&
+      this.baralho.length > BARALHO_MINIMO
+    );
+  }
+
+  /** Tira a carta `k` do baralho, pagando o preço do serviço. */
+  tirarCarta(k: number): void {
+    if (!this.podeTirarCarta(k)) throw new Error('Não dá para tirar essa carta.');
+    this.pila -= this.precoTirarCarta;
+    const [c] = this.baralho.splice(k, 1);
+    this.anotar(`tirou ${nomeCarta(c!)} por ${this.precoTirarCarta}`);
+    this.carneacoes++;
+  }
+
+  podeGravarMarca(k: number, marca: Marca): boolean {
+    const c = this.baralho[k];
+    return this.fase === 'bolicho' && !this.malaAberta && !!c && c.marca !== marca && this.pila >= PRECO_FERRARIA;
+  }
+
+  /** Ferraria: grava a marca escolhida na carta `k` (troca a que ela tinha). */
+  gravarMarca(k: number, marca: Marca): void {
+    if (!this.podeGravarMarca(k, marca)) throw new Error('Não dá para gravar essa marca.');
+    this.pila -= PRECO_FERRARIA;
+    const c = this.baralho[k]!;
+    this.baralho[k] = carta(c.numero, c.naipe, marca);
+    this.anotar(`gravou ${marca} em ${nomeCarta(c)}`);
   }
 
   private sortear<T>(itens: readonly T[]): T {
@@ -914,6 +974,7 @@ export class Corrida {
       prendas: this.prendas,
       vitoriasPorCanto: this.vitoriasPorCanto,
       diario: this.diario,
+      carneacoes: this.carneacoes,
     });
   }
 
@@ -939,6 +1000,7 @@ export class Corrida {
     c.prendas = dados.prendas ?? [];
     c.vitoriasPorCanto = dados.vitoriasPorCanto ?? {};
     c.diario = dados.diario ?? { mesas: [], acoes: [] };
+    c.carneacoes = dados.carneacoes ?? 0;
     return c;
   }
 }

@@ -8,3 +8,4 @@ export * from './amuletos';
 export * from './chefes';
 export * from './causos';
 export * from './corrida';
+export * from './baralho';

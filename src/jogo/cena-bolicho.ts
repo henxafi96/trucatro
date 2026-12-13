@@ -131,7 +131,10 @@ export class CenaBolicho extends Phaser.Scene {
       criarBotao(this, 530, D ? 650 : 812, 320, 64, `Ver baralho (${c.baralho.length})`, CORES.azul, () => {
         if (this.ocupado) return;
         this.ocupado = true;
-        mostrarBaralho(this, c, null, () => (this.ocupado = false));
+        mostrarBaralho(this, c, null, () => {
+          this.ocupado = false;
+          this.salvarERedesenhar();
+        }, { aoMudar: () => salvarCorrida(c) });
       }),
     );
 
