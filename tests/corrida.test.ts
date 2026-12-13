@@ -65,6 +65,54 @@ describe('Corrida', () => {
     expect(c.meta).toBe(METAS[0]![1]);
   });
 
+  it('volta ao Bolicho depois de seguir, com a mesma mercadoria, até sentar à mesa', () => {
+    const c = new Corrida(aleatorioComSemente(5));
+    expect(c.podeVoltarAoBolicho).toBe(false); // começo da corrida: não há Bolicho
+    c.fase = 'recompensa';
+    c.pila = 30;
+    c.irAoBolicho();
+    c.trocarMercadoria();
+    const oferta = structuredClone(c.oferta);
+    const custo = c.custoTroca;
+    c.seguir();
+    expect(c.nomeAdversario).toBe('Capataz');
+    expect(c.podeVoltarAoBolicho).toBe(true);
+    c.voltarAoBolicho();
+    expect(c.fase).toBe('bolicho');
+    expect(c.nomeAdversario).toBe('Peão');
+    expect(c.oferta).toEqual(oferta);
+    expect(c.custoTroca).toBe(custo);
+    c.seguir();
+    c.iniciarMesa();
+    expect(c.podeVoltarAoBolicho).toBe(false);
+    expect(() => c.voltarAoBolicho()).toThrow();
+  });
+
+  it('volta ao Bolicho do pago anterior depois do Patrão', () => {
+    const c = new Corrida(aleatorioComSemente(6));
+    c.mesaIndice = 2;
+    c.fase = 'recompensa';
+    c.irAoBolicho();
+    c.malaAberta = null; // deixa o prêmio do Patrão de lado
+    c.seguir();
+    expect(c.pago).toBe(2);
+    c.voltarAoBolicho();
+    expect(c.pago).toBe(1);
+    expect(c.mesaIndice).toBe(2);
+    c.seguir();
+    expect(c.pago).toBe(2);
+    expect(c.mesaIndice).toBe(0);
+  });
+
+  it('pular a mesa fecha o caminho de volta ao Bolicho', () => {
+    const c = new Corrida(aleatorioComSemente(7));
+    c.fase = 'recompensa';
+    c.irAoBolicho();
+    c.seguir();
+    c.pularMesa();
+    expect(c.podeVoltarAoBolicho).toBe(false);
+  });
+
   it('não compra amuleto com as 5 vagas cheias', () => {
     const c = new Corrida(aleatorioComSemente(4));
     c.fase = 'recompensa';

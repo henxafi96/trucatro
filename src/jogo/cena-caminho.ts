@@ -63,6 +63,10 @@ export class CenaCaminho extends Phaser.Scene {
     criarBotao(this, TELA_L - 62, 40, 112, 54, 'Menu', CORES.couro, () => {
       if (!this.painel) this.abrirMenu();
     });
+    // Saiu do Bolicho e se arrependeu: dá para voltar enquanto não sentar à mesa nem pular.
+    if (c.podeVoltarAoBolicho) {
+      criarBotao(this, PAISAGEM ? 130 : 112, PAISAGEM ? 112 : 118, PAISAGEM ? 220 : 196, 48, '← Bolicho', CORES.couroClaro, () => this.voltarAoBolicho(), ['b']);
+    }
     texto(this, TELA_L / 2, PAISAGEM ? 112 : 118, 'O caminho até o Patrão', 24, '#f4ead2', {
       fontStyle: 'italic',
       stroke: '#000000',
@@ -224,6 +228,13 @@ export class CenaCaminho extends Phaser.Scene {
       }
       texto(this, x, y, String(p), p === c.pago ? 20 : 15, p < c.pago ? '#2b1d12' : '#f4ead2', { fontStyle: 'bold' });
     }
+  }
+
+  private voltarAoBolicho() {
+    if (this.painel) return;
+    this.corrida.voltarAoBolicho();
+    salvarCorrida(this.corrida);
+    this.scene.start('bolicho', { corrida: this.corrida });
   }
 
   private jogar() {

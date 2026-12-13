@@ -9,6 +9,7 @@ import {
   type Jogador,
   type Mao,
   type Mesa,
+  type MotivoPontos,
   type ResumoGloria,
   CHEFES,
   type IdChefe,
@@ -369,9 +370,12 @@ export class CenaMesa extends Phaser.Scene {
       case 'jogou':
         this.ultimaJogada = { jogador: e.jogador, vaza: this.mao.vazas.findIndex((v) => v.cartas[e.jogador] === e.carta) };
         break;
-      case 'pontos':
+      case 'pontos': {
         this.flutuar(e.jogador, `+${e.pontos} ${NOME_MOTIVO[e.motivo]}`);
+        const d = this.disputa(e.motivo);
+        if (d) this.mostrarDisputa(e.motivo, d, e.jogador);
         break;
+      }
       case 'saci':
         this.ultimaJogada = { jogador: e.jogador, vaza: this.mao.vazas.findIndex((v) => v.cartas[e.jogador] === e.entra) };
         this.balao(e.jogador, `O Saci trocou para ${nomeCarta(e.entra)}!`, true);
@@ -885,6 +889,41 @@ export class CenaMesa extends Phaser.Scene {
     this.tweens.add({ targets: cont, alpha: 0, delay: 1400, duration: 300, onComplete: () => cont.destroy() });
   }
 
+  /** Envido ou flor querido: os pontos de cada um, para mostrar quem tinha quanto. */
+  private disputa(motivo: MotivoPontos): [number, number] | null {
+    const mao = this.mao;
+    if (motivo === 'envido') return [mao.pontosEnvidoDe(0), mao.pontosEnvidoDe(1)];
+    if (motivo === 'flor_contra_flor' || motivo === 'contraflor') return [mao.pontosFlorDe(0), mao.pontosFlorDe(1)];
+    return null;
+  }
+
+  /** Faixa no meio da mesa: "Envido · Você 28 × 31 Peão", com quem levou em destaque. */
+  private mostrarDisputa(motivo: MotivoPontos, [meu, dele]: [number, number], vencedor: Jogador) {
+    const ehFlor = motivo !== 'envido';
+    const cor = ehFlor ? COR_FLOR : CORES.azul;
+    const titulo = ehFlor ? 'FLOR' : 'ENVIDO';
+    const empate = meu === dele ? (vencedor === 0 ? 'empate: leva você, que é mão' : `empate: leva ${this.adv.o}, que é mão`) : '';
+    const yP = empate ? 0 : 14;
+    const tTitulo = texto(this, 0, yP - 44, titulo, 18, '#7a5a2a', { fontStyle: 'bold', letterSpacing: 3 });
+    const tPlacar = texto(this, 0, yP, `Você ${meu}  ×  ${dele} ${this.adv.curto}`, 38, CORES.tinta, { fontStyle: 'bold' });
+    const tEmpate = texto(this, 0, 42, empate, 18, '#7a5a2a', { fontStyle: 'italic' });
+    const larg = Math.max(tPlacar.width, tEmpate.width) + 64;
+    const alt = empate ? 150 : 116;
+    const g = this.add.graphics();
+    g.fillStyle(0x000000, 0.3).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, 18);
+    g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
+    g.lineStyle(4, cor).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
+    // Sublinha os pontos de quem levou.
+    const meio = tPlacar.width / 2;
+    g.lineStyle(4, vencedor === 0 ? 0x4a8a3a : CORES.vermelho);
+    if (vencedor === 0) g.lineBetween(-meio, yP + 24, -meio + tPlacar.width * 0.42, yP + 24);
+    else g.lineBetween(meio - tPlacar.width * 0.42, yP + 24, meio, yP + 24);
+    const y = (this.L.yBalao[0] + this.L.yBalao[1]) / 2;
+    const cont = this.add.container(this.L.centro, y, [g, tTitulo, tPlacar, tEmpate]).setDepth(55).setScale(0.6);
+    this.tweens.add({ targets: cont, scale: 1, duration: 180, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: cont, alpha: 0, delay: 2600 * fatorEspera(), duration: 300, onComplete: () => cont.destroy() });
+  }
+
   private flutuar(j: Jogador, msg: string) {
     const y = this.L.yFlutuar[j];
     const t = texto(this, this.L.centro, y, msg, 30, j === 0 ? '#9fe09a' : '#f0a0a0', {
@@ -1089,7 +1128,11 @@ export class CenaMesa extends Phaser.Scene {
         if (poncho && e.jogador === 1 && naoQuero) {
           const leva = e.pontos - Math.ceil(e.pontos / 2);
           linhas.push(`  → ${quem(e.jogador)} +${leva} (${NOME_MOTIVO[e.motivo]}: eram ${e.pontos}, o Poncho Velho cortou pela metade)`);
-        } else linhas.push(`  → ${quem(e.jogador)} +${e.pontos} (${NOME_MOTIVO[e.motivo]})`);
+        } else {
+          const d = this.disputa(e.motivo);
+          const placar = d ? `, Você ${d[0]} × ${d[1]} ${this.adv.curto}` : '';
+          linhas.push(`  → ${quem(e.jogador)} +${e.pontos} (${NOME_MOTIVO[e.motivo]}${placar})`);
+        }
       }
     }
     const { cont, topo } = this.abrir(1000);
@@ -1447,7 +1490,11 @@ export class CenaMesa extends Phaser.Scene {
       const meus = pontos.filter((e) => e.jogador === j);
       if (meus.length === 0) return null;
       const total = meus.reduce((t, e) => t + e.pontos, 0);
-      return `${j === 0 ? 'Você' : this.nomeAdv} +${total}  ·  ${meus.map((e) => NOME_MOTIVO[e.motivo]).join(', ')}`;
+      const motivo = (e: (typeof meus)[number]) => {
+        const d = this.disputa(e.motivo);
+        return d ? `${NOME_MOTIVO[e.motivo]} (${d[0]} × ${d[1]})` : NOME_MOTIVO[e.motivo];
+      };
+      return `${j === 0 ? 'Você' : this.nomeAdv} +${total}  ·  ${meus.map(motivo).join(', ')}`;
     };
     const linhas = [linha(0), linha(1)].filter((l): l is string => l !== null);
     cont.add(texto(this, LARGURA / 2, topo + 120, linhas.join('\n') || 'Ninguém marcou tentos', 22, '#5a4030', { align: 'center', lineSpacing: 4 }));
