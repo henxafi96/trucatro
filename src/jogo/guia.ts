@@ -232,4 +232,17 @@ export const GUIA: TemaGuia[] = [
       return `${a.nome} (${NOME_RARIDADE[a.raridade]}, ${a.preco} pila): ${a.descricao}`;
     }),
   },
+  {
+    titulo: 'Jogar no computador',
+    paragrafos: [
+      'Dá para jogar tudo com o mouse, e o teclado tem atalhos. No computador, cada botão mostra a sua tecla num selo pequeno no canto.',
+      '## Na mesa',
+      '1, 2 e 3 jogam a primeira, a segunda e a terceira carta da mão (ou marcam a carta, ao matear ou usar um causo).',
+      'Q, W, E, R… apertam os botões da direita, de cima para baixo.',
+      'Z, X, C e V abrem os atalhos redondos: Cartas, Histórico, Regra do chefe e Causos.',
+      '## Em qualquer tela',
+      'Esc abre o menu ou fecha o painel aberto. Enter segue em frente (Continuar, Sentar à mesa, Seguir viagem). As setas passam as páginas.',
+      'F liga e desliga a tela cheia. Também dá para instalar o jogo no computador: no Chrome ou no Edge, use o botão de instalar na barra de endereço.',
+    ],
+  },
 ];

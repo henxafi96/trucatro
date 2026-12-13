@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { atalho, nomeTecla, registrarPainel, temMouse } from './teclado';
 import { AMULETOS, CAUSOS, type Carta, type Marca, type Naipe, ehManilha, forca } from '../regras';
 import { config } from './configuracoes';
 
@@ -379,6 +380,29 @@ export function criarVerso(cena: Phaser.Scene, x: number, y: number, larg: numbe
   cont.setSize(larg, alt);
   return cont;
 }
+/** Teclas que os botões comuns ganham sozinhos (Esc fecha, Enter segue). */
+export function teclasDoRotulo(rotulo: string): string[] {
+  if (['Fechar', 'Voltar', 'Cancelar', 'Menu'].includes(rotulo)) return ['escape'];
+  if (rotulo === 'Pronto') return ['enter', 'escape'];
+  if (rotulo === 'Continuar') return ['enter', 'escape'];
+  if (['Sentar à mesa', 'Continuar corrida', 'Seguir viagem'].includes(rotulo)) return ['enter'];
+  if (rotulo === '← Antes') return ['arrowleft'];
+  if (rotulo === 'Depois →') return ['arrowright'];
+  return [];
+}
+
+/** Etiqueta pequena com o nome da tecla; (x, y) é o seu canto de cima à direita (só no computador). */
+export function seloTecla(cena: Phaser.Scene, x: number, y: number, tecla: string): Phaser.GameObjects.Container {
+  const nome = nomeTecla(tecla);
+  const t = texto(cena, 0, 0, nome, 15, '#f4ead2', { fontStyle: 'bold' });
+  const larg = Math.max(24, t.width + 12);
+  const g = cena.add.graphics();
+  g.fillStyle(0x1a120c, 0.85).fillRoundedRect(-larg / 2, -12, larg, 24, 6);
+  g.lineStyle(1.5, CORES.ouro, 0.8).strokeRoundedRect(-larg / 2, -12, larg, 24, 6);
+  const c = cena.add.container(x - larg / 2, y + 12, [g, t]);
+  return c;
+}
+
 /** Botão retangular com texto. */
 export function criarBotao(
   cena: Phaser.Scene,
@@ -389,6 +413,7 @@ export function criarBotao(
   rotulo: string,
   cor: number,
   aoTocar: () => void,
+  teclas: string[] = teclasDoRotulo(rotulo),
 ): Phaser.GameObjects.Container {
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
@@ -419,8 +444,13 @@ export function criarBotao(
     desenhar(true);
     t.y = 4;
   });
+  // No computador, o botão clareia com o mouse por cima (só enfeite: o toque não depende disso).
+  cont.on('pointerover', (p: Phaser.Input.Pointer) => {
+    if (!p.wasTouch) g.setAlpha(0.88);
+  });
   cont.on('pointerout', () => {
     desenhar(false);
+    g.setAlpha(1);
     t.y = 0;
   });
   cont.on('pointerup', () => {
@@ -429,6 +459,8 @@ export function criarBotao(
     if (arrastou) return;
     aoTocar();
   });
+  atalho(cont, teclas, aoTocar);
+  if (temMouse() && teclas.length) cont.add(seloTecla(cena, larg / 2 + 8, -alt / 2 - 12, teclas[0]!));
   return cont;
 }
 
@@ -441,6 +473,7 @@ export function criarAtalho(
   desenho: 'cartas' | 'lista' | 'aviso' | 'causo',
   cor: number,
   aoTocar: () => void,
+  tecla?: string,
 ): Phaser.GameObjects.Container {
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
@@ -480,6 +513,10 @@ export function criarAtalho(
     cont.setScale(1);
     aoTocar();
   });
+  if (tecla) {
+    atalho(cont, [tecla], aoTocar);
+    if (temMouse()) cont.add(seloTecla(cena, r + 10, -r - 10, tecla));
+  }
   return cont;
 }
 
@@ -605,6 +642,7 @@ export function abrirPainel(
   const esquerda = (LARGURA - larg) / 2;
   desenharPergaminho(g, esquerda, topo, larg, alt);
   cont.add([fundo, g]);
+  registrarPainel(cont);
   // O painel é desenhado em 720×1280 e centralizado na tela real. Se for mais alto que a
   // tela (deitada), começa no alto e rola arrastando ou com a roda do mouse.
   let rola = false;

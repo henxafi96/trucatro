@@ -8,6 +8,7 @@ import { CenaBolicho } from './cena-bolicho';
 import { CenaCaminho } from './cena-caminho';
 import { CenaInicio } from './cena-inicio';
 import { CenaMesa } from './cena-mesa';
+import { ligarTeclado } from './teclado';
 import { definirTela, encaixarCamera, janelaDeitada, LARG_FUNDO, PAISAGEM, TELA_A, ZOOM } from './desenho';
 
 /** O Phaser desenha os textos uma vez: as letras precisam estar carregadas antes. */
@@ -60,6 +61,8 @@ void carregarLetras().then(() => {
   };
   window.addEventListener('resize', conferir);
   window.addEventListener('orientationchange', conferir);
+
+  ligarTeclado();
 
   // Acesso para testes automáticos no navegador.
   (window as unknown as { trucatro: Phaser.Game }).trucatro = jogo;
