@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CORES, FONTE_TITULO, LARG_FUNDO, SOBRA_X, TELA_A, pesponto } from './desenho';
+import { CORES, FONTE_TITULO, LARG_FUNDO, SOBRA_X, TELA_A, ZOOM, pesponto } from './desenho';
 
 /**
  * Cenários desenhados com formas simples: o pampa ao entardecer, a madeira do bolicho,
@@ -11,14 +11,16 @@ import { CORES, FONTE_TITULO, LARG_FUNDO, SOBRA_X, TELA_A, pesponto } from './de
  * formas a cada quadro pesava no celular.
  */
 export function fundoFixo(cena: Phaser.Scene, chave: string, desenhar: (g: Phaser.GameObjects.Graphics) => void): Phaser.GameObjects.Image {
-  const nome = `${chave}-${LARG_FUNDO}x${TELA_A}`;
+  // Guardado já ampliado por ZOOM, para não borrar num monitor grande.
+  const nome = `${chave}-${LARG_FUNDO}x${TELA_A}@${ZOOM}`;
   if (!cena.textures.exists(nome)) {
     const g = cena.make.graphics({ x: 0, y: 0 }, false);
+    g.setScale(ZOOM);
     desenhar(g);
-    g.generateTexture(nome, LARG_FUNDO, TELA_A);
+    g.generateTexture(nome, Math.ceil(LARG_FUNDO * ZOOM), Math.ceil(TELA_A * ZOOM));
     g.destroy();
   }
-  return cena.add.image(-SOBRA_X, 0, nome).setOrigin(0, 0);
+  return cena.add.image(-SOBRA_X, 0, nome).setOrigin(0, 0).setScale(1 / ZOOM);
 }
 
 /** Gerador simples e fixo, só para espalhar detalhes do desenho. */

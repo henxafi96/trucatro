@@ -8,7 +8,8 @@ import { CenaBolicho } from './cena-bolicho';
 import { CenaCaminho } from './cena-caminho';
 import { CenaInicio } from './cena-inicio';
 import { CenaMesa } from './cena-mesa';
-import { definirTela, encaixarCamera, janelaDeitada, LARG_FUNDO, PAISAGEM, TELA_A } from './desenho';
+import { ligarTeclado } from './teclado';
+import { definirTela, encaixarCamera, janelaDeitada, LARG_FUNDO, PAISAGEM, TELA_A, ZOOM } from './desenho';
 
 /** O Phaser desenha os textos uma vez: as letras precisam estar carregadas antes. */
 async function carregarLetras() {
@@ -29,8 +30,8 @@ void carregarLetras().then(() => {
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
-      width: LARG_FUNDO,
-      height: TELA_A,
+      width: LARG_FUNDO * ZOOM,
+      height: TELA_A * ZOOM,
     },
     scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho],
   });
@@ -48,9 +49,10 @@ void carregarLetras().then(() => {
       const deitada = janelaDeitada();
       const largura = LARG_FUNDO;
       const estava = PAISAGEM;
+      const zoom = ZOOM;
       definirTela(deitada);
-      if (deitada === estava && largura === LARG_FUNDO) return;
-      jogo.scale.setGameSize(LARG_FUNDO, TELA_A);
+      if (deitada === estava && largura === LARG_FUNDO && zoom === ZOOM) return;
+      jogo.scale.setGameSize(LARG_FUNDO * ZOOM, TELA_A * ZOOM);
       for (const cena of jogo.scene.getScenes(true)) {
         encaixarCamera(cena);
         cena.events.emit('tela');
@@ -59,6 +61,8 @@ void carregarLetras().then(() => {
   };
   window.addEventListener('resize', conferir);
   window.addEventListener('orientationchange', conferir);
+
+  ligarTeclado();
 
   // Acesso para testes automáticos no navegador.
   (window as unknown as { trucatro: Phaser.Game }).trucatro = jogo;

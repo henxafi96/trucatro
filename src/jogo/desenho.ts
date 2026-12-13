@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { atalho, nomeTecla, registrarPainel, temMouse } from './teclado';
 import { AMULETOS, CAUSOS, type Carta, type Marca, type Naipe, ehManilha, forca } from '../regras';
 import { config } from './configuracoes';
 
@@ -30,7 +31,10 @@ export const CORES = {
 export const FONTE = '"Lora", Georgia, "Times New Roman", serif';
 /** Letra de título (o logo e os cabeçalhos dos painéis). */
 export const FONTE_TITULO = '"Rye", Georgia, serif';
-const RES = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+/** Nitidez dos textos: tantos pixels de verdade por unidade de desenho (ver `ZOOM`). */
+function res(): number {
+  return Math.min(3, Math.max(1, Math.ceil(ZOOM * 2) / 2));
+}
 
 export function texto(
   cena: Phaser.Scene,
@@ -44,7 +48,7 @@ export function texto(
   // "Texto maior": aumenta os textos pequenos, que são os difíceis de ler no celular.
   if (config.textoMaior && tamanho < 28) tamanho = Math.round(tamanho * 1.18);
   return cena.add
-    .text(x, y, conteudo, { fontFamily: FONTE, fontSize: `${tamanho}px`, color: cor, resolution: RES, ...extra })
+    .text(x, y, conteudo, { fontFamily: FONTE, fontSize: `${tamanho}px`, color: cor, resolution: res(), ...extra })
     .setOrigin(0.5);
 }
 
@@ -59,7 +63,7 @@ export function cabecalho(
   extra: Phaser.Types.GameObjects.Text.TextStyle = {},
 ): Phaser.GameObjects.Text {
   return cena.add
-    .text(x, y, conteudo, { fontFamily: FONTE_TITULO, fontSize: `${Math.round(tamanho * 0.86)}px`, color: cor, resolution: RES, ...extra })
+    .text(x, y, conteudo, { fontFamily: FONTE_TITULO, fontSize: `${Math.round(tamanho * 0.86)}px`, color: cor, resolution: res(), ...extra })
     .setOrigin(0.5);
 }
 
@@ -370,12 +374,35 @@ export function criarVerso(cena: Phaser.Scene, x: number, y: number, larg: numbe
   cont.add(g);
   cont.add(
     cena.add
-      .text(0, larg * 0.01, 'T', { fontFamily: FONTE_TITULO, fontSize: `${Math.round(larg * 0.2)}px`, color: '#ffd76a', resolution: RES })
+      .text(0, larg * 0.01, 'T', { fontFamily: FONTE_TITULO, fontSize: `${Math.round(larg * 0.2)}px`, color: '#ffd76a', resolution: res() })
       .setOrigin(0.5),
   );
   cont.setSize(larg, alt);
   return cont;
 }
+/** Teclas que os botões comuns ganham sozinhos (Esc fecha, Enter segue). */
+export function teclasDoRotulo(rotulo: string): string[] {
+  if (['Fechar', 'Voltar', 'Cancelar', 'Menu'].includes(rotulo)) return ['escape'];
+  if (rotulo === 'Pronto') return ['enter', 'escape'];
+  if (rotulo === 'Continuar') return ['enter', 'escape'];
+  if (['Sentar à mesa', 'Continuar corrida', 'Seguir viagem'].includes(rotulo)) return ['enter'];
+  if (rotulo === '← Antes') return ['arrowleft'];
+  if (rotulo === 'Depois →') return ['arrowright'];
+  return [];
+}
+
+/** Etiqueta pequena com o nome da tecla; (x, y) é o seu canto de cima à direita (só no computador). */
+export function seloTecla(cena: Phaser.Scene, x: number, y: number, tecla: string): Phaser.GameObjects.Container {
+  const nome = nomeTecla(tecla);
+  const t = texto(cena, 0, 0, nome, 15, '#f4ead2', { fontStyle: 'bold' });
+  const larg = Math.max(24, t.width + 12);
+  const g = cena.add.graphics();
+  g.fillStyle(0x1a120c, 0.85).fillRoundedRect(-larg / 2, -12, larg, 24, 6);
+  g.lineStyle(1.5, CORES.ouro, 0.8).strokeRoundedRect(-larg / 2, -12, larg, 24, 6);
+  const c = cena.add.container(x - larg / 2, y + 12, [g, t]);
+  return c;
+}
+
 /** Botão retangular com texto. */
 export function criarBotao(
   cena: Phaser.Scene,
@@ -386,6 +413,7 @@ export function criarBotao(
   rotulo: string,
   cor: number,
   aoTocar: () => void,
+  teclas: string[] = teclasDoRotulo(rotulo),
 ): Phaser.GameObjects.Container {
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
@@ -416,8 +444,13 @@ export function criarBotao(
     desenhar(true);
     t.y = 4;
   });
+  // No computador, o botão clareia com o mouse por cima (só enfeite: o toque não depende disso).
+  cont.on('pointerover', (p: Phaser.Input.Pointer) => {
+    if (!p.wasTouch) g.setAlpha(0.88);
+  });
   cont.on('pointerout', () => {
     desenhar(false);
+    g.setAlpha(1);
     t.y = 0;
   });
   cont.on('pointerup', () => {
@@ -426,6 +459,8 @@ export function criarBotao(
     if (arrastou) return;
     aoTocar();
   });
+  atalho(cont, teclas, aoTocar);
+  if (temMouse() && teclas.length) cont.add(seloTecla(cena, larg / 2 + 8, -alt / 2 - 12, teclas[0]!));
   return cont;
 }
 
@@ -438,6 +473,7 @@ export function criarAtalho(
   desenho: 'cartas' | 'lista' | 'aviso' | 'causo',
   cor: number,
   aoTocar: () => void,
+  tecla?: string,
 ): Phaser.GameObjects.Container {
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
@@ -477,6 +513,10 @@ export function criarAtalho(
     cont.setScale(1);
     aoTocar();
   });
+  if (tecla) {
+    atalho(cont, [tecla], aoTocar);
+    if (temMouse()) cont.add(seloTecla(cena, r + 10, -r - 10, tecla));
+  }
   return cont;
 }
 
@@ -534,18 +574,36 @@ export function larguraDeitada(): number {
   return Math.max(ALTURA, Math.min(LARGURA * 3.4, l));
 }
 
+/**
+ * As cenas são desenhadas em 1280×720 (ou 720×1280), mas num monitor grande ou num celular
+ * de tela fina isso seria esticado e ficaria borrado. `ZOOM` é quantos pixels de verdade
+ * cabem em cada unidade de desenho: o jogo é criado `ZOOM` vezes maior e a câmera amplia.
+ */
+export let ZOOM = 1;
+
+/** Pixels de verdade por unidade de desenho na janela atual, de 1 a 3 (em passos de ¼). */
+export function zoomDaJanela(larg: number, alt: number): number {
+  if (typeof window === 'undefined' || window.innerHeight <= 0) return 1;
+  const cabe = Math.min(window.innerWidth / larg, window.innerHeight / alt) * (window.devicePixelRatio || 1);
+  return Math.min(3, Math.max(1, Math.round(cabe * 4) / 4));
+}
+
 export function definirTela(deitada: boolean, largura = deitada ? larguraDeitada() : LARGURA) {
   PAISAGEM = deitada;
   TELA_L = deitada ? ALTURA : LARGURA;
   TELA_A = deitada ? LARGURA : ALTURA;
   LARG_FUNDO = Math.max(TELA_L, largura);
   SOBRA_X = (LARG_FUNDO - TELA_L) / 2;
+  ZOOM = zoomDaJanela(LARG_FUNDO, TELA_A);
 }
 
-/** Câmera da cena: tela inteira, com o desenho de 1280 no meio. */
+/** Câmera da cena: tela inteira, ampliada por `ZOOM`, com o desenho de 1280 no meio. */
 export function encaixarCamera(cena: Phaser.Scene) {
-  cena.cameras.main.setSize(LARG_FUNDO, TELA_A);
-  cena.cameras.main.setScroll(-SOBRA_X, 0);
+  const cam = cena.cameras.main;
+  cam.setSize(LARG_FUNDO * ZOOM, TELA_A * ZOOM);
+  cam.setOrigin(0, 0);
+  cam.setZoom(ZOOM);
+  cam.setScroll(-SOBRA_X, 0);
 }
 
 /** Um painel com rolagem foi arrastado: o toque que soltar agora não conta como clique. */
@@ -584,6 +642,7 @@ export function abrirPainel(
   const esquerda = (LARGURA - larg) / 2;
   desenharPergaminho(g, esquerda, topo, larg, alt);
   cont.add([fundo, g]);
+  registrarPainel(cont);
   // O painel é desenhado em 720×1280 e centralizado na tela real. Se for mais alto que a
   // tela (deitada), começa no alto e rola arrastando ou com a roda do mouse.
   let rola = false;
@@ -607,7 +666,7 @@ export function abrirPainel(
   };
   const mover = (p: Phaser.Input.Pointer) => {
     if (!rola || !p.isDown) return;
-    const d = p.y - p.prevPosition.y;
+    const d = (p.y - p.prevPosition.y) / ZOOM;
     moveu += Math.abs(d);
     if (moveu > 12) arrastou = true;
     cont.y = Phaser.Math.Clamp(cont.y + d, yMin, yMax);

@@ -42,7 +42,10 @@ import {
   LARG_FUNDO,
   SOBRA_X,
   aoGirar,
+  seloTecla,
+  teclasDoRotulo,
 } from './desenho';
+import { atalho, temMouse } from './teclado';
 import { desenharCouro, desenharFeltro, desenharMadeira, fundoFixo } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
@@ -471,7 +474,7 @@ export class CenaMesa extends Phaser.Scene {
       const x = D ? 46 + i * 80 : LARGURA - 50 - (atalhos.length - 1 - i) * 70;
       add(criarAtalho(this, x, D ? 400 : 206, a.rotulo, a.desenho, a.cor, () => {
         if (!this.painel) a.acao();
-      }));
+      }, ['z', 'x', 'c', 'v'][i]));
     });
     if (mao.nivelTruco > 1) {
       const gv = add(this.add.graphics());
@@ -589,16 +592,26 @@ export class CenaMesa extends Phaser.Scene {
           add(texto(this, x + lm / 2 - 6, y - lm * 0.725 + 6, String(n), 20, '#3b2616', { fontStyle: 'bold' }).setDepth(3));
         }
       }
-      if (trocando && vezMinha) {
+      // No computador: a carta sobe com o mouse por cima e as teclas 1, 2 e 3 jogam (ou marcam).
+      const tecla = String(i + 1);
+      const tocavel = (aoTocar: () => void) => {
         carta.setInteractive({ useHandCursor: true });
-        carta.on('pointerup', () => (comCauso ? this.alternarCarta(c) : this.alternarTroca(c)));
+        carta.on('pointerup', aoTocar);
+        carta.on('pointerover', (p: Phaser.Input.Pointer) => {
+          if (!p.wasTouch && !this.distribuindo) carta.y = y - 14;
+        });
+        carta.on('pointerout', () => {
+          if (!this.distribuindo) carta.y = y;
+        });
+        atalho(carta, [tecla], aoTocar);
+        if (temMouse() && !this.distribuindo) carta.add(seloTecla(this, lm / 2 + 10, -lm * 0.725 - 10, tecla));
+      };
+      if (trocando && vezMinha) {
+        tocavel(() => (comCauso ? this.alternarCarta(c) : this.alternarTroca(c)));
         return;
       }
       const acao: Acao = { tipo: 'jogar', carta: c };
-      if (podeJogar.has(chaveAcao(acao))) {
-        carta.setInteractive({ useHandCursor: true });
-        carta.on('pointerup', () => this.aplicar(acao));
-      }
+      if (podeJogar.has(chaveAcao(acao))) tocavel(() => this.aplicar(acao));
     });
 
     this.posicoes = novasPosicoes;
@@ -658,7 +671,7 @@ export class CenaMesa extends Phaser.Scene {
       // Deitada: uma coluna de botões à direita, centralizada na altura.
       const passoB = Math.min(84, 600 / Math.max(1, botoes.length));
       const y0 = TELA_A / 2 - ((botoes.length - 1) * passoB) / 2;
-      botoes.forEach((b, i) => add(criarBotao(this, 1141, y0 + i * passoB, 250, Math.min(72, passoB - 10), b.rotulo, b.cor, b.acao)));
+      botoes.forEach((b, i) => add(criarBotao(this, 1141, y0 + i * passoB, 250, Math.min(72, passoB - 10), b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i))));
     } else {
       const colunas = 4;
       const largB = 160;
@@ -667,7 +680,7 @@ export class CenaMesa extends Phaser.Scene {
         const lin = Math.floor(i / colunas);
         const noLinha = Math.min(colunas, botoes.length - lin * colunas);
         const x = LARGURA / 2 + (col - (noLinha - 1) / 2) * (largB + 12);
-        add(criarBotao(this, x, 1120 + lin * 96, largB, 78, b.rotulo, b.cor, b.acao));
+        add(criarBotao(this, x, 1120 + lin * 96, largB, 78, b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i)));
       });
     }
     const colB = D ? { x: 1141, yDica: 40, yEspera: TELA_A / 2, larg: 240 } : { x: LARGURA / 2, yDica: 1066, yEspera: 1160, larg: 640 };
@@ -1554,4 +1567,10 @@ export class CenaMesa extends Phaser.Scene {
       botao: { rotulo: 'Nova corrida', cor: CORES.erva, aoTocar: () => this.scene.start('inicio') },
     });
   }
+}
+
+/** Botões de jogada: Q, W, E, R… de cima para baixo (Voltar/Cancelar também com Esc). */
+const LETRAS_MESA = ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i'];
+function teclasDaMesa(rotulo: string, i: number): string[] {
+  return [LETRAS_MESA[i] ?? '', ...teclasDoRotulo(rotulo)].filter(Boolean);
 }

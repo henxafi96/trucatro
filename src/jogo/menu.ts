@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { config, salvarConfig } from './configuracoes';
 import { CORES, LARGURA, abrirPainel, criarBotao, foiArrasto, texto, cabecalho } from './desenho';
 import { GUIA } from './guia';
+import { alternarTelaCheia, telaCheiaDisponivel } from './teclado';
 
 export interface ItemMenu {
   rotulo: string;
@@ -85,6 +86,9 @@ export function mostrarConfiguracoes(cena: Phaser.Scene, aoFechar: () => void) {
         { rotulo: `Força nas cartas: ${simNao(config.mostrarForca)}`, acao: mudar(() => (config.mostrarForca = !config.mostrarForca)) },
         { rotulo: `Confirmar "ir ao baralho": ${simNao(config.confirmarBaralho)}`, acao: mudar(() => (config.confirmarBaralho = !config.confirmarBaralho)) },
         { rotulo: `Modo de teste: ${simNao(config.modoTeste)}`, acao: mudar(() => (config.modoTeste = !config.modoTeste)) },
+        ...(telaCheiaDisponivel()
+          ? [{ rotulo: `Tela cheia: ${simNao(!!document.fullscreenElement)}`, acao: () => (alternarTelaCheia(), setTimeout(abrir, 300)) }]
+          : []),
         { rotulo: 'Pronto', cor: CORES.erva, acao: aoFechar },
       ],
       'Toque numa opção para mudar. Fica salvo neste aparelho.',
