@@ -46,7 +46,7 @@ export type TipoMesa = 'peao' | 'capataz' | 'patrao';
 export const TIPOS_MESA: readonly TipoMesa[] = ['peao', 'capataz', 'patrao'];
 export const NOME_ADVERSARIO: Record<TipoMesa, string> = { peao: 'Peão', capataz: 'Capataz', patrao: 'Patrão' };
 
-const PREMIO_MESA: Record<TipoMesa, number> = { peao: 3, capataz: 4, patrao: 5 };
+export const PREMIO_MESA: Record<TipoMesa, number> = { peao: 3, capataz: 4, patrao: 5 };
 export const PILA_INICIAL = 4;
 export const PRECO_BENZEDURA = 3;
 export const CUSTO_TROCA_BASE = 5;
@@ -223,8 +223,26 @@ export class Corrida {
     return chefe ? CHEFES[chefe].nome : NOME_ADVERSARIO[this.tipoMesa];
   }
   get meta(): number {
-    const base = METAS[this.pago - 1]![this.mesaIndice]!;
-    return this.chefeAtual === 'agiota' ? Math.round(base * 1.25) : base;
+    return this.infoMesa(this.mesaIndice).meta;
+  }
+  /** O que se sabe de uma das 3 mesas do pago atual: adversário, meta de Glória e prêmio. */
+  infoMesa(indice: number): { tipo: TipoMesa; chefe: IdChefe | null; meta: number; premio: number } {
+    const tipo = TIPOS_MESA[indice]!;
+    const chefe = tipo === 'patrao' ? (this.chefes[this.pago - 1] ?? null) : null;
+    const base = METAS[this.pago - 1]![indice]!;
+    return {
+      tipo,
+      chefe,
+      meta: chefe === 'agiota' ? Math.round(base * 1.25) : base,
+      premio: PREMIO_MESA[tipo] * (chefe === 'agiota' ? 2 : 1),
+    };
+  }
+  /** Como terminou uma mesa já passada deste pago. */
+  resultadoNoPago(indice: number): 'vitoria' | 'pulada' | null {
+    if (indice >= this.mesaIndice) return null;
+    const tipo = TIPOS_MESA[indice];
+    const r = [...this.diario.mesas].reverse().find((m) => m.pago === this.pago && m.tipo === tipo);
+    return r?.resultado === 'pulada' ? 'pulada' : 'vitoria';
   }
   get mesa(): Mesa | null {
     return this._mesa;
@@ -405,22 +423,25 @@ export class Corrida {
     this.fase = ultima ? 'vitoria' : 'recompensa';
   }
 
-  // ---------- Pular o Capataz ----------
+  // ---------- Pular o Peão ou o Capataz ----------
 
-  /** Dá para pular a mesa do Capataz antes de jogar a primeira mão. */
-  get podePularCapataz(): boolean {
-    if (this.fase !== 'mesa' || this.tipoMesa !== 'capataz') return false;
+  /** Dá para pular a mesa do Peão ou do Capataz antes de jogar a primeira mão. */
+  get podePular(): boolean {
+    if (this.fase !== 'mesa' || this.tipoMesa === 'patrao') return false;
     const m = this._mesa;
     return !m || (m.historico.length === 0 && (!m.maoAtual || m.maoAtual.eventos.length === 0));
   }
+  get podePularCapataz(): boolean {
+    return this.podePular && this.tipoMesa === 'capataz';
+  }
 
-  /** Pula o Capataz: em troca, escolha uma de três prendas e vá direto ao Patrão, sem Bolicho. */
-  pularCapataz(): void {
-    if (!this.podePularCapataz) throw new Error('Não dá para pular esta mesa.');
+  /** Pula a mesa: em troca, escolha uma de três prendas e vá direto à mesa seguinte, sem Bolicho. */
+  pularMesa(): void {
+    if (!this.podePular) throw new Error('Não dá para pular esta mesa.');
     this._mesa = null;
     this.diario.mesas.push({
       pago: this.pago,
-      tipo: 'capataz',
+      tipo: this.tipoMesa,
       chefe: null,
       meta: this.meta,
       gloria: 0,
@@ -431,12 +452,17 @@ export class Corrida {
       resultado: 'pulada',
       amuletos: this.amuletos.map((a) => a.id),
     });
+    this.anotar(`pulou ${NOME_ADVERSARIO[this.tipoMesa]}`);
     this.fase = 'prenda';
     this.prendas = [
       { tipo: 'mala', mala: this.sortear(TIPOS_MALA) },
       { tipo: 'benzedura', alvo: this.sortear(BENZIVEIS) },
       { tipo: 'pila', valor: PILA_DA_PRENDA },
     ];
+  }
+  pularCapataz(): void {
+    if (!this.podePularCapataz) throw new Error('Não dá para pular esta mesa.');
+    this.pularMesa();
   }
 
   escolherPrenda(i: number): void {
@@ -450,11 +476,12 @@ export class Corrida {
       this.abrirMala(p.mala);
       return; // vai para o Patrão depois de escolher da mala
     }
-    this.irAoPatrao();
+    this.irAMesaSeguinte();
   }
 
-  private irAoPatrao(): void {
-    this.mesaIndice = 2;
+  /** Depois da prenda: a mesa seguinte do mesmo pago (a pulada fica para trás). */
+  private irAMesaSeguinte(): void {
+    this.mesaIndice = Math.min(2, this.mesaIndice + 1);
     this.fase = 'mesa';
   }
 
@@ -610,7 +637,7 @@ export class Corrida {
       else this.amuletos.push({ id: e.id });
     }
     this.malaAberta = null;
-    if (this.fase === 'prenda') this.irAoPatrao();
+    if (this.fase === 'prenda') this.irAMesaSeguinte();
   }
 
   // ---------- Causos ----------

@@ -456,6 +456,48 @@ describe('Pular o Capataz', () => {
   });
 });
 
+describe('Pular o Peão', () => {
+  it('troca o Peão por uma prenda e vai direto ao Capataz', () => {
+    const c = new Corrida(aleatorioComSemente(6));
+    expect(c.podePular).toBe(true);
+    expect(c.podePularCapataz).toBe(false);
+    c.pularMesa();
+    expect(c.fase).toBe('prenda');
+    c.escolherPrenda(2);
+    expect(c.tipoMesa).toBe('capataz');
+    expect(c.resultadoNoPago(0)).toBe('pulada');
+  });
+
+  it('dá para pular o Peão e o Capataz em seguida, mas nunca o Patrão', () => {
+    const c = new Corrida(aleatorioComSemente(6));
+    c.pularMesa();
+    c.escolherPrenda(2);
+    c.pularMesa();
+    c.escolherPrenda(2);
+    expect(c.tipoMesa).toBe('patrao');
+    expect(c.pila).toBe(24);
+    expect(c.podePular).toBe(false);
+    expect(() => c.pularMesa()).toThrow();
+  });
+});
+
+describe('Informações das mesas do pago', () => {
+  it('mostra meta e prêmio de cada mesa, com o Agiota cobrando mais', () => {
+    const c = new Corrida(aleatorioComSemente(6));
+    expect(c.infoMesa(0)).toMatchObject({ tipo: 'peao', meta: 150, premio: 3, chefe: null });
+    expect(c.infoMesa(1)).toMatchObject({ tipo: 'capataz', meta: 250, premio: 4 });
+    c.chefes[0] = 'agiota';
+    expect(c.infoMesa(2)).toMatchObject({ tipo: 'patrao', chefe: 'agiota', meta: 500, premio: 10 });
+  });
+
+  it('marca a mesa vencida e a pulada', () => {
+    const c = new Corrida(aleatorioComSemente(6));
+    expect(c.resultadoNoPago(0)).toBeNull();
+    c.mesaIndice = 1;
+    expect(c.resultadoNoPago(0)).toBe('vitoria');
+  });
+});
+
 describe('Salvar com as novidades', () => {
   it('chefes, causos e mala voltam iguais', () => {
     const c = new Corrida(aleatorioComSemente(8));

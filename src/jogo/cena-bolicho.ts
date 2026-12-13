@@ -175,11 +175,11 @@ export class CenaBolicho extends Phaser.Scene {
     if (niveis) add(texto(this, LARGURA / 2, 1150, `Benzeduras: ${niveis}`, 20, '#c9b994', { align: 'center', wordWrap: { width: 660 } }));
 
     add(
-      criarBotao(this, LARGURA / 2, 1220, 440, 80, 'Seguir para a mesa', CORES.erva, () => {
+      criarBotao(this, LARGURA / 2, 1220, 440, 80, 'Seguir viagem', CORES.erva, () => {
         if (this.ocupado) return;
         c.seguir();
         salvarCorrida(c);
-        this.scene.start('mesa', { corrida: c });
+        this.scene.start('caminho', { corrida: c });
       }),
     );
   }

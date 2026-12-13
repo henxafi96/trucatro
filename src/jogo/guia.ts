@@ -174,11 +174,13 @@ export const GUIA: TemaGuia[] = [
     ],
   },
   {
-    titulo: 'Pular o Capataz',
+    titulo: 'O caminho e os pulos',
     paragrafos: [
-      'Na abertura da mesa do Capataz aparece o botão "Pular mesa". Você não joga contra ele e escolhe uma prenda:',
+      'Antes de cada mesa aparece o caminho do pago: Peão, Capataz e Patrão em fila, com a meta de Glória e o prêmio de cada um. A regra do chefe já fica à vista, para você se preparar no Bolicho.',
+      '## Pular',
+      'O Peão e o Capataz podem ser pulados no caminho (o Patrão, nunca). Você não joga contra ele e escolhe uma prenda:',
       '• Uma mala de mascate de graça.\n• Uma benzedura.\n• 10 pila.',
-      'Depois vai direto para o Patrão, sem passar no Bolicho e sem ganhar o prêmio da mesa.',
+      'Depois vai direto para a mesa seguinte, sem passar no Bolicho e sem ganhar o prêmio da mesa pulada. Dá para pular os dois e ir direto ao Patrão.',
     ],
   },
   {

@@ -5,6 +5,7 @@ import '@fontsource/lora/latin-700-italic.css';
 import '@fontsource/rye/latin-400.css';
 import Phaser from 'phaser';
 import { CenaBolicho } from './cena-bolicho';
+import { CenaCaminho } from './cena-caminho';
 import { CenaInicio } from './cena-inicio';
 import { ALTURA, CenaMesa, LARGURA } from './cena-mesa';
 
@@ -29,7 +30,7 @@ void carregarLetras().then(() => {
       width: LARGURA,
       height: ALTURA,
     },
-    scene: [CenaInicio, CenaMesa, CenaBolicho],
+    scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho],
   });
 
   // Acesso para testes automáticos no navegador.

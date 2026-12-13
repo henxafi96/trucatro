@@ -12,7 +12,6 @@ import {
   type ResumoGloria,
   CHEFES,
   type IdChefe,
-  NOME_MALA,
   GLORIA_POR_TENTO,
   calcularGloria,
   TOTAL_PAGOS,
@@ -39,7 +38,7 @@ import {
 import { desenharCouro, desenharFeltro, desenharMadeira, fundoFixo } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
-import { avisar, mostrarMala, mostrarOrdemDasCartas } from './paineis';
+import { avisar, mostrarOrdemDasCartas } from './paineis';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import { registrarCorrida } from './registro';
 import { type LinhaFim, mostrarTelaFim } from './fim';
@@ -103,7 +102,8 @@ export class CenaMesa extends Phaser.Scene {
     this.desenharFundo();
     this.camada = this.add.container(0, 0);
     if (this.corrida.fase === 'prenda') {
-      this.mostrarPrendas();
+      // As prendas agora ficam na tela do caminho.
+      this.scene.start('caminho', { corrida: this.corrida });
       return;
     }
     this.mesa = this.corrida.iniciarMesa();
@@ -653,8 +653,7 @@ export class CenaMesa extends Phaser.Scene {
   private mostrarAbertura() {
     const { corrida, mesa } = this;
     const chefe = corrida.chefeAtual;
-    const pular = corrida.podePularCapataz;
-    const alt = chefe ? 640 : pular ? 530 : 480;
+    const alt = chefe ? 640 : 480;
     const { cont, topo } = this.abrir(alt);
     const estilo = chefe
       ? CHEFES[chefe].assombracao
@@ -682,25 +681,12 @@ export class CenaMesa extends Phaser.Scene {
       cont.add(g);
       cont.add(texto(this, LARGURA / 2, yr, CHEFES[chefe].regra, 24, '#9b2a2a', { fontStyle: 'bold', align: 'center', wordWrap: { width: LARGURA - 180 } }));
     }
-    const yb = topo + alt - (pular ? 110 : 90);
+    const yb = topo + alt - 90;
     const sentar = () => {
       this.fecharPainel();
       this.proximaMao();
     };
-    if (pular) {
-      cont.add(criarBotao(this, LARGURA / 2 - 150, yb, 270, 86, 'Sentar à mesa', CORES.erva, sentar));
-      cont.add(
-        criarBotao(this, LARGURA / 2 + 150, yb, 270, 86, 'Pular mesa', CORES.bronze, () => {
-          corrida.pularCapataz();
-          salvarCorrida(corrida);
-          this.fecharPainel();
-          this.mostrarPrendas();
-        }),
-      );
-      cont.add(texto(this, LARGURA / 2 + 150, yb + 60, 'ganha prenda, sem Bolicho', 17, '#7a5a2a', { fontStyle: 'italic' }));
-    } else {
-      cont.add(criarBotao(this, LARGURA / 2, yb, 300, 86, 'Sentar à mesa', CORES.erva, sentar));
-    }
+    cont.add(criarBotao(this, LARGURA / 2, yb, 300, 86, 'Sentar à mesa', CORES.erva, sentar));
   }
 
   // ---------- Menu ----------
@@ -864,42 +850,6 @@ export class CenaMesa extends Phaser.Scene {
         this.desenhar();
       }),
     );
-  }
-
-  /** Prendas por pular o Capataz. */
-  private mostrarPrendas() {
-    const corrida = this.corrida;
-    const { cont, topo } = this.abrir(860);
-    cont.add(cabecalho(this, LARGURA / 2, topo + 70, 'Prenda', 50, CORES.tinta));
-    cont.add(texto(this, LARGURA / 2, topo + 130, 'Você pulou o Capataz. Escolha uma:', 26, '#7a5a2a', { fontStyle: 'italic' }));
-    const seguir = () => {
-      salvarCorrida(corrida);
-      this.scene.restart({ corrida });
-    };
-    corrida.prendas.forEach((p, i) => {
-      const y = topo + 250 + i * 170;
-      const [titulo, detalhe] =
-        p.tipo === 'mala'
-          ? [`${NOME_MALA[p.mala]} de graça`, 'Abra e escolha 1 de 3.']
-          : p.tipo === 'benzedura'
-            ? [`Benzedura: ${NOME_BENZIVEL[p.alvo]}`, `Sobe para o nível ${(corrida.niveis[p.alvo] ?? 1) + 1}.`]
-            : [`+${p.valor} pila`, 'Dinheiro na guaiaca.'];
-      cont.add(
-        criarBotao(this, LARGURA / 2, y, 520, 90, titulo, p.tipo === 'pila' ? CORES.bronze : p.tipo === 'mala' ? 0x6b4423 : CORES.azul, () => {
-          corrida.escolherPrenda(i);
-          salvarCorrida(corrida);
-          this.fecharPainel();
-          if (corrida.malaAberta) mostrarMala(this, corrida, seguir);
-          else seguir();
-        }),
-      );
-      cont.add(texto(this, LARGURA / 2, y + 66, detalhe, 20, '#7a5a2a'));
-    });
-    if (corrida.prendas.length === 0 && corrida.malaAberta) {
-      // Voltou de um save com a mala da prenda aberta.
-      this.fecharPainel();
-      mostrarMala(this, corrida, seguir);
-    }
   }
 
   private mostrarAmuleto(i: number) {

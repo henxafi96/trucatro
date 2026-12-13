@@ -68,7 +68,7 @@ export class CenaInicio extends Phaser.Scene {
       if (salva) registrarCorrida(salva, 'abandonada');
       const c = new Corrida();
       salvarCorrida(c);
-      this.scene.start('mesa', { corrida: c });
+      this.scene.start('caminho', { corrida: c });
     });
     criarBotao(this, LARGURA / 2, y + 106, 420, 64, 'Minhas corridas', CORES.couro, () => mostrarMinhasCorridas(this, () => {}));
     // Ajuda e configurações também na tela inicial.
@@ -83,6 +83,6 @@ export class CenaInicio extends Phaser.Scene {
       c.irAoBolicho();
       salvarCorrida(c);
       this.scene.start('bolicho', { corrida: c });
-    } else this.scene.start('mesa', { corrida: c });
+    } else this.scene.start('caminho', { corrida: c });
   }
 }

@@ -565,7 +565,7 @@ export function criarFichaAmuleto(cena: Phaser.Scene, x: number, y: number, raio
 /** Ícones pequenos desenhados à mão para os selos dos painéis. */
 export type IconeSelo = 'gloria' | 'tentos' | 'pila' | 'mao';
 
-function desenharIconeSelo(g: Phaser.GameObjects.Graphics, icone: IconeSelo, x: number, y: number, r: number) {
+export function desenharIconeSelo(g: Phaser.GameObjects.Graphics, icone: IconeSelo, x: number, y: number, r: number) {
   if (icone === 'gloria') {
     // Estrela de cinco pontas dourada.
     const pts: { x: number; y: number }[] = [];
