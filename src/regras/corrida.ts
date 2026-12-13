@@ -1,7 +1,9 @@
 import {
   AMULETOS,
   type AmuletoNaCorrida,
+  type DefinicaoAmuleto,
   type Estilo,
+  type Raridade,
   type IdAmuleto,
   IDS_AMULETOS,
   MAX_AMULETOS,
@@ -66,6 +68,8 @@ export const MULTA_BOLICHEIRO = 2;
 export const PILA_DA_PRENDA = 10;
 /** Chance de o segundo amuleto do Bolicho (e um da mala de amuletos) combinar com o seu estilo. */
 export const CHANCE_DO_ESTILO = 0.6;
+/** Lendários só aparecem (na mala de amuletos) a partir deste pago. */
+export const PAGO_DOS_LENDARIOS = 4;
 
 export type FaseCorrida = 'mesa' | 'prenda' | 'recompensa' | 'bolicho' | 'vitoria' | 'derrota';
 
@@ -113,6 +117,8 @@ export interface Recompensa {
   marcas?: number;
   /** Multas (Bolicheiro), em número negativo. */
   multas?: number;
+  /** Mãe do Ouro: o ganho repetido. */
+  dobro?: number;
   total: number;
 }
 
@@ -279,6 +285,30 @@ export class Corrida {
     return CUSTO_TROCA_BASE + this.trocasNoBolicho;
   }
 
+  /** Algum amuleto ativo tem esta regra? */
+  private temRegra(k: keyof DefinicaoAmuleto, amuletos = this.amuletosAtivos): boolean {
+    return amuletos.some((a) => !!definicao(a.id)[k]);
+  }
+  /** Quantos amuletos dá para carregar (a Arca do Tropeiro aumenta). */
+  get maxAmuletos(): number {
+    return MAX_AMULETOS + this.amuletos.reduce((s, a) => s + (definicao(a.id).vagasAmuletos ?? 0), 0);
+  }
+  /** Quantos causos dá para carregar (a Mala de Garupa aumenta). */
+  get maxCausos(): number {
+    return MAX_CAUSOS + this.amuletos.reduce((s, a) => s + (definicao(a.id).vagasCausos ?? 0), 0);
+  }
+  get precoBenzedura(): number {
+    return Math.min(PRECO_BENZEDURA, ...this.amuletos.map((a) => definicao(a.id).precoBenzedura ?? PRECO_BENZEDURA));
+  }
+  /** Candeeiro: mostra os pontos de envido do adversário. */
+  get revelaEnvido(): boolean {
+    return this.temRegra('revelaEnvido');
+  }
+  /** Teto dos juros (Bolsa de Couro). */
+  get tetoJuros(): number {
+    return Math.max(5, ...this.amuletosAtivos.map((a) => definicao(a.id).tetoJuros ?? 5));
+  }
+
   // ---------- Mesa ----------
 
   /** Começa (ou recomeça) a mesa atual com os amuletos e benzeduras da corrida. */
@@ -292,16 +322,34 @@ export class Corrida {
     const amuletos = this.amuletosAtivos;
     const tentosAdv = amuletos.map((a) => definicao(a.id).tentosAdversario).filter((f) => !!f);
     const forcaDe = forcaComAmuletos(amuletos);
+    const tem = (k: keyof DefinicaoAmuleto) => this.temRegra(k, amuletos);
+    // Benzedeira de Mão Cheia: todo canto usa o maior nível que você tem.
+    let niveis = this.niveis;
+    if (tem('benzeduraMaxima')) {
+      const maior = Math.max(1, ...Object.values(this.niveis).map((n) => n ?? 1));
+      niveis = Object.fromEntries(BENZIVEIS.map((b) => [b, maior]));
+    }
+    const trocaBaralhos = tem('trocaBaralhos');
     const opcoes: OpcoesMesa = {
       metaGloria: this.meta,
-      niveis: this.niveis,
-      baralhoJogador: this.baralho,
+      niveis,
+      baralhoJogador: trocaBaralhos ? criarBaralho() : this.baralho,
+      baralhoAdversario: trocaBaralhos ? this.baralho : undefined,
+      trocaGratisPorMao: tem('trocaGratis') ? 1 : 0,
+      cartasPorTroca: Math.max(2, ...amuletos.map((a) => definicao(a.id).cartasPorTroca ?? 2)),
+      pardaPara: tem('pardaSua') ? 0 : undefined,
+      extrasMao: {
+        semEnvidoPara: tem('adversarioSemEnvido') ? 1 : undefined,
+        envidoQualquerVaza: tem('envidoQualquerVaza') ? 0 : undefined,
+        primeiroSempre: tem('adversarioPrimeiro') ? 1 : undefined,
+        saci: tem('saci') ? 0 : undefined,
+      },
       mates: this.matesPorMesa,
       aleatorio: this.aleatorio,
       comparar: comparadorComAmuletos(amuletos),
       regrasEnvidoJogador: regrasEnvidoDosAmuletos(amuletos),
       adversarioNaoSobe: amuletos.some((a) => definicao(a.id).adversarioNaoSobe),
-      tentosAdversarioDaMao: (mao: Mao) => tentosAdv.reduce((t, f) => f!(mao, t), mao.pontos[1]),
+      tentosAdversarioDaMao: (mao: Mao, anteriores) => tentosAdv.reduce((t, f) => f!(mao, t, anteriores), mao.pontos[1]),
       pontuar: (base, ctx) => {
         for (const a of amuletos) this.pilaDeAmuletos += definicao(a.id).pilaPorMao?.(ctx.mao) ?? 0;
         const venceu = ctx.mao.vazas.filter((v) => v.vencedor === 0 && v.cartas[0]).map((v) => v.cartas[0]!);
@@ -318,7 +366,7 @@ export class Corrida {
             ajustada = { ...base, lastro: lastroNovo, efeitos, passos };
           }
         }
-        const resumo = aplicarAmuletos(ajustada, { ...ctx, amuletos });
+        const resumo = aplicarAmuletos(ajustada, { ...ctx, amuletos, pila: this.pila, baralho: this.baralho });
         // Marcas que mexem na corrida: Ouro dá pila, Vidro pode quebrar. Não mudam a Glória.
         const aviso = (origem: 'marca' | 'pila' | 'chefe', nome: string, texto: string, vaza?: number) => {
           resumo.efeitos.push({ amuleto: nome, texto });
@@ -383,6 +431,8 @@ export class Corrida {
         };
         break;
     }
+    const alvoExtra = amuletos.reduce((s, a) => s + (definicao(a.id).alvoExtra ?? 0), 0);
+    if (alvoExtra) opcoes.alvoAdversario = (opcoes.alvoAdversario ?? 12) + alvoExtra;
     this._mesa = new Mesa(opcoes);
     return this._mesa;
   }
@@ -419,17 +469,30 @@ export class Corrida {
     }
     this.mesasVencidas++;
     const premio = PREMIO_MESA[this.tipoMesa] * (this.chefeAtual === 'agiota' ? 2 : 1);
+    const ativos = this.amuletosAtivos;
+    const info = { tentosAdversario: mesa.tentosAdversario, matesSobrando: mesa.mates, matesPorMesa: mesa.matesPorMesa };
+    for (const a of ativos) {
+      const def = definicao(a.id);
+      this.pilaDeAmuletos += def.pilaPorMesa?.(info) ?? 0;
+      def.aoVencerMesa?.(a, info);
+    }
     const r: Recompensa = {
       mesa: premio,
       mates: mesa.mates,
       folga: Math.floor(Math.max(0, mesa.alvoAdversario - mesa.tentosAdversario) / 3),
-      juros: Math.min(5, Math.floor(this.pila / 5)),
+      juros: Math.min(this.tetoJuros, Math.floor(this.pila / 5)),
       amuletos: this.pilaDeAmuletos,
       marcas: this.pilaDeMarcas,
       multas: -this.multas,
       total: 0,
     };
     r.total = r.mesa + r.mates + r.folga + r.juros + r.amuletos + (r.marcas ?? 0) + (r.multas ?? 0);
+    // Mãe do Ouro: o que se ganhou vem em dobro (as multas não).
+    if (ativos.some((a) => definicao(a.id).dobraPila)) {
+      const ganho = r.total - (r.multas ?? 0);
+      r.dobro = ganho;
+      r.total += ganho;
+    }
     this.pila = Math.max(0, this.pila + r.total);
     this.ultimaRecompensa = r;
     const ultima = this.pago === TOTAL_PAGOS && this.mesaIndice === TIPOS_MESA.length - 1;
@@ -522,14 +585,21 @@ export class Corrida {
    */
   private sortearAmuleto(
     excluir: Set<IdAmuleto>,
-    raridade?: 'comum' | 'incomum' | 'raro',
+    raridade?: Raridade,
     doEstilo = false,
+    podeLendario = false,
   ): IdAmuleto | null {
     if (!raridade) {
       const r = this.aleatorio();
-      raridade = r < 0.6 ? 'comum' : r < 0.9 ? 'incomum' : 'raro';
+      raridade = r < 0.55 ? 'comum' : r < 0.83 ? 'incomum' : r < 0.95 ? 'raro' : r < 0.99 ? 'epico' : 'lendario';
     }
-    let livres = IDS_AMULETOS.filter((id) => !excluir.has(id));
+    // Lendários: só na mala de amuletos, a partir do pago PAGO_DOS_LENDARIOS, e um por corrida.
+    const lendarioLiberado =
+      podeLendario && this.pago >= PAGO_DOS_LENDARIOS && !this.amuletos.some((a) => AMULETOS[a.id].raridade === 'lendario');
+    if (raridade === 'lendario' && !lendarioLiberado) raridade = 'epico';
+    let livres = IDS_AMULETOS.filter(
+      (id) => !excluir.has(id) && (AMULETOS[id].raridade !== 'lendario' || lendarioLiberado),
+    );
     if (doEstilo) {
       const meus = this.estilos;
       const combinam = livres.filter((id) => AMULETOS[id].estilos?.some((e) => meus.has(e)));
@@ -560,32 +630,38 @@ export class Corrida {
       const id = this.sortearAmuleto(excluir, undefined, i === 1 && this.aleatorio() < CHANCE_DO_ESTILO);
       if (!id) break;
       excluir.add(id);
-      oferta.push({ tipo: 'amuleto', id, preco: AMULETOS[id].preco });
+      oferta.push({ tipo: 'amuleto', id, preco: this.precoAmuleto(id) });
     }
     const causos = this.sortearDiferentes(IDS_CAUSOS, 2);
     const benzidas = this.sortearDiferentes(BENZIVEIS, 2);
     for (let i = 0; i < 2; i++) {
       if (this.aleatorio() < 0.5) oferta.push({ tipo: 'causo', id: causos[i]!, preco: PRECO_CAUSO });
-      else oferta.push({ tipo: 'benzedura', alvo: benzidas[i]!, preco: PRECO_BENZEDURA });
+      else oferta.push({ tipo: 'benzedura', alvo: benzidas[i]!, preco: this.precoBenzedura });
     }
     const mala = this.sortear(TIPOS_MALA);
     oferta.push({ tipo: 'mala', mala, preco: PRECO_MALA[mala] });
     this.oferta = oferta;
   }
 
+  /** Preço de um amuleto no Bolicho, com o desconto da Gaveta do Bolicheiro. */
+  precoAmuleto(id: IdAmuleto): number {
+    const desconto = this.amuletos.reduce((s, a) => s + (definicao(a.id).descontoAmuletos ?? 0), 0);
+    return Math.max(1, AMULETOS[id].preco - desconto);
+  }
+
   podeComprar(i: number): boolean {
     const item = this.oferta[i];
     if (!item || item.vendido || this.fase !== 'bolicho' || this.pila < item.preco || this.malaAberta) return false;
-    if (item.tipo === 'amuleto' && this.amuletos.length >= MAX_AMULETOS) return false;
-    if (item.tipo === 'causo' && this.causos.length >= MAX_CAUSOS) return false;
+    if (item.tipo === 'amuleto' && this.amuletos.length >= this.maxAmuletos) return false;
+    if (item.tipo === 'causo' && this.causos.length >= this.maxCausos) return false;
     return !this.malaSemVaga(item);
   }
 
   /** Mala de causos ou de amuletos sem lugar para guardar o que sair dela. */
   malaSemVaga(item: ItemBolicho): boolean {
     if (item.tipo !== 'mala') return false;
-    if (item.mala === 'causos') return this.causos.length >= MAX_CAUSOS;
-    if (item.mala === 'amuletos') return this.amuletos.length >= MAX_AMULETOS;
+    if (item.mala === 'causos') return this.causos.length >= this.maxCausos;
+    if (item.mala === 'amuletos') return this.amuletos.length >= this.maxAmuletos;
     return false;
   }
 
@@ -639,7 +715,7 @@ export class Corrida {
       case 'amuletos': {
         const excluir = new Set<IdAmuleto>(this.amuletos.map((a) => a.id));
         for (let i = 0; i < 3; i++) {
-          const id = this.sortearAmuleto(excluir, undefined, i === 0 && this.aleatorio() < CHANCE_DO_ESTILO);
+          const id = this.sortearAmuleto(excluir, undefined, i === 0 && this.aleatorio() < CHANCE_DO_ESTILO, true);
           if (!id) break;
           excluir.add(id);
           opcoes.push({ tipo: 'amuleto', id });
@@ -653,8 +729,8 @@ export class Corrida {
   podeEscolherDaMala(i: number): boolean {
     const e = this.malaAberta?.opcoes[i];
     if (!e) return false;
-    if (e.tipo === 'causo') return this.causos.length < MAX_CAUSOS;
-    if (e.tipo === 'amuleto') return this.amuletos.length < MAX_AMULETOS;
+    if (e.tipo === 'causo') return this.causos.length < this.maxCausos;
+    if (e.tipo === 'amuleto') return this.amuletos.length < this.maxAmuletos;
     return true;
   }
 
@@ -684,7 +760,7 @@ export class Corrida {
     if (cartas.length < def.minimo || cartas.length > def.cartas) return false;
     if (new Set(cartas).size !== cartas.length || cartas.some((k) => !this.baralho[k])) return false;
     if (id === 'carneador' && this.baralho.length - cartas.length < BARALHO_MINIMO) return false;
-    if (id === 'peregrino' && this.amuletos.length >= MAX_AMULETOS) return false;
+    if (id === 'peregrino' && this.amuletos.length >= this.maxAmuletos) return false;
     // O Ferreiro não gasta o causo numa carta que já é a mais forte do naipe.
     if (id === 'ferreiro' && cartas.some((k) => noTopoDoNaipe(this.baralho[k]!))) return false;
     if (id === 'payador' && cartas.some((k) => noFundoDoNaipe(this.baralho[k]!))) return false;
@@ -769,8 +845,18 @@ export class Corrida {
     return a ? Math.floor(AMULETOS[a.id].preco / 2) : 0;
   }
 
+  /** Dá para vender o amuleto `i`? Não se ele abre vagas que você está usando (Arca do Tropeiro, Mala de Garupa). */
+  podeVender(i: number): boolean {
+    const a = this.amuletos[i];
+    if (this.fase !== 'bolicho' || !a) return false;
+    const def = definicao(a.id);
+    if (def.vagasAmuletos && this.amuletos.length - 1 > this.maxAmuletos - def.vagasAmuletos) return false;
+    if (def.vagasCausos && this.causos.length > this.maxCausos - def.vagasCausos) return false;
+    return true;
+  }
+
   vender(i: number): void {
-    if (this.fase !== 'bolicho' || !this.amuletos[i]) throw new Error('Não dá para vender isso.');
+    if (!this.podeVender(i)) throw new Error('Não dá para vender isso.');
     this.pila += this.precoVenda(i);
     this.anotar(`vendeu ${AMULETOS[this.amuletos[i]!.id].nome} por ${this.precoVenda(i)}`);
     this.amuletos.splice(i, 1);

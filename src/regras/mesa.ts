@@ -1,7 +1,7 @@
 import { type Aleatorio, type Carta, criarBaralho, embaralhar, mesmaCarta } from './cartas';
 import type { OpcoesEnvido } from './envido';
 import { type NiveisBenzedura, type ResumoGloria, calcularGloria } from './gloria';
-import { type Jogador, Mao, outro } from './mao';
+import { type Jogador, Mao, type OpcoesMao, outro } from './mao';
 
 /**
  * Uma mesa do Trucatro: o jogador (0) precisa juntar `metaGloria` antes que o
@@ -24,8 +24,16 @@ export interface OpcoesMesa {
   comparar?: (a: Carta, b: Carta) => number;
   /** Ajusta a Glória da mão (amuletos). Recebe o cálculo base. */
   pontuar?: (base: ResumoGloria, ctx: ContextoPontuacao) => ResumoGloria;
-  /** Quantos tentos o adversário leva desta mão. Padrão: os pontos dele na mão. */
-  tentosAdversarioDaMao?: (mao: Mao) => number;
+  /** Quantos tentos o adversário leva desta mão. Padrão: os pontos dele na mão. Recebe as mãos já fechadas da mesa. */
+  tentosAdversarioDaMao?: (mao: Mao, anteriores: readonly Mao[]) => number;
+  /** Baralho do adversário (Troca de Baralhos). Padrão: as 40 cartas. */
+  baralhoAdversario?: readonly Carta[];
+  /** Trocas de 1 carta por mão que não gastam mate (Vela do Negrinho). */
+  trocaGratisPorMao?: number;
+  /** Quantas cartas cada mate troca (padrão 2; Rede de Pesca: 3). */
+  cartasPorTroca?: number;
+  /** Regras extras da mão vindas de amuletos. */
+  extrasMao?: Pick<OpcoesMao, 'semEnvidoPara' | 'envidoQualquerVaza' | 'primeiroSempre' | 'saci'>;
   /** Tentos com que o adversário começa (Tropeiro). */
   tentosIniciaisAdversario?: number;
   /** Regras de envido e flor do jogador (amuletos). */
@@ -57,6 +65,10 @@ export interface ContextoPontuacao {
   indiceMao: number;
   matesRestantes: number;
   matesPorMesa: number;
+  /** Tentos do adversário antes desta mão. */
+  tentosAdversario?: number;
+  /** Mãos já fechadas nesta mesa, da primeira à última. */
+  anteriores?: readonly Mao[];
 }
 
 export type ResultadoMesa = 'vitoria' | 'derrota' | null;
@@ -79,6 +91,8 @@ export class Mesa {
   private readonly opcoes: OpcoesMesa;
   private restoJogador: Carta[] = [];
   private _maoAtual: Mao | null = null;
+  /** Trocas grátis que sobram na mão atual. */
+  trocasGratis = 0;
 
   constructor(opcoes: OpcoesMesa) {
     this.opcoes = opcoes;
@@ -109,7 +123,9 @@ export class Mesa {
   }
 
   tentosAdversarioDaMao(mao: Mao): number {
-    return this.opcoes.tentosAdversarioDaMao ? this.opcoes.tentosAdversarioDaMao(mao) : mao.pontos[1];
+    return this.opcoes.tentosAdversarioDaMao
+      ? this.opcoes.tentosAdversarioDaMao(mao, this.historico.map((h) => h.mao))
+      : mao.pontos[1];
   }
 
   /** Placar do adversário contando a mão em andamento. */
@@ -131,7 +147,7 @@ export class Mesa {
     const meu = embaralhar(this.baralhoJogador, this.aleatorio);
     if (!distribuicao) {
       const minhas = meu.slice(0, 3);
-      const dele = embaralhar(criarBaralho(), this.aleatorio)
+      const dele = embaralhar(this.opcoes.baralhoAdversario ?? criarBaralho(), this.aleatorio)
         .filter((c) => !minhas.some((m) => mesmaCarta(m, c)))
         .slice(0, 3);
       distribuicao = [minhas, dele];
@@ -156,25 +172,43 @@ export class Mesa {
       semEnvido: o.semEnvido,
       pardaPara: o.pardaPara,
       naoSobeTruco: o.adversarioNaoSobe ? 1 : undefined,
+      ...o.extrasMao,
     });
+    this.trocasGratis = o.trocaGratisPorMao ?? 0;
     this._maoAtual = mao;
     this.proximoMao = outro(this.proximoMao);
     return mao;
   }
 
   podeTrocar(): boolean {
-    return this.mates > 0 && this.restoJogador.length > 0 && !!this._maoAtual && this._maoAtual.podeTrocar(0);
+    return (
+      (this.mates > 0 || this.trocasGratis > 0) &&
+      this.restoJogador.length > 0 &&
+      !!this._maoAtual &&
+      this._maoAtual.podeTrocar(0)
+    );
   }
 
-  /** Gasta 1 mate para trocar 1 ou 2 cartas da mão do jogador por cartas do baralho dele. */
+  /** Quantas cartas dá para trocar de uma vez agora (sem mate, só a troca grátis de 1). */
+  get limiteTroca(): number {
+    return this.mates > 0 ? (this.opcoes.cartasPorTroca ?? 2) : 1;
+  }
+
+  /**
+   * Troca cartas da mão do jogador por cartas do baralho dele. Uma troca de 1 carta usa
+   * primeiro a troca grátis da mão (se houver); senão gasta 1 mate (até 2 cartas, ou 3 com a Rede de Pesca).
+   */
   trocarCartas(sai: readonly Carta[]): Carta[] {
     const mao = this._maoAtual;
     if (!mao || !this.podeTrocar()) throw new Error('Não dá para trocar agora.');
-    if (sai.length < 1 || sai.length > 2) throw new Error('Troque 1 ou 2 cartas.');
+    const gratis = sai.length === 1 && this.trocasGratis > 0;
+    if (sai.length < 1 || sai.length > (gratis ? 1 : this.limiteTroca)) throw new Error('Troca com cartas demais.');
+    if (!gratis && this.mates <= 0) throw new Error('Sem mates.');
     const entra = this.restoJogador.splice(0, sai.length);
     if (entra.length < sai.length) throw new Error('O baralho acabou.');
     mao.trocarCartas(0, sai, entra);
-    this.mates--;
+    if (gratis) this.trocasGratis--;
+    else this.mates--;
     return entra;
   }
 
@@ -189,6 +223,8 @@ export class Mesa {
           indiceMao: this.historico.length,
           matesRestantes: this.mates,
           matesPorMesa: this.matesPorMesa,
+          tentosAdversario: this.tentosAdversario,
+          anteriores: this.historico.map((h) => h.mao),
         })
       : base;
     this.gloria += resumo.gloria;

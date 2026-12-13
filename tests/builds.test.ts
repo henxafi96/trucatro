@@ -97,7 +97,7 @@ describe('Cantador (envido)', () => {
   it('Pelego: depois de vencer o envido, o truco dá no máximo 1 tento ao adversário', () => {
     const m = envidoGanhoTrucoPerdido();
     expect(m.pontos[1]).toBe(2);
-    expect(AMULETOS.pelego.tentosAdversario!(m, m.pontos[1])).toBe(1);
+    expect(AMULETOS.pelego.tentosAdversario!(m, m.pontos[1], [])).toBe(1);
   });
 
   it('Causo do Payador desce a carta um degrau e não gasta o causo num 4', () => {
