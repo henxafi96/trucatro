@@ -93,13 +93,34 @@ describe('amuletos', () => {
     expect(pontuar(maoDoExemplo(), [galo]).gana).toBe(6);
   });
 
-  it('Chapéu de Aba Larga: truco recusado conta Gana como vencido', () => {
+  it('truco corrido conta como truco vencido; Chapéu de Aba Larga dá +1 Gana', () => {
     const m = new Mao({ cartas: [[...MAO_FORTE[0]], [...MAO_FORTE[1]]], mao: 0 });
     m.aplicar({ tipo: 'cantar', canto: 'truco' });
     m.aplicar({ tipo: 'nao_quero' });
-    // 1 + 1 de vencer a mão (o adversário recusou)
-    expect(pontuar(m, []).gana).toBe(2);
-    expect(pontuar(m, [{ id: 'chapeu_de_aba_larga' }]).gana).toBe(3);
+    // 1 + 1 de vencer a mão + 1 do truco corrido
+    expect(pontuar(m, []).gana).toBe(3);
+    expect(pontuar(m, [{ id: 'chapeu_de_aba_larga' }]).gana).toBe(4);
+  });
+
+  it('Chapéu de Aba Larga: correr do vale quatro conta vale quatro vencido', () => {
+    const cantar = (m: Mao) => {
+      m.aplicar({ tipo: 'cantar', canto: 'truco' });
+      m.aplicar({ tipo: 'cantar', canto: 'retruco' });
+      m.aplicar({ tipo: 'cantar', canto: 'vale_quatro' });
+      m.aplicar({ tipo: 'nao_quero' });
+      return m;
+    };
+    const sem = cantar(new Mao({ cartas: [[...MAO_FORTE[0]], [...MAO_FORTE[1]]], mao: 0 }));
+    expect(sem.cantosVencidos).toEqual([{ jogador: 0, canto: 'retruco', corrido: true }]);
+    const com = cantar(new Mao({ cartas: [[...MAO_FORTE[0]], [...MAO_FORTE[1]]], mao: 0, trucoCorridoCheio: 0 }));
+    expect(com.cantosVencidos).toEqual([{ jogador: 0, canto: 'vale_quatro', corrido: true }]);
+  });
+
+  it('Espora Gasta só paga o truco querido, não o corrido', () => {
+    const m = new Mao({ cartas: [[...MAO_FORTE[0]], [...MAO_FORTE[1]]], mao: 0 });
+    m.aplicar({ tipo: 'cantar', canto: 'truco' });
+    m.aplicar({ tipo: 'nao_quero' });
+    expect(pontuar(m, [{ id: 'espora_gasta' }]).lastro).toBe(pontuar(m, []).lastro);
   });
 
   it('Ferradura Torta: 4 empata com 3', () => {

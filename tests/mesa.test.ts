@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Mesa, aleatorioComSemente, carta } from '../src/regras';
-import { botPeao } from '../src/ia/bot';
+import { type Carta, Mao, Mesa, RAIVA_MAXIMA, aleatorioComSemente, carta, criarBaralho, embaralhar } from '../src/regras';
+import { botCapataz, botPeao } from '../src/ia/bot';
 
 describe('Mesa', () => {
   it('tentos do jogador viram Glória; os do adversário vão para o placar dele', () => {
@@ -12,9 +12,9 @@ describe('Mesa', () => {
     m.aplicar({ tipo: 'cantar', canto: 'truco' });
     m.aplicar({ tipo: 'nao_quero' });
     const r = mesa.encerrarMao();
-    // Cartas guardadas (21 + 13 + 7), o tento do truco não querido e a mão vencida: (41 + 20) × 2
-    expect(r.gloria).toBe(122);
-    expect(mesa.gloria).toBe(122);
+    // Cartas guardadas (21 + 13 + 7), o tento do truco não querido, a mão vencida e o truco corrido: (41 + 20) × 3
+    expect(r.gloria).toBe(183);
+    expect(mesa.gloria).toBe(183);
     expect(mesa.tentosAdversario).toBe(0);
   });
 
@@ -42,7 +42,7 @@ describe('Mesa', () => {
     const rnd = aleatorioComSemente(5);
     let vitorias = 0;
     for (let i = 0; i < 300; i++) {
-      const mesa = new Mesa({ metaGloria: 300, aleatorio: rnd });
+      const mesa = new Mesa({ metaGloria: 420, aleatorio: rnd });
       while (!mesa.resultado) {
         const m = mesa.novaMao();
         while (!m.terminada) m.aplicar(botPeao(m, rnd));
@@ -50,10 +50,10 @@ describe('Mesa', () => {
       }
       if (mesa.resultado === 'vitoria') vitorias++;
     }
-    // Com dois bots iguais, a meta de 300 não deve ser trivial nem impossível.
+    // Com dois bots iguais, a meta de 420 não deve ser trivial nem impossível.
     expect(vitorias).toBeGreaterThan(30);
     expect(vitorias).toBeLessThan(290);
-    console.log(`Peão x Peão, meta 300: ${vitorias}/300 vitórias do jogador`);
+    console.log(`Peão x Peão, meta 420: ${vitorias}/300 vitórias do jogador`);
   });
 });
 
@@ -70,5 +70,42 @@ describe('cartas únicas na mesa', () => {
         for (let b = a + 1; b < todas.length; b++) expect(mesmaCarta(todas[a]!, todas[b]!)).toBe(false);
       }
     }
+  });
+});
+
+describe('Raiva do adversário', () => {
+  const nova = () => new Mesa({ metaGloria: 1e9, aleatorio: aleatorioComSemente(3) });
+
+  it('sobe quando ele corre do seu canto, desce quando quer e para em 3', () => {
+    const mesa = nova();
+    expect(mesa.raiva).toBe(0);
+    for (let i = 0; i < 4; i++) {
+      const m = mesa.novaMao();
+      if (m.quemDecide !== 0) m.aplicar({ tipo: 'jogar', carta: m.cartasNaMao(1)[0]! });
+      m.aplicar({ tipo: 'cantar', canto: 'truco' });
+      m.aplicar({ tipo: 'nao_quero' });
+      mesa.encerrarMao();
+      expect(mesa.raiva).toBe(Math.min(i + 1, RAIVA_MAXIMA));
+    }
+    const m = mesa.novaMao();
+    if (m.quemDecide !== 0) m.aplicar({ tipo: 'jogar', carta: m.cartasNaMao(1)[0]! });
+    m.aplicar({ tipo: 'cantar', canto: 'truco' });
+    m.aplicar({ tipo: 'quero' });
+    expect(mesa.raiva).toBe(RAIVA_MAXIMA - 1);
+  });
+
+  it('com raiva, o bot quer envido com menos chance de ganhar', () => {
+    const rnd = aleatorioComSemente(11);
+    let calmo = 0;
+    let brabo = 0;
+    for (let i = 0; i < 300; i++) {
+      const b = embaralhar(criarBaralho(), rnd);
+      const cartas: [Carta[], Carta[]] = [b.slice(0, 3), b.slice(3, 6)];
+      const m = new Mao({ cartas, mao: 0 });
+      m.aplicar({ tipo: 'cantar', canto: 'envido' });
+      if (botCapataz(m, aleatorioComSemente(i)).tipo === 'quero') calmo++;
+      if (botCapataz(m, aleatorioComSemente(i), { raiva: RAIVA_MAXIMA }).tipo === 'quero') brabo++;
+    }
+    expect(brabo).toBeGreaterThan(calmo * 1.5);
   });
 });

@@ -1,7 +1,6 @@
 import { type Carta, type Naipe, NAIPES, compararCartas, ehManilha, forca, lastro } from './cartas';
 import type { OpcoesEnvido } from './envido';
 import {
-  GANA_POR_CANTO,
   GLORIA_POR_TENTO,
   type PassoPontuacao,
   type ResumoGloria,
@@ -167,6 +166,8 @@ export interface DefinicaoAmuleto {
   benzeduraMaxima?: boolean;
   /** Pito do Saci. */
   saci?: boolean;
+  /** Truco corrido vale o canto recusado, não o anterior. */
+  trucoCorridoCheio?: boolean;
   /** Como mostrar o estado acumulado na ficha (padrão "+N"). */
   mostrarEstado?: (estado: number) => string;
 }
@@ -360,7 +361,7 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
     preco: 4,
     estilos: ['truco'],
     pontuar: (p, { mao }) => {
-      const n = cantosDoJogador(mao).filter((c) => TRUCOS.includes(c)).length;
+      const n = mao.cantosVencidos.filter((c) => c.jogador === 0 && c.querido && TRUCOS.includes(c.canto)).length;
       if (!n) return null;
       p.lastro += 20 * n;
       return `+${20 * n} Lastro`;
@@ -472,18 +473,16 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   chapeu_de_aba_larga: {
     nome: 'Chapéu de Aba Larga',
-    descricao: 'Se o adversário diz "não quero" ao seu truco, a Gana conta como se o canto fosse querido e vencido.',
+    descricao:
+      'Quando o adversário corre do seu truco, vale o canto que ele recusou, e não o anterior (correr do vale quatro conta vale quatro vencido). E +1 Gana.',
     raridade: 'raro',
     preco: 9,
     estilos: ['truco'],
+    trucoCorridoCheio: true,
     pontuar: (p, { mao }) => {
-      const recusa = mao.eventos.find(
-        (e) => e.tipo === 'pontos' && e.jogador === 0 && e.motivo === 'truco_nao_querido',
-      );
-      if (!recusa || recusa.tipo !== 'pontos') return null;
-      const canto = TRUCOS[recusa.pontos - 1]!;
-      p.gana += GANA_POR_CANTO[canto];
-      return `+${GANA_POR_CANTO[canto]} Gana`;
+      if (!mao.cantosVencidos.some((c) => c.jogador === 0 && c.corrido && TRUCOS.includes(c.canto))) return null;
+      p.gana += 1;
+      return '+1 Gana';
     },
   },
   poncho_velho: {

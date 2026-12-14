@@ -33,7 +33,7 @@ export interface OpcoesMesa {
   /** Quantas cartas cada mate troca (padrão 2; Rede de Pesca: 3). */
   cartasPorTroca?: number;
   /** Regras extras da mão vindas de amuletos. */
-  extrasMao?: Pick<OpcoesMao, 'semEnvidoPara' | 'envidoQualquerVaza' | 'primeiroSempre' | 'saci'>;
+  extrasMao?: Pick<OpcoesMao, 'semEnvidoPara' | 'envidoQualquerVaza' | 'primeiroSempre' | 'saci' | 'trucoCorridoCheio'>;
   /** Tentos com que o adversário começa (Tropeiro). */
   tentosIniciaisAdversario?: number;
   /** Regras de envido e flor do jogador (amuletos). */
@@ -72,6 +72,24 @@ export interface ContextoPontuacao {
 }
 
 export type ResultadoMesa = 'vitoria' | 'derrota' | null;
+
+/** Até onde vai a raiva do adversário numa mesa. */
+export const RAIVA_MAXIMA = 3;
+
+/**
+ * Raiva do adversário: cada vez que ele corre de um canto seu (envido, flor ou truco), fica
+ * mais brabo; cada vez que quer, desabafa um pouco. Vai de 0 a `RAIVA_MAXIMA` e zera a cada mesa.
+ */
+export function raivaDoAdversario(maos: readonly Mao[]): number {
+  let raiva = 0;
+  for (const m of maos) {
+    for (const e of m.eventos) {
+      if (e.tipo === 'nao_quis' && e.jogador === 1) raiva = Math.min(RAIVA_MAXIMA, raiva + 1);
+      else if (e.tipo === 'quis' && e.jogador === 1) raiva = Math.max(0, raiva - 1);
+    }
+  }
+  return raiva;
+}
 
 export class Mesa {
   readonly metaGloria: number;
@@ -126,6 +144,13 @@ export class Mesa {
     return this.opcoes.tentosAdversarioDaMao
       ? this.opcoes.tentosAdversarioDaMao(mao, this.historico.map((h) => h.mao))
       : mao.pontos[1];
+  }
+
+  /** Raiva do adversário nesta mesa, contando a mão em andamento (veja `raivaDoAdversario`). */
+  get raiva(): number {
+    const maos = this.historico.map((h) => h.mao);
+    if (this._maoAtual && !maos.includes(this._maoAtual)) maos.push(this._maoAtual);
+    return raivaDoAdversario(maos);
   }
 
   /** Placar do adversário contando a mão em andamento. */

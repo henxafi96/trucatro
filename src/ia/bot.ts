@@ -25,7 +25,12 @@ export interface ContextoBot {
   tentosFaltando?: number;
   /** Quanto o jogador já andou rumo à meta de Glória (0 a 1). */
   progressoDoJogador?: number;
+  /** Raiva do bot nesta mesa (0 a `RAIVA_MAXIMA`): quanto mais correu dos seus cantos, mais aceita. */
+  raiva?: number;
 }
+
+/** Quanto cada nível de raiva baixa a chance que o bot exige para querer envido, flor e truco. */
+export const RAIVA_POR_NIVEL = 0.08;
 
 /**
  * Personalidade de um bot. As chances são de 0 a 1 e vêm da "leitura": o bot imagina
@@ -196,6 +201,8 @@ export function criarBot(perfil: PerfilBot, opcoes: OpcoesBot = {}): Bot {
       }));
     // O jogador está quase na meta: o bot arrisca mais para fechar antes.
     const apertado = (contexto.progressoDoJogador ?? 0) >= 0.75;
+    // Brabo de tanto correr, o bot aceita com jogo pior.
+    const raiva = (contexto.raiva ?? 0) * RAIVA_POR_NIVEL;
     // A falta envido fecha a mesa de uma vez; o bot só vai nela no desespero ou quando falta pouco.
     const faltaPouco = (contexto.tentosFaltando ?? 12) <= 4;
     const vaiDeFalta = (chance: number) =>
@@ -211,9 +218,9 @@ export function criarBot(perfil: PerfilBot, opcoes: OpcoesBot = {}): Bot {
       }
       if (ultimo === 'contraflor') {
         if (vaiDeFalta(chance) && tem('contraflor_resto')) return cantar('contraflor_resto');
-        return chance >= perfil.aceitaEnvido ? quero : naoQuero;
+        return chance >= perfil.aceitaEnvido - raiva ? quero : naoQuero;
       }
-      return chance >= perfil.aceitaEnvido + 0.15 || (apertado && chance >= 0.4) ? quero : naoQuero;
+      return chance >= perfil.aceitaEnvido + 0.15 - raiva || (apertado && chance >= 0.4) ? quero : naoQuero;
     }
 
     if (p?.tipo === 'envido') {
@@ -224,7 +231,7 @@ export function criarBot(perfil: PerfilBot, opcoes: OpcoesBot = {}): Bot {
         if (chance >= perfil.realEnvido && tem('real_envido')) return cantar('real_envido');
         if (chance >= perfil.realEnvido && tem('envido')) return cantar('envido');
       }
-      const exige = perfil.aceitaEnvido + (temFalta ? 0.15 : 0.04 * (p.cadeia.length - 1));
+      const exige = perfil.aceitaEnvido + (temFalta ? 0.15 : 0.04 * (p.cadeia.length - 1)) - raiva;
       return chance >= exige || (apertado && chance >= 0.35) ? quero : naoQuero;
     }
 
@@ -240,7 +247,7 @@ export function criarBot(perfil: PerfilBot, opcoes: OpcoesBot = {}): Bot {
       if (perfil.sempreTruca && p.nivel === 2 && tem('retruco')) return cantar('retruco');
       const limite = p.nivel === 2 ? perfil.retruco : perfil.valeQuatro;
       if (chance >= limite && tem(proximo)) return cantar(proximo);
-      const exige = perfil.aceita + 0.06 * (p.nivel - 2) - (apertado ? 0.1 : 0);
+      const exige = perfil.aceita + 0.06 * (p.nivel - 2) - (apertado ? 0.1 : 0) - raiva;
       return chance >= exige ? quero : naoQuero;
     }
 

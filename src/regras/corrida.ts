@@ -47,16 +47,19 @@ import { estatisticasBaralho } from './baralho';
  * Subiram 10% quando envido e flor passaram a dar Lastro (a mão média rende ~8% mais).
  * Do pago 5 em diante crescem em escala (quase dobram a cada pago), porque as builds
  * que multiplicam Gana passavam do fim com sobra.
+ * Quando o canto corrido passou a contar como vencido, a mão média rendeu ~45% mais no
+ * começo e mais ainda com amuletos: as metas subiram de ×1,3 (pago 1) a ×2 (pago 6 em diante),
+ * medidas com corridas inteiras de bots para a dificuldade média ficar igual.
  */
 export const METAS: readonly (readonly [number, number, number])[] = [
-  [160, 280, 440],
-  [440, 660, 1000],
-  [900, 1300, 2000],
-  [1650, 2400, 3650],
-  [3500, 5200, 8000],
-  [7000, 10500, 16000],
-  [14000, 21000, 34000],
-  [30000, 48000, 80000],
+  [210, 360, 550],
+  [650, 1000, 1500],
+  [1550, 2200, 3400],
+  [3100, 4500, 7000],
+  [7000, 10000, 15500],
+  [14000, 21000, 32000],
+  [28000, 42000, 68000],
+  [60000, 96000, 160000],
 ];
 export const TOTAL_PAGOS = METAS.length;
 
@@ -490,6 +493,7 @@ export class Corrida {
         envidoQualquerVaza: tem('envidoQualquerVaza') ? 0 : undefined,
         primeiroSempre: tem('adversarioPrimeiro') ? 1 : undefined,
         saci: tem('saci') ? 0 : undefined,
+        trucoCorridoCheio: tem('trucoCorridoCheio') ? 0 : undefined,
       },
       mates: this.matesPorMesa,
       aleatorio: this.aleatorio,
