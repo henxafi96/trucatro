@@ -1,5 +1,5 @@
 import { type Carta, compararCartas, mesmaCarta } from './cartas';
-import { type OpcoesEnvido, pontosEnvido, pontosFlor, temFlor } from './envido';
+import { type OpcoesEnvido, cartasDoEnvido, pontosEnvido, pontosFlor, temFlor } from './envido';
 
 /**
  * Uma mão de truco gaudério entre dois jogadores (0 e 1).
@@ -234,6 +234,10 @@ export class Mao {
   /** Pontos de envido de `j`, com as regras de amuletos dele. */
   pontosEnvidoDe(j: Jogador): number {
     return pontosEnvido(this.cartasIniciais[j], this.regrasEnvido[j]);
+  }
+  /** Cartas de `j` que fazem os pontos do envido dele. */
+  cartasEnvidoDe(j: Jogador): Carta[] {
+    return cartasDoEnvido(this.cartasIniciais[j], this.regrasEnvido[j]);
   }
   temFlorDe(j: Jogador): boolean {
     return temFlor(this.cartasIniciais[j], this.regrasEnvido[j]);

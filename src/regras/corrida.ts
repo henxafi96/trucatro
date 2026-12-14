@@ -37,7 +37,7 @@ import {
 import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_VISAGENS, MAX_CAUSOS, PRECO_CAUSO } from './causos';
 import { CHEFES, type IdChefe, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
-import { BENZIVEIS, type Benzivel, type NiveisBenzedura } from './gloria';
+import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, florVencida } from './gloria';
 import type { Jogador, Mao } from './mao';
 import { Mesa, type OpcoesMesa } from './mesa';
 import { estatisticasBaralho } from './baralho';
@@ -536,6 +536,7 @@ export class Corrida {
           resumo.efeitos.push({ amuleto: nome, texto });
           resumo.passos.push({ origem, nome, texto, vaza, lastro: resumo.lastro, gana: resumo.gana, tentos: resumo.tentos });
         };
+        const quebradas: Carta[] = [];
         ctx.mao.vazas.forEach((v, i) => {
           const c = v.cartas[0];
           if (v.vencedor !== 0 || !c) return;
@@ -545,9 +546,23 @@ export class Corrida {
           }
           if (c.marca === 'vidro' && this.aleatorio() < CHANCE_VIDRO_QUEBRAR) {
             this.tirarDoBaralho(c);
+            quebradas.push(c);
             aviso('marca', 'Marca de Vidro', `${nomeCarta(c)} quebrou!`, i);
           }
         });
+        // As cartas do envido (ou da flor) vencido disparam a marca de novo.
+        const noCanto = florVencida(ctx.mao, 0) > 0 ? 'na flor' : 'no envido';
+        for (const c of cartasDoCantoVencido(ctx.mao, 0)) {
+          if (c.marca === 'ouro') {
+            this.pilaDeMarcas += PILA_OURO;
+            aviso('pila', `Marca de Ouro ${noCanto}`, `+${PILA_OURO} pila`);
+          }
+          if (c.marca === 'vidro' && !quebradas.some((q) => mesmaCarta(q, c)) && this.aleatorio() < CHANCE_VIDRO_QUEBRAR) {
+            this.tirarDoBaralho(c);
+            quebradas.push(c);
+            aviso('marca', `Marca de Vidro ${noCanto}`, `${nomeCarta(c)} quebrou!`);
+          }
+        }
         if (chefe === 'bolicheiro') {
           const recusas = ctx.mao.eventos.filter((e) => e.tipo === 'nao_quis' && e.jogador === 0).length;
           if (recusas) {

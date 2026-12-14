@@ -204,6 +204,7 @@ export const GUIA: TemaGuia[] = [
     paragrafos: [
       'Marcas são melhorias gravadas em cartas do seu baralho. Aparecem como um selo colorido com a inicial no canto da carta. Vêm de malas de cartas, da Ferraria e dos causos de marca (Ferrador, Garimpeiro, Padre, Pedreiro, Vidraceiro e Mascarado).',
       ...(Object.keys(NOME_MARCA) as (keyof typeof NOME_MARCA)[]).map((m) => `${NOME_MARCA[m]} (${m[0]!.toUpperCase()}): ${DESCRICAO_MARCA[m]}`),
+      'Quando você vence um envido querido, as marcas das cartas que fizeram os pontos (as duas do naipe, ou a carta sozinha) disparam outra vez. Na flor vencida, disparam as três. Uma carta pode disparar na vaza e no envido na mesma mão.',
     ],
   },
   {

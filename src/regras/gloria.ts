@@ -75,6 +75,16 @@ export function florVencida(mao: Mao, jogador: Jogador): number {
 }
 
 /**
+ * Cartas de `jogador` cujas marcas também disparam pelo canto: as três da flor vencida,
+ * ou as que fizeram os pontos do envido vencido (querido). Senão, nenhuma.
+ */
+export function cartasDoCantoVencido(mao: Mao, jogador: Jogador): readonly Carta[] {
+  if (florVencida(mao, jogador) > 0) return mao.cartasIniciais[jogador];
+  if (envidoVencido(mao, jogador) > 0) return mao.cartasEnvidoDe(jogador);
+  return [];
+}
+
+/**
  * Um passo da pontuação, na ordem em que acontece, para a tela animar.
  * `lastro`, `gana` e `tentos` são os valores depois do passo.
  */
@@ -99,7 +109,8 @@ const NOME_MARCA_PASSO = { ferro: 'Marca de Ferro', benta: 'Marca Benta', vidro:
  * Glória que `jogador` marcou numa mão terminada:
  * Glória = (Lastro + 20 × Tentos) × Gana. Vencer a mão dá +1 de Gana.
  * Envido e flor vencidos somam os pontos feitos ao Lastro.
- * Também devolve os passos, na ordem: cartas (e suas marcas), tentos, cantos, benzeduras e vidros.
+ * Também devolve os passos, na ordem: cartas (e suas marcas), tentos, cantos (e as marcas das
+ * cartas do envido ou da flor vencidos), benzeduras e vidros.
  */
 /** Cartas que ficaram na mão de quem venceu por "não quero" ou porque o outro foi ao baralho. */
 export function cartasGuardadas(mao: Mao, jogador: Jogador): readonly Carta[] {
@@ -189,6 +200,23 @@ export function calcularGloria(
     passo({ origem: 'canto', canto: 'flor', nome: `Flor de ${pFlor}`, texto: `+${pFlor * LASTRO_POR_PONTO} Lastro` });
   }
 
+  // As marcas das cartas que fizeram o envido (ou a flor) vencido também disparam.
+  const doCanto = cartasDoCantoVencido(mao, jogador);
+  const noCanto = pFlor > 0 ? 'na flor' : 'no envido';
+  for (const c of doCanto) {
+    if (c.marca === 'ferro') {
+      lastro += LASTRO_FERRO;
+      efeitos.push({ amuleto: `${NOME_MARCA_PASSO.ferro} ${noCanto}`, texto: `+${LASTRO_FERRO} Lastro` });
+      passo({ origem: 'marca', nome: `${NOME_MARCA_PASSO.ferro} ${noCanto}`, texto: `+${LASTRO_FERRO} Lastro` });
+    } else if (c.marca === 'benta') {
+      gana += GANA_BENTA;
+      efeitos.push({ amuleto: `${NOME_MARCA_PASSO.benta} ${noCanto}`, texto: `+${GANA_BENTA} Gana` });
+      passo({ origem: 'marca', nome: `${NOME_MARCA_PASSO.benta} ${noCanto}`, texto: `+${GANA_BENTA} Gana` });
+    } else if (c.marca === 'vidro') {
+      efeitos.push({ amuleto: `${NOME_MARCA_PASSO.vidro} ${noCanto}`, texto: '×2 Gana' });
+    }
+  }
+
   if (mao.vencedor === jogador) {
     const resultados = mao.vazas.map((v) => v.vencedor);
     if (resultados.length === 2 && resultados.every((r) => r === jogador)) {
@@ -219,6 +247,11 @@ export function calcularGloria(
     if (c.marca !== 'vidro') continue;
     gana *= 2;
     passo({ origem: 'marca', nome: NOME_MARCA_PASSO.vidro, texto: '×2 Gana' });
+  }
+  for (const c of doCanto) {
+    if (c.marca !== 'vidro') continue;
+    gana *= 2;
+    passo({ origem: 'marca', nome: `${NOME_MARCA_PASSO.vidro} ${noCanto}`, texto: '×2 Gana' });
   }
 
   const resumo: ResumoGloria = { lastro, tentos, gana, gloria: (lastro + GLORIA_POR_TENTO * tentos) * gana, conquistas, passos };
