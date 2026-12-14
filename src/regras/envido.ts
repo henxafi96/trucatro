@@ -41,6 +41,28 @@ export function pontosEnvido(cartas: readonly Carta[], opcoes: OpcoesEnvido = {}
   return melhor + (opcoes.bonusEnvido ?? 0);
 }
 
+/**
+ * As cartas que fazem os pontos de envido: as duas maiores do melhor naipe ou, sem par,
+ * a maior carta branca. Num empate de pontos, prefere a combinação com mais cartas marcadas.
+ */
+export function cartasDoEnvido(cartas: readonly Carta[], opcoes: OpcoesEnvido = {}): Carta[] {
+  let melhor: { pontos: number; marcadas: number; cartas: Carta[] } | null = null;
+  const considerar = (escolha: Carta[], pontos: number) => {
+    const marcadas = escolha.filter((c) => c.marca).length;
+    if (!melhor || pontos > melhor.pontos || (pontos === melhor.pontos && marcadas > melhor.marcadas)) {
+      melhor = { pontos, marcadas, cartas: escolha };
+    }
+  };
+  for (const naipe of NAIPES) {
+    const doNaipe = cartas
+      .filter((c) => servePara(c, naipe, opcoes.naipesVizinhos))
+      .sort((a, b) => valorEnvido(b) - valorEnvido(a) || Number(!!b.marca) - Number(!!a.marca));
+    if (doNaipe.length >= 2) considerar(doNaipe.slice(0, 2), 20 + valorEnvido(doNaipe[0]!) + valorEnvido(doNaipe[1]!));
+  }
+  for (const c of cartas) considerar([c], valorEnvido(c));
+  return melhor ? (melhor as { cartas: Carta[] }).cartas : [];
+}
+
 /** Flor: três cartas do mesmo naipe. Três cartas iguais de naipes diferentes não são flor. */
 export function temFlor(cartas: readonly Carta[], opcoes: OpcoesEnvido = {}): boolean {
   if (cartas.length !== 3) return false;

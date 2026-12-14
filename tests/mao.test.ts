@@ -75,7 +75,7 @@ describe('truco', () => {
     aplicarTodas(m, [cantar('truco'), QUERO]);
     aplicarTodas(m, [jogar(E1), jogar(E6), jogar(C4), jogar(O3), jogar(C2), jogar(P5)]);
     expect(m.pontos).toEqual([0, 2]);
-    expect(m.cantosVencidos).toContainEqual({ jogador: 1, canto: 'truco' });
+    expect(m.cantosVencidos).toContainEqual({ jogador: 1, canto: 'truco', querido: true });
   });
 
   it('truco não querido dá 1 a quem cantou e encerra a mão', () => {
@@ -123,7 +123,7 @@ describe('envido', () => {
     const m = novaMao();
     aplicarTodas(m, [cantar('envido'), QUERO]);
     expect(m.pontos).toEqual([0, 2]);
-    expect(m.cantosVencidos).toContainEqual({ jogador: 1, canto: 'envido' });
+    expect(m.cantosVencidos).toContainEqual({ jogador: 1, canto: 'envido', querido: true });
   });
 
   it('envido não querido vale 1', () => {
@@ -257,5 +257,60 @@ describe('mãos aleatórias', () => {
       const m = new Mao({ cartas: [b.slice(0, 3), b.slice(3, 6)], mao: (i % 2) as 0 | 1 });
       while (!m.terminada) m.aplicar(botPeao(m, rnd));
     }
+  });
+});
+
+describe('canto corrido conta como vencido no nível já aceito', () => {
+  const nova = () =>
+    new Mao({
+      cartas: [
+        [carta(7, 'copas'), carta(6, 'copas'), carta(4, 'paus')],
+        [carta(1, 'espadas'), carta(1, 'paus'), carta(5, 'ouros')],
+      ],
+      mao: 0,
+    });
+
+  it('envido corrido vale envido para quem cantou', () => {
+    const m = nova();
+    m.aplicar({ tipo: 'cantar', canto: 'envido' });
+    m.aplicar({ tipo: 'nao_quero' });
+    expect(m.cantosVencidos).toEqual([{ jogador: 0, canto: 'envido', corrido: true }]);
+  });
+
+  it('real envido corrido em cima de envido paga só o envido', () => {
+    const m = nova();
+    m.aplicar({ tipo: 'cantar', canto: 'envido' });
+    m.aplicar({ tipo: 'cantar', canto: 'real_envido' });
+    m.aplicar({ tipo: 'nao_quero' });
+    expect(m.cantosVencidos).toEqual([{ jogador: 1, canto: 'envido', corrido: true }]);
+  });
+
+  it('real envido corrido de saída vale envido', () => {
+    const m = nova();
+    m.aplicar({ tipo: 'cantar', canto: 'real_envido' });
+    m.aplicar({ tipo: 'nao_quero' });
+    expect(m.cantosVencidos).toEqual([{ jogador: 0, canto: 'envido', corrido: true }]);
+  });
+
+  it('truco corrido vale truco; vale quatro corrido vale retruco', () => {
+    const m = nova();
+    m.aplicar({ tipo: 'cantar', canto: 'truco' });
+    m.aplicar({ tipo: 'nao_quero' });
+    expect(m.cantosVencidos).toEqual([{ jogador: 0, canto: 'truco', corrido: true }]);
+
+    const n = nova();
+    n.aplicar({ tipo: 'cantar', canto: 'truco' });
+    n.aplicar({ tipo: 'cantar', canto: 'retruco' });
+    n.aplicar({ tipo: 'cantar', canto: 'vale_quatro' });
+    n.aplicar({ tipo: 'nao_quero' });
+    expect(n.cantosVencidos).toEqual([{ jogador: 0, canto: 'retruco', corrido: true }]);
+  });
+
+  it('ir ao baralho com truco aceito conta o truco para quem ficou', () => {
+    const m = nova();
+    m.aplicar({ tipo: 'cantar', canto: 'truco' });
+    m.aplicar({ tipo: 'quero' });
+    m.aplicar({ tipo: 'ir_ao_baralho' });
+    expect(m.cantosVencidos).toEqual([{ jogador: 1, canto: 'truco', corrido: true }]);
   });
 });

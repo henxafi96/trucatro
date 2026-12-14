@@ -37,7 +37,7 @@ import {
 import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_VISAGENS, MAX_CAUSOS, PRECO_CAUSO } from './causos';
 import { CHEFES, type IdChefe, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
-import { BENZIVEIS, type Benzivel, type NiveisBenzedura } from './gloria';
+import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, florVencida } from './gloria';
 import type { Jogador, Mao } from './mao';
 import { Mesa, type OpcoesMesa } from './mesa';
 import { estatisticasBaralho } from './baralho';
@@ -47,16 +47,19 @@ import { estatisticasBaralho } from './baralho';
  * Subiram 10% quando envido e flor passaram a dar Lastro (a mão média rende ~8% mais).
  * Do pago 5 em diante crescem em escala (quase dobram a cada pago), porque as builds
  * que multiplicam Gana passavam do fim com sobra.
+ * Quando o canto corrido passou a contar como vencido, a mão média rendeu ~45% mais no
+ * começo e mais ainda com amuletos: as metas subiram de ×1,3 (pago 1) a ×2 (pago 6 em diante),
+ * medidas com corridas inteiras de bots para a dificuldade média ficar igual.
  */
 export const METAS: readonly (readonly [number, number, number])[] = [
-  [160, 280, 440],
-  [440, 660, 1000],
-  [900, 1300, 2000],
-  [1650, 2400, 3650],
-  [3500, 5200, 8000],
-  [7000, 10500, 16000],
-  [14000, 21000, 34000],
-  [30000, 48000, 80000],
+  [210, 360, 550],
+  [650, 1000, 1500],
+  [1550, 2200, 3400],
+  [3100, 4500, 7000],
+  [7000, 10000, 15500],
+  [14000, 21000, 32000],
+  [28000, 42000, 68000],
+  [60000, 96000, 160000],
 ];
 export const TOTAL_PAGOS = METAS.length;
 
@@ -490,6 +493,7 @@ export class Corrida {
         envidoQualquerVaza: tem('envidoQualquerVaza') ? 0 : undefined,
         primeiroSempre: tem('adversarioPrimeiro') ? 1 : undefined,
         saci: tem('saci') ? 0 : undefined,
+        trucoCorridoCheio: tem('trucoCorridoCheio') ? 0 : undefined,
       },
       mates: this.matesPorMesa,
       aleatorio: this.aleatorio,
@@ -536,6 +540,7 @@ export class Corrida {
           resumo.efeitos.push({ amuleto: nome, texto });
           resumo.passos.push({ origem, nome, texto, vaza, lastro: resumo.lastro, gana: resumo.gana, tentos: resumo.tentos });
         };
+        const quebradas: Carta[] = [];
         ctx.mao.vazas.forEach((v, i) => {
           const c = v.cartas[0];
           if (v.vencedor !== 0 || !c) return;
@@ -545,9 +550,23 @@ export class Corrida {
           }
           if (c.marca === 'vidro' && this.aleatorio() < CHANCE_VIDRO_QUEBRAR) {
             this.tirarDoBaralho(c);
+            quebradas.push(c);
             aviso('marca', 'Marca de Vidro', `${nomeCarta(c)} quebrou!`, i);
           }
         });
+        // As cartas do envido (ou da flor) vencido disparam a marca de novo.
+        const noCanto = florVencida(ctx.mao, 0) > 0 ? 'na flor' : 'no envido';
+        for (const c of cartasDoCantoVencido(ctx.mao, 0)) {
+          if (c.marca === 'ouro') {
+            this.pilaDeMarcas += PILA_OURO;
+            aviso('pila', `Marca de Ouro ${noCanto}`, `+${PILA_OURO} pila`);
+          }
+          if (c.marca === 'vidro' && !quebradas.some((q) => mesmaCarta(q, c)) && this.aleatorio() < CHANCE_VIDRO_QUEBRAR) {
+            this.tirarDoBaralho(c);
+            quebradas.push(c);
+            aviso('marca', `Marca de Vidro ${noCanto}`, `${nomeCarta(c)} quebrou!`);
+          }
+        }
         if (chefe === 'bolicheiro') {
           const recusas = ctx.mao.eventos.filter((e) => e.tipo === 'nao_quis' && e.jogador === 0).length;
           if (recusas) {

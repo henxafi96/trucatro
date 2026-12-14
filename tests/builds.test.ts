@@ -63,12 +63,15 @@ describe('Base: envido e flor dão Lastro pelos pontos', () => {
     expect(g.tentos).toBe(2);
   });
 
-  it('envido não querido não revela os pontos e não dá Lastro', () => {
+  it('envido corrido também paga: Lastro pelos pontos e Gana do envido', () => {
     const m = new Mao({ cartas: [[C7, C6, P4], [ESPADAO, PAUZAO, O5]], mao: 0 });
     m.aplicar({ tipo: 'cantar', canto: 'envido' });
     m.aplicar({ tipo: 'nao_quero' });
     jogarAte(m, [P4, C6, C7], [ESPADAO, PAUZAO, O5]);
-    expect(calcularGloria(m, 0).lastro).toBe(0);
+    const g = calcularGloria(m, 0);
+    expect(g.lastro).toBe(33);
+    expect(g.gana).toBe(2);
+    expect(g.conquistas).toEqual(['envido']);
   });
 
   it('flor vencida soma os pontos da flor (20 + 7 + 6 + 5 = 38)', () => {

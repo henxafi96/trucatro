@@ -21,6 +21,7 @@ import {
   CAUSOS,
   nomeCarta,
   textoDoEstado,
+  RAIVA_MAXIMA,
 } from '../regras';
 import {
   ALTURA,
@@ -346,6 +347,7 @@ export class CenaMesa extends Phaser.Scene {
         this.bot(this.mao, Math.random, {
           tentosFaltando: mesa.alvoAdversario - mesa.tentosAdversarioAoVivo,
           progressoDoJogador: mesa.gloria / mesa.metaGloria,
+          raiva: mesa.raiva,
         }),
       );
     });
@@ -363,6 +365,9 @@ export class CenaMesa extends Phaser.Scene {
         break;
       case 'nao_quis':
         this.balao(e.jogador, 'Não quero.');
+        if (e.jogador === 1 && this.mesa.raiva > 0) {
+          this.subir(this.L.retrato.x + 92, this.L.retrato.y + 40, `Raiva ${this.mesa.raiva}/${RAIVA_MAXIMA}`, '#f0a0a0', 22);
+        }
         break;
       case 'foi_ao_baralho':
         this.balao(e.jogador, 'Vou ao baralho.');
@@ -505,6 +510,16 @@ export class CenaMesa extends Phaser.Scene {
     if (retrato) add(this.add.image(L.retrato.x, L.retrato.y, retrato).setDisplaySize(84, 84));
     add(texto(this, L.retrato.x, L.retrato.y + 56, this.nomeAdv, 19, CORES.textoClaro, { fontStyle: 'bold', stroke: '#16241a', strokeThickness: 4 }));
     if (mao.mao === 1) add(texto(this, L.retrato.x, L.retrato.y + 78, 'é mão', 16, '#c9a227', { fontStyle: 'italic' }));
+    // Raiva: sobe quando ele corre dos seus cantos, desce quando ele quer.
+    const raiva = mesa.raiva;
+    const xr = L.retrato.x + 92;
+    add(texto(this, xr, L.retrato.y - 14, 'raiva', 16, raiva ? '#f0a0a0' : '#8f9a8a', { fontStyle: 'bold', stroke: '#16241a', strokeThickness: 4 }));
+    for (let k = 0; k < RAIVA_MAXIMA; k++) {
+      const pip = add(this.add.graphics());
+      const px = xr + (k - (RAIVA_MAXIMA - 1) / 2) * 20;
+      if (k < raiva) pip.fillStyle(0xe0452c).fillCircle(px, L.retrato.y + 12, 7);
+      pip.lineStyle(2, k < raiva ? 0xffd76a : 0x8f9a8a).strokeCircle(px, L.retrato.y + 12, 7);
+    }
 
     // Vazas na mesa.
     mao.vazas.forEach((vaza, i) => {
@@ -951,7 +966,7 @@ export class CenaMesa extends Phaser.Scene {
   private mostrarAbertura() {
     const { corrida, mesa } = this;
     const chefe = corrida.chefeAtual;
-    const alt = chefe ? (PAISAGEM ? 600 : 640) : 480;
+    const alt = chefe ? (PAISAGEM ? 660 : 700) : 560;
     const { cont, topo } = this.abrir(alt, 90);
     const estilo = chefe
       ? CHEFES[chefe].assombracao
@@ -979,6 +994,13 @@ export class CenaMesa extends Phaser.Scene {
       cont.add(g);
       cont.add(texto(this, LARGURA / 2, yr, CHEFES[chefe].regra, 24, '#9b2a2a', { fontStyle: 'bold', align: 'center', wordWrap: { width: LARGURA - 180 } }));
     }
+    cont.add(
+      texto(this, LARGURA / 2, topo + (chefe ? 490 : 385), 'Cada vez que corre do seu canto, fica mais brabo e passa a querer com jogo pior. Quando quer, desabafa.', 20, '#7a5a2a', {
+        fontStyle: 'italic',
+        align: 'center',
+        wordWrap: { width: LARGURA - 160 },
+      }),
+    );
     const yb = topo + alt - 90;
     const sentar = () => {
       this.fecharPainel();

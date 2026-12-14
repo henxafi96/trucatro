@@ -1,5 +1,5 @@
 import { type Carta, compararCartas, mesmaCarta } from './cartas';
-import { type OpcoesEnvido, pontosEnvido, pontosFlor, temFlor } from './envido';
+import { type OpcoesEnvido, cartasDoEnvido, pontosEnvido, pontosFlor, temFlor } from './envido';
 
 /**
  * Uma mão de truco gaudério entre dois jogadores (0 e 1).
@@ -61,10 +61,19 @@ export type Evento =
 
 export type MotivoFim = 'vazas' | 'nao_quero' | 'baralho' | 'alvo';
 
-/** Um canto querido (ou flor) que alguém venceu. Base para o multiplicador de Glória. */
+/**
+ * Um canto que alguém venceu. Base para o multiplicador de Glória.
+ * Vence quem leva o canto querido, quem canta flor sem flor do outro lado e quem
+ * canta e vê o outro correr: o canto corrido vale o nível que já estava aceito
+ * (o canto anterior da cadeia) ou, se ninguém tinha aceito nada, o primeiro canto.
+ */
 export interface CantoVencido {
   jogador: Jogador;
   canto: Canto;
+  /** O outro quis e perdeu: houve disputa. */
+  querido?: boolean;
+  /** O outro correu ("não quero"). */
+  corrido?: boolean;
 }
 
 export interface OpcoesMao {
@@ -97,6 +106,8 @@ export interface OpcoesMao {
    * para a mão e entra no lugar a menor carta da mão que vence a do outro (se houver).
    */
   saci?: Jogador;
+  /** Quando o outro corre do truco deste jogador, vale o canto recusado e não o anterior (Chapéu de Aba Larga). */
+  trucoCorridoCheio?: Jogador;
 }
 
 const VALOR_ENVIDO: Record<Exclude<CantoEnvido, 'falta_envido'>, number> = {
@@ -169,6 +180,7 @@ export class Mao {
   readonly semEnvidoPara: Jogador | null;
   readonly envidoQualquerVaza: Jogador | null;
   readonly primeiroSempre: Jogador | null;
+  readonly trucoCorridoCheio: Jogador | null;
   private saciDisponivel: Jogador | null;
 
   private vez: Jogador;
@@ -201,6 +213,7 @@ export class Mao {
     this.semEnvidoPara = opcoes.semEnvidoPara ?? null;
     this.envidoQualquerVaza = opcoes.envidoQualquerVaza ?? null;
     this.primeiroSempre = opcoes.primeiroSempre ?? null;
+    this.trucoCorridoCheio = opcoes.trucoCorridoCheio ?? null;
     this.saciDisponivel = opcoes.saci ?? null;
     this.vez = this.primeiroSempre ?? opcoes.mao;
     this.vazas.push({ primeiro: this.vez, cartas: [null, null] });
@@ -234,6 +247,10 @@ export class Mao {
   /** Pontos de envido de `j`, com as regras de amuletos dele. */
   pontosEnvidoDe(j: Jogador): number {
     return pontosEnvido(this.cartasIniciais[j], this.regrasEnvido[j]);
+  }
+  /** Cartas de `j` que fazem os pontos do envido dele. */
+  cartasEnvidoDe(j: Jogador): Carta[] {
+    return cartasDoEnvido(this.cartasIniciais[j], this.regrasEnvido[j]);
   }
   temFlorDe(j: Jogador): boolean {
     return temFlor(this.cartasIniciais[j], this.regrasEnvido[j]);
@@ -451,6 +468,7 @@ export class Mao {
         this.cantosVencidos.push({
           jogador: vencedor,
           canto: CANTO_TRUCO_POR_NIVEL[this._nivelTruco as 2 | 3 | 4],
+          querido: true,
         });
       }
       this.marcar(vencedor, valor, 'truco');
@@ -541,7 +559,7 @@ export class Mao {
           ? this.valorFalta()
           : p.cadeia.reduce((s, c) => s + VALOR_ENVIDO[c as 'envido' | 'real_envido'], 0);
         const vencedor = this.vencedorComparando((x) => this.pontosEnvidoDe(x));
-        this.cantosVencidos.push({ jogador: vencedor, canto: p.cadeia[p.cadeia.length - 1]! });
+        this.cantosVencidos.push({ jogador: vencedor, canto: p.cadeia[p.cadeia.length - 1]!, querido: true });
         this.encerrarEnvido();
         this.marcar(vencedor, valor, 'envido');
         return;
@@ -550,7 +568,7 @@ export class Mao {
         const ultimo = p.cadeia[p.cadeia.length - 1]!;
         const vencedor = this.vencedorComparando((x) => this.pontosFlorDe(x));
         const valor = ultimo === 'contraflor_resto' ? 6 + this.valorFalta() : 6;
-        this.cantosVencidos.push({ jogador: vencedor, canto: ultimo });
+        this.cantosVencidos.push({ jogador: vencedor, canto: ultimo, querido: true });
         this.encerrarEnvido();
         this.marcar(vencedor, valor, ultimo === 'flor' ? 'flor_contra_flor' : 'contraflor');
         return;
@@ -575,6 +593,7 @@ export class Mao {
           anteriores.length === 0
             ? 1
             : anteriores.reduce((s, c) => s + VALOR_ENVIDO[c as 'envido' | 'real_envido'], 0);
+        this.cantosVencidos.push({ jogador: p.cantou, canto: anteriores[anteriores.length - 1] ?? 'envido', corrido: true });
         this.encerrarEnvido();
         this.marcar(p.cantou, valor, 'envido_nao_querido');
         return;
@@ -582,11 +601,15 @@ export class Mao {
       case 'flor': {
         const anterior = p.cadeia[p.cadeia.length - 2];
         const valor = anterior === 'contraflor' ? 6 : 4;
+        this.cantosVencidos.push({ jogador: p.cantou, canto: anterior ?? 'flor', corrido: true });
         this.encerrarEnvido();
         this.marcar(p.cantou, valor, 'contraflor_nao_querida');
         return;
       }
       case 'truco': {
+        // Correu do truco: vale o nível já aceito; do primeiro truco, vale o próprio truco.
+        const nivel = (this.trucoCorridoCheio === p.cantou ? p.nivel : Math.max(2, p.nivel - 1)) as 2 | 3 | 4;
+        this.cantosVencidos.push({ jogador: p.cantou, canto: CANTO_TRUCO_POR_NIVEL[nivel], corrido: true });
         this.marcar(p.cantou, p.nivel - 1, 'truco_nao_querido');
         if (!this._terminada) this.terminar(p.cantou, 'nao_quero');
         return;
@@ -597,6 +620,10 @@ export class Mao {
   private irAoBaralho(j: Jogador): void {
     this.eventos.push({ tipo: 'foi_ao_baralho', jogador: j });
     const vencedor = outro(j);
+    // Ir ao baralho com truco aceito é correr: o truco aceito conta para quem ficou.
+    if (this._nivelTruco >= 2) {
+      this.cantosVencidos.push({ jogador: vencedor, canto: CANTO_TRUCO_POR_NIVEL[this._nivelTruco as 2 | 3 | 4], corrido: true });
+    }
     this.marcar(vencedor, this._nivelTruco, 'baralho');
     if (!this._terminada) this.terminar(vencedor, 'baralho');
   }

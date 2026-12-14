@@ -62,16 +62,27 @@ export const LASTRO_POR_PONTO = 1;
 const CANTOS_ENVIDO: readonly Canto[] = ['envido', 'real_envido', 'falta_envido'];
 const CANTOS_FLOR: readonly Canto[] = ['flor', 'contraflor', 'contraflor_resto'];
 
-/** Pontos de envido de `jogador` se ele venceu um envido querido nesta mão; senão 0. */
+/** Pontos de envido de `jogador` se ele venceu um envido nesta mão (querido ou corrido); senão 0. */
 export function envidoVencido(mao: Mao, jogador: Jogador): number {
   const venceu = mao.cantosVencidos.some((c) => c.jogador === jogador && CANTOS_ENVIDO.includes(c.canto));
   return venceu ? mao.pontosEnvidoDe(jogador) : 0;
 }
 
-/** Pontos de flor de `jogador` se ele venceu a flor nesta mão; senão 0. */
+/** Pontos de flor de `jogador` se ele venceu a flor nesta mão (inclusive corrida); senão 0. */
 export function florVencida(mao: Mao, jogador: Jogador): number {
   const venceu = mao.cantosVencidos.some((c) => c.jogador === jogador && CANTOS_FLOR.includes(c.canto));
   return venceu ? mao.pontosFlorDe(jogador) : 0;
+}
+
+/**
+ * Cartas de `jogador` cujas marcas também disparam pelo canto: as três da flor vencida,
+ * ou as que fizeram os pontos do envido vencido (querido). Senão, nenhuma.
+ */
+export function cartasDoCantoVencido(mao: Mao, jogador: Jogador): readonly Carta[] {
+  const vencidos = mao.cantosVencidos.filter((c) => c.jogador === jogador && !c.corrido);
+  if (vencidos.some((c) => CANTOS_FLOR.includes(c.canto))) return mao.cartasIniciais[jogador];
+  if (vencidos.some((c) => CANTOS_ENVIDO.includes(c.canto))) return mao.cartasEnvidoDe(jogador);
+  return [];
 }
 
 /**
@@ -93,13 +104,26 @@ export interface PassoPontuacao {
   tentos: number;
 }
 
+const NOME_CANTO: Record<Canto, string> = {
+  envido: 'Envido',
+  real_envido: 'Real envido',
+  falta_envido: 'Falta envido',
+  flor: 'Flor',
+  contraflor: 'Contraflor',
+  contraflor_resto: 'Contraflor ao resto',
+  truco: 'Truco',
+  retruco: 'Retruco',
+  vale_quatro: 'Vale quatro',
+};
+
 const NOME_MARCA_PASSO = { ferro: 'Marca de Ferro', benta: 'Marca Benta', vidro: 'Marca de Vidro' } as const;
 
 /**
  * Glória que `jogador` marcou numa mão terminada:
  * Glória = (Lastro + 20 × Tentos) × Gana. Vencer a mão dá +1 de Gana.
  * Envido e flor vencidos somam os pontos feitos ao Lastro.
- * Também devolve os passos, na ordem: cartas (e suas marcas), tentos, cantos, benzeduras e vidros.
+ * Também devolve os passos, na ordem: cartas (e suas marcas), tentos, cantos (e as marcas das
+ * cartas do envido ou da flor vencidos), benzeduras e vidros.
  */
 /** Cartas que ficaram na mão de quem venceu por "não quero" ou porque o outro foi ao baralho. */
 export function cartasGuardadas(mao: Mao, jogador: Jogador): readonly Carta[] {
@@ -173,7 +197,12 @@ export function calcularGloria(
     if (cv.jogador !== jogador) continue;
     gana += GANA_POR_CANTO[cv.canto];
     conquistas.push(cv.canto);
-    passo({ origem: 'canto', canto: cv.canto, texto: `+${GANA_POR_CANTO[cv.canto]} Gana` });
+    passo({
+      origem: 'canto',
+      canto: cv.canto,
+      nome: cv.corrido ? `${NOME_CANTO[cv.canto]} corrido` : undefined,
+      texto: `+${GANA_POR_CANTO[cv.canto]} Gana`,
+    });
   }
 
   // Envido e flor vencidos também dão Lastro pelos pontos feitos: cartas fracas no
@@ -187,6 +216,23 @@ export function calcularGloria(
   if (pFlor > 0) {
     lastro += pFlor * LASTRO_POR_PONTO;
     passo({ origem: 'canto', canto: 'flor', nome: `Flor de ${pFlor}`, texto: `+${pFlor * LASTRO_POR_PONTO} Lastro` });
+  }
+
+  // As marcas das cartas que fizeram o envido (ou a flor) vencido também disparam.
+  const doCanto = cartasDoCantoVencido(mao, jogador);
+  const noCanto = pFlor > 0 ? 'na flor' : 'no envido';
+  for (const c of doCanto) {
+    if (c.marca === 'ferro') {
+      lastro += LASTRO_FERRO;
+      efeitos.push({ amuleto: `${NOME_MARCA_PASSO.ferro} ${noCanto}`, texto: `+${LASTRO_FERRO} Lastro` });
+      passo({ origem: 'marca', nome: `${NOME_MARCA_PASSO.ferro} ${noCanto}`, texto: `+${LASTRO_FERRO} Lastro` });
+    } else if (c.marca === 'benta') {
+      gana += GANA_BENTA;
+      efeitos.push({ amuleto: `${NOME_MARCA_PASSO.benta} ${noCanto}`, texto: `+${GANA_BENTA} Gana` });
+      passo({ origem: 'marca', nome: `${NOME_MARCA_PASSO.benta} ${noCanto}`, texto: `+${GANA_BENTA} Gana` });
+    } else if (c.marca === 'vidro') {
+      efeitos.push({ amuleto: `${NOME_MARCA_PASSO.vidro} ${noCanto}`, texto: '×2 Gana' });
+    }
   }
 
   if (mao.vencedor === jogador) {
@@ -219,6 +265,11 @@ export function calcularGloria(
     if (c.marca !== 'vidro') continue;
     gana *= 2;
     passo({ origem: 'marca', nome: NOME_MARCA_PASSO.vidro, texto: '×2 Gana' });
+  }
+  for (const c of doCanto) {
+    if (c.marca !== 'vidro') continue;
+    gana *= 2;
+    passo({ origem: 'marca', nome: `${NOME_MARCA_PASSO.vidro} ${noCanto}`, texto: '×2 Gana' });
   }
 
   const resumo: ResumoGloria = { lastro, tentos, gana, gloria: (lastro + GLORIA_POR_TENTO * tentos) * gana, conquistas, passos };

@@ -91,9 +91,9 @@ describe('Cartas guardadas', () => {
     m.aplicar({ tipo: 'cantar', canto: 'truco' });
     m.aplicar({ tipo: 'nao_quero' });
     const r = calcularGloria(m, 0);
-    // 21 + 13 + 7 + 20 (ferro) = 61 de lastro, 1 tento, Gana 2 (mão vencida)
+    // 21 + 13 + 7 + 20 (ferro) = 61 de lastro, 1 tento, Gana 3 (mão vencida e truco corrido)
     expect(r.lastro).toBe(61);
-    expect(r.gloria).toBe((61 + 20) * 2);
+    expect(r.gloria).toBe((61 + 20) * 3);
     expect(r.passos?.filter((p) => p.nome?.includes('guardada'))).toHaveLength(3);
   });
 

@@ -21,14 +21,14 @@ describe('Corrida', () => {
     const c = new Corrida();
     expect(c.pago).toBe(1);
     expect(c.nomeAdversario).toBe('Peão');
-    expect(c.meta).toBe(160);
+    expect(c.meta).toBe(210);
     expect(c.pila).toBe(4);
   });
 
   it('vencer a mesa paga recompensa e abre o Bolicho', () => {
     const c = new Corrida(aleatorioComSemente(1));
     const mesa = c.iniciarMesa();
-    mesa.gloria = 200;
+    mesa.gloria = 250;
     mesa.mates = 2;
     mesa.tentosAdversario = 3;
     c.concluirMesa();

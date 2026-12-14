@@ -43,12 +43,12 @@ export const NOME_MARCA: Record<Marca, string> = {
 };
 
 export const DESCRICAO_MARCA: Record<Marca, string> = {
-  ferro: '+20 de Lastro ao vencer vaza.',
-  ouro: '+2 pila ao vencer vaza.',
-  benta: '+2 de Gana ao vencer vaza.',
+  ferro: '+20 de Lastro ao vencer vaza ou envido/flor com ela.',
+  ouro: '+2 pila ao vencer vaza ou envido/flor com ela.',
+  benta: '+2 de Gana ao vencer vaza ou envido/flor com ela.',
   pedra: 'Empata (em vez de perder) com a carta logo acima.',
   coringa: 'Conta como qualquer naipe no envido e na flor.',
-  vidro: '×2 de Gana ao vencer vaza, mas pode quebrar (1 em 4).',
+  vidro: '×2 de Gana ao vencer vaza ou envido/flor com ela, mas pode quebrar (1 em 4).',
 };
 
 /** Nomes do adversário com artigo: "O Delegado" / "do Delegado" / "Delegado". */
