@@ -437,6 +437,7 @@ export function criarBotao(
     wordWrap: { width: larg - 16 },
     shadow: { offsetX: 0, offsetY: 2, color: '#000000', blur: 2, fill: true },
   });
+  encaixarRotulo(t, larg - 16, alt - 10);
   cont.add([g, t]);
   cont.setSize(larg, alt);
   cont.setInteractive({ useHandCursor: true });
@@ -462,6 +463,23 @@ export function criarBotao(
   atalho(cont, teclas, aoTocar);
   if (temMouse() && teclas.length) cont.add(seloTecla(cena, larg / 2 + 8, -alt / 2 - 12, teclas[0]!));
   return cont;
+}
+
+/**
+ * O rótulo cabe no botão: se quebrou em duas linhas, tenta caber em uma com a letra até 20%
+ * menor; se ainda assim passa da altura (ou da largura), diminui até caber.
+ */
+export function encaixarRotulo(t: Phaser.GameObjects.Text, larg: number, alt: number) {
+  const original = parseInt(String(t.style.fontSize), 10) || 24;
+  const umaLinha = (tam: number) => {
+    t.setFontSize(tam);
+    return t.height < tam * 1.6;
+  };
+  if (!umaLinha(original)) {
+    for (let tam = original - 1; tam >= Math.round(original * 0.8); tam--) if (umaLinha(tam)) return;
+    t.setFontSize(original);
+  }
+  for (let tam = original; (t.height > alt || t.width > larg) && tam > 12; tam--) t.setFontSize(tam - 1);
 }
 
 /** Botão redondo com desenho e legenda pequena embaixo (atalhos da mesa). */
@@ -504,7 +522,9 @@ export function criarAtalho(
     g.fillCircle(0, 9, 3);
   }
   cont.add(g);
-  cont.add(texto(cena, 0, r + 12, rotulo, 15, '#e8dcb5'));
+  const legenda = texto(cena, 0, r + 12, rotulo, 15, '#e8dcb5');
+  encaixarRotulo(legenda, 72, 24); // não encosta na legenda do atalho vizinho
+  cont.add(legenda);
   cont.setSize(r * 2 + 8, r * 2 + 24);
   cont.setInteractive({ useHandCursor: true });
   cont.on('pointerdown', () => cont.setScale(0.92));
