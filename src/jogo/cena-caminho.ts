@@ -189,9 +189,10 @@ export class CenaCaminho extends Phaser.Scene {
         cont.add(criarBotao(this, meio, yb - 74, 300, 76, 'Sentar à mesa', CORES.erva, () => this.jogar()));
         cont.add(criarBotao(this, meio, yb + 12, 300, 60, 'Pular · ganha prenda', CORES.bronze, () => this.pular()));
       } else if (c.podePular) {
-        cont.add(criarBotao(this, LARGURA / 2 - 140, yb, 250, 80, 'Sentar à mesa', CORES.erva, () => this.jogar()));
-        cont.add(criarBotao(this, LARGURA / 2 + 140, yb, 250, 80, 'Pular', CORES.bronze, () => this.pular()));
-        cont.add(texto(this, LARGURA / 2 + 140, yb + 54, 'ganha uma prenda', 16, '#7a5a2a', { fontStyle: 'italic' }));
+        // A legenda do "Pular" fica entre o botão e a borda do cartão.
+        cont.add(criarBotao(this, LARGURA / 2 - 140, yb - 12, 250, 80, 'Sentar à mesa', CORES.erva, () => this.jogar()));
+        cont.add(criarBotao(this, LARGURA / 2 + 140, yb - 12, 250, 80, 'Pular', CORES.bronze, () => this.pular()));
+        cont.add(texto(this, LARGURA / 2 + 140, yb + 42, 'ganha uma prenda', 16, '#7a5a2a', { fontStyle: 'italic' }));
       } else {
         cont.add(criarBotao(this, meio, yb, coluna ? 300 : 320, 80, info.chefe ? 'Enfrentar o Patrão' : 'Sentar à mesa', info.chefe ? CORES.vermelho : CORES.erva, () => this.jogar()));
       }

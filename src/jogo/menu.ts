@@ -16,13 +16,16 @@ export interface ItemMenu {
 export function mostrarListaDeBotoes(cena: Phaser.Scene, titulo: string, itens: ItemMenu[], subtitulo = '') {
   const botoes = itens.filter((it) => !it.discreto);
   const discretos = itens.filter((it) => it.discreto);
-  const alt = 150 + botoes.length * 90 + (subtitulo ? 40 : 0) + discretos.length * 60;
+  // O subtítulo pode quebrar em duas ou três linhas: os botões descem o quanto for preciso.
+  const tSub = subtitulo ? texto(cena, LARGURA / 2, 0, subtitulo, 21, '#7a5a2a', { align: 'center', wordWrap: { width: 480 } }).setOrigin(0.5, 0) : null;
+  const folgaSub = tSub ? tSub.height + 16 : 0;
+  const alt = 150 + botoes.length * 90 + folgaSub + discretos.length * 60;
   const { cont, topo } = abrirPainel(cena, alt, 560);
   cont.add(cabecalho(cena, LARGURA / 2, topo + 60, titulo, 40, CORES.tinta));
   let y = topo + 140;
-  if (subtitulo) {
-    cont.add(texto(cena, LARGURA / 2, topo + 106, subtitulo, 21, '#7a5a2a', { align: 'center', wordWrap: { width: 480 } }));
-    y += 40;
+  if (tSub) {
+    cont.add(tSub.setY(topo + 92));
+    y += folgaSub;
   }
   botoes.forEach((it, i) => {
     cont.add(
@@ -141,7 +144,10 @@ function paginar(cena: Phaser.Scene): PaginaGuia[] {
 /** "Como jogar": índice dos temas. */
 export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void) {
   const paginas = paginar(cena);
-  const { cont, topo } = abrirPainel(cena, 1200);
+  // Uma linha por tema; o painel tem a altura da lista, com o "Fechar" embaixo dela.
+  const LINHA = 54;
+  const alt = 118 + 2 * (30 + 26) + GUIA.length * LINHA + 96;
+  const { cont, topo } = abrirPainel(cena, alt);
   cont.add(cabecalho(cena, LARGURA / 2, topo + 56, 'Como jogar', 42, CORES.tinta));
   // Índice em lista: duas seções, um tema por linha.
   const secoes: [string, number, number, number][] = [
@@ -157,8 +163,8 @@ export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void) {
     cont.add(texto(cena, esq, y, nome.toUpperCase(), 17, '#7a5a2a', { fontStyle: 'bold', letterSpacing: 3 }).setOrigin(0, 0.5));
     y += 30;
     for (let t = de; t < ate; t++) {
-      const yl = y + 29;
-      const zona = cena.add.rectangle(LARGURA / 2, yl, dir - esq, 58, 0x000000, 0).setInteractive({ useHandCursor: true });
+      const yl = y + LINHA / 2;
+      const zona = cena.add.rectangle(LARGURA / 2, yl, dir - esq, LINHA, 0x000000, 0).setInteractive({ useHandCursor: true });
       zona.on('pointerdown', () => zona.setFillStyle(0x8a5a2a, 0.12));
       zona.on('pointerout', () => zona.setFillStyle(0x000000, 0));
       zona.on('pointerup', () => {
@@ -171,13 +177,13 @@ export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void) {
       cont.add(texto(cena, esq + 20, yl, String(t + 1), 17, '#f4ead2', { fontStyle: 'bold' }));
       cont.add(texto(cena, esq + 52, yl, GUIA[t]!.titulo, 25, CORES.tinta).setOrigin(0, 0.5));
       cont.add(texto(cena, dir - 8, yl, '›', 34, '#8a5a2a').setOrigin(1, 0.55));
-      g.lineStyle(1, 0x8a5a2a, 0.25).lineBetween(esq, y + 58, dir, y + 58);
-      y += 58;
+      g.lineStyle(1, 0x8a5a2a, 0.25).lineBetween(esq, y + LINHA, dir, y + LINHA);
+      y += LINHA;
     }
     y += 26;
   }
   cont.add(
-    criarBotao(cena, LARGURA / 2, topo + 1130, 240, 70, 'Fechar', CORES.couroClaro, () => {
+    criarBotao(cena, LARGURA / 2, topo + alt - 62, 240, 70, 'Fechar', CORES.couroClaro, () => {
       cont.destroy();
       aoFechar();
     }),
