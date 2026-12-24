@@ -8,14 +8,17 @@
 //   compras    com e sem Bolicho
 //   nivel      jogador bom e jogador casual
 //   ajustes    curvas de meta em teste, com jogador bom e casual
-//   estilosAjustados  os estilos com o pacote de ajustes (ajustes.ts)
-//   amuletosAjustados  cada amuleto mudado pelo pacote, de presente
+//   ideias     flor e miudeza com cada ideia de ajustes.ts
+//   ideias2    segunda rodada de ideias
+//   ideias3    terceira rodada, com menos apego ao estilo
+//   ideias4    quarta rodada: baralho miúdo com a Peonada de saída
+//   ideiasLivre  as mesmas ideias com o estilo livre
 //   metas      metas de Glória maiores (ex.: ×1,25 em tudo ou só no fim)
 
 import { writeFileSync } from 'node:fs';
-import { IDS_AMULETOS, type IdAmuleto } from '../../src/regras';
-import { PACOTES } from './ajustes';
-import { type CorridaJogada, ESTILOS_DE_JOGO, type OpcoesJogador } from './jogador';
+import { IDS_AMULETOS } from '../../src/regras';
+import { type Ideia, idNovo } from './ajustes';
+import { type CorridaJogada, ESTILOS_DE_JOGO, type EstiloDeJogo, type OpcoesJogador } from './jogador';
 import { media, porcento, rodar, vencidas } from './rodar';
 
 type Grupos = Record<string, Omit<OpcoesJogador, 'semente'>>;
@@ -41,11 +44,59 @@ const EXPERIMENTOS: Record<string, () => Grupos> = {
     }
     return grupos;
   },
-  estilosAjustados: () => Object.fromEntries(ESTILOS_DE_JOGO.map((estilo) => [estilo, { estilo, pacote: 'todos' }])),
-  amuletosAjustados: () => {
-    const mudados = Object.keys(PACOTES.todos) as IdAmuleto[];
-    return { nenhum: { pacote: 'todos' }, ...Object.fromEntries(mudados.map((id) => [id, { presente: [id], pacote: 'todos' as const }])) };
+  ideias: () => {
+    const flor: Record<string, Ideia[]> = {
+      hoje: [], muda: ['muda_de_flor'], tinturaria: ['tinturaria'], 'muda+tinturaria': ['muda_de_flor', 'tinturaria'], baralho: ['baralho_florido'],
+    };
+    const miudeza: Record<string, Ideia[]> = {
+      hoje: [], peonada: ['peonada'], formigueiro: ['formigueiro'], 'os dois': ['peonada', 'formigueiro'], baralho: ['baralho_miudo'],
+    };
+    const juntar = (estilo: EstiloDeJogo, m: Record<string, Ideia[]>) => Object.entries(m).map(([k, ideias]) => [`${estilo} ${k}`, { estilo, ideias }]);
+    return Object.fromEntries([...juntar('flor', flor), ...juntar('miudeza', miudeza)]);
   },
+  ideias2: () => ({
+    'flor baralho+muda': { estilo: 'flor', ideias: ['baralho_florido', 'muda_de_flor'] },
+    'miudeza enxame': { estilo: 'miudeza', ideias: ['enxame'] },
+    'miudeza jogada': { estilo: 'miudeza', ideias: ['jogada_miudeza'] },
+    'miudeza enxame+peonada': { estilo: 'miudeza', ideias: ['enxame', 'peonada'] },
+    'miudeza os três': { estilo: 'miudeza', ideias: ['enxame', 'peonada', 'jogada_miudeza'] },
+    'miudeza baralho+três': { estilo: 'miudeza', ideias: ['baralho_miudo', 'enxame', 'peonada', 'jogada_miudeza'] },
+    'livre os três': { ideias: ['enxame', 'peonada', 'jogada_miudeza'] },
+  }),
+  // Terceira rodada: o jogador só usa o estilo para desempatar, sem encher as vagas de comuns fracos.
+  ideias3: () => {
+    const g = (estilo: EstiloDeJogo, ...ideias: Ideia[]) => ({ estilo, ideias, apego: 0.07 });
+    return {
+      'flor hoje': g('flor'),
+      'flor muda': g('flor', 'muda_de_flor'),
+      'flor baralho': g('flor', 'baralho_florido'),
+      'miudeza hoje': g('miudeza'),
+      'miudeza comuns': g('miudeza', 'comuns_fortes'),
+      'miudeza com+peonada': g('miudeza', 'comuns_fortes', 'peonada'),
+      'miudeza com+peo+enx': g('miudeza', 'comuns_fortes', 'peonada', 'enxame'),
+      'livre comuns+peonada': { ideias: ['comuns_fortes', 'peonada'] },
+    };
+  },
+  // Quarta rodada: baralho miúdo que já vem com a Peonada, como os baralhos do Balatro.
+  ideias4: () => {
+    const g = (estilo: EstiloDeJogo, comPeonada: boolean, ...ideias: Ideia[]) => ({
+      estilo, ideias, apego: 0.07, presente: comPeonada ? [idNovo('peonada')] : [],
+    });
+    return {
+      'miúdo': g('miudeza', false, 'baralho_miudo'),
+      'miúdo já com peonada': g('miudeza', true, 'baralho_miudo', 'peonada'),
+      'idem + enxame': g('miudeza', true, 'baralho_miudo', 'peonada', 'enxame'),
+      'livre idem + enxame': g('livre', true, 'baralho_miudo', 'peonada', 'enxame'),
+      'livre muda': { ideias: ['muda_de_flor'] },
+    };
+  },
+  // As mesmas ideias na mão de quem não segue estilo: não podem virar a melhor compra de todo mundo.
+  ideiasLivre: () => ({
+    hoje: {},
+    'tudo no Bolicho': { ideias: ['muda_de_flor', 'tinturaria', 'peonada', 'formigueiro'] },
+    'baralho florido': { ideias: ['baralho_florido'] },
+    'baralho miúdo': { ideias: ['baralho_miudo'] },
+  }),
   metas: () => ({
     hoje: {},
     'x1,25 em tudo': { metas: [1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25] },

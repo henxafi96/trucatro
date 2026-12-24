@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { PACOTES, aplicarPacote } from '../scripts/balanco/ajustes';
+import { aplicarIdeias } from '../scripts/balanco/ajustes';
 import { jogarCorrida } from '../scripts/balanco/jogador';
-import { AMULETOS } from '../src/regras';
+import { AMULETOS, IDS_AMULETOS } from '../src/regras';
 
 describe('simulador de corridas', () => {
-  afterEach(() => aplicarPacote());
+  afterEach(() => aplicarIdeias());
 
   it('joga a corrida até o fim e a mesma semente dá o mesmo resultado', () => {
     const a = jogarCorrida({ semente: 7 });
@@ -12,11 +12,12 @@ describe('simulador de corridas', () => {
     expect(jogarCorrida({ semente: 7 })).toEqual(a);
   }, 30000);
 
-  it('o pacote em teste não fica no jogo depois de tirado', () => {
-    const antes = AMULETOS.faca_de_ponta.pontuar;
-    aplicarPacote('todos');
-    expect(AMULETOS.faca_de_ponta.pontuar).toBe(PACOTES.todos.faca_de_ponta!.pontuar);
-    aplicarPacote();
-    expect(AMULETOS.faca_de_ponta.pontuar).toBe(antes);
+  it('as ideias em teste não ficam no jogo depois de tiradas', () => {
+    const antes = [...IDS_AMULETOS];
+    aplicarIdeias(['peonada', 'formigueiro']);
+    expect(IDS_AMULETOS).toHaveLength(antes.length + 2);
+    aplicarIdeias();
+    expect(IDS_AMULETOS).toEqual(antes);
+    expect('peonada' in AMULETOS).toBe(false);
   });
 });

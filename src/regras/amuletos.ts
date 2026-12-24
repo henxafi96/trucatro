@@ -448,23 +448,23 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   faca_de_ponta: {
     nome: 'Faca de Ponta',
-    descricao: 'Na primeira mão de cada mesa, Gana ×2.',
+    descricao: 'Na primeira mão de cada mesa, Gana ×1,5.',
     raridade: 'incomum',
     preco: 7,
     pontuar: (p, { indiceMao }) => {
       if (indiceMao !== 0) return null;
-      p.gana *= 2;
-      return '×2 Gana';
+      p.gana *= 1.5;
+      return '×1,5 Gana';
     },
   },
   galo_de_briga: {
     nome: 'Galo de Briga',
-    descricao: 'Cada vale quatro que você vence dá +1 Gana permanente a este amuleto.',
+    descricao: 'Cada retruco ou vale quatro que você vence dá +1 Gana permanente a este amuleto.',
     raridade: 'raro',
     preco: 9,
     estilos: ['truco'],
     pontuar: (p, { mao }, eu) => {
-      const novos = cantosDoJogador(mao).filter((c) => c === 'vale_quatro').length;
+      const novos = cantosDoJogador(mao).filter((c) => c === 'retruco' || c === 'vale_quatro').length;
       eu.estado = (eu.estado ?? 0) + novos;
       if (!eu.estado) return null;
       p.gana += eu.estado;
@@ -646,17 +646,17 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   taba: {
     nome: 'Taba',
-    descricao: '4, 5 e 6 que vencem vaza dão 30 de Lastro (em vez de 4 a 6).',
+    descricao: '4, 5 e 6 que vencem vaza dão 30 de Lastro (em vez de 4 a 6) e +1 Gana cada.',
     raridade: 'incomum',
     preco: 6,
     estilos: ['miudeza'],
     pontuar: (p, { mao }) => {
-      const extra = cartasVencedoras(mao)
-        .filter(miuda)
-        .reduce((s, c) => s + 30 - lastro(c), 0);
-      if (!extra) return null;
+      const miudas = cartasVencedoras(mao).filter(miuda);
+      if (!miudas.length) return null;
+      const extra = miudas.reduce((s, c) => s + 30 - lastro(c), 0);
       p.lastro += extra;
-      return `+${extra} Lastro`;
+      p.gana += miudas.length;
+      return `+${extra} Lastro, +${miudas.length} Gana`;
     },
   },
   chiripa: {
@@ -721,11 +721,11 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   ultimo_trago: {
     nome: 'Último Trago',
-    descricao: '+25 de Lastro quando o adversário já tem 8 tentos ou mais.',
+    descricao: '+25 de Lastro quando o adversário já tem 4 tentos ou mais.',
     raridade: 'comum',
     preco: 3,
     pontuar: (p, { tentosAdversario }) => {
-      if ((tentosAdversario ?? 0) < 8) return null;
+      if ((tentosAdversario ?? 0) < 4) return null;
       p.lastro += 25;
       return '+25 Lastro';
     },
@@ -1108,11 +1108,11 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   ultimo_folego: {
     nome: 'Último Fôlego',
-    descricao: 'Gana ×2 quando o adversário tem 9 tentos ou mais.',
+    descricao: 'Gana ×2 quando o adversário tem 4 tentos ou mais.',
     raridade: 'raro',
     preco: 8,
     pontuar: (p, { tentosAdversario }) => {
-      if ((tentosAdversario ?? 0) < 9) return null;
+      if ((tentosAdversario ?? 0) < 4) return null;
       p.gana *= 2;
       return '×2 Gana';
     },
@@ -1286,15 +1286,15 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   // ---------- Épicos ----------
   payada_de_contraponto: {
     nome: 'Payada de Contraponto',
-    descricao: 'Ao vencer o envido, Gana × (seus pontos de envido ÷ 10). Envido de 33 dá ×3,3.',
+    descricao: 'Ao vencer o envido, Gana × (seus pontos de envido ÷ 15). Envido de 33 dá ×2,2.',
     raridade: 'epico',
     preco: 13,
     estilos: ['envido'],
     pontuar: (p, { mao }) => {
       const pontos = envidoVencido(mao, 0);
-      if (pontos <= 10) return null;
-      p.gana *= pontos / 10;
-      return `×${String(pontos / 10).replace('.', ',')} Gana`;
+      if (pontos <= 15) return null;
+      p.gana *= pontos / 15;
+      return `×${String(arred(pontos / 15)).replace('.', ',')} Gana`;
     },
   },
   sanfona_encantada: {
@@ -1307,15 +1307,15 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   flor_do_pampa: {
     nome: 'Flor do Pampa',
-    descricao: 'Sua flor vale 6 tentos, e toda flor que você vence dá +3 Gana.',
+    descricao: 'Sua flor vale 6 tentos, e toda flor que você vence dá Gana ×3.',
     raridade: 'epico',
     preco: 13,
     estilos: ['flor'],
     envido: { florVale: 6 },
     pontuar: (p, { mao }) => {
       if (!florVencida(mao, 0)) return null;
-      p.gana += 3;
-      return '+3 Gana';
+      p.gana *= 3;
+      return '×3 Gana';
     },
   },
   bandeira_farroupilha: {
@@ -1347,23 +1347,23 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   chapeu_tapeado: {
     nome: 'Chapéu Tapeado',
-    descricao: 'Quando o adversário corre do seu truco (ou vai ao baralho), Gana ×3.',
+    descricao: 'Quando o adversário corre do seu truco (ou vai ao baralho), Gana ×2.',
     raridade: 'epico',
     preco: 12,
     estilos: ['truco'],
     pontuar: (p, { mao }) => {
       if (!adversarioCorreu(mao)) return null;
-      p.gana *= 3;
-      return '×3 Gana';
+      p.gana *= 2;
+      return '×2 Gana';
     },
   },
   lobisomem_manso: {
     nome: 'Lobisomem Manso',
-    descricao: 'Seus 4, 5 e 6 vencem as manilhas do adversário (e continuam perdendo para o resto).',
+    descricao: 'Seus 4, 5 e 6 vencem as manilhas, os 3 e os 2 do adversário (e continuam perdendo para o resto).',
     raridade: 'epico',
     preco: 12,
     estilos: ['miudeza'],
-    vantagem: (minha, dele) => miuda(minha) && ehManilha(dele),
+    vantagem: (minha, dele) => miuda(minha) && (ehManilha(dele) || dele.numero === 3 || dele.numero === 2),
   },
   corte_real: {
     nome: 'Corte Real',

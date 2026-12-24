@@ -1,100 +1,129 @@
-// Ajustes em teste: mudam os amuletos só dentro do simulador, sem mexer no jogo.
-// Se um ajuste for aprovado, ele passa para src/regras/amuletos.ts (com teste) e sai daqui.
+// Ideias em teste: só valem dentro do simulador, sem mexer no jogo.
+// Se uma ideia for aprovada, ela passa para src/regras/ (com teste) e sai daqui.
 
-import { AMULETOS, type Carta, type DefinicaoAmuleto, type IdAmuleto, ehManilha, florVencida, lastro } from '../../src/regras';
-
-type Mudancas = Partial<Record<IdAmuleto, Partial<DefinicaoAmuleto>>>;
+import { AMULETOS, type Carta, type DefinicaoAmuleto, IDS_AMULETOS, type IdAmuleto, type Mao, criarBaralho } from '../../src/regras';
 
 const miuda = (c: Carta) => c.numero >= 4 && c.numero <= 6;
+const figura = (c: Carta) => c.numero >= 10;
 
-/** Gana ×n quando a condição vale. */
-const vezes = (n: number, quando: (...args: Parameters<NonNullable<DefinicaoAmuleto['pontuar']>>) => boolean): Partial<DefinicaoAmuleto> => ({
-  pontuar: (p, ctx, eu) => {
-    if (!quando(p, ctx, eu)) return null;
-    p.gana *= n;
-    return `×${n} Gana`;
+/** Amuletos que ainda não existem no jogo. */
+const NOVOS = {
+  muda_de_flor: {
+    nome: 'Muda de Flor',
+    descricao: 'As cartas que entram no mate vêm do naipe mais comum entre as que você ficou.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['flor', 'naipe'],
   },
-});
-
-/** A condição do amuleto de hoje: roda a conta numa cópia e vê se ele fez algo. */
-const condicaoDeHoje = (id: IdAmuleto) => {
-  const pontuar = AMULETOS[id].pontuar!;
-  return (...[p, ctx, eu]: Parameters<typeof pontuar>) => pontuar({ ...p }, ctx, eu) !== null;
-};
-
-const fortes: Mudancas = {
-  faca_de_ponta: vezes(1.5, condicaoDeHoje('faca_de_ponta')),
-  chapeu_tapeado: vezes(2, condicaoDeHoje('chapeu_tapeado')),
-  payada_de_contraponto: {
+  peonada: {
+    nome: 'Peonada',
+    descricao: 'Seus 4, 5 e 6 vencem sota, cavalo e rei do adversário.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['miudeza'],
+    vantagem: (minha, dele) => miuda(minha) && figura(dele),
+  },
+  formigueiro: {
+    nome: 'Formigueiro',
+    descricao: '+1 Gana por 4, 5 ou 6 que você jogou, vencendo a vaza ou não.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['miudeza'],
     pontuar: (p, { mao }) => {
-      const venceu = mao.cantosVencidos.some((c) => c.jogador === 0 && c.canto.includes('envido'));
-      const pontos = venceu ? mao.pontosEnvidoDe(0) : 0;
-      if (pontos <= 15) return null;
-      p.gana *= pontos / 15;
-      return `×${pontos / 15} Gana`;
-    },
-  },
-};
-
-const fracos: Mudancas = {
-  ultimo_folego: vezes(2, (_p, { tentosAdversario }) => (tentosAdversario ?? 0) >= 4),
-  ultimo_trago: {
-    pontuar: (p, { tentosAdversario }) => {
-      if ((tentosAdversario ?? 0) < 4) return null;
-      p.lastro += 25;
-      return '+25 Lastro';
-    },
-  },
-  estrela_dalva: {
-    pontuar: (p, { mao }, eu) => {
-      if (florVencida(mao, 0)) eu.estado = (eu.estado ?? 0) + 1;
-      if (!eu.estado) return null;
-      p.gana += eu.estado;
-      return `+${eu.estado} Gana`;
-    },
-  },
-  flor_do_pampa: vezes(3, (_p, { mao }) => florVencida(mao, 0) > 0),
-  galo_de_briga: {
-    pontuar: (p, { mao }, eu) => {
-      const novos = mao.cantosVencidos.filter((c) => c.jogador === 0 && (c.canto === 'retruco' || c.canto === 'vale_quatro')).length;
-      eu.estado = (eu.estado ?? 0) + novos;
-      if (!eu.estado) return null;
-      p.gana += eu.estado;
-      return `+${eu.estado} Gana`;
-    },
-  },
-  taba: {
-    pontuar: (p, { mao }) => {
-      const minhas = mao.vazas.filter((v) => v.vencedor === 0 && v.cartas[0] && miuda(v.cartas[0])).map((v) => v.cartas[0]!);
-      if (!minhas.length) return null;
-      p.lastro += minhas.reduce((s, c) => s + 30 - lastro(c), 0);
-      p.gana += minhas.length;
-      return `+${minhas.length} Gana`;
-    },
-  },
-  lobisomem_manso: { vantagem: (minha, dele) => miuda(minha) && (ehManilha(dele) || dele.numero === 3 || dele.numero === 2) },
-  ferraria_completa: {
-    pontuar: (p, { mao }) => {
-      const n = mao.vazas.filter((v) => v.vencedor === 0 && v.cartas[0]?.marca).length;
+      const n = mao.vazas.filter((v) => v.cartas[0] && miuda(v.cartas[0])).length;
       if (!n) return null;
-      p.gana *= 1.5 ** n;
-      return `×${1.5 ** n} Gana`;
+      p.gana += n;
+      return `+${n} Gana`;
     },
   },
-  rancho_de_barro: vezes(3, (_p, { baralho }) => !!baralho && baralho.length <= 25),
-  prata_da_casa: vezes(1.5, (_p, { baralho }) => !!baralho && baralho.length <= 35),
+  enxame: {
+    nome: 'Enxame',
+    descricao: 'Gana ×1,3 por 4, 5 ou 6 que você jogou, vencendo a vaza ou não.',
+    raridade: 'raro',
+    preco: 9,
+    estilos: ['miudeza'],
+    pontuar: (p, { mao }) => {
+      const n = mao.vazas.filter((v) => v.cartas[0] && miuda(v.cartas[0])).length;
+      if (!n) return null;
+      p.gana *= 1.3 ** n;
+      return `×${(1.3 ** n).toFixed(1)} Gana`;
+    },
+  },
+} satisfies Record<string, DefinicaoAmuleto>;
+
+type IdNovo = keyof typeof NOVOS;
+
+/**
+ * - amuletos novos: entram no sorteio do Bolicho;
+ * - tinturaria: serviço do Bolicho que troca o naipe de 1 carta (3 pila, +1 a cada uso);
+ * - baralho_florido: começa sem espadas e com copas em dobro;
+ * - baralho_miudo: começa sem sota, cavalo e rei, com 4, 5 e 6 em dobro.
+ * - comuns_fortes: Chiripá dá +4 Gana, Rapadura +20 de Lastro por miúda e Cusco Fiel Gana ×2;
+ * - jogada_miudeza: regra de base, vencer a mão tendo jogado 2 miúdas dá +3 Gana, sem amuleto.
+ */
+export type Ideia = IdNovo | 'jogada_miudeza' | 'comuns_fortes' | 'tinturaria' | 'baralho_florido' | 'baralho_miudo';
+
+export const ehNovo = (i: string): i is IdNovo => i in NOVOS;
+/** O id de um amuleto novo, no tipo do jogo. */
+export const idNovo = (i: IdNovo) => i as unknown as IdAmuleto;
+
+const HOJE = { chiripa: AMULETOS.chiripa, rapadura: AMULETOS.rapadura, cusco_fiel: AMULETOS.cusco_fiel };
+/** Os três comuns de miudeza com efeito maior. */
+const FORTES: typeof HOJE = {
+  chiripa: {
+    ...HOJE.chiripa,
+    pontuar: (p, ctx, eu) => {
+      if (!HOJE.chiripa.pontuar!(p, ctx, eu)) return null;
+      p.gana += 2;
+      return '+4 Gana';
+    },
+  },
+  rapadura: {
+    ...HOJE.rapadura,
+    pontuar: (p, { mao }) => {
+      const n = mao.vazas.filter((v) => v.cartas[0] && miuda(v.cartas[0])).length;
+      if (!n) return null;
+      p.lastro += 20 * n;
+      return `+${20 * n} Lastro`;
+    },
+  },
+  cusco_fiel: {
+    ...HOJE.cusco_fiel,
+    pontuar: (p, { mao }) => {
+      if (mao.vencedor !== 0 || mao.vazas[0]?.vencedor !== 1) return null;
+      p.gana *= 2;
+      return '×2 Gana';
+    },
+  },
 };
 
-export const PACOTES = { fortes, fracos, todos: { ...fortes, ...fracos } } satisfies Record<string, Mudancas>;
-export type Pacote = keyof typeof PACOTES;
-
-const originais = copiaRasa(AMULETOS);
-function copiaRasa<T extends object>(o: T): T {
-  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { ...v }])) as T;
+/** Põe no sorteio os amuletos novos pedidos (e tira os da corrida anterior). */
+export function aplicarIdeias(ideias: readonly Ideia[] = []): void {
+  for (const id of Object.keys(NOVOS) as IdNovo[]) {
+    const k = IDS_AMULETOS.indexOf(idNovo(id));
+    if (k >= 0) IDS_AMULETOS.splice(k, 1);
+    delete (AMULETOS as Partial<typeof AMULETOS>)[idNovo(id)];
+  }
+  Object.assign(AMULETOS, ideias.includes('comuns_fortes') ? FORTES : HOJE);
+  for (const i of ideias) {
+    if (!ehNovo(i)) continue;
+    AMULETOS[idNovo(i)] = NOVOS[i];
+    IDS_AMULETOS.push(idNovo(i));
+  }
 }
 
-/** Aplica um pacote sobre os amuletos do jogo (sem pacote, volta ao que são hoje). */
-export function aplicarPacote(pacote?: Pacote): void {
-  const mudancas: Mudancas = pacote ? PACOTES[pacote] : {};
-  for (const id of Object.keys(originais) as IdAmuleto[]) AMULETOS[id] = { ...originais[id], ...mudancas[id] };
+/** Baralho com que a corrida começa. */
+export function baralhoInicial(ideias: readonly Ideia[]): Carta[] {
+  const b = criarBaralho();
+  if (ideias.includes('baralho_florido')) return [...b.filter((c) => c.naipe !== 'espadas'), ...b.filter((c) => c.naipe === 'copas')];
+  if (ideias.includes('baralho_miudo')) return [...b.filter((c) => !figura(c)), ...b.filter(miuda)];
+  return b;
 }
+
+/** Regra de base em teste: a Gana a mais por vencer a mão com 2 ou mais miúdas jogadas. */
+export function ganaDaMiudeza(mao: Mao): number {
+  const n = mao.vazas.filter((v) => v.cartas[0] && miuda(v.cartas[0])).length;
+  return mao.vencedor === 0 && n >= 2 ? 3 : 0;
+}
+
+export const PRECO_TINTURARIA = 3;

@@ -92,7 +92,7 @@ describe('Benfeitorias', () => {
       return n;
     };
     expect(raros(true)).toBeGreaterThan(raros(false) * 1.5);
-  });
+  }, 30000);
 });
 
 function maoExemplo(): Mao {

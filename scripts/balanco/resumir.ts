@@ -49,7 +49,7 @@ if (oque === 'dificuldade') {
   for (const [g, cs] of grupos) {
     const ondePerde = mediana(cs.filter((c) => !c.venceu).map((c) => c.mesas.at(-1)!.pago));
     console.log(
-      `${g.padEnd(16)} n ${cs.length} vence ${porcento(vitorias(cs))} ±${f(100 * erro(cs.map((c) => Number(c.venceu))), 0, 2)}  mesas ${f(media(cs.map(vencidas)))}  perde no pago ${ondePerde}  espadões ${f(media(cs.map((c) => c.baralho.espadoes)))}  manilhas ${f(media(cs.map((c) => c.baralho.manilhas)))}  cartas ${f(media(cs.map((c) => c.baralho.cartas)), 0, 3)}  marcadas ${f(media(cs.map((c) => c.baralho.marcadas)), 0, 3)}  naipe ${f(media(cs.map((c) => c.baralho.maiorNaipe)), 0, 3)}  sobra ${f(media(cs.map((c) => c.sobra)), 0, 3)}`,
+      `${g.padEnd(22)} n ${cs.length} vence ${porcento(vitorias(cs))} ±${f(100 * erro(cs.map((c) => Number(c.venceu))), 0, 2)}  mesas ${f(media(cs.map(vencidas)))}  perde no pago ${ondePerde}  espadões ${f(media(cs.map((c) => c.baralho.espadoes)))}  manilhas ${f(media(cs.map((c) => c.baralho.manilhas)))}  cartas ${f(media(cs.map((c) => c.baralho.cartas)), 0, 3)}  marcadas ${f(media(cs.map((c) => c.baralho.marcadas)), 0, 3)}  naipe ${f(media(cs.map((c) => c.baralho.maiorNaipe)), 0, 3)}  sobra ${f(media(cs.map((c) => c.sobra)), 0, 3)}  miúdas ${f(media(cs.map((c) => c.miudas ?? 0)), 0, 3)}  flor em ${porcento(media(cs.map((c) => c.flores / c.maos)))}  vence mãos ${porcento(media(cs.map((c) => c.maosVencidas / c.maos)))}`,
     );
   }
 } else if (oque === 'amuletos') {
