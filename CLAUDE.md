@@ -13,5 +13,5 @@ Roguelike de truco gaudério em TypeScript. O dono do projeto não programa: tod
 
 ## Comandos
 
-- `npm run dev` abre o jogo no navegador; `npm run build` gera `dist/`; `npm test` roda os testes; `npm run typecheck` checa tipos; `npm run jogar` abre a partida de teste no terminal; `npm run cartas` gera de novo a arte das cartas (`scripts/cartas/` → `public/cartas/`).
+- `npm run dev` abre o jogo no navegador; `npm run build` gera `dist/`; `npm test` roda os testes; `npm run typecheck` checa tipos; `npm run jogar` abre a partida de teste no terminal; `npm run simular -- <experimento> <corridas> <arquivo.json>` simula corridas inteiras com um jogador virtual para equilibrar o jogo (`scripts/balanco/`; `resumir.ts` faz as tabelas); `npm run cartas` gera de novo a arte das cartas (`scripts/cartas/` → `public/cartas/`).
 - Mensagens de commit e textos para o usuário em português.
