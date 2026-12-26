@@ -224,6 +224,20 @@ describe('rankeado', () => {
     await expect(m.pedir('entrar_na_sala', { chave: b, codigo: '9999' })).rejects.toThrow('Não achei');
   });
 
+  it('repassa só falas prontas, só ao outro, e com limite', async () => {
+    const m = mesa();
+    const { a, b, partida } = await m.sentados();
+    const { canal } = await m.pedir<{ canal: string }>('eu', { chave: b });
+    m.avisos.length = 0;
+    await m.pedir('falar', { chave: a, partida, i: 2 });
+    expect(m.avisos).toEqual([{ canal, aviso: { t: 'fala', partida, i: 2 } }]);
+    for (const i of [-1, 1.5, 99, '2', 'oi', null]) await expect(m.pedir('falar', { chave: a, partida, i })).rejects.toThrow('desconhecida');
+    const c = await m.conta('Caio');
+    await expect(m.pedir('falar', { chave: c, partida, i: 0 })).rejects.toThrow('não encontrada');
+    for (let k = 1; k < 150; k++) await m.pedir('falar', { chave: a, partida, i: 0 });
+    await expect(m.pedir('falar', { chave: a, partida, i: 0 })).rejects.toThrow('Muitos pedidos');
+  });
+
   it('limita contas, recados e palpites de código', async () => {
     const m = mesa();
     for (let i = 0; i < 20; i++) await m.pedir('criar_conta', { nome: 'x' });

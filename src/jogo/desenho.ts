@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { FALAS } from '../versus/falas';
 import { atalho, nomeTecla, registrarPainel, temMouse } from './teclado';
 import { AMULETOS, CAUSOS, type Carta, type Marca, forca } from '../regras';
 import { config } from './configuracoes';
@@ -144,8 +145,10 @@ export const IDS_RETRATO = [
   ...['cavalo', 'cusco', 'quero_quero', 'capivara', 'touro', 'ovelha', 'graxaim', 'coruja'],
   ...['boitata', 'teiniagua', 'lobisomem', 'mula_sem_cabeca', 'noiva_da_serra', 'fantasma_tropeiro', 'baile_dos_enforcados', 'mae_dagua', 'porca_dos_sete_leitoes'],
 ];
+/** Os retratos e as caretas das falas prontas. */
 export function carregarRetratos(cena: Phaser.Scene) {
   for (const id of IDS_RETRATO) cena.load.image(`retrato-${id}`, `retratos/${id}.webp`);
+  for (const { careta } of FALAS) cena.load.image(`careta-${careta}`, `caretas/${careta}.webp`);
 }
 
 /** Imagem de um ícone de item, ou null se não carregou. */

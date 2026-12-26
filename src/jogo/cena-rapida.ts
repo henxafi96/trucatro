@@ -145,7 +145,7 @@ export class CenaRapida extends Phaser.Scene {
     };
     const largar = () => rank.fechar();
     this.events.once('shutdown', largar);
-    rank.ouvir({ aoLance: conferir, aoMudar() {} });
+    rank.ouvir({ aoFala() {}, aoLance: conferir, aoMudar() {} });
     conferir();
   }
 

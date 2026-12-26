@@ -303,6 +303,7 @@ export class CenaSala extends Phaser.Scene {
       aoTrocarLuta: lutar,
       aoMudar: lutar,
       aoLance() {},
+      aoFala() {},
       aoEstado: (estado: EstadoSala, motivo) => {
         if (estado === 'fechada') {
           this.sessao = null;

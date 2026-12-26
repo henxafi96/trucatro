@@ -1,4 +1,5 @@
 import { LutaContada, type VistaDaPartida } from '../rankeado/vista';
+import type { Aviso } from '../rankeado/servidor';
 import type { Acao } from '../regras';
 import { ErroDoServidor, escutar, naConta, verPartida } from './servidor';
 
@@ -7,6 +8,8 @@ export interface OuvinteRank {
   aoLance(): void;
   /** Mudou a ligação, ou um lance foi recusado. */
   aoMudar(): void;
+  /** O outro mandou a fala `i`. */
+  aoFala(i: number): void;
 }
 
 /** De quanto em quanto tempo pergunta pela partida, para o caso de um aviso se perder. */
@@ -31,13 +34,23 @@ export class SessaoRank {
 
   constructor(vista: VistaDaPartida, canal: string) {
     this.luta = new LutaContada(vista);
-    this.calar = escutar(canal, (a) => a.t === 'vista' && this.receber(a.vista), () => void this.perguntar());
+    this.calar = escutar(canal, (a) => this.ouvirAviso(a), () => void this.perguntar());
     this.relogio = setInterval(() => void this.perguntar(), PERGUNTA_MS);
     document.addEventListener('visibilitychange', this.acordar);
   }
 
   ouvir(o: OuvinteRank | null): void {
     this.ouvinte = o;
+  }
+
+  private ouvirAviso(a: Aviso): void {
+    if (a.t === 'vista') this.receber(a.vista);
+    else if (a.t === 'fala' && a.partida === this.luta.id) this.ouvinte?.aoFala(a.i);
+  }
+
+  /** Fala perdida no caminho não faz falta: não tenta de novo. */
+  falar(i: number): void {
+    void naConta('falar', { partida: this.luta.id, i }).catch(() => {});
   }
 
   jogar(acao: Acao): void {

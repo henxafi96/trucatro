@@ -1,5 +1,6 @@
 import type { Aleatorio } from '../regras/cartas';
 import type { Jogador } from '../regras/mao';
+import { falaValida } from '../versus/falas';
 import { ELO_INICIAL, PARTIDAS_POR_DIA_COM_O_MESMO, pontosEmJogo } from './elo';
 import { ALVO, type DadosDaPartida, PartidaDoServidor } from './partida-servidor';
 import { type FimDaPartida, type VistaDaPartida, vistaDaMao } from './vista';
@@ -91,7 +92,7 @@ export interface Ambiente {
   avisar(canal: string, aviso: Aviso): Promise<void>;
 }
 
-export type Aviso = { t: 'partida'; id: string } | { t: 'vista'; vista: VistaDaPartida };
+export type Aviso = { t: 'partida'; id: string } | { t: 'vista'; vista: VistaDaPartida } | { t: 'fala'; partida: string; i: number };
 
 /** Erro que o jogador pode ver. */
 export class Recusa extends Error {
@@ -175,6 +176,8 @@ export class Servidor {
         return this.ver(eu, p);
       case 'jogar':
         return this.jogar(eu, p);
+      case 'falar':
+        return this.falar(eu, p);
       case 'desistir':
         return this.desistir(eu, p);
     }
@@ -355,6 +358,17 @@ export class Servidor {
       return { vista: await this.vista(q, j, 0) };
     }
     throw new Recusa('partida', 'Não consegui sair da partida. Tente de novo.');
+  }
+
+  /** Repassa ao outro uma das falas prontas. Só vai o número dela: texto livre não passa. */
+  private async falar(eu: JogadorGuardado, pedido: Pedido) {
+    if (!falaValida(pedido.i)) throw new Recusa('pedido', 'Fala desconhecida.');
+    const { p, j } = await this.minha(eu, pedido.partida);
+    if (p.fim || !p.chegou[0] || !p.chegou[1]) return { ok: false };
+    await this.limitar('fala', eu.id, 150);
+    const { canal } = await this.a.banco.jogador(p.jogadores[j === 0 ? 1 : 0]);
+    await this.a.avisar(canal, { t: 'fala', partida: p.id, i: pedido.i });
+    return { ok: true };
   }
 
   /** Conta a novidade a quem não fez o pedido. */

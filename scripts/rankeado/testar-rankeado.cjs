@@ -120,6 +120,31 @@ const jogarSozinho = (p) =>
     const [ca, cb] = [await cartas(a), await cartas(b)];
     if (JSON.stringify(cb.dele) === JSON.stringify(ca.minhas) || JSON.stringify(ca.dele) === JSON.stringify(cb.minhas)) throw new Error('Dá para espiar as cartas!');
     console.log('ok  as cartas do outro não estão no aparelho');
+    // Falas prontas, passando pelo servidor; silenciadas, não aparecem.
+    const fala = (p) => p.evaluate(() => window.trucatro.scene.getScene('luta').children.list.filter((o) => o.depth === 105 && o.list).at(-1)?.list.find((o) => o.text)?.text ?? null);
+    const falar = async (p, qual) => {
+      await tocar(p, 'Falar');
+      await dormir(300);
+      await foto(p, `08b-gaveta-${qual}`);
+      await tocar(p, qual);
+    };
+    await falar(a, 'Te conheço, tchê!');
+    await ate(b, () => window.trucatro.scene.getScene('luta').children.list.some((o) => o.depth === 105), 'fala do outro');
+    await dormir(400);
+    await foto(a, '08c-minha-fala');
+    await foto(b, '08d-fala-dele');
+    if ((await fala(b)) !== 'Te conheço, tchê!') throw new Error('Fala errada.');
+    await tocar(a, 'Falar');
+    await dormir(200);
+    if (await a.evaluate(() => window.trucatro.scene.getScene('luta').children.list.some((o) => o.depth === 90))) throw new Error('Falou sem esperar a pausa.');
+    await tocar(a, 'Menu');
+    await dormir(300);
+    await foto(a, '08e-menu');
+    await tocar(a, 'Silenciar as falas');
+    await falar(b, 'Quá quá quá!');
+    await dormir(2500);
+    if ((await fala(a)) !== null) throw new Error('A fala silenciada apareceu.');
+    console.log('ok  falas prontas, pausa e silêncio');
     await Promise.all([jogarSozinho(a), jogarSozinho(b)]);
     const acabou = (p) => ate(p, () => !!window.trucatro.scene.getScene('luta').refazerFim, 'fim da partida', 90000);
     await dormir(9000);

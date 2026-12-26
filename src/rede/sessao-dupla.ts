@@ -50,7 +50,9 @@ export type MsgDupla =
   /** Quero ir ao baralho, o que entrega a mão de todos. `n` é o lance em que pedi. */
   | { t: 'baralho?'; n: number }
   | { t: 'baralho!'; n: number; sim: boolean }
-  | { t: 'recado'; i: number };
+  | { t: 'recado'; i: number }
+  /** Uma das `FALAS`. */
+  | { t: 'fala'; i: number };
 
 export type AvisoDupla =
   /** Mudou tudo de uma vez: a tela deve se refazer a partir da sessão. */
@@ -60,6 +62,7 @@ export type AvisoDupla =
   /** O parceiro mudou (Bolicho, vontade de sentar, baralho, pronto para seguir) ou a ligação mudou. */
   | { t: 'parceiro' }
   | { t: 'recado'; i: number; de: AssentoJogador }
+  | { t: 'fala'; i: number; de: AssentoJogador }
   /** O parceiro quer ir ao baralho e espera a resposta (`responderBaralho`). */
   | { t: 'baralho?' }
   /** Os parceiros deixaram, ou um deles (`de`) não deixou, eu ir ao baralho. */
@@ -319,6 +322,8 @@ export class SessaoDupla {
         return;
       case 'recado':
         return this.aoAvisar({ t: 'recado', i: m.i, de: lugar });
+      case 'fala':
+        return this.aoAvisar({ t: 'fala', i: m.i, de: lugar });
     }
   }
 
@@ -602,6 +607,9 @@ export class SessaoDupla {
     this.aoAvisar({ t: 'lance' });
   }
 
+  mandarFala(i: number): void {
+    this.canal?.enviar({ t: 'fala', i });
+  }
   mandarRecado(i: number): void {
     this.canal?.enviar({ t: 'recado', i });
   }

@@ -144,12 +144,13 @@ function ligados(salvos: [EstadoDuelo | null, EstadoDuelo | null] = [null, null]
   const fila: [Jogador, MensagemDuelo][] = [];
   let sementes = 100;
   const trocas: [number, number] = [0, 0];
+  const falas: [Jogador, number][] = [];
   const criar = (eu: Jogador) =>
     new Duelo(
       eu === 0,
       { nome: eu === 0 ? 'Ana' : 'Beto', retrato: 'peao' },
       (m) => depe && fila.push([eu === 0 ? 1 : 0, JSON.parse(JSON.stringify(m)) as MensagemDuelo]),
-      { aoTrocarLuta: () => trocas[eu]++, aoLance: () => {}, aoMudar: () => {} },
+      { aoTrocarLuta: () => trocas[eu]++, aoLance: () => {}, aoMudar: () => {}, aoFala: (i) => falas.push([eu, i]) },
       () => sementes++,
       salvos[eu],
     );
@@ -163,6 +164,7 @@ function ligados(salvos: [EstadoDuelo | null, EstadoDuelo | null] = [null, null]
   return {
     d,
     trocas,
+    falas,
     entregar,
     ligar() {
       depe = true;
@@ -191,6 +193,15 @@ function iguais(d: [Duelo, Duelo]) {
 }
 
 describe('Duelo entre dois aparelhos', () => {
+  it('fala chega ao outro sem mexer na luta', () => {
+    const s = ligados();
+    s.ligar();
+    s.d[1].falar(4);
+    s.entregar();
+    expect(s.falas).toEqual([[0, 4]]);
+    iguais(s.d);
+  });
+
   it('os dois veem a mesma partida, com nomes trocados e revanche', () => {
     const s = ligados();
     s.ligar();

@@ -37,6 +37,7 @@ import type { SessaoRank } from './sessao-rank';
 import { esperaAtual } from './espera';
 import { itemReportarBug } from './recado';
 import { PARTIDAS_POR_DIA_COM_O_MESMO } from '../rankeado/elo';
+import { Conversa, abaDeFalas } from './falas';
 import { fundoDaMesa, somDoEvento, tocar } from './som';
 import { atalho, temMouse } from './teclado';
 import { comToque } from './toque-iphone';
@@ -140,6 +141,7 @@ export class CenaLuta extends Phaser.Scene {
   private refazerFim: (() => void) | null = null;
   private contagem: Phaser.GameObjects.Text | null = null;
   private cobrou = 0;
+  private conversa = new Conversa(this);
   /** O outro saiu ou a sala fechou: não há mais com quem jogar. */
   private acabouSala: MotivoFechada | null = null;
 
@@ -189,6 +191,7 @@ export class CenaLuta extends Phaser.Scene {
     this.contagem = null;
     this.bot = null;
     this.eu = 0;
+    this.conversa = new Conversa(this);
     this.time.paused = false;
   }
 
@@ -207,7 +210,7 @@ export class CenaLuta extends Phaser.Scene {
       const { rank } = this.dados;
       this.luta = rank.luta;
       this.eu = rank.luta.eu;
-      rank.ouvir({ aoLance: () => this.chegouLance(), aoMudar: () => this.desenharSePuder() });
+      rank.ouvir({ aoLance: () => this.chegouLance(), aoMudar: () => this.desenharSePuder(), aoFala: (i) => this.ouvirFala(i) });
       this.events.once('shutdown', () => rank.fechar());
     } else {
       const s = this.dados.sessao;
@@ -216,6 +219,7 @@ export class CenaLuta extends Phaser.Scene {
       s.ouvir({
         aoTrocarLuta: () => this.trocarLuta(),
         aoLance: () => this.chegouLance(),
+        aoFala: (i) => this.ouvirFala(i),
         aoMudar: () => (this.refazerFim ? this.refazerFim() : this.desenharSePuder()),
         aoEstado: (estado, motivo) => {
           if (estado === 'fechada') this.acabouSala = motivo ?? 'saiu';
@@ -515,11 +519,13 @@ export class CenaLuta extends Phaser.Scene {
     const atalhos = [
       { rotulo: 'Cartas', desenho: 'cartas' as const, cor: CORES.neutro, tecla: 'z', acao: () => this.mostrarForca() },
       { rotulo: 'Histórico', desenho: 'lista' as const, cor: CORES.neutro, tecla: 'x', acao: () => this.mostrarHistorico() },
+      ...(this.contraGente ? [{ rotulo: 'Falar', desenho: 'causo' as const, cor: CORES.principal, tecla: 'c', acao: () => this.escolherFala() }] : []),
     ];
     atalhos.forEach((a, i) => {
-      const x = D ? 46 + i * 80 : LARGURA - 120 + i * 70;
+      // Em pé, "Falar" fica perto do polegar, ao lado das cartas.
+      const { x, y } = D ? { x: 46 + i * 80, y: 610 } : i === 2 ? { x: LARGURA - 50, y: 748 } : { x: LARGURA - 120 + i * 70, y: 262 };
       add(
-        criarAtalho(this, x, D ? 610 : 262, a.rotulo, a.desenho, a.cor, () => {
+        criarAtalho(this, x, y, a.rotulo, a.desenho, a.cor, () => {
           if (!this.painel) a.acao();
         }, a.tecla),
       );
@@ -699,6 +705,23 @@ export class CenaLuta extends Phaser.Scene {
     this.tweens.add({ targets: cont, alpha: 0, delay: 1400, duration: 300, onComplete: () => cont.destroy() });
   }
 
+  // ---------- Falas prontas ----------
+
+  private escolherFala() {
+    this.conversa.abrir([
+      abaDeFalas(`Falar com ${this.nomes.curto}`, (i) => {
+        (this.rank ?? this.sessao?.duelo)?.falar(i);
+        this.mostrarFala('eu', i);
+      }),
+    ]);
+  }
+  private ouvirFala(i: number) {
+    if (!this.refazerFim && this.conversa.aceita(this.ele, i)) this.mostrarFala('ele', i);
+  }
+  private mostrarFala(lado: Lado, i: number) {
+    this.conversa.mostrar(lado === 'eu' ? this.eu : this.ele, i, { x: this.L.centro, y: this.L.yBalao[lado] }, lado === 'eu' ? 1 : -1);
+  }
+
   private flutuar(lado: Lado, msg: string) {
     const y = this.L.yFlutuar[lado];
     const t = texto(this, this.L.centro, y, msg, 30, lado === 'eu' ? PALETA.papel : PALETA.coloradoClaro, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 5 }).setDepth(60);
@@ -841,6 +864,7 @@ export class CenaLuta extends Phaser.Scene {
       { rotulo: 'Continuar', cor: CORES.principal, acao: voltar },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, voltar) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, voltar) },
+      ...(this.contraGente ? [this.conversa.itemDoMenu(voltar)] : []),
       itemReportarBug(this, voltar),
     ];
     if (this.rank) {
