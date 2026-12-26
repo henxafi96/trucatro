@@ -380,6 +380,11 @@ export class CenaMesa extends Phaser.Scene {
     this.agendarBot();
   }
 
+  /** Lance que veio de um toque: só vale na minha vez, senão ele seria feito em nome do adversário. */
+  private meuLance(acao: Acao) {
+    if (!this.ocupado && this.podeMexer()) this.aplicar(acao);
+  }
+
   protected aplicar(acao: Acao) {
     if (this.mao.terminada) return;
     this.envidoAberto = false;
@@ -610,7 +615,7 @@ export class CenaMesa extends Phaser.Scene {
         return;
       }
       const acao: Acao = { tipo: 'jogar', carta: c };
-      if (podeJogar.has(c)) tocavel(() => this.aplicar(acao));
+      if (podeJogar.has(c)) tocavel(() => this.meuLance(acao));
     });
 
     this.posicoes = novasPosicoes;
@@ -640,7 +645,7 @@ export class CenaMesa extends Phaser.Scene {
         .map((a) => ({
           ...this.rotuloBotao(a),
           acao:
-            a.tipo === 'ir_ao_baralho' ? () => this.irAoBaralho(a) : () => this.aplicar(a),
+            a.tipo === 'ir_ao_baralho' ? () => this.irAoBaralho(a) : () => this.meuLance(a),
         }));
       // Os envidos ficam juntos num botão só quando é você quem começa o canto.
       const ehEnvido = (a: Acao) => a.tipo === 'cantar' && a.canto.includes('envido');
@@ -769,8 +774,8 @@ export class CenaMesa extends Phaser.Scene {
   }
   protected irAoBaralho(a: Acao) {
     const { nivelTruco } = this.mao;
-    if (!config.confirmarBaralho) return this.aplicar(a);
-    confirmar(this, `Ir ao baralho? ${this.adv.o} leva ${nivelTruco} tento${nivelTruco > 1 ? 's' : ''}.`, 'Ir ao baralho', () => this.aplicar(a));
+    if (!config.confirmarBaralho) return this.meuLance(a);
+    confirmar(this, `Ir ao baralho? ${this.adv.o} leva ${nivelTruco} tento${nivelTruco > 1 ? 's' : ''}.`, 'Ir ao baralho', () => this.meuLance(a));
   }
 
   /** Cartas, retrato e raiva do adversário. */
