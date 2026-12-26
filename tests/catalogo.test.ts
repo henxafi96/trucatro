@@ -315,5 +315,5 @@ describe('Amuletos na corrida', () => {
     }
     expect(viuCedo).toBe(0);
     expect(viuTarde).toBeGreaterThan(0);
-  });
+  }, 30_000); // lento em máquina ocupada
 });

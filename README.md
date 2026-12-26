@@ -27,6 +27,7 @@ Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida com
 - Histórico da mão e prévia da Glória da mão em andamento.
 - Pontuação animada: no fim de cada mão, a Glória é montada passo a passo (cartas, marcas, tentos, cantos, benzeduras, chefe e amuletos). Tocar na tela acelera.
 - A corrida fica salva no aparelho e pode ser continuada depois.
+- Modo em dupla ("Jogar em dupla"): duas pessoas, cada uma no seu celular, contra dois da máquina. Um cria a sala e passa o código de 4 números; cada um tem baralho, amuletos, pila e Bolicho próprios, e a Glória dos dois soma. Se a ligação cair, a mesa espera e continua de onde parou.
 - PWA: no iPhone, abra no Safari e use "Compartilhar > Adicionar à Tela de Início".
 
 ## Como rodar
@@ -56,6 +57,8 @@ src/regras/   motor de regras (TypeScript puro, sem gráficos)
   causos.ts   os causos (consumíveis)
   baralhos.ts os baralhos de saída
   corrida.ts  a corrida: pagos, chefes, recompensas, Bolicho, malas, save
+  mao-dupla.ts, mesa-dupla.ts, corrida-dupla.ts   o modo em dupla (2 contra 2)
+src/rede/     ligação entre dois aparelhos (sala.ts: sala com código; sessao-dupla.ts: a corrida a dois)
 src/ia/       adversários (bot.ts: personalidades; leitura.ts: como imaginam a sua mão)
 scripts/ia/   medir.ts compara o equilíbrio da IA nova com a antiga
 src/jogo/     tela do jogo (Phaser 4)

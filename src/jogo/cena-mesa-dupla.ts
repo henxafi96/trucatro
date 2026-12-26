@@ -537,7 +537,7 @@ export class CenaMesaDupla extends CenaMesa {
     await this.esperar(700);
   }
   protected override linhaDaGloria(): string {
-    return this.gloriaDoParceiro > 0 ? `Seu parceiro fez mais ${this.gloriaDoParceiro}` : 'Seu parceiro não fez Glória nesta mão';
+    return this.gloriaDoParceiro > 0 ? `Seu parceiro fez mais ${this.gloriaDoParceiro}` : '';
   }
 
   protected override depoisDoResumo() {

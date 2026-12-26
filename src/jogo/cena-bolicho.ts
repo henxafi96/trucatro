@@ -8,6 +8,7 @@ import {
   IDS_CAUSOS,
   TOTAL_PAGOS,
   type ItemBolicho,
+  FATOR_META_DUPLA,
   METAS,
   NOME_ADVERSARIO,
   NOME_ACABAMENTO,
@@ -63,9 +64,11 @@ export class CenaBolicho extends Phaser.Scene {
     if (this.corrida.malaAberta) this.abrirMala();
   }
 
-  /** Em dupla: uma linha embaixo do cabeçalho com o que o parceiro está fazendo. */
+  /** Em dupla: um aviso no cabeçalho com o que o parceiro está fazendo. */
   private mostrarParceiro() {
-    const aviso = texto(this, TELA_L / 2, PAISAGEM ? 108 : 140, '', 17, '#ffd76a', { fontStyle: 'italic', stroke: '#16100a', strokeThickness: 4 }).setDepth(20);
+    const aviso = texto(this, PAISAGEM ? TELA_L - 30 : 345, PAISAGEM ? 84 : 38, '', 18, '#ffd76a', { fontStyle: 'italic', align: PAISAGEM ? 'right' : 'center', wordWrap: { width: PAISAGEM ? 420 : 230 } })
+      .setOrigin(PAISAGEM ? 1 : 0.5, 0.5)
+      .setDepth(20);
     const sessao = acompanharDupla(this, () => aviso.setText(situacaoDoParceiro(sessao!)));
     if (sessao) aviso.setText(situacaoDoParceiro(sessao));
   }
@@ -301,7 +304,7 @@ export class CenaBolicho extends Phaser.Scene {
       indice = 0;
       pago++;
     }
-    return { pago, nome: NOME_ADVERSARIO[TIPOS_MESA[indice]!], meta: METAS[pago - 1]?.[indice] ?? 0 };
+    return { pago, nome: NOME_ADVERSARIO[TIPOS_MESA[indice]!], meta: Math.round((METAS[pago - 1]?.[indice] ?? 0) * (c.emDupla ? FATOR_META_DUPLA[pago - 1]! : 1)) };
   }
 
   /** Dados de um item à venda, para a ficha e para o painel de detalhes. */

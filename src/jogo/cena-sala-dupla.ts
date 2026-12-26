@@ -180,7 +180,7 @@ export class CenaSalaDupla extends Phaser.Scene {
   private async convidar(codigo: string) {
     const url = new URL(location.href);
     url.searchParams.set('dupla', codigo);
-    const text = `Vamos jogar truco em dupla no Trucatro? O código da sala é ${codigo}.`;
+    const text = `Vamos jogar truco em dupla no Pago Assombrado? O código da sala é ${codigo}.`;
     try {
       if (navigator.share) return await navigator.share({ text, url: url.href });
       await navigator.clipboard.writeText(`${text} ${url.href}`);
@@ -229,7 +229,7 @@ export class CenaSalaDupla extends Phaser.Scene {
     const { sessao } = duplaAberta()!;
     const { cx, topo } = this.quadro(560, 'Dupla formada!');
     const { meuBaralho: meu, baralhoDoParceiro: dele } = sessao;
-    this.linha(cx, topo + 150, meu ? `Você vai com o baralho ${BARALHOS[meu].nome}.` : 'Cada um escolhe o seu baralho.', 26);
+    this.linha(cx, topo + 150, meu ? `Você vai com o ${BARALHOS[meu].nome}.` : 'Cada um escolhe o seu baralho.', 26);
     const parceiro = !sessao.ligada
       ? 'Seu parceiro perdeu a conexão. Esperando ele voltar…'
       : dele
