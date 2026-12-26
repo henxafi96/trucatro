@@ -5,6 +5,7 @@ import { criarLogo, desenharPampa, fundoFixo } from './cenario';
 import { carregarCorrida, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
 import { mostrarEscolhaDoBaralho, mostrarOrdemDasCartas } from './paineis';
+import { temConvite } from './cena-sala-dupla';
 import { codigoDoConvite } from './sessao-online';
 import { nomesDoAdversario } from './textos';
 import { mostrarMinhasCorridas, registrarCorrida } from './registro';
@@ -21,6 +22,10 @@ export class CenaInicio extends Phaser.Scene {
   }
 
   create() {
+    if (temConvite()) {
+      this.scene.start('sala-dupla');
+      return;
+    }
     // Chegou pelo link de um convite: vai direto para a sala.
     const convite = codigoDoConvite();
     if (convite) {
@@ -85,8 +90,12 @@ export class CenaInicio extends Phaser.Scene {
         this.scene.start('caminho', { corrida: c });
       });
     });
-    criarBotao(this, cx - 107, y + 106, 206, 68, 'Versus', CORES.vermelho, () => this.scene.start('versus'), ['v']);
-    criarBotao(this, cx + 107, y + 106, 206, 68, 'Minhas corridas', CORES.couro, () => mostrarMinhasCorridas(this, () => {}));
+    const atalhos: [string, number, () => void, string[]][] = [
+      ['Versus', CORES.vermelho, () => this.scene.start('versus'), ['v']],
+      ['Em dupla', CORES.bronze, () => this.scene.start('sala-dupla'), ['d']],
+      ['Minhas corridas', CORES.couro, () => mostrarMinhasCorridas(this, () => {}), []],
+    ];
+    atalhos.forEach(([rotulo, cor, acao, teclas], i) => criarBotao(this, cx + (i - 1) * 186, y + 106, 178, 68, rotulo, cor, acao, teclas));
     // Ajuda e configurações também na tela inicial.
     const yb = p.y + p.a - 70;
     const lb = deitada ? 180 : 196;

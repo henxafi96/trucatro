@@ -66,6 +66,20 @@ export function aleatorioComSemente(semente: number): Aleatorio {
   };
 }
 
+/** Como `aleatorioComSemente`, mas o ponto em que está pode ser salvo: comece outro com o `estado` para continuar dali. */
+export interface AleatorioSalvavel extends Aleatorio {
+  readonly estado: number;
+}
+export function aleatorioSalvavel(estado: number): AleatorioSalvavel {
+  let a = estado >>> 0;
+  const proximo = () => {
+    const x = aleatorioComSemente(a)();
+    a = (a + 0x6d2b79f5) >>> 0;
+    return x;
+  };
+  return Object.defineProperty(proximo, 'estado', { get: () => a }) as unknown as AleatorioSalvavel;
+}
+
 export function embaralhar<T>(itens: readonly T[], aleatorio: Aleatorio = Math.random): T[] {
   const copia = [...itens];
   for (let i = copia.length - 1; i > 0; i--) {

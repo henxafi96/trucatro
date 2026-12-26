@@ -72,6 +72,10 @@ const abrir = (pagina, opcoes) =>
     await ate(a, () => window.recebidas[0]?.oi === 'ção', 'mensagem de volta');
     console.log('ok  mensagens em ordem nos dois sentidos');
 
+    await b.evaluate(() => window.sala.enviar({ grande: 'ção'.repeat(30000) }));
+    await ate(a, () => window.recebidas[1]?.grande === 'ção'.repeat(30000), 'mensagem maior que o limite do PeerJS');
+    console.log('ok  mensagem grande vai em pedaços');
+
     await abrir(c, { modo: 'teste', codigo, anfitriao: false });
     await ate(c, () => window.estados.includes('fechada:cheia'), 'terceiro é recusado');
     if ((await a.evaluate(() => window.sala.estado)) !== 'ligada') throw new Error('O terceiro derrubou a sala.');
