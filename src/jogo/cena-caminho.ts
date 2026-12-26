@@ -207,7 +207,7 @@ export class CenaCaminho extends Phaser.Scene {
     this.tweens.add({ targets: cont, y: 0, alpha: 1, duration: 300, delay: 80 * i, ease: 'Cubic.easeOut' });
   }
 
-  /** Em dupla, sentar e pular só acontecem quando os dois tocam no mesmo botão. */
+  /** Em dupla, sentar e pular só acontecem quando todos tocam no mesmo botão. */
   private botoesDaDupla(s: SessaoDupla, meio: number, yb: number, chefe: boolean): Phaser.GameObjects.Container {
     const grupo = this.add.container(0, 0);
     const querer = (q: 'sentar' | 'pular') => () => {
@@ -217,7 +217,7 @@ export class CenaCaminho extends Phaser.Scene {
     };
     if (s.meuQuer) {
       const oQue = s.meuQuer === 'sentar' ? 'sentar' : 'pular';
-      grupo.add(texto(this, meio, yb - 56, `Você quer ${oQue}. Esperando seu parceiro…`, 20, PALETA.cinza, { align: 'center', wordWrap: { width: PAISAGEM ? 320 : 580 } }).setOrigin(0.5, 1).setY(yb - 44));
+      grupo.add(texto(this, meio, yb - 56, `Você quer ${oQue}. Esperando ${s.pessoas === 2 ? 'seu parceiro' : 'os parceiros'}…`, 20, PALETA.cinza, { align: 'center', wordWrap: { width: PAISAGEM ? 320 : 580 } }).setOrigin(0.5, 1).setY(yb - 44));
       grupo.add(criarBotao(this, meio, yb + 4, 300, 72, 'Mudar de ideia', CORES.neutro, querer(s.meuQuer)));
       return grupo;
     }

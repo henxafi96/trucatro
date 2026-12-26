@@ -1,15 +1,20 @@
-// Joga uma corrida em dupla em dois navegadores de verdade, tocando nos botões da tela, com um
-// servidor de salas local. Confere se os dois aparelhos ficam iguais, inclusive depois de uma queda.
-// Rode com: node scripts/rede/testar-dupla.cjs [pasta dos prints] [em-pe|deitada] [mesas]
+// Joga uma corrida em dupla (ou em trio) em dois (ou três) navegadores de verdade, tocando nos botões da tela, com um
+// servidor de salas local. Confere se os aparelhos ficam iguais, inclusive depois de uma queda.
+// Rode com: node scripts/rede/testar-dupla.cjs [pasta dos prints] [em-pe|deitada] [mesas] [2|3 pessoas]
 const { spawn } = require('node:child_process');
 const { mkdirSync } = require('node:fs');
 const { chromium } = require('playwright');
 const { PeerServer } = require('peer');
 
-const PORTA_SALAS = 9133;
-const PORTA_JOGO = 5198;
+const [pasta = '/tmp/prints-dupla', posicao = 'em-pe', mesas = '2', quantos = '2'] = process.argv.slice(2);
+const TRIO = quantos === '3';
+const ENTRADA = TRIO ? 'Em trio' : 'Em dupla';
+const CHAVE = TRIO ? 'trucatro.trio.v1' : 'trucatro.dupla.v1';
+// Cada variação tem portas próprias. O Vite só aceita um servidor por projeto: rode uma de cada vez.
+const VARIACAO = (TRIO ? 2 : 0) + (posicao === 'deitada' ? 1 : 0);
+const PORTA_SALAS = 9133 + VARIACAO;
+const PORTA_JOGO = 5198 + VARIACAO;
 const URL_JOGO = `http://localhost:${PORTA_JOGO}/`;
-const [pasta = '/tmp/prints-dupla', posicao = 'em-pe', mesas = '2'] = process.argv.slice(2);
 const TELA = posicao === 'deitada' ? { width: 844, height: 390 } : { width: 390, height: 780 };
 const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -56,6 +61,11 @@ const AJUDANTES = () => {
     const p = c && cena.posicoes.get(c);
     return p ? naTela(cena, p.x, p.y) : null;
   };
+  /** Quantas vazas já fecharam na mão de seis em jogo, ou `null` se não é uma. */
+  window.maoDeSeis = () => {
+    const c = cenas()[0];
+    return c?.mao?.dupla?.n === 6 && !c.ocupado && !c.painel ? c.mao.vazas.filter((v) => v.vencedor !== undefined).length : null;
+  };
   window.tela = () => cenas()[0]?.sys.settings.key;
 };
 
@@ -64,8 +74,10 @@ const AJUDANTES = () => {
   PeerServer({ port: PORTA_SALAS, host: '127.0.0.1', path: '/' });
   const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(PORTA_JOGO), '--strictPort'], {
     env: { ...process.env, VITE_SERVIDOR_SALAS: `localhost:${PORTA_SALAS}` },
-    stdio: 'ignore',
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
+  let saidaDoVite = '';
+  for (const c of [vite.stdout, vite.stderr]) c.on('data', (d) => (saidaDoVite = (saidaDoVite + d).slice(-2000)));
   const erros = [];
   let navegador;
   let falhou = false;
@@ -73,7 +85,8 @@ const AJUDANTES = () => {
   try {
     for (let i = 0; ; i++) {
       if (await fetch(URL_JOGO).then((r) => r.ok, () => false)) break;
-      if (i > 100) throw new Error('O vite não subiu.');
+      if (vite.exitCode !== null) throw new Error('O vite fechou: ' + saidaDoVite);
+      if (i > 100) throw new Error('O vite não subiu. ' + saidaDoVite);
       await dormir(200);
     }
     navegador = await chromium.launch({ args: ['--use-gl=swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
@@ -99,9 +112,12 @@ const AJUDANTES = () => {
       }
       throw new Error(`Não achei o botão "${rotulo}"`);
     };
-    const [a, b] = (paginas = [await nova('anfitrião'), await nova('convidado')]);
+    const nomes = TRIO ? ['anfitrião', 'convidado 1', 'convidado 2'] : ['anfitrião', 'convidado'];
+    for (const n of nomes) paginas.push(await nova(n));
+    const [a, b] = paginas;
+    const convidados = paginas.slice(1);
 
-    await botao(a, 'Em dupla');
+    await botao(a, ENTRADA);
     await dormir(500);
     await foto(a, '01-dupla');
     await botao(a, 'Criar sala');
@@ -112,19 +128,28 @@ const AJUDANTES = () => {
     }
     await dormir(300);
     await foto(a, '02-codigo');
-    await botao(b, 'Em dupla');
-    await botao(b, 'Entrar com código');
-    await dormir(400);
-    await botao(b, codigo[0]);
-    await dormir(300);
-    await foto(b, '03-digitar');
-    for (const d of codigo.slice(1)) await botao(b, d);
+    for (const [i, p] of convidados.entries()) {
+      await botao(p, ENTRADA);
+      await botao(p, 'Entrar com código');
+      await dormir(400);
+      await botao(p, codigo[0]);
+      await dormir(300);
+      if (i === 0) await foto(p, '03-digitar');
+      for (const d of codigo.slice(1)) await botao(p, d);
+      if (TRIO && i === 0) {
+        await dormir(1500);
+        await foto(a, '03b-falta-um');
+        await foto(p, '03c-convidado-espera');
+      }
+    }
     await botao(a, 'Escolher baralho');
     await botao(a, 'Jogar com este');
     await dormir(600);
     await foto(a, '04-esperando-baralho');
-    await botao(b, 'Escolher baralho');
-    await botao(b, 'Jogar com este');
+    for (const p of convidados) {
+      await botao(p, 'Escolher baralho');
+      await botao(p, 'Jogar com este');
+    }
     await dormir(1200);
     await foto(a, '05-caminho');
 
@@ -140,12 +165,18 @@ const AJUDANTES = () => {
     let antes = '';
     for (const fim = Date.now() + 420000; ; ) {
       if (Date.now() > fim) throw new Error('Demorou demais.');
-      for (const [p, quem] of [[a, 'a'], [b, 'b']]) {
+      for (const [i, p] of paginas.entries()) {
+        const quem = 'abc'[i];
         const e = await estado(p);
         const vezDeFoto = `${e.tela}-${quem}-${e.tela === 'mesa-dupla' ? Math.min(12, e.lances) : 'x'}`;
         if (e.etapa <= 2 && !fotos.has(vezDeFoto)) {
           fotos.add(vezDeFoto);
           await foto(p, `10-${vezDeFoto}`);
+        }
+        const deSeis = await p.evaluate(() => window.maoDeSeis());
+        if (deSeis !== null && !fotos.has(`seis-${quem}-${deSeis}`)) {
+          fotos.add(`seis-${quem}-${deSeis}`);
+          await foto(p, `15-mao-de-seis-${quem}-${deSeis}`);
         }
         const carta = await p.evaluate(() => window.minhaCarta());
         if (carta) {
@@ -166,7 +197,7 @@ const AJUDANTES = () => {
       }
       await dormir(150);
       const [ea, eb] = [await estado(a), await estado(b)];
-      const agora = `${ea.tela}${eb.tela}${ea.etapa}${ea.lances}`;
+      const agora = `${ea.tela}${eb.tela}${ea.etapa}-${ea.lances}`;
       parado = agora === antes ? parado + 1 : 0;
       antes = agora;
       if (parado > 90) throw new Error(`Travou em ${JSON.stringify([ea, eb].map(({ dados, ...x }) => x))}`);
@@ -176,10 +207,10 @@ const AJUDANTES = () => {
         await b.reload();
         await dormir(10500);
         await foto(a, '30-parceiro-caiu');
-        await botao(b, 'Em dupla');
+        await botao(b, ENTRADA);
         await dormir(400);
         await foto(b, '31-continuar');
-        const rotulo = await b.evaluate(() => { const c = JSON.parse(localStorage.getItem('trucatro.dupla.v1')); return `Continuar (pago ${c.dados.jogadores[1].corrida.pago})`; });
+        const rotulo = await b.evaluate((k) => { const c = JSON.parse(localStorage.getItem(k)); return `Continuar (pago ${c.dados.jogadores[1].corrida.pago})`; }, CHAVE);
         await botao(b, rotulo);
         await dormir(2500);
         await foto(b, '32-voltou');
@@ -187,12 +218,12 @@ const AJUDANTES = () => {
       }
       if (ea.fim || ea.etapa >= Number(mesas) * 2) {
         for (let i = 0; i < 40; i++) {
-          if ((await estado(b)).etapa === ea.etapa) break;
+          if ((await Promise.all(convidados.map(estado))).every((e) => e.etapa === ea.etapa)) break;
           await dormir(200);
         }
-        const [x, y] = [await estado(a), await estado(b)];
+        const [x, ...outros] = await Promise.all(paginas.map(estado));
         const semConta = (d) => { const j = JSON.parse(d); return JSON.stringify([j.semente, j.etapa, j.jogadores.map((q) => [q.corrida.pago, q.corrida.gloriaTotal, q.corrida.mesasVencidas])]); };
-        if (semConta(x.dados) !== semConta(y.dados)) throw new Error(`Os aparelhos ficaram diferentes:\n${semConta(x.dados)}\n${semConta(y.dados)}`);
+        for (const y of outros) if (semConta(x.dados) !== semConta(y.dados)) throw new Error(`Os aparelhos ficaram diferentes:\n${semConta(x.dados)}\n${semConta(y.dados)}`);
         await dormir(2500);
         await foto(a, '40-fim-a');
         await foto(b, '40-fim-b');

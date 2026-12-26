@@ -108,7 +108,7 @@ export class SessaoDupla {
 
   /** Lances recebidos (convidado) ou pedidos (anfitrião) que a tela ainda não mostrou. */
   private fila: { l: LanceDupla; n: number; conta?: number; de?: AssentoJogador; adversario?: boolean }[] = [];
-  private readonly parceiros: Parceiro[];
+  private parceiros: Parceiro[] = [];
   private meuPonto = -1;
   private minhaMaoPronta = -1;
   /** Em que lance eu pedi para ir ao baralho. */
@@ -119,15 +119,24 @@ export class SessaoDupla {
   private terminada: number | null = null;
 
   constructor(
-    readonly lugar: AssentoJogador,
+    private _lugar: AssentoJogador,
     private readonly salvar: (d: DadosDupla | null) => void = () => {},
     private readonly semear: () => number = () => Math.floor(Math.random() * 2 ** 31),
     readonly pessoas: 2 | 3 = 2,
   ) {
-    const lugares: AssentoJogador[] = pessoas === 2 ? [0, 2] : [0, 2, 4];
+    this.sentarEm(_lugar);
+  }
+
+  get lugar(): AssentoJogador {
+    return this._lugar;
+  }
+  /** No trio, o convidado só sabe o lugar dele ao entrar na sala. */
+  sentarEm(lugar: AssentoJogador): void {
+    this._lugar = lugar;
+    const lugares: AssentoJogador[] = this.pessoas === 2 ? [0, 2] : [0, 2, 4];
     // Na ordem da roda, a partir de mim.
     const eu = lugares.indexOf(lugar);
-    this.parceiros = lugares.slice(1).map((_, i) => new Parceiro(lugares[(eu + 1 + i) % pessoas]!));
+    this.parceiros = lugares.slice(1).map((_, i) => new Parceiro(lugares[(eu + 1 + i) % this.pessoas]!));
   }
 
 

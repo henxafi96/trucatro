@@ -72,6 +72,8 @@ export function layoutMesa(deitada: boolean) {
   if (!deitada) {
     return {
       centro: LARGURA / 2,
+      /** O meio da minha mão de cartas. */
+      centroMinha: LARGURA / 2,
       xVaza: (i: number) => 196 + i * 196,
       monte: { x: 656, y: 322 },
       yDele: 316,
@@ -110,8 +112,9 @@ export function layoutMesa(deitada: boolean) {
   }
   return {
     centro: 648,
+    centroMinha: 648,
     xVaza: (i: number) => 468 + i * 180,
-    monte: { x: 924, y: 96 },
+    monte: { x: 938, y: 96 },
     yDele: 82,
     largDele: 76,
     passoDele: 92,
@@ -558,7 +561,7 @@ export class CenaMesa extends Phaser.Scene {
     // Durante a contagem da Glória, a mão sai da frente do placar.
     const minhasAgora = this.gloriaExibida === null ? mao.cartasNaMao(0) : [];
     minhasAgora.forEach((c, i) => {
-      const x = L.centro + (i - (minhasAgora.length - 1) / 2) * L.passoMinha;
+      const x = L.centroMinha + (i - (minhasAgora.length - 1) / 2) * L.passoMinha;
       const marcada = trocando?.includes(c) ?? false;
       const y = marcada ? L.yMinha - 18 : L.yMinha;
       const lm = L.largMinha;
@@ -1078,7 +1081,7 @@ export class CenaMesa extends Phaser.Scene {
     return null;
   }
 
-  protected readonly textos = { maoSua: 'Mão sua!', vazaSua: 'sua', campeao: 'Você venceu', perde: 'tentos e você perde' };
+  protected textos = { maoSua: 'Mão sua!', vazaSua: 'sua', campeao: 'Você venceu', perde: 'tentos e você perde' };
 
   /** Como o placar chama cada lado. */
   protected get nos(): string {
