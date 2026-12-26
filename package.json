@@ -15,9 +15,10 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "sons": "tsx scripts/sons/gerar.ts",
-    "arte": "tsx scripts/cartas/gerar.ts && tsx scripts/itens/gerar.ts && tsx scripts/retratos/gerar.ts && tsx scripts/fundos/gerar.ts"
+    "arte": "tsx scripts/cartas/gerar.ts && tsx scripts/itens/gerar.ts && tsx scripts/retratos/gerar.ts && tsx scripts/fundos/gerar.ts",
+    "servidor": "node scripts/rankeado/juntar.mjs"
   },
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE.md",
   "devDependencies": {
     "@types/node": "^26.6.12",
     "peer": "^1.0.2",
@@ -30,6 +31,7 @@
   },
   "dependencies": {
     "@fontsource/bitter": "^5.2.0",
+    "@supabase/realtime-js": "2.121.0",
     "peerjs": "^1.5.5",
     "phaser": "^4.3.0"
   }

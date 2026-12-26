@@ -12,6 +12,9 @@ import { codigoDoConvite } from './sessao-online';
 import { nomesDoAdversario } from './textos';
 import { mostrarMinhasCorridas, registrarCorrida } from './registro';
 import { PALETA } from './paleta';
+import { codigoDoDesafio } from './cena-rapida';
+import { esperaAtual } from './espera';
+import { mostrarRecados } from './recado';
 import { corDaLetra } from './gravura';
 import { criarRetrato, mostrarPerfil } from './cena-versus';
 import { carregarEquipes, carregarPerfil, carregarSala, carregarSubida } from './salvar-versus';
@@ -58,6 +61,13 @@ export class CenaInicio extends Phaser.Scene {
       this.scene.start('sala-equipes', { n: equipes.n, convite: equipes.codigo });
       return;
     }
+    const desafio = codigoDoDesafio();
+    if (desafio) {
+      this.scene.start('rapida', { codigo: desafio });
+      return;
+    }
+    // Voltar para cá é desistir da fila.
+    esperaAtual()?.parar();
     aoGirar(this, () => this.scene.restart());
     // A capa já traz o nome do jogo e as assombrações: em pé, as folhas ficam embaixo;
     // deitada, à direita da gravura.
@@ -104,8 +114,12 @@ export class CenaInicio extends Phaser.Scene {
     const subida = carregarSubida();
     const torre = subida.campeao ? 'Torre vencida!' : subida.andar || subida.luta || subida.totalQuedas ? `Torre: andar ${subida.andar + 1} de ${TORRE.length}` : `Torre de ${TORRE.length} adversários`;
     const sala = carregarSala() ?? carregarEquipes();
-    this.botaoExplicado(x + 16, y + 86 * f, metade, 58 * f, 'Contra a máquina', torre, CORES.apoio, () => this.scene.start('torre'), ['m']);
-    this.botaoExplicado(direita, y + 86 * f, metade, 58 * f, 'Contra amigos', sala ? `Sala ${sala.codigo} em aberto` : '1x1, 2x2 ou 3x3, online', CORES.apoio, () => this.scene.start('amigos'), ['a']);
+    const terco = (dentro - 20) / 3;
+    const botao = (i: number, nome: string, frase: string, cor: number, cena: string, tecla: string) =>
+      this.botaoExplicado(x + 16 + i * (terco + 10), y + 86 * f, terco, 58 * f, nome, frase, cor, () => this.scene.start(cena), [tecla]);
+    botao(0, 'Partida rápida', 'Online, valendo elo', CORES.principal, 'rapida', 'r');
+    botao(1, 'Contra a máquina', torre, CORES.apoio, 'torre', 'm');
+    botao(2, 'Contra amigos', sala ? `Sala ${sala.codigo} em aberto` : '1x1, 2x2 ou 3x3', CORES.apoio, 'amigos', 'a');
 
     y += 158 * f + 20;
     const ajudas: [string, () => void][] = [
@@ -113,6 +127,7 @@ export class CenaInicio extends Phaser.Scene {
       ['Minhas\ncorridas', () => mostrarMinhasCorridas(this, () => {})],
       ['Lista de\ncartas', () => mostrarOrdemDasCartas(this, [], [], () => {})],
       ['Como\njogar', () => mostrarComoJogar(this, () => {})],
+      ['Bugs e\nideias', () => mostrarRecados(this)],
       ['Ajustes', () => mostrarConfiguracoes(this, () => {})],
     ];
     const passo = (larg + 10) / ajudas.length;
