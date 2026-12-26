@@ -86,6 +86,10 @@ export interface OpcoesMaoDupla {
   /** Estas são só de quem tem o amuleto. */
   envidoQualquerVaza?: readonly Assento[];
   saci?: readonly AssentoJogador[];
+  /** Posição da carta de cada jogador (lugares 0 e 2) que só pode sair na última vaza (Noiva da Serra). */
+  presas?: readonly (number | undefined)[];
+  /** A primeira carta de cada adversário fica virada para um jogador até ele jogar a dele (Fantasma Tropeiro). */
+  primeiraVirada?: boolean;
 }
 
 export type Comparador = (minha: Carta, dele: Carta) => number;
@@ -117,6 +121,8 @@ export class MaoDupla {
   private palavraTruco: Jogador | null = null;
   private envidoEncerrado = false;
   private saciDisponivel: AssentoJogador[];
+  /** Por lugar; os adversários nunca têm carta presa. */
+  private readonly presas: PorAssento<Carta | null>;
   private _terminada = false;
   private _vencedor: Jogador | null = null;
   private _motivoFim: MotivoFim | null = null;
@@ -135,6 +141,10 @@ export class MaoDupla {
     this.semEnvido = o.semEnvido ?? false;
     this.adversarioPrimeiro = o.adversarioPrimeiro ?? false;
     this.saciDisponivel = [...(o.saci ?? [])];
+    this.presas = this.assentos.map((a) => {
+      const k = equipeDe(a) === 0 ? o.presas?.[a / 2] : undefined;
+      return k === undefined ? null : this.naMao[a][k]!;
+    }) as PorAssento<Carta | null>;
     this.vez = this.quemAbre(o.mao);
     this.abrirVaza();
     this.vistas = this.assentos.filter((a) => equipeDe(a) === 0).map((a) => new VistaDaDupla(this, a as AssentoJogador));
@@ -196,6 +206,16 @@ export class MaoDupla {
   /** De quem é a vez de jogar carta, sem contar cantos pendentes. */
   get assentoDaVez(): Assento {
     return this.vez;
+  }
+  /** Carta de `a` que ainda não pode sair. A última carta da mão sempre pode. */
+  presaDe(a: Assento): Carta | null {
+    return this.naMao[a].length > 1 ? this.presas[a] : null;
+  }
+  /** Cartas dos adversários que `a` ainda vê viradas na mesa. */
+  viradasPara(a: Assento): readonly Carta[] {
+    if (!this.o.primeiraVirada || equipeDe(a) === 1 || this._terminada || this.jaJogouNaPrimeira(a)) return [];
+    const { cartas } = this.vazas[0]!;
+    return [cartas[1], cartas[3]].filter((c): c is Carta => c !== null);
   }
   get vazaAtual(): VazaDupla {
     return this.vazas[this.vazas.length - 1]!;
@@ -266,7 +286,7 @@ export class MaoDupla {
     };
     const p = this._pendente;
     if (p === null) {
-      for (const carta of this.naMao[a]) acoes.push({ tipo: 'jogar', carta });
+      for (const carta of this.naMao[a]) if (carta !== this.presaDe(a)) acoes.push({ tipo: 'jogar', carta });
       if (this._nivelTruco === 1) cantar('truco');
       else if (this.palavraTruco === e && this._nivelTruco < 4 && this.o.naoSobeTruco !== e) {
         cantar(CANTO_TRUCO_POR_NIVEL[(this._nivelTruco + 1) as 3 | 4]);
@@ -301,6 +321,10 @@ export class MaoDupla {
   }
 
   ehValida(a: Assento, acao: Acao): boolean {
+    if (acao.tipo === 'jogar') {
+      const peca = this.naMao[a][indiceDaCarta(this.naMao[a], acao.carta)];
+      if (peca && peca === this.presaDe(a)) return false;
+    }
     const chave = chaveAcao(acao);
     return this.acoesValidas(a).some((x) => chaveAcao(x) === chave);
   }
@@ -316,7 +340,9 @@ export class MaoDupla {
     const indices = sai.map((c) => indiceDaCarta(this.naMao[a], c));
     if (indices.some((k) => k < 0)) throw new Error('Carta para trocar não está na mão.');
     sai.forEach((c, i) => {
-      this.naMao[a][indiceDaCarta(this.naMao[a], c)] = entra[i]!;
+      const k = indiceDaCarta(this.naMao[a], c);
+      if (this.naMao[a][k] === this.presas[a]) this.presas[a] = entra[i]!;
+      this.naMao[a][k] = entra[i]!;
       this.cartasIniciais[a][indiceDaCarta(this.cartasIniciais[a], c)] = entra[i]!;
     });
   }
@@ -412,7 +438,7 @@ export class MaoDupla {
   private tentarSaci(vaza: VazaDupla): { equipe: Jogador | null; assento: Assento | null } | null {
     for (const s of this.saciDisponivel) {
       const minha = vaza.cartas[s]!;
-      const opcoes = [...this.naMao[s]].sort((x, y) => this.comparar(s, x, y));
+      const opcoes = this.naMao[s].filter((c) => c !== this.presas[s]).sort((x, y) => this.comparar(s, x, y));
       for (const entra of opcoes) {
         const cartas = [...vaza.cartas] as PorAssento<Carta>;
         cartas[s] = entra;
@@ -587,11 +613,19 @@ export class VistaDaDupla implements LeituraDaMao {
   get minhaVez(): boolean {
     return this.dupla.decidem.includes(this.assento);
   }
+  get cartaPresa(): Carta | null {
+    return this.dupla.presaDe(this.assento);
+  }
+  get cartasViradas(): readonly Carta[] {
+    return this.dupla.viradasPara(this.assento);
+  }
   /** Cada vaza com a minha carta e a mais forte dos adversários. */
   get vazas(): Vaza[] {
     return this.dupla.vazas.map((v) => {
       const deles = v.cartas.filter((_, a) => a % 2 === 1).filter((c): c is Carta => c !== null).sort((x, y) => compararCartas(y, x));
-      return { primeiro: equipeDe(v.primeiro), cartas: [v.cartas[this.assento], deles[0] ?? null], vencedor: v.vencedor, parda: v.parda };
+      const g = v.ganhou ?? null;
+      const doParceiro = g !== null && g !== this.assento && equipeDe(g) === 0;
+      return { primeiro: equipeDe(v.primeiro), cartas: [v.cartas[this.assento], deles[0] ?? null], vencedor: v.vencedor, parda: v.parda, doParceiro };
     });
   }
   get cartasIniciais(): [Carta[], Carta[]] {

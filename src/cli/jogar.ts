@@ -82,7 +82,7 @@ async function main() {
   };
   const partida = new Partida({ alvo: 12 });
   let gloriaTotal = 0;
-  console.log('\n=== Trucatro: partida de teste contra o Peão (12 tentos) ===\n');
+  console.log('\n=== Pago Assombrado: partida de teste contra o Peão (12 tentos) ===\n');
 
   while (!partida.terminada) {
     const mao: Mao = partida.novaMao();

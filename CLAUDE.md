@@ -1,4 +1,6 @@
-# Trucatro
+# Pago Assombrado
+
+(Antes se chamava Trucatro: o repositório, o endereço e as chaves de `localStorage` `trucatro.*` continuam com o nome antigo, para não perder as corridas salvas.)
 
 Roguelike de truco gaudério em TypeScript. O dono do projeto não programa: todo o código é escrito pelo Claude Code.
 
@@ -14,8 +16,10 @@ Roguelike de truco gaudério em TypeScript. O dono do projeto não programa: tod
 - Toda regra nova ou alterada ganha teste em `tests/`.
 - A tela (`src/jogo/`) é desenhada para celular em pé (720×1280) e deitado (1280×720), com toque; nada pode depender de passar o mouse por cima. As cenas usam `TELA_L`/`TELA_A`/`PAISAGEM` e reagem a `aoGirar`; deitada, a tela de jogo fica mais larga que 1280 quando o celular é mais largo (`LARG_FUNDO`), a câmera centraliza o desenho de 1280 e os fundos vão até as bordas (de `-SOBRA_X` até `LARG_FUNDO - SOBRA_X`); os painéis (`abrirPainel`) seguem em 720×1280, são centralizados e rolam quando não cabem.
 
+- Visual (decisão do dono): gravura em linóleo do pampa, quatro tintas. Cores só de `src/jogo/paleta.ts` (`PALETA` para textos, `CORES` de `gravura.ts` para preencher); blocos com `placa`, `recorte`, `contorno` e afins, borda reta e sombra dura. Nada de degradê, desfoque, canto redondo, transparência, itálico ou rótulo todo em maiúsculas. Letra Bitter (600, 800, 900), que não tem ← → ≥ ✓. Chapéu sempre de aba curta com barbicacho; o dono não quer nada que lembre México.
+
 ## Comandos
 
-- `npm run dev` abre o jogo no navegador; `npm run build` gera `dist/`; `npm test` roda os testes; `npm run typecheck` checa tipos; `npm run jogar` abre a partida de teste no terminal; `npm run simular -- <experimento> <corridas> <arquivo.json>` simula corridas inteiras com um jogador virtual para equilibrar o jogo (`scripts/balanco/`; `resumir.ts` faz as tabelas); `npm run medir-torre` mede a dificuldade da torre; `npm run cartas` gera de novo a arte das cartas (`scripts/cartas/` → `public/cartas/`).
+- `npm run dev` abre o jogo no navegador; `npm run build` gera `dist/`; `npm test` roda os testes; `npm run typecheck` checa tipos; `npm run jogar` abre a partida de teste no terminal; `npm run simular -- <experimento> <corridas> <arquivo.json>` simula corridas inteiras com um jogador virtual para equilibrar o jogo (`scripts/balanco/`; `resumir.ts` faz as tabelas; `chefes.ts` compara a força dos chefes na mesma mesa); `npm run medir-torre` mede a dificuldade da torre; `npm run arte` gera de novo toda a arte (cartas, ícones, retratos, fundos e ícone do app: `scripts/{cartas,itens,retratos,fundos}/` → `public/`).
 - `node scripts/rede/testar-sala.cjs` e `node scripts/rede/testar-dupla.cjs [pasta] [em-pe|deitada] [mesas]` testam a sala e jogam em dupla em dois navegadores (precisam do Playwright). `VITE_SERVIDOR_SALAS=localhost:9000` troca o servidor público do PeerJS por um próprio.
 - Mensagens de commit e textos para o usuário em português.

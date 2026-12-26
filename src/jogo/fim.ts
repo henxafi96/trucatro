@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
-import { desenharFesta, desenharNoite, FOGO_FESTA, fundoFixo } from './cenario';
+import { FOGO_FESTA, fundoFixo } from './cenario';
 import { fatorEspera } from './configuracoes';
-import { cabecalho, CORES, criarBotao, desenharPergaminho, LARGURA, PAISAGEM, TELA_A, TELA_L, texto } from './desenho';
+import { cabecalho, CORES, criarBotao, desenharFolha, LARGURA, LARG_FUNDO, PAISAGEM, TELA_A, TELA_L, texto } from './desenho';
+import { moeda, placa, recorte } from './gravura';
+import { PALETA } from './paleta';
 
 /**
  * Telas de fim: mesa vencida (rancho em festa), campeão do pampa (festa com fogos)
@@ -44,12 +46,9 @@ interface Passo {
 
 const TOPO_PAINEL = 650;
 
-function moeda(cena: Phaser.Scene, x: number, y: number, raio: number): Phaser.GameObjects.Graphics {
+function criarMoeda(cena: Phaser.Scene, x: number, y: number, raio: number): Phaser.GameObjects.Graphics {
   const g = cena.add.graphics({ x, y });
-  g.fillStyle(0x8a5a08).fillCircle(0, 2, raio);
-  g.fillStyle(0xe8b923).fillCircle(0, 0, raio * 0.86);
-  g.lineStyle(Math.max(1.5, raio * 0.12), 0xb8860b, 0.9).strokeCircle(0, 0, raio * 0.6);
-  g.fillStyle(0xfff0b0, 0.7).fillEllipse(-raio * 0.3, -raio * 0.35, raio * 0.45, raio * 0.25);
+  moeda(g, 0, 0, raio);
   return g;
 }
 
@@ -81,10 +80,9 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
     return t;
   };
 
-  // Fundo da cena (desenhado uma vez só) e toque para pular.
-  const fundo = add(
-    festa ? fundoFixo(cena, 'fundo-festa', (g) => desenharFesta(g)) : fundoFixo(cena, 'fundo-noite', (g) => desenharNoite(g)),
-  );
+  // Fundo da cena, com um véu invisível que recebe o toque para pular.
+  add(fundoFixo(cena, festa ? 'festa' : 'noite'));
+  const fundo = add(cena.add.rectangle(TELA_L / 2, TELA_A / 2, LARG_FUNDO, TELA_A, CORES.tinta, 0.001));
   fundo.setInteractive();
 
   // Camada animada, atrás do título.
@@ -96,38 +94,27 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
   // Título e retrato: em cima (em pé) ou à esquerda (deitada).
   const CX = PAISAGEM ? 330 : LARGURA / 2;
   // Título e retrato.
-  const corTitulo = festa ? '#ffd76a' : '#dfe6f2';
   const titulo = add(
-    cabecalho(cena, CX, PAISAGEM ? 70 : 92, o.titulo, o.titulo.length > 14 ? 56 : 64, corTitulo, {
-      stroke: festa ? '#2a1408' : '#05070f',
-      strokeThickness: 8,
-      shadow: { offsetX: 0, offsetY: 4, color: '#000000', blur: 6, fill: true },
+    cabecalho(cena, CX, PAISAGEM ? 70 : 92, o.titulo, o.titulo.length > 14 ? 56 : 64, PALETA.papel, {
+      stroke: PALETA.tinta,
+      strokeThickness: 10,
     }),
   );
   titulo.setScale(0.6).setAlpha(0);
   entrada({ targets: titulo, scale: 1, alpha: 1, duration: 420, ease: 'Back.easeOut' }, () => titulo.setScale(1).setAlpha(1));
-  add(texto(cena, CX, PAISAGEM ? 128 : 156, o.subtitulo, 24, festa ? '#f6e3b8' : '#b8c4d8', { fontStyle: 'italic', stroke: '#000000', strokeThickness: 4 }));
+  add(texto(cena, CX, PAISAGEM ? 128 : 156, o.subtitulo, 24, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 6 }));
 
   const ry = PAISAGEM ? 270 : 290;
   const moldura = add(cena.add.graphics());
-  moldura.fillStyle(0x000000, 0.4).fillCircle(CX + 3, ry + 8, 96);
-  moldura.fillStyle(festa ? 0x8a6408 : 0x3a4458).fillCircle(CX, ry, 96);
-  moldura.lineStyle(4, festa ? CORES.ouro : 0x8a96b0).strokeCircle(CX, ry, 92);
-  if (o.retrato) add(cena.add.image(CX, ry, o.retrato).setDisplaySize(176, 176));
+  recorte(moldura, CORES.papel, CX - 97, ry - 97, 194, 194);
+  if (o.retrato) add(cena.add.image(CX, ry, o.retrato).setDisplaySize(180, 180));
   // Faixa com o nome.
   const fy = ry + 92;
   const faixa = add(cena.add.graphics());
-  const corFaixa = festa ? CORES.vermelho : 0x2c3448;
-  faixa.fillStyle(0x000000, 0.35).fillRect(CX - 128, fy - 16, 256, 40);
-  faixa.fillStyle(Phaser.Display.Color.IntegerToColor(corFaixa).darken(25).color);
-  faixa.fillTriangle(CX - 150, fy - 14, CX - 120, fy + 4, CX - 150, fy + 22);
-  faixa.fillTriangle(CX + 150, fy - 14, CX + 120, fy + 4, CX + 150, fy + 22);
-  faixa.fillRect(CX - 150, fy - 14, 30, 36).fillRect(CX + 120, fy - 14, 30, 36);
-  faixa.fillStyle(corFaixa).fillRect(CX - 128, fy - 20, 256, 40);
-  faixa.lineStyle(1.5, festa ? CORES.ouro : 0x8a96b0, 0.8).strokeRect(CX - 122, fy - 15, 244, 30);
-  add(texto(cena, CX, fy, o.nomeRetrato, o.nomeRetrato.length > 18 ? 18 : 22, '#f6ecd6', { fontStyle: 'bold' }));
+  placa(faixa, festa ? CORES.colorado : CORES.tinta, CX - 140, fy - 21, 280, 42, 5);
+  add(texto(cena, CX, fy, o.nomeRetrato, o.nomeRetrato.length > 18 ? 18 : 22, PALETA.papel, { fontStyle: 'bold' }));
 
-  // Painel de pergaminho com o resumo.
+  // Folha com o resumo.
   const esq = PAISAGEM ? 660 : 40;
   const larg = PAISAGEM ? 580 : LARGURA - 80;
   const meio = esq + larg / 2;
@@ -137,11 +124,11 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
   // Painel alto sobe um pouco por cima da cena, sem passar do retrato.
   const topo = PAISAGEM ? Math.max(16, (TELA_A - alt) / 2) : Math.max(450, Math.min(TOPO_PAINEL, TELA_A - 40 - alt));
   const papel = add(cena.add.graphics());
-  desenharPergaminho(papel, esq, topo, larg, alt);
+  desenharFolha(papel, esq, topo, larg, alt);
   papel.y = 60;
   papel.alpha = 0;
   entrada({ targets: papel, y: 0, alpha: 1, duration: 360, delay: 150, ease: 'Cubic.easeOut' }, () => papel.setY(0).setAlpha(1));
-  const cabLista = add(texto(cena, meio, topo + 50, o.tituloLista.toUpperCase(), 20, '#7a5a2a', { fontStyle: 'bold', letterSpacing: 3 }));
+  const cabLista = add(texto(cena, meio, topo + 50, o.tituloLista, 24, PALETA.cinza, { fontStyle: 'bold' }));
   cabLista.setAlpha(0);
   entrada({ targets: cabLista, alpha: 1, duration: 300, delay: 350 }, () => cabLista.setAlpha(1));
 
@@ -175,12 +162,12 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
     passos.push({
       espera: 300,
       mostrar: (rapido) => {
-        const rot = add(texto(cena, esq + 52, y, l.rotulo, 25, CORES.tinta).setOrigin(0, 0.5));
+        const rot = add(texto(cena, esq + 52, y, l.rotulo, 25, PALETA.tinta).setOrigin(0, 0.5));
         const negativo = (l.valor ?? 0) < 0;
-        const val = add(texto(cena, esq + larg - 52, y, '', 26, negativo ? '#9b2a2a' : '#8a6408', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+        const val = add(texto(cena, esq + larg - 52, y, '', 26, negativo ? PALETA.coloradoEscuro : PALETA.tinta, { fontStyle: 'bold' }).setOrigin(1, 0.5));
         // Pontilhado entre o rótulo e o número.
         const pont = add(cena.add.graphics());
-        pont.fillStyle(0x8a5a2a, 0.35);
+        pont.fillStyle(CORES.cinza);
         for (let x = esq + 60 + rot.width + 12; x < esq + larg - 140; x += 10) pont.fillCircle(x, y + 8, 1.6);
         entrar([rot, val, pont], rapido);
         if (l.fixo !== undefined) val.setText(l.fixo);
@@ -200,10 +187,10 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
       espera: 450,
       mostrar: (rapido) => {
         const sep = add(cena.add.graphics());
-        sep.lineStyle(2, 0x8a5a2a, 0.5).lineBetween(esq + 52, ySep, esq + larg - 52, ySep);
-        const rot = add(cabecalho(cena, esq + 52, yTotal, 'Total', 34, CORES.tinta).setOrigin(0, 0.5));
-        const m = add(moeda(cena, esq + larg - 64, yTotal, 18));
-        const val = add(cabecalho(cena, esq + larg - 94, yTotal, '', 40, pila.ganho < 0 ? '#9b2a2a' : '#8a6408').setOrigin(1, 0.5));
+        sep.lineStyle(2, CORES.tinta).lineBetween(esq + 52, ySep, esq + larg - 52, ySep);
+        const rot = add(cabecalho(cena, esq + 52, yTotal, 'Total', 34, PALETA.tinta).setOrigin(0, 0.5));
+        const m = add(criarMoeda(cena, esq + larg - 64, yTotal, 18));
+        const val = add(cabecalho(cena, esq + larg - 94, yTotal, '', 40, pila.ganho < 0 ? PALETA.coloradoEscuro : PALETA.tinta).setOrigin(1, 0.5));
         entrar([sep, rot, val], rapido);
         contar(val, 0, pila.ganho, (v) => com(true, v), rapido, 600);
         if (!rapido) {
@@ -215,9 +202,9 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
     passos.push({
       espera: 600,
       mostrar: (rapido) => {
-        const rot = add(texto(cena, esq + 52, yBolso, 'No bolso', 24, '#5a4030', { fontStyle: 'italic' }).setOrigin(0, 0.5));
-        const m = add(moeda(cena, esq + larg - 62, yBolso, 13));
-        const val = add(texto(cena, esq + larg - 86, yBolso, '', 26, CORES.tinta, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+        const rot = add(texto(cena, esq + 52, yBolso, 'No bolso', 24, PALETA.cinza).setOrigin(0, 0.5));
+        const m = add(criarMoeda(cena, esq + larg - 62, yBolso, 13));
+        const val = add(texto(cena, esq + larg - 86, yBolso, '', 26, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(1, 0.5));
         entrar([rot, val], rapido);
         contar(val, pila.antes, pila.depois, (v) => `${Math.round(v)} pila`, rapido, 700);
         if (!rapido) entrada({ targets: m, scale: { from: 1.5, to: 1 }, duration: 400 * f, delay: 650 * f, ease: 'Back.easeOut' }, () => m.setScale(1));
@@ -230,7 +217,7 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
     passos.push({
       espera: 300,
       mostrar: (rapido) => {
-        const t = add(texto(cena, meio, yFrase, o.frase!, 22, '#5a4030', { fontStyle: 'italic', align: 'center', wordWrap: { width: larg - 110 } }));
+        const t = add(texto(cena, meio, yFrase, o.frase!, 22, PALETA.cinza, { align: 'center', wordWrap: { width: larg - 110 } }));
         if (!rapido) {
           t.setAlpha(0);
           entrada({ targets: t, alpha: 1, duration: 500 * f }, () => t.setAlpha(1));
@@ -293,31 +280,22 @@ function animarFogo(
   animar: (c: Phaser.Types.Tweens.TweenBuilderConfig) => Phaser.Tweens.Tween,
 ) {
   const { x, y } = FOGO_FESTA;
-  const brilho = cena.add.ellipse(x, y - 20, 260, 140, 0xff9a40, 0.12);
-  vivo.add(brilho);
-  animar({ targets: brilho, alpha: 0.2, scaleX: 1.08, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-  const chamas: [number, number, number, number, number][] = [
-    // dx, largura, altura, cor, duração
-    [-16, 30, 58, 0xd8401c, 380],
-    [14, 28, 52, 0xd8401c, 450],
-    [0, 36, 76, 0xf07a22, 330],
-    [-6, 22, 50, 0xffc040, 290],
-    [6, 14, 32, 0xfff0a0, 260],
-  ];
-  for (const [dx, l, a, cor, dur] of chamas) {
-    const g = cena.add.graphics({ x: x + dx, y: y - 4 });
-    g.fillStyle(cor, 0.95);
-    g.fillEllipse(0, -l * 0.35, l, l * 0.8);
-    g.fillTriangle(-l / 2, -l * 0.35, l / 2, -l * 0.35, 0, -a);
-    vivo.add(g);
-    animar({ targets: g, scaleY: { from: 0.8, to: 1.12 }, scaleX: { from: 1.05, to: 0.9 }, angle: { from: -4, to: 4 }, duration: dur, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  // Duas labaredas da mesma gravura, uma espelhada, dançando fora de compasso.
+  if (cena.textures.exists('fogo')) {
+    for (const [vira, alt, dur] of [[true, 96, 430], [false, 120, 340]] as [boolean, number, number][]) {
+      const img = cena.add.image(x, y + 6, 'fogo').setOrigin(0.5, 1).setFlipX(vira);
+      const k = alt / img.height;
+      img.setScale(k);
+      vivo.add(img);
+      animar({ targets: img, scaleY: { from: k * 0.88, to: k * 1.1 }, scaleX: { from: k * 1.05, to: k * 0.92 }, angle: { from: -3, to: 3 }, duration: dur, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
   }
   timers.push(
     cena.time.addEvent({
       delay: 120,
       loop: true,
       callback: () => {
-        const c = cena.add.circle(x + Phaser.Math.Between(-20, 20), y - 30, Phaser.Math.FloatBetween(1.5, 3), 0xffc060, 1);
+        const c = cena.add.circle(x + Phaser.Math.Between(-20, 20), y - 30, Phaser.Math.FloatBetween(1.5, 3), CORES.colorado, 1);
         vivo.add(c);
         cena.tweens.add({
           targets: c,
@@ -335,7 +313,7 @@ function animarFogo(
 
 /** Fogos de artifício estourando no céu (campeão). */
 function animarFogos(cena: Phaser.Scene, vivo: Phaser.GameObjects.Container, timers: Phaser.Time.TimerEvent[]) {
-  const cores = [0xffd76a, 0xff6a4a, 0x7ad0ff, 0xb6ff8a, 0xff9ae0, 0xffffff];
+  const cores = [CORES.papel, CORES.colorado, CORES.campo];
   const estourar = () => {
     const cx = Phaser.Math.Between(80, TELA_L - 80);
     const cy = Phaser.Math.Between(60, 420);
@@ -367,15 +345,12 @@ function animarFogos(cena: Phaser.Scene, vivo: Phaser.GameObjects.Container, tim
         onComplete: () => p.destroy(),
       });
     }
-    const clarao = cena.add.circle(cx, cy, 26, 0xffffff, 0.6);
-    vivo.add(clarao);
-    cena.tweens.add({ targets: clarao, scale: 2.5, alpha: 0, duration: 400, onComplete: () => clarao.destroy() });
   };
   estourar();
   timers.push(cena.time.addEvent({ delay: 700, loop: true, callback: estourar }));
 }
 
-/** Estrelas piscando, neblina rasteira e uma estrela cadente de vez em quando. */
+/** Estrelas piscando e uma estrela cadente de vez em quando. */
 function animarNoite(
   cena: Phaser.Scene,
   vivo: Phaser.GameObjects.Container,
@@ -384,19 +359,14 @@ function animarNoite(
 ) {
   const lugares = [[60, 80], [180, 40], [250, 200], [330, 110], [420, 60], [660, 70], [640, 300], [90, 300], [470, 250], [700, 200], [30, 170], [380, 380]];
   lugares.forEach(([x, y], k) => {
-    const e = cena.add.star(x!, y!, 4, 1, 5, 0xf4f6ff, 1);
+    const e = cena.add.star(x!, y!, 4, 1, 5, CORES.papel, 1);
     vivo.add(e);
     animar({ targets: e, alpha: { from: 1, to: 0.15 }, scale: { from: 1, to: 0.6 }, duration: 900 + k * 130, delay: k * 170, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   });
-  for (const [y, d] of [[560, 7000], [628, 9000]] as [number, number][]) {
-    const n = cena.add.ellipse(TELA_L / 2, y, TELA_L * 1.3, 60, 0xb8c8e0, 0.07);
-    vivo.add(n);
-    animar({ targets: n, x: TELA_L / 2 + 70, duration: d, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-  }
   const cadente = () => {
     const x = Phaser.Math.Between(120, 520);
     const y = Phaser.Math.Between(40, 200);
-    const l = cena.add.rectangle(x, y, 70, 2, 0xffffff, 0.9).setAngle(24).setOrigin(1, 0.5);
+    const l = cena.add.rectangle(x, y, 70, 2, CORES.papel, 0.9).setAngle(24).setOrigin(1, 0.5);
     vivo.add(l);
     cena.tweens.add({ targets: l, x: x + 200, y: y + 90, alpha: 0, scaleX: 0.3, duration: 700, ease: 'Cubic.easeIn', onComplete: () => l.destroy() });
   };

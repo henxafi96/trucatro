@@ -228,7 +228,7 @@ describe('sessão do trio', () => {
   });
   it('joga mesas inteiras com testa, quedas e ida ao baralho, e os três ficam iguais', () => {
     const vistos = { testa: 0, seis: 0, baralho: 0, negado: 0 };
-    for (let semente = 1; semente <= 4; semente++) {
+    for (let semente = 1; semente <= 8; semente++) {
       const t = tresAparelhos();
       const rnd = aleatorioComSemente(semente);
       sentar(t);
@@ -247,7 +247,8 @@ describe('sessão do trio', () => {
             const x = pode[Math.floor(rnd() * pode.length)];
             if (x) {
               const acoes = mao.acoesValidas(x.lugar);
-              const acao = acoes[Math.floor(rnd() * acoes.length)]!;
+              const baralho = acoes.find((y) => y.tipo === 'ir_ao_baralho');
+              const acao = baralho && !mesa.testaAtual && rnd() < 0.35 ? baralho : acoes[Math.floor(rnd() * acoes.length)]!;
               if (chaveAcao(acao) !== 'ir_ao_baralho') x.pedir(x.lanceDaAcao(x.lugar, acao));
               else if (mesa.testaAtual) x.pedirBaralho();
               else {

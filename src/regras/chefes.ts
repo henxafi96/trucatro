@@ -1,7 +1,8 @@
 import type { Aleatorio } from './cartas';
+import type { LeituraDaMao } from './mao';
 
 /**
- * Chefes: cada Patrão (pagos 1 a 7) e cada Assombração (pago 8) muda uma regra da mesa.
+ * Chefes: cada Patrão e cada Assombração (pagos 4 e 8) muda uma regra da mesa.
  * Os efeitos ficam na corrida e na mesa; aqui só o nome e a regra para mostrar.
  */
 export type IdPatrao =
@@ -15,11 +16,22 @@ export type IdPatrao =
   | 'agiota'
   | 'domador'
   | 'posteiro';
-export type IdAssombracao = 'boitata' | 'teiniagua' | 'lobisomem' | 'mula_sem_cabeca';
+export type IdAssombracao =
+  | 'boitata'
+  | 'teiniagua'
+  | 'lobisomem'
+  | 'mula_sem_cabeca'
+  | 'noiva_da_serra'
+  | 'fantasma_tropeiro'
+  | 'baile_dos_enforcados'
+  | 'mae_dagua'
+  | 'porca_dos_sete_leitoes';
 export type IdChefe = IdPatrao | IdAssombracao;
 
 export interface DefinicaoChefe {
   nome: string;
+  /** Nome curto, com artigo, para o placar e os avisos da mesa. */
+  apelido?: string;
   regra: string;
   assombracao?: boolean;
 }
@@ -51,6 +63,36 @@ export const CHEFES: Record<IdChefe, DefinicaoChefe> = {
     assombracao: true,
   },
   mula_sem_cabeca: { nome: 'A Mula sem Cabeça', regra: 'O adversário vence com 9 tentos.', assombracao: true },
+  noiva_da_serra: {
+    nome: 'A Noiva da Serra',
+    apelido: 'A Noiva',
+    regra: 'A cada mão ela pega carona na sua carta mais forte, que só pode sair na última vaza.',
+    assombracao: true,
+  },
+  fantasma_tropeiro: {
+    nome: 'O Fantasma Tropeiro',
+    apelido: 'O Fantasma',
+    regra: 'Já começa com 2 tentos. A primeira carta dele em cada mão vem virada até você jogar a sua.',
+    assombracao: true,
+  },
+  baile_dos_enforcados: {
+    nome: 'O Baile dos Enforcados',
+    apelido: 'O Baile',
+    regra: 'A cada 2 mãos os pares trocam: cada um passa uma carta sorteada para o outro.',
+    assombracao: true,
+  },
+  mae_dagua: {
+    nome: "A Mãe-d'Água Missioneira",
+    apelido: "A Mãe-d'Água",
+    regra: 'A carta que venceu a mão para você afunda, não volta nesta mesa e dá 1 tento para ela.',
+    assombracao: true,
+  },
+  porca_dos_sete_leitoes: {
+    nome: 'A Porca dos Sete Leitões',
+    apelido: 'A Porca',
+    regra: 'Chega com 4 leitões soltos e cada vaza perdida solta mais um. A cada 7, ela ganha 2 tentos.',
+    assombracao: true,
+  },
 };
 
 export const PATROES: readonly IdPatrao[] = [
@@ -65,16 +107,45 @@ export const PATROES: readonly IdPatrao[] = [
   'domador',
   'posteiro',
 ];
-export const ASSOMBRACOES: readonly IdAssombracao[] = ['boitata', 'teiniagua', 'lobisomem', 'mula_sem_cabeca'];
+export const ASSOMBRACOES: readonly IdAssombracao[] = [
+  'boitata',
+  'teiniagua',
+  'lobisomem',
+  'mula_sem_cabeca',
+  'noiva_da_serra',
+  'fantasma_tropeiro',
+  'baile_dos_enforcados',
+  'mae_dagua',
+  'porca_dos_sete_leitoes',
+];
 
-/** Sorteia os chefes de uma corrida: 7 Patrões diferentes e uma Assombração no último pago. */
+/** Pagos em que o chefe é uma Assombração, e não um Patrão. */
+export const PAGOS_ASSOMBRADOS: readonly number[] = [4, 8];
+
+/** Porca dos Sete Leitões: quantas vazas perdidas rendem os tentos dela. */
+export const LEITOES = 7;
+/** Leitões que ela já traz soltos: sem eles, a mesa quase sempre acaba antes do sétimo. */
+export const LEITOES_NO_COMECO = 4;
+export const TENTOS_DA_PORCA = 2;
+/** Tentos com que o Fantasma Tropeiro começa e os que a Mãe-d'Água ganha por carta afundada. */
+export const TENTOS_DO_FANTASMA = 2;
+export const TENTOS_DA_MAE_DAGUA = 1;
+
+/** Vazas que o jogador perdeu nestas mãos: cada uma solta um leitão. */
+export function leitoesSoltos(maos: readonly Pick<LeituraDaMao, 'vazas'>[]): number {
+  return maos.reduce((s, m) => s + m.vazas.filter((v) => v.vencedor === 1).length, 0);
+}
+
+/** Sorteia os chefes de uma corrida: Patrões diferentes e, nos `PAGOS_ASSOMBRADOS`, Assombrações diferentes. */
 export function sortearChefes(pagos: number, aleatorio: Aleatorio): IdChefe[] {
-  const livres = [...PATROES];
-  const chefes: IdChefe[] = [];
-  for (let i = 0; i < pagos - 1; i++) {
-    if (livres.length === 0) livres.push(...PATROES);
-    chefes.push(livres.splice(Math.floor(aleatorio() * livres.length), 1)[0]!);
-  }
-  chefes.push(ASSOMBRACOES[Math.floor(aleatorio() * ASSOMBRACOES.length)]!);
-  return chefes;
+  const sorteio = <T>(todos: readonly T[]) => {
+    let livres: T[] = [];
+    return (): T => {
+      if (!livres.length) livres = [...todos];
+      return livres.splice(Math.floor(aleatorio() * livres.length), 1)[0]!;
+    };
+  };
+  const patrao = sorteio(PATROES);
+  const assombracao = sorteio(ASSOMBRACOES);
+  return Array.from({ length: pagos }, (_, i) => (PAGOS_ASSOMBRADOS.includes(i + 1) ? assombracao() : patrao()));
 }

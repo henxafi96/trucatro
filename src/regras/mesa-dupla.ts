@@ -2,7 +2,7 @@ import { type Aleatorio, type Carta, criarBaralho, embaralhar, mesmaCarta } from
 import { type ResumoGloria, calcularGloria } from './gloria';
 import { type Acao, type Jogador, type LeituraDaMao, Mao } from './mao';
 import { type Assento, type AssentoJogador, type Comparador, MaoDupla, type PorAssento, type Roda, VistaDaDupla, assentosDe, equipeDe, proximoAssento, rodaDesde, testaDe } from './mao-dupla';
-import { Mesa, type OpcoesMesa, type ResultadoMesa, raivaDoAdversario, regrasDaMao } from './mesa';
+import { Mesa, type OpcoesMesa, type ResultadoMesa, baralhoDaMesa, raivaDoAdversario, regrasDaMao } from './mesa';
 import { FALTA_NA_TESTA, Testa } from './testa';
 
 /**
@@ -200,7 +200,10 @@ export class MesaDupla {
    */
   tentosAdversarioDaMao(mao: MaoDupla | Testa): number {
     if (mao instanceof Testa) return this.lugares.reduce((s, l, i) => s + Math.max(0, l.tentosAdversarioDaMao(mao.duelos[i]!)), 0);
-    return Math.max(
+    // As vazas da mão de todos são da equipe: o que o chefe ganha com elas conta uma vez só.
+    const [l] = this.lugares;
+    const doChefe = mao.terminada ? (l.opcoesDoJogador.tentosNoFimDaMao?.(mao.vista(l.assento), l.historico.map((h) => h.mao)) ?? 0) : 0;
+    return doChefe + Math.max(
       0,
       this.lugares.reduce((tentos, l) => {
         const f = l.opcoesDoJogador.tentosAdversarioDaMao;
@@ -216,12 +219,15 @@ export class MesaDupla {
   }
 
   /** Sorteia (ou recebe) as cartas de todos e aplica o que muda na distribuição. */
-  private distribuir(cartas?: readonly Carta[][]): { d: PorAssento<Carta[]>; avisos: (string | null)[]; comparar: (Comparador | undefined)[] } {
+  private distribuir(
+    daTesta: boolean,
+    cartas?: readonly Carta[][],
+  ): { d: PorAssento<Carta[]>; avisos: (string | null)[]; presas: (number | undefined)[]; comparar: (Comparador | undefined)[] } {
     if (this.resultado) throw new Error('A mesa já terminou.');
     if (this._maoAtual) throw new Error('A mão atual não foi encerrada.');
     const lugares: LugarNaDupla[] = this.lugares;
     const quantos = lugares.length;
-    for (const l of lugares) l.monte = embaralhar(l.opcoesDoJogador.baralhoJogador ?? criarBaralho(), this.aleatorio);
+    for (const l of lugares) l.monte = embaralhar(baralhoDaMesa(l.opcoesDoJogador.baralhoJogador ?? criarBaralho(), l.opcoesDoJogador.foraDoBaralho), this.aleatorio);
     let d = cartas?.map((c) => [...c]) as PorAssento<Carta[]> | undefined;
     if (!d) {
       d = assentosDe(this.n).map(() => []) as unknown as PorAssento<Carta[]>;
@@ -243,17 +249,19 @@ export class MesaDupla {
     for (const l of lugares) l.monte = l.monte.filter((c) => !d[l.assento].includes(c));
 
     const avisos: (string | null)[] = [];
+    const presas: (number | undefined)[] = [];
     const comparar: (Comparador | undefined)[] = [];
     for (const l of lugares) {
       const o = l.opcoesDoJogador;
       const minhas = d[l.assento];
       const resto = l.comprasPossiveis(d);
-      const ajuste = o.aoDarCartas?.({ indiceMao: this.historico.length, minhas, resto });
+      const ajuste = o.aoDarCartas?.({ indiceMao: this.historico.length, minhas, dele: d[daTesta ? testaDe(l.assento) : proximoAssento(l.assento, this.n)], resto });
       l.monte = l.monte.filter((c) => !minhas.includes(c));
       avisos.push(ajuste?.aviso ?? null);
+      presas.push(ajuste?.presa);
       comparar.push(ajuste?.comparar ?? o.comparar);
     }
-    return { d, avisos, comparar };
+    return { d, avisos, presas, comparar };
   }
 
   private comecar(mao: MaoDupla | Testa, avisos: (string | null)[]): void {
@@ -270,7 +278,7 @@ export class MesaDupla {
 
   /** Dá as cartas da mão de todos. `cartas` força a distribuição (testes). */
   novaMao(cartas?: readonly Carta[][]): MaoDupla {
-    const { d, avisos, comparar } = this.distribuir(cartas);
+    const { d, avisos, presas, comparar } = this.distribuir(false, cartas);
     const os = this.lugares.map((l) => l.opcoesDoJogador);
     const daEquipe = <T>(f: (o: OpcoesMesa) => T | undefined): T | undefined => os.map(f).find((x) => x !== undefined);
     const quemTem = (f: (o: OpcoesMesa) => boolean) => this.lugares.map((l) => l.assento).filter((_, i) => f(os[i]!));
@@ -289,6 +297,8 @@ export class MesaDupla {
       trucoCorridoCheio: daEquipe((o) => o.extrasMao?.trucoCorridoCheio) as Jogador | undefined,
       envidoQualquerVaza: quemTem((o) => o.extrasMao?.envidoQualquerVaza === 0),
       saci: quemTem((o) => o.extrasMao?.saci === 0),
+      presas,
+      primeiraVirada: os.some((o) => o.primeiraVirada),
     });
     this.comecar(mao, avisos);
     return mao;
@@ -297,7 +307,7 @@ export class MesaDupla {
   /** Dá as cartas da testa. Em cada duelo é mão quem vem antes na roda. `cartas` força a distribuição (testes). */
   novaTesta(cartas?: readonly Carta[][]): Testa {
     if (this.n !== 6) throw new Error('A testa só existe no trio.');
-    const { d, avisos, comparar } = this.distribuir(cartas);
+    const { d, avisos, presas, comparar } = this.distribuir(true, cartas);
     const roda = rodaDesde(this.proximoMao, this.n);
     const duelos = this.lugares.map((l, i) => {
       const dele = testaDe(l.assento);
@@ -309,6 +319,7 @@ export class MesaDupla {
         valorResto: () => FALTA_NA_TESTA,
         deveEncerrar: () => this.adversariosFecharam,
         comparar: comparar[i],
+        presa: presas[i],
       });
     });
     const testa = new Testa(duelos, () => this.adversariosFecharam);

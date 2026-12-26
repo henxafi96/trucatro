@@ -179,13 +179,19 @@ function venceMao(mesa: Mesa, minhas: Carta[]) {
 }
 
 describe('Chefes', () => {
-  it('sorteia 7 Patrões diferentes e uma Assombração no último pago', () => {
+  it('sorteia Patrões diferentes e duas Assombrações diferentes, nos pagos 4 e 8', () => {
+    const vistas = new Set<string>();
+    for (let s = 0; s < 200; s++) {
+      const { chefes } = new Corrida(aleatorioComSemente(s));
+      expect(new Set(chefes).size).toBe(8);
+      chefes.forEach((id, i) => {
+        const assombracao = i === 3 || i === 7;
+        expect(((assombracao ? ASSOMBRACOES : PATROES) as readonly string[]).includes(id)).toBe(true);
+        if (assombracao) vistas.add(id);
+      });
+    }
+    expect(vistas.size).toBe(ASSOMBRACOES.length);
     const c = new Corrida(aleatorioComSemente(9));
-    expect(c.chefes).toHaveLength(8);
-    const patroes = c.chefes.slice(0, 7);
-    expect(new Set(patroes).size).toBe(7);
-    expect(patroes.every((p) => (PATROES as readonly string[]).includes(p))).toBe(true);
-    expect((ASSOMBRACOES as readonly string[]).includes(c.chefes[7]!)).toBe(true);
     expect(c.chefeAtual).toBeNull();
     c.mesaIndice = 2;
     expect(c.chefeAtual).toBe(c.chefes[0]);

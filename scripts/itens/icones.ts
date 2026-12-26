@@ -3,6 +3,9 @@
  * centrado em (0, 0); o jogo põe o ícone sobre um disco de papel com a cor da raridade em volta.
  */
 
+import { PALETA } from '../../src/jogo/paleta';
+import { folha } from '../gravura/base';
+
 const T = '#3b2616'; // contorno
 const C = `stroke="${T}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"`;
 const COURO = '#8a5a32';
@@ -776,6 +779,33 @@ export const ICONES: Record<string, string> = {
     <path d="M-26,-6 L-18,-6 M18,-6 L26,-6 M-22,-24 L-16,-18 M22,-24 L16,-18" stroke="${OURO}" stroke-width="2.5" stroke-linecap="round"/>`,
 };
 
-export function svgIcone(id: string, tamanho = 160): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-46 -46 92 92" width="${tamanho}" height="${tamanho}">${ICONES[id]}</svg>`;
+/** Matiz (0–360), saturação e claridade percebida de uma cor. */
+function medir(hex: string): { h: number; s: number; y: number } {
+  const cheio = hex.length === 4 ? hex.slice(1).replace(/./g, '$&$&') : hex.slice(1);
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(cheio.slice(i, i + 2), 16) / 255) as [number, number, number];
+  const M = Math.max(r, g, b);
+  const m = Math.min(r, g, b);
+  const d = M - m;
+  const l = (M + m) / 2;
+  let h = 0;
+  if (d) h = (M === r ? ((g - b) / d) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+  return { h: h < 0 ? h + 360 : h, s: d ? d / (1 - Math.abs(2 * l - 1)) : 0, y: 0.3 * r + 0.59 * g + 0.11 * b };
+}
+
+/** Passa cada cor do desenho para uma das quatro tintas da gravura. */
+function entintar(cor: string): string {
+  const { h, s, y } = medir(cor);
+  if (s > 0.35 && (h < 16 || h > 345) && y < 0.55) return PALETA.colorado;
+  if (s > 0.25 && h > 70 && h < 160) return y < 0.36 ? PALETA.tinta : PALETA.campo;
+  if (s < 0.2 && y < 0.7) return PALETA.tinta;
+  return y > 0.5 ? PALETA.papel : PALETA.tinta;
+}
+
+/** Os desenhos acima têm cor solta; aqui viram gravura, com o traço mais grosso e sem transparência. */
+export function svgIcone(id: string): string {
+  const desenho = ICONES[id]!
+    .replace(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g, entintar)
+    .replace(/opacity="[^"]*"/g, '')
+    .replace(/stroke-width="(1(\.\d+)?|2(\.\d+)?)"/g, 'stroke-width="3.6"');
+  return folha('-48 -48 96 96', desenho);
 }

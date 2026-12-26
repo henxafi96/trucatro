@@ -18,19 +18,21 @@ import {
   lastro,
   nomeCarta,
 } from '../regras';
-import { CORES, LARGURA, PAISAGEM, TELA_A, TELA_L, abrirPainel, foiArrasto, criarBotao, criarCarta, criarFichaAmuleto, imagemDoItem, sigla, texto, cabecalho } from './desenho';
+import { CORES, LARGURA, PAISAGEM, TELA_A, TELA_L, abrirPainel, foiArrasto, criarBotao, criarCarta, criarFichaAmuleto, desenharQuadro, imagemDoItem, sigla, texto, cabecalho } from './desenho';
 import { DESCRICAO_MARCA, NOME_BENZIVEL, NOME_MARCA, NOME_RARIDADE } from './textos';
 import { mostrarListaDeBotoes } from './menu';
+import { contorno, recorte } from './gravura';
+import { PALETA } from './paleta';
 
 /** Mensagem curta no meio da tela que some sozinha. */
 export function avisar(cena: Phaser.Scene, msg: string, y = TELA_A / 2, duracao = 2200) {
-  const t = texto(cena, 0, 0, msg, 30, CORES.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: 580 } });
+  const t = texto(cena, 0, 0, msg, 30, PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: 580 } });
   const larg = Math.min(660, t.width + 56);
   const alt = t.height + 32;
   const g = cena.add.graphics();
-  g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, 20);
-  g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, 20);
-  g.lineStyle(4, CORES.ouro).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, 20);
+  recorte(g, CORES.tinta, -larg / 2 + 4, -alt / 2 + 6, larg, alt);
+  recorte(g, CORES.papel, -larg / 2, -alt / 2, larg, alt);
+  contorno(g, 4, CORES.tinta, -larg / 2, -alt / 2, larg, alt);
   const cont = cena.add.container(TELA_L / 2, y, [g, t]).setDepth(200).setScale(0.7);
   cena.tweens.add({ targets: cont, scale: 1, duration: 180, ease: 'Back.easeOut' });
   cena.tweens.add({ targets: cont, alpha: 0, delay: duracao, duration: 400, onComplete: () => cont.destroy() });
@@ -39,17 +41,13 @@ export function avisar(cena: Phaser.Scene, msg: string, y = TELA_A / 2, duracao 
 /** Ficha quadrada de causo. */
 export function criarFichaCauso(cena: Phaser.Scene, x: number, y: number, lado: number, nome: string): Phaser.GameObjects.Container {
   const g = cena.add.graphics();
-  g.fillStyle(0x000000, 0.35).fillRoundedRect(-lado / 2 + 2, -lado / 2 + 4, lado, lado, lado * 0.2);
   const id = Object.entries(CAUSOS).find(([, d]) => d.nome === nome)?.[0];
-  // Visagens: moldura roxa escura, para se destacarem dos causos comuns.
+  // Visagens: moldura colorada, para se destacarem dos causos comuns.
   const visagem = !!id && !!CAUSOS[id as keyof typeof CAUSOS].visagem;
-  g.fillStyle(visagem ? 0x3b2a5a : 0x8a5a2a).fillRoundedRect(-lado / 2, -lado / 2, lado, lado, lado * 0.2);
-  g.lineStyle(3, visagem ? 0xc77dff : CORES.ouro).strokeRoundedRect(-lado / 2, -lado / 2, lado, lado, lado * 0.2);
+  recorte(g, visagem ? CORES.colorado : CORES.tinta, -lado / 2, -lado / 2, lado, lado);
+  recorte(g, CORES.papel, -lado * 0.42, -lado * 0.42, lado * 0.84, lado * 0.84);
   const img = id ? imagemDoItem(cena, `causo_${id}`, 0, 0, lado * 0.82) : null;
-  if (img) {
-    g.fillStyle(CORES.papel).fillRoundedRect(-lado * 0.42, -lado * 0.42, lado * 0.84, lado * 0.84, lado * 0.14);
-  }
-  const t = img ?? texto(cena, 0, 0, sigla(nome.replace(/^Causo d[oa] /, '')), Math.round(lado * 0.42), CORES.textoClaro, { fontStyle: 'bold' });
+  const t = img ?? texto(cena, 0, 0, sigla(nome.replace(/^Causo d[oa] /, '')), Math.round(lado * 0.42), PALETA.tinta, { fontStyle: 'bold' });
   const cont = cena.add.container(x, y, [g, t]);
   cont.setSize(lado, lado);
   return cont;
@@ -92,8 +90,8 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
   const deitada = PAISAGEM;
   const { cont, topo, esquerda } = deitada ? abrirPainel(cena, 684, 1200) : abrirPainel(cena, 1200, LARGURA - 24);
   const meio = LARGURA / 2;
-  cont.add(cabecalho(cena, meio, topo + (deitada ? 42 : 54), 'Escolha o baralho', deitada ? 36 : 42, CORES.tinta));
-  if (aviso) cont.add(texto(cena, meio, topo + (deitada ? 76 : 98), aviso, 20, '#7a5a2a', { fontStyle: 'italic' }));
+  cont.add(cabecalho(cena, meio, topo + (deitada ? 42 : 54), 'Escolha o baralho', deitada ? 36 : 42, PALETA.tinta));
+  if (aviso) cont.add(texto(cena, meio, topo + (deitada ? 76 : 98), aviso, 20, PALETA.cinza));
   const larg = deitada ? 368 : 648;
   const alt = deitada ? 488 : 306;
   IDS_BARALHOS.forEach((id, i) => {
@@ -101,7 +99,7 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
     const x = esquerda + (deitada ? 36 + i * (larg + 12) : 24);
     const y = topo + (deitada ? 98 : 128 + i * (alt + 14));
     const g = cena.add.graphics();
-    g.fillStyle(CORES.papelSombra).fillRoundedRect(x, y, larg, alt, 20);
+    desenharQuadro(g, x, y, larg, alt);
     cont.add(g);
     // Leque: em cima do texto (deitada) ou à esquerda dele (em pé).
     const lx = deitada ? x + larg / 2 : x + 106;
@@ -118,19 +116,19 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
       ty += t.height + 6;
       return t;
     };
-    linha(d.nome, 26, CORES.tinta, true);
-    linha(d.descricao, 19, CORES.tinta);
+    linha(d.nome, 26, PALETA.tinta, true);
+    linha(d.descricao, 19, PALETA.tinta);
     for (const a of d.amuletos ?? []) {
       const def = AMULETOS[a.id];
-      const t = linha(`${def.nome}: ${def.descricao[0]!.toLowerCase()}${def.descricao.slice(1)}`, 18, '#5a3d1a', false, 50);
+      const t = linha(`${def.nome}: ${def.descricao[0]!.toLowerCase()}${def.descricao.slice(1)}`, 18, PALETA.cinza, false, 50);
       cont.add(criarFichaAmuleto(cena, tx + 20, t.y + t.height / 2, 20, def.nome, def.raridade));
     }
     const e = estatisticasBaralho(d.cartas());
     const flor = `Flor em ${Math.round(e.chanceFlor * 100)}% das mãos · ${e.manilhas} manilhas`;
-    cont.add(texto(cena, deitada ? x + larg / 2 : lx, y + alt - (deitada ? 92 : 78), deitada ? flor : flor.replace(' · ', '\n'), 17, '#7a5a2a', { align: 'center' }));
+    cont.add(texto(cena, deitada ? x + larg / 2 : lx, y + alt - (deitada ? 92 : 78), deitada ? flor : flor.replace(' · ', '\n'), 17, PALETA.cinza, { align: 'center' }));
     cont.add(
       criarBotao(
-        cena, deitada ? x + larg / 2 : tx + tl / 2, y + alt - 42, deitada ? larg - 60 : tl, 60, 'Jogar com este', CORES.erva,
+        cena, deitada ? x + larg / 2 : tx + tl / 2, y + alt - 42, deitada ? larg - 60 : tl, 60, 'Jogar com este', CORES.principal,
         () => {
           cont.destroy();
           aoEscolher(id);
@@ -139,7 +137,7 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
       ),
     );
   });
-  cont.add(criarBotao(cena, meio, topo + (deitada ? 634 : 1138), 240, deitada ? 60 : 70, 'Voltar', CORES.couroClaro, () => (cont.destroy(), aoVoltar())));
+  cont.add(criarBotao(cena, meio, topo + (deitada ? 634 : 1138), 240, deitada ? 60 : 70, 'Voltar', CORES.neutro, () => (cont.destroy(), aoVoltar())));
 }
 
 /** Painel da mala de mascate aberta: escolha 1 de 3, ou nenhuma. */
@@ -151,26 +149,26 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
     cont.destroy();
     aoFechar();
   };
-  cont.add(cabecalho(cena, LARGURA / 2, topo + 60, mala.titulo ?? NOME_MALA[mala.mala], 42, CORES.tinta));
-  cont.add(texto(cena, LARGURA / 2, topo + 108, mala.trocas !== undefined ? `Escolha uma carta para levar. Você tem ${corrida.pila} pila.` : 'Escolha uma coisa para levar.', 24, '#7a5a2a', { fontStyle: 'italic' }));
+  cont.add(cabecalho(cena, LARGURA / 2, topo + 60, mala.titulo ?? NOME_MALA[mala.mala], 42, PALETA.tinta));
+  cont.add(texto(cena, LARGURA / 2, topo + 108, mala.trocas !== undefined ? `Escolha uma carta para levar. Você tem ${corrida.pila} pila.` : 'Escolha uma coisa para levar.', 24, PALETA.cinza));
   mala.opcoes.forEach((e, i) => {
     const y = topo + 150 + i * 270;
     const g = cena.add.graphics();
-    g.fillStyle(CORES.papelSombra).fillRoundedRect(60, y, LARGURA - 120, 250, 20);
+    desenharQuadro(g, 60, y, LARGURA - 120, 250);
     cont.add(g);
     const ix = 140;
     const iy = y + 110;
     if (e.tipo === 'carta') cont.add(criarCarta(cena, e.carta, ix, iy, 110));
     else if (e.tipo === 'amuleto') cont.add(criarFichaAmuleto(cena, ix, iy, 48, AMULETOS[e.id].nome, AMULETOS[e.id].raridade));
     else if (e.tipo === 'causo') cont.add(criarFichaCauso(cena, ix, iy, 92, CAUSOS[e.id].nome));
-    else cont.add(imagemDoItem(cena, 'benzedura', ix, iy, 100) ?? cena.add.star(ix, iy, 5, 22, 48, CORES.bronze));
+    else cont.add(imagemDoItem(cena, 'benzedura', ix, iy, 100) ?? cena.add.star(ix, iy, 5, 22, 48, CORES.apoio));
     const { titulo, descricao } = descreverEscolha(corrida, e);
-    cont.add(texto(cena, 230, y + 28, titulo, 26, CORES.tinta, { fontStyle: 'bold', wordWrap: { width: 400 } }).setOrigin(0, 0));
-    cont.add(texto(cena, 230, y + 66, descricao, 21, CORES.tinta, { wordWrap: { width: 400 } }).setOrigin(0, 0));
+    cont.add(texto(cena, 230, y + 28, titulo, 26, PALETA.tinta, { fontStyle: 'bold', wordWrap: { width: 400 } }).setOrigin(0, 0));
+    cont.add(texto(cena, 230, y + 66, descricao, 21, PALETA.tinta, { wordWrap: { width: 400 } }).setOrigin(0, 0));
     const pode = corrida.podeEscolherDaMala(i);
     const rotulo = pode ? 'Levar' : e.tipo === 'causo' ? `Sem vaga (${corrida.maxCausos} causos)` : 'Sem vaga';
     cont.add(
-      criarBotao(cena, 430, y + 205, 300, 58, rotulo, pode ? CORES.erva : 0x6b6158, () => {
+      criarBotao(cena, 430, y + 205, 300, 58, rotulo, pode ? CORES.principal : CORES.apagado, () => {
         if (!corrida.podeEscolherDaMala(i)) return;
         corrida.escolherDaMala(i);
         fechar();
@@ -181,7 +179,7 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
   if (preco !== null) {
     // Prêmio do Patrão: dá para trocar as 3 cartas, de graça na primeira vez e 1 pila a mais a cada troca.
     cont.add(
-      criarBotao(cena, LARGURA / 2 - 145, topo + 1000, 270, 70, preco === 0 ? 'Trocar (grátis)' : `Trocar (${preco} pila)`, corrida.podeTrocarPremio() ? CORES.bronze : 0x6b6158, () => {
+      criarBotao(cena, LARGURA / 2 - 145, topo + 1000, 270, 70, preco === 0 ? 'Trocar (grátis)' : `Trocar (${preco} pila)`, corrida.podeTrocarPremio() ? CORES.apoio : CORES.apagado, () => {
         if (!corrida.podeTrocarPremio()) return;
         corrida.trocarPremio();
         cont.destroy();
@@ -190,7 +188,7 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
     );
   }
   cont.add(
-    criarBotao(cena, preco !== null ? LARGURA / 2 + 145 : LARGURA / 2, topo + 1000, preco !== null ? 270 : 320, 70, 'Não levar nada', CORES.couroClaro, () => {
+    criarBotao(cena, preco !== null ? LARGURA / 2 + 145 : LARGURA / 2, topo + 1000, preco !== null ? 270 : 320, 70, 'Não levar nada', CORES.neutro, () => {
       corrida.escolherDaMala();
       fechar();
     }),
@@ -248,14 +246,14 @@ export function mostrarBaralho(
     aoFechar();
   };
 
-  const titulo = texto(cena, LARGURA / 2, topo + 40, selecao ? selecao.titulo : `Seu baralho · ${baralho.length} cartas`, selecao ? 26 : 32, CORES.tinta, {
+  const titulo = texto(cena, LARGURA / 2, topo + 40, selecao ? selecao.titulo : `Seu baralho · ${baralho.length} cartas`, selecao ? 26 : 32, PALETA.tinta, {
     fontStyle: 'bold',
     align: 'center',
     wordWrap: { width: 640 },
   });
   cont.add(titulo);
   // O que esperar de uma mão: chance de flor, envido médio e manilhas.
-  const resumo = texto(cena, LARGURA / 2, topo + 80, '', 19, '#7a5a2a', { align: 'center', wordWrap: { width: 660 } });
+  const resumo = texto(cena, LARGURA / 2, topo + 80, '', 19, PALETA.cinza, { align: 'center', wordWrap: { width: 660 } });
   if (!selecao) cont.add(resumo);
   const atualizarResumo = () => {
     const e = estatisticasBaralho(baralho, regrasEnvidoDosAmuletos(corrida.amuletos));
@@ -269,7 +267,7 @@ export function mostrarBaralho(
   const dicaInicial = servicos
     ? `Toque numa carta para tirá-la (${corrida.precoTirarCarta} pila) ou gravar uma marca na Ferraria (${corrida.precoFerraria} pila).`
     : 'Toque numa carta com marca para ver o que ela faz.';
-  const info = texto(cena, LARGURA / 2, topo + 1050, dicaInicial, 20, '#7a5a2a', {
+  const info = texto(cena, LARGURA / 2, topo + 1050, dicaInicial, 20, PALETA.cinza, {
     align: 'center',
     wordWrap: { width: 640 },
   });
@@ -290,15 +288,15 @@ export function mostrarBaralho(
       const n = escolhidas.indexOf(k);
       if (alvo === k) {
         const g = cena.add.graphics();
-        g.lineStyle(5, 0xffd76a).strokeRoundedRect(x - (larg * escala) / 2 - 3, y - (larg * 1.45 * escala) / 2 - 3, larg * escala + 6, larg * 1.45 * escala + 6, 8);
+        contorno(g, 6, CORES.colorado, x - (larg * escala) / 2 - 3, y - (larg * 1.45 * escala) / 2 - 3, larg * escala + 6, larg * 1.45 * escala + 6);
         grade.add(g);
       }
       if (n >= 0) {
         const g = cena.add.graphics();
-        g.lineStyle(5, 0xffd76a).strokeRoundedRect(x - (larg * escala) / 2 - 3, y - (larg * 1.45 * escala) / 2 - 3, larg * escala + 6, larg * 1.45 * escala + 6, 8);
-        g.fillStyle(CORES.erva).fillCircle(x, y, 18);
+        contorno(g, 6, CORES.colorado, x - (larg * escala) / 2 - 3, y - (larg * 1.45 * escala) / 2 - 3, larg * escala + 6, larg * 1.45 * escala + 6);
+        g.fillStyle(CORES.principal).fillCircle(x, y, 18);
         grade.add(g);
-        grade.add(texto(cena, x, y, String(n + 1), 22, '#ffffff', { fontStyle: 'bold' }));
+        grade.add(texto(cena, x, y, String(n + 1), 22, PALETA.papel, { fontStyle: 'bold' }));
       }
       carta.setInteractive({ useHandCursor: true });
       carta.on('pointerup', () => {
@@ -322,18 +320,18 @@ export function mostrarBaralho(
     if (selecao) {
       const pronto = escolhidas.length >= selecao.minimo;
       botoes.add(
-        criarBotao(cena, LARGURA / 2 - 150, yb, 270, 76, `${selecao.confirmar} (${escolhidas.length})`, pronto ? CORES.erva : 0x6b6158, () => {
+        criarBotao(cena, LARGURA / 2 - 150, yb, 270, 76, `${selecao.confirmar} (${escolhidas.length})`, pronto ? CORES.principal : CORES.apagado, () => {
           if (escolhidas.length < selecao.minimo) return;
           cont.destroy();
           selecao.aoConfirmar([...escolhidas]);
         }),
       );
-      botoes.add(criarBotao(cena, LARGURA / 2 + 150, yb, 270, 76, 'Cancelar', CORES.couroClaro, fechar));
+      botoes.add(criarBotao(cena, LARGURA / 2 + 150, yb, 270, 76, 'Cancelar', CORES.neutro, fechar));
     } else if (servicos && alvo !== null) {
       const k = alvo;
       const podeTirar = corrida.podeTirarCarta(k);
       botoes.add(
-        criarBotao(cena, LARGURA / 2 - 220, yb, 200, 76, `Tirar · ${corrida.precoTirarCarta}`, podeTirar ? 0x9b2a2a : 0x6b6158, () => {
+        criarBotao(cena, LARGURA / 2 - 220, yb, 200, 76, `Tirar · ${corrida.precoTirarCarta}`, podeTirar ? CORES.colorado : CORES.apagado, () => {
           if (!podeTirar) {
             info.setText(corrida.baralho.length <= 20 ? 'O baralho não pode ficar com menos de 20 cartas.' : 'Pila insuficiente.');
             return;
@@ -349,7 +347,7 @@ export function mostrarBaralho(
       );
       const podeMarcar = corrida.pila >= corrida.precoFerraria;
       botoes.add(
-        criarBotao(cena, LARGURA / 2, yb, 200, 76, `Marca · ${corrida.precoFerraria}`, podeMarcar ? CORES.erva : 0x6b6158, () => {
+        criarBotao(cena, LARGURA / 2, yb, 200, 76, `Marca · ${corrida.precoFerraria}`, podeMarcar ? CORES.apoio : CORES.apagado, () => {
           if (!podeMarcar) {
             info.setText('Pila insuficiente.');
             return;
@@ -374,9 +372,9 @@ export function mostrarBaralho(
           );
         }),
       );
-      botoes.add(criarBotao(cena, LARGURA / 2 + 220, yb, 200, 76, 'Fechar', CORES.couroClaro, fechar));
+      botoes.add(criarBotao(cena, LARGURA / 2 + 220, yb, 200, 76, 'Fechar', CORES.neutro, fechar));
     } else {
-      botoes.add(criarBotao(cena, LARGURA / 2, yb, 280, 76, 'Fechar', CORES.couroClaro, fechar));
+      botoes.add(criarBotao(cena, LARGURA / 2, yb, 280, 76, 'Fechar', CORES.neutro, fechar));
     }
   };
   desenhar();
@@ -401,12 +399,12 @@ const NOME_NIVEL: Record<number, string> = {
 
 /**
  * Tabela de consulta: todas as cartas em ordem de força, da mais forte para a mais fraca.
- * As cartas de `destaque` (a sua mão) ganham borda dourada. `notas` explica regras da mesa que mudam a ordem.
+ * As cartas de `destaque` (a sua mão) ganham borda colorada. `notas` explica regras da mesa que mudam a ordem.
  */
 export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Carta[], notas: string[], aoFechar: () => void) {
   const { cont, topo } = abrirPainel(cena, 1270, LARGURA - 24);
-  cont.add(cabecalho(cena, LARGURA / 2, topo + 40, 'Lista de cartas', 36, CORES.tinta));
-  cont.add(texto(cena, LARGURA / 2, topo + 76, 'Da mais forte (em cima) para a mais fraca · número à direita = lastro', 18, '#7a5a2a'));
+  cont.add(cabecalho(cena, LARGURA / 2, topo + 40, 'Lista de cartas', 36, PALETA.tinta));
+  cont.add(texto(cena, LARGURA / 2, topo + 76, 'Da mais forte (em cima) para a mais fraca · número à direita = lastro', 18, PALETA.cinza));
   const porNivel = new Map<number, Carta[]>();
   for (const naipe of NAIPES) {
     for (const numero of [1, 2, 3, 4, 5, 6, 7, 10, 11, 12] as const) {
@@ -420,27 +418,27 @@ export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Car
     const y = topo + 128 + (14 - f) * linhaAlt;
     const cartas = porNivel.get(f)!;
     const g = cena.add.graphics();
-    if (f % 2 === 0) g.fillStyle(CORES.papelSombra, 0.5).fillRect(30, y - linhaAlt / 2, LARGURA - 60, linhaAlt);
+    if (f % 2 === 0) g.fillStyle(CORES.papelSombra).fillRect(30, y - linhaAlt / 2, LARGURA - 60, linhaAlt);
     cont.add(g);
-    cont.add(texto(cena, 62, y, String(f), 30, '#8a6408', { fontStyle: 'bold' }));
+    cont.add(texto(cena, 62, y, String(f), 30, PALETA.tinta, { fontStyle: 'bold' }));
     cartas.forEach((c, i) => {
       const x = 130 + i * 52;
       const carta = criarCarta(cena, c, x, y, 43);
       cont.add(carta);
       if (destaque.some((d) => d.numero === c.numero && d.naipe === c.naipe)) {
         const b = cena.add.graphics();
-        b.lineStyle(4, CORES.erva).strokeRoundedRect(x - 25, y - 34, 50, 68, 6);
+        contorno(b, 4, CORES.principal, x - 25, y - 34, 50, 68);
         cont.add(b);
       }
     });
-    cont.add(texto(cena, 350, y, NOME_NIVEL[f]!, 23, CORES.tinta, { fontStyle: f >= 11 ? 'bold' : 'normal' }).setOrigin(0, 0.5));
-    if (f >= 11) cont.add(texto(cena, LARGURA - 110, y, 'manilha', 17, '#8a6408', { fontStyle: 'italic' }).setOrigin(1, 0.5));
-    cont.add(texto(cena, LARGURA - 60, y, String(lastro(cartas[0]!)), 22, '#7a5a2a').setOrigin(1, 0.5));
+    cont.add(texto(cena, 350, y, NOME_NIVEL[f]!, 23, PALETA.tinta, { fontStyle: f >= 11 ? 'bold' : 'normal' }).setOrigin(0, 0.5));
+    if (f >= 11) cont.add(texto(cena, LARGURA - 110, y, 'manilha', 17, PALETA.tinta).setOrigin(1, 0.5));
+    cont.add(texto(cena, LARGURA - 60, y, String(lastro(cartas[0]!)), 22, PALETA.cinza).setOrigin(1, 0.5));
   }
-  const rodape = [destaque.length ? 'Borda verde: cartas na sua mão.' : '', 'Mesma força = parda (empate).', ...notas].filter(Boolean).join('  ');
-  cont.add(texto(cena, LARGURA / 2, topo + 1128, rodape, 19, '#9b2a2a', { align: 'center', wordWrap: { width: 640 } }));
+  const rodape = [destaque.length ? 'Borda vermelha: cartas na sua mão.' : '', 'Mesma força = parda (empate).', ...notas].filter(Boolean).join('  ');
+  cont.add(texto(cena, LARGURA / 2, topo + 1128, rodape, 19, PALETA.coloradoEscuro, { align: 'center', wordWrap: { width: 640 } }));
   cont.add(
-    criarBotao(cena, LARGURA / 2, topo + 1215, 240, 70, 'Fechar', CORES.couroClaro, () => {
+    criarBotao(cena, LARGURA / 2, topo + 1215, 240, 70, 'Fechar', CORES.neutro, () => {
       cont.destroy();
       aoFechar();
     }),
