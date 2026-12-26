@@ -27,6 +27,7 @@ import { apagarCorrida, salvarCorrida } from './salvar';
 import { NOME_BENZIVEL } from './textos';
 import { contorno, recorte } from './gravura';
 import { PALETA } from './paleta';
+import { itemReportarBug } from './recado';
 
 /**
  * O caminho do pago: as três mesas (Peão, Capataz e Patrão) em fila, com a meta de
@@ -335,6 +336,7 @@ export class CenaCaminho extends Phaser.Scene {
       ...(c.geada ? [{ rotulo: `Regras da Geada ${c.geada}`, acao: () => mostrarListaDeBotoes(this, `Geada ${c.geada}`, [{ rotulo: 'Voltar', acao: reabrir }], textosDaGeada(c.geada).join('\n')) }] : []),
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
+      itemReportarBug(this, reabrir),
       this.sessao ? itemSairDaDupla(this) : {
         rotulo: 'Abandonar corrida',
         discreto: true,

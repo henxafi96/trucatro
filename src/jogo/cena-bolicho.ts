@@ -30,6 +30,7 @@ import { registrarCorrida } from './registro';
 import { NOME_BENZIVEL, descricaoAmuleto, ondeUsarCauso, rotuloAmuleto } from './textos';
 import { moeda, placa, recorte, tracejado } from './gravura';
 import { PALETA } from './paleta';
+import { itemReportarBug } from './recado';
 
 const DESCRICAO_MALA = {
   causos: 'Abra e escolha 1 de 3 causos.',
@@ -258,6 +259,7 @@ export class CenaBolicho extends Phaser.Scene {
       { rotulo: 'Lista de cartas', acao: () => mostrarOrdemDasCartas(this, [], [], reabrir) },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
+      itemReportarBug(this, reabrir),
     ];
     if (config.modoTeste && !c.emDupla) {
       itens.push(

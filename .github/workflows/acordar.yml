@@ -1,0 +1,18 @@
+# O plano gratuito do Supabase pausa um projeto sem uso por uma semana. Uma visita por dia evita isso.
+name: Acordar o servidor
+
+on:
+  schedule:
+    - cron: '17 11 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  acordar:
+    runs-on: ubuntu-latest
+    steps:
+      - run: >
+          curl --fail --silent --show-error --max-time 60 --retry 3 --retry-all-errors
+          -H 'Content-Type: application/json' -d '{"op":"oi"}'
+          https://plqoyxoxonzbacatwncd.supabase.co/functions/v1/jogo

@@ -1,7 +1,18 @@
+import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+/** Data e commit da versão, para os recados de bug. */
+function versao(): string {
+  try {
+    return execSync('git log -1 --format=%cs-%h', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return 'sem-versao';
+  }
+}
+
 export default defineConfig({
+  define: { __VERSAO__: JSON.stringify(versao()) },
   // Caminhos relativos: funciona no GitHub Pages, no itch.io e dentro do Electron.
   base: './',
   build: { outDir: 'dist', chunkSizeWarningLimit: 2000 },
