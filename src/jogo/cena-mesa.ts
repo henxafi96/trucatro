@@ -1770,8 +1770,8 @@ export class CenaMesa extends Phaser.Scene {
       }),
     );
 
-    const extra = this.linhaDaGloria();
-    if (extra) cont.add(texto(this, LARGURA / 2, yg + 76, extra, 19, '#4a6b2a', { fontStyle: 'bold' }));
+    const daDupla = this.linhaDaGloria();
+    if (daDupla) cont.add(texto(this, LARGURA / 2, yg + 76, daDupla, 19, '#4a6b2a', { fontStyle: 'bold' }));
 
     // Como está a mesa: barra da meta e tentos do adversário.
     const yp = topo + 520;

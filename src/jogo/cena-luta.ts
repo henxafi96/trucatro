@@ -1,0 +1,944 @@
+import Phaser from 'phaser';
+import type { Bot } from '../ia/bot';
+import { TORRE, botDoLutador } from '../ia/torre';
+import type { MotivoFechada } from '../rede/sala';
+import { type Acao, type Canto, type Carta, type Evento, type Jogador, type Luta, type Mao, type MotivoPontos, chaveAcao, nomeCarta, outro } from '../regras';
+import type { Subida } from '../versus/torneio';
+import { criarRetrato } from './cena-versus';
+import { desenharCouro, desenharFeltro, desenharMadeira, desenharNoite, fundoFixo } from './cenario';
+import { config, esperaBot, fatorEspera } from './configuracoes';
+import {
+  ALTURA,
+  CORES,
+  LARGURA,
+  LARG_FUNDO,
+  PAISAGEM,
+  SOBRA_X,
+  TELA_A,
+  TELA_L,
+  abrirPainel,
+  aoGirar,
+  cabecalho,
+  criarAtalho,
+  criarBotao,
+  criarCarta,
+  criarVerso,
+  seloTecla,
+  teclasDoRotulo,
+  texto,
+} from './desenho';
+import { type LinhaFim, mostrarTelaFim } from './fim';
+import { type ItemMenu, confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
+import { avisar, mostrarOrdemDasCartas } from './paineis';
+import { carregarPerfil, carregarRecorde, salvarRecorde, salvarSubida } from './salvar-versus';
+import type { SessaoOnline } from './sessao-online';
+import { atalho, temMouse } from './teclado';
+import { NOME_CANTO, NOME_MOTIVO } from './textos';
+
+/** Onde fica cada coisa. Em pé: placares lado a lado em cima. Deitada: numa coluna à esquerda. */
+function layoutLuta(deitada: boolean) {
+  if (!deitada) {
+    return {
+      centro: LARGURA / 2,
+      xVaza: (i: number) => 164 + i * 196,
+      monte: { x: 656, y: 420 },
+      yDele: 286,
+      largDele: 86,
+      passoDele: 100,
+      yVazaDele: 456,
+      yVazaMinha: 650,
+      largVaza: 120,
+      yInfo: 772,
+      yMinha: 930,
+      largMinha: 172,
+      passoMinha: 196,
+      vale: { x: 84, y: 256 },
+      yBalao: { eu: 822, ele: 380 },
+      yFlutuar: { eu: 758, ele: 446 },
+      yLigacao: 553,
+      botoes: { x: LARGURA / 2, yEspera: 1160, larg: 640 },
+    };
+  }
+  return {
+    centro: 648,
+    xVaza: (i: number) => 468 + i * 180,
+    monte: { x: 924, y: 96 },
+    yDele: 82,
+    largDele: 76,
+    passoDele: 92,
+    yVazaDele: 232,
+    yVazaMinha: 410,
+    largVaza: 100,
+    yInfo: 492,
+    yMinha: 612,
+    largMinha: 140,
+    passoMinha: 164,
+    vale: { x: 388, y: 60 },
+    yBalao: { eu: 452, ele: 190 },
+    yFlutuar: { eu: 388, ele: 254 },
+    yLigacao: 322,
+    botoes: { x: 1141, yEspera: TELA_A / 2, larg: 240 },
+  };
+}
+
+const TEMPO_DAR = 90;
+const COR_FLOR = 0x2f6b5a;
+const TECLAS_BOTOES = ['q', 'w', 'e', 'r', 't', 'y'];
+
+type Dados = { subida: Subida } | { sessao: SessaoOnline };
+type Lado = 'eu' | 'ele';
+
+/** Como chamar o adversário: "O Peão", "do Peão", "Peão"; um amigo não leva artigo. */
+interface Nomes {
+  o: string;
+  do: string;
+  curto: string;
+}
+
+/** Uma luta do versus: truco normal contra a máquina (torre) ou contra outro aparelho. */
+export class CenaLuta extends Phaser.Scene {
+  private dados!: Dados;
+  private luta!: Luta;
+  /** A mão na tela. O outro aparelho pode já estar na próxima; esta só muda no "Continuar". */
+  private mao!: Mao;
+  private eu: Jogador = 0;
+  private bot: Bot | null = null;
+  private L = layoutLuta(false);
+  private fundo: Phaser.GameObjects.Image | null = null;
+  private camada!: Phaser.GameObjects.Container;
+  private painel: Phaser.GameObjects.Container | null = null;
+  private eventosLidos = 0;
+  private ocupado = false;
+  private distribuindo = false;
+  private envidoAberto = false;
+  private ultimaJogada: { jogador: Jogador; vaza: number } | null = null;
+  private vazasDestacadas = 0;
+  private posicoes = new Map<Carta, { x: number; y: number; escala: number; dele: boolean }>();
+  private refazerFim: (() => void) | null = null;
+  /** O outro saiu ou a sala fechou: não há mais com quem jogar. */
+  private acabouSala: MotivoFechada | null = null;
+
+  constructor() {
+    super('luta');
+  }
+
+  private get sessao(): SessaoOnline | null {
+    return 'sessao' in this.dados ? this.dados.sessao : null;
+  }
+  private get ele(): Jogador {
+    return outro(this.eu);
+  }
+  private get nomes(): Nomes {
+    if (this.sessao) {
+      const nome = this.sessao.duelo.adversario?.nome ?? 'Adversário';
+      return { o: nome, do: `de ${nome}`, curto: nome };
+    }
+    const nome = this.lutador.nome;
+    return { o: nome, do: `${nome.startsWith('A ') ? 'da' : 'do'} ${nome.slice(2)}`, curto: nome.slice(2) };
+  }
+  private get lutador() {
+    const s = (this.dados as { subida: Subida }).subida;
+    return TORRE[this.andar] ?? TORRE[s.andar]!;
+  }
+  private andar = 0;
+  private retratoDe(l: Lado): string {
+    if (l === 'eu') return carregarPerfil().retrato;
+    return this.sessao ? (this.sessao.duelo.adversario?.retrato ?? 'peao') : this.lutador.id;
+  }
+
+  init(dados: Dados) {
+    this.dados = dados;
+    this.L = layoutLuta(PAISAGEM);
+    this.fundo = null;
+    this.painel = null;
+    this.refazerFim = null;
+    this.acabouSala = null;
+    this.bot = null;
+    this.eu = 0;
+    this.time.paused = false;
+  }
+
+  create() {
+    aoGirar(this, () => this.girar());
+    this.desenharFundo();
+    this.camada = this.add.container(0, 0);
+    if ('subida' in this.dados) {
+      const s = this.dados.subida;
+      this.andar = s.andar;
+      this.luta = s.lutar(crypto.getRandomValues(new Uint32Array(1))[0]!);
+      this.bot = botDoLutador(TORRE[s.andar]!);
+      salvarSubida(s);
+    } else {
+      const s = this.dados.sessao;
+      this.luta = s.duelo.luta!;
+      this.eu = s.duelo.eu;
+      s.ouvir({
+        aoTrocarLuta: () => this.trocarLuta(),
+        aoLance: () => this.chegouLance(),
+        aoMudar: () => (this.refazerFim ? this.refazerFim() : this.desenharSePuder()),
+        aoEstado: (estado, motivo) => {
+          if (estado === 'fechada') this.acabouSala = motivo ?? 'saiu';
+          if (this.refazerFim) this.refazerFim();
+          else if (estado === 'fechada') this.avisarFimDaSala();
+          else this.desenharSePuder();
+        },
+      });
+      this.events.once('shutdown', () => s.ouvir(null));
+    }
+    this.comecar();
+  }
+
+  /** Apresentação "VS" e as cartas. Uma luta retomada entra direto na mão em que parou. */
+  private comecar() {
+    this.fecharPainel();
+    this.refazerFim = null;
+    this.time.removeAllEvents();
+    this.mao = this.luta.mao;
+    this.zerarMao();
+    if (this.luta.vencedor !== null) {
+      this.fimDaLuta();
+      return;
+    }
+    const nova = this.luta.lances.length === 0;
+    this.ocupado = true;
+    this.desenhar();
+    this.mostrarVersus(() => {
+      if (nova) this.darCartas();
+      else {
+        // Retomada: o que já passou não é narrado de novo.
+        this.eventosLidos = this.mao.eventos.length;
+        this.ocupado = false;
+        if (this.mao.terminada) this.continuar();
+        else this.seguir();
+      }
+    });
+  }
+
+  private zerarMao() {
+    this.eventosLidos = 0;
+    this.ultimaJogada = null;
+    this.vazasDestacadas = this.luta.lances.length ? this.mao.vazas.filter((v) => v.vencedor !== undefined).length : 0;
+    this.envidoAberto = false;
+    this.distribuindo = false;
+    this.posicoes.clear();
+  }
+
+  private girar() {
+    this.L = layoutLuta(PAISAGEM);
+    this.desenharFundo();
+    if (this.refazerFim) {
+      this.refazerFim();
+      return;
+    }
+    this.desenhar();
+  }
+
+  private desenharSePuder() {
+    if (!this.refazerFim) this.desenhar();
+  }
+
+  // ---------- Fluxo ----------
+
+  private darCartas() {
+    this.zerarMao();
+    this.vazasDestacadas = 0;
+    this.ocupado = true;
+    this.distribuindo = true;
+    this.desenhar();
+    this.distribuindo = false;
+    this.time.delayedCall(TEMPO_DAR * 6 * fatorEspera() + 250, () => {
+      this.ocupado = false;
+      this.seguir();
+    });
+  }
+
+  /** Mostra o que já aconteceu na mão e passa a vez para quem decide. */
+  private seguir() {
+    if (this.mao.eventos.length > this.eventosLidos) this.processarEventos();
+    else {
+      this.desenhar();
+      this.agendarBot();
+    }
+  }
+
+  /** Lance deste aparelho. */
+  private aplicar(acao: Acao) {
+    if (this.ocupado || this.mao !== this.luta.mao || this.mao.terminada || this.mao.quemDecide !== this.eu) return;
+    this.envidoAberto = false;
+    if (this.sessao) this.sessao.jogar(acao);
+    else this.aplicarNaTorre(acao);
+    this.processarEventos();
+  }
+
+  private aplicarNaTorre(acao: Acao) {
+    const s = (this.dados as { subida: Subida }).subida;
+    this.luta.aplicar(acao);
+    salvarSubida(s);
+  }
+
+  /** O outro aparelho jogou. Se a tela ainda está na mão anterior, o lance espera o "Continuar". */
+  private chegouLance() {
+    // Este lance pode ser justamente o que terminou a mão da tela: o que manda é ter evento novo nela.
+    if (this.ocupado || this.mao.eventos.length === this.eventosLidos) return;
+    this.processarEventos();
+  }
+
+  /** O estado inteiro mudou (revanche ou volta de uma queda). */
+  private trocarLuta() {
+    const nova = this.sessao!.duelo.luta!;
+    const outraLuta = nova.semente !== this.luta.semente;
+    this.luta = nova;
+    if (outraLuta) {
+      this.comecar();
+      return;
+    }
+    // Mesma luta, com lances que chegaram na volta: segue da posição nova.
+    if (this.refazerFim) return;
+    this.time.removeAllEvents();
+    this.fecharPainel();
+    this.mao = nova.mao;
+    this.zerarMao();
+    this.eventosLidos = this.mao.eventos.length;
+    this.ocupado = false;
+    if (this.mao.terminada) this.fimDaMao();
+    else this.seguir();
+  }
+
+  private processarEventos() {
+    const novos = this.mao.eventos.slice(this.eventosLidos);
+    this.eventosLidos = this.mao.eventos.length;
+    this.ultimaJogada = null;
+    for (const e of novos) this.reagir(e);
+    if (this.mao.terminada) this.fimDaMao();
+    else {
+      this.desenhar();
+      this.agendarBot();
+    }
+  }
+
+  private fimDaMao() {
+    this.ocupado = true;
+    this.desenhar();
+    this.time.delayedCall(1500 * fatorEspera(), () => {
+      this.fecharPainel();
+      this.mostrarResumo();
+    });
+  }
+
+  private agendarBot() {
+    const { bot } = this;
+    if (!bot || this.mao.terminada || this.mao.quemDecide === this.eu) return;
+    this.ocupado = true;
+    this.desenhar();
+    this.time.delayedCall(esperaBot(), () => {
+      this.ocupado = false;
+      const placar = this.luta.placar;
+      const alvo = this.luta.partida.alvo;
+      this.aplicarNaTorre(bot(this.mao, Math.random, { tentosFaltando: alvo - placar[this.ele], progressoDoJogador: placar[this.eu] / alvo }));
+      this.processarEventos();
+    });
+  }
+
+  /** Depois do resumo: próxima mão ou fim da luta. */
+  private continuar() {
+    this.fecharPainel();
+    this.ocupado = false;
+    // O outro aparelho pode estar mais de uma mão na frente: aqui elas passam uma por uma.
+    const { historico } = this.luta.partida;
+    const seguinte = historico[historico.indexOf(this.mao) + 1];
+    if (seguinte) this.mao = seguinte;
+    else if (this.luta.vencedor !== null) {
+      this.fimDaLuta();
+      return;
+    } else this.mao = this.luta.mao === this.mao ? this.luta.proximaMao() : this.luta.mao;
+    this.darCartas();
+  }
+
+  private reagir(e: Evento) {
+    if (!('jogador' in e)) return;
+    const lado: Lado = e.jogador === this.eu ? 'eu' : 'ele';
+    switch (e.tipo) {
+      case 'cantou':
+        this.balao(lado, `${NOME_CANTO[e.canto]}!`, e.canto);
+        this.cameras.main.shake(140, 0.004);
+        break;
+      case 'quis':
+        this.balao(lado, 'Quero!');
+        break;
+      case 'nao_quis':
+        this.balao(lado, 'Não quero.');
+        break;
+      case 'foi_ao_baralho':
+        this.balao(lado, 'Vou ao baralho.');
+        break;
+      case 'jogou':
+        this.ultimaJogada = { jogador: e.jogador, vaza: this.mao.vazas.findIndex((v) => v.cartas[e.jogador] === e.carta) };
+        break;
+      case 'pontos': {
+        this.flutuar(lado, `+${e.pontos} ${NOME_MOTIVO[e.motivo]}`);
+        const d = this.disputa(e.motivo);
+        if (d) this.mostrarDisputa(e.motivo, d, lado);
+        break;
+      }
+    }
+  }
+
+  // ---------- Desenho ----------
+
+  private desenharFundo() {
+    this.fundo?.destroy();
+    this.fundo = fundoFixo(this, 'fundo-luta', (g) => {
+      if (PAISAGEM) {
+        const s = SOBRA_X;
+        desenharMadeira(g, 0, 0, LARG_FUNDO, TELA_A, CORES.madeira, false, 110);
+        desenharFeltro(g, s + 312, 14, 676, 692, 40);
+        desenharCouro(g, 0, 0, s + 298, TELA_A, false, false);
+        desenharCouro(g, s + 1002, 0, LARG_FUNDO - s - 1002, TELA_A, false, false);
+        return;
+      }
+      desenharMadeira(g, 0, 0, LARGURA, ALTURA, CORES.madeira, false, 110);
+      desenharFeltro(g, 16, 216, LARGURA - 32, 580, 40);
+      desenharCouro(g, 0, 0, LARGURA, 200, false, true);
+      desenharCouro(g, 0, 1060, LARGURA, ALTURA - 1060, true, false);
+    }).setDepth(-10);
+  }
+
+  private desenhar() {
+    if (!this.mao) return;
+    this.camada.removeAll(true);
+    const { L, mao } = this;
+    const D = PAISAGEM;
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T) => {
+      this.camada.add(o);
+      return o;
+    };
+    this.desenharPlacar(add);
+
+    if (mao.nivelTruco > 1) {
+      const gv = add(this.add.graphics());
+      gv.fillStyle(CORES.vermelho).fillRoundedRect(L.vale.x - 52, L.vale.y - 20, 104, 40, 20);
+      gv.lineStyle(2, 0xffd76a).strokeRoundedRect(L.vale.x - 52, L.vale.y - 20, 104, 40, 20);
+      add(texto(this, L.vale.x, L.vale.y, `vale ${mao.nivelTruco}`, 22, '#ffd76a', { fontStyle: 'bold' }));
+    }
+
+    // Monte e cartas do adversário.
+    for (let k = 0; k < 3; k++) add(criarVerso(this, L.monte.x - k * 2, L.monte.y - k * 3, 62).setAngle(k * 3 - 3));
+    const novas: typeof this.posicoes = new Map();
+    const dele = mao.cartasNaMao(this.ele);
+    dele.forEach((c, i) => {
+      const x = L.centro + (i - (dele.length - 1) / 2) * L.passoDele;
+      const verso = add(criarVerso(this, x, L.yDele, L.largDele));
+      novas.set(c, { x, y: L.yDele, escala: L.largDele / 120, dele: true });
+      if (this.distribuindo) this.voarDoMonte(verso, x, L.yDele, (mao.mao === this.ele ? 2 * i : 2 * i + 1) * TEMPO_DAR);
+    });
+
+    this.desenharVazas(add);
+
+    // Informações e mão do jogador.
+    const info = mao.temFlorDe(this.eu) ? `Você tem flor (${mao.pontosFlorDe(this.eu)})` : `Seu envido: ${mao.pontosEnvidoDe(this.eu)}`;
+    add(texto(this, L.centro, L.yInfo, `${info}  ·  ${mao.mao === this.eu ? 'você' : this.nomes.curto} é mão`, 21, '#e8dcb5'));
+    const vezMinha = !this.ocupado && !this.painel && !mao.terminada && mao.quemDecide === this.eu && !this.acabouSala;
+    const acoes = vezMinha ? mao.acoesValidas() : [];
+    const podeJogar = new Set(acoes.filter((a) => a.tipo === 'jogar').map(chaveAcao));
+    const minhas = mao.cartasNaMao(this.eu);
+    minhas.forEach((c, i) => {
+      const x = L.centro + (i - (minhas.length - 1) / 2) * L.passoMinha;
+      const y = L.yMinha;
+      const lm = L.largMinha;
+      const carta = add(criarCarta(this, c, x, y, lm));
+      novas.set(c, { x, y, escala: lm / 120, dele: false });
+      if (this.distribuindo) this.voarDoMonte(carta, x, y, (mao.mao === this.eu ? 2 * i : 2 * i + 1) * TEMPO_DAR);
+      const acao: Acao = { tipo: 'jogar', carta: c };
+      if (!podeJogar.has(chaveAcao(acao))) return;
+      const jogar = () => this.aplicar(acao);
+      const tecla = String(i + 1);
+      carta.setInteractive({ useHandCursor: true });
+      carta.on('pointerup', jogar);
+      carta.on('pointerover', (p: Phaser.Input.Pointer) => {
+        if (!p.wasTouch) carta.y = y - 14;
+      });
+      carta.on('pointerout', () => (carta.y = y));
+      atalho(carta, [tecla], jogar);
+      if (temMouse()) carta.add(seloTecla(this, lm / 2 + 10, -lm * 0.725 - 10, tecla));
+    });
+    this.posicoes = novas;
+    this.desenharBotoes(add, acoes, vezMinha);
+    this.desenharLigacao(add);
+
+    const atalhos = [
+      { rotulo: 'Cartas', desenho: 'cartas' as const, cor: CORES.azul, tecla: 'z', acao: () => this.mostrarForca() },
+      { rotulo: 'Histórico', desenho: 'lista' as const, cor: CORES.couro, tecla: 'x', acao: () => this.mostrarHistorico() },
+    ];
+    atalhos.forEach((a, i) => {
+      const x = D ? 46 + i * 80 : LARGURA - 120 + i * 70;
+      add(
+        criarAtalho(this, x, D ? 610 : 262, a.rotulo, a.desenho, a.cor, () => {
+          if (!this.painel) a.acao();
+        }, a.tecla),
+      );
+    });
+  }
+
+  /** Os dois frente a frente: retrato, nome e a barra de 12 tentos de cada um. */
+  private desenharPlacar(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T) {
+    const D = PAISAGEM;
+    const placar = this.placarNaTela();
+    const alvo = this.luta.partida.alvo;
+    const nome = { eu: carregarPerfil().nome || 'Você', ele: this.nomes.curto };
+    const vez = this.mao.terminada ? null : this.mao.quemDecide === this.eu ? 'eu' : 'ele';
+    const g = add(this.add.graphics());
+    for (const l of ['eu', 'ele'] as Lado[]) {
+      const pts = Math.min(alvo, placar[l]);
+      const cor = l === 'eu' ? CORES.erva : 0xc4453a;
+      const espelho = !D && l === 'ele';
+      const px = D ? 56 : l === 'eu' ? 54 : LARGURA - 54;
+      const py = D ? (l === 'ele' ? 142 : 322) : 54;
+      const r = D ? 38 : 40;
+      add(criarRetrato(this, this.retratoDe(l), px, py, r, vez === l ? 0xffd76a : 0x7a6a4a));
+      const larg = D ? 262 : 226;
+      const x0 = D ? 18 : l === 'eu' ? 104 : LARGURA - 104 - larg;
+      const yBarra = D ? py + 50 : 56;
+      add(texto(this, D ? 106 : espelho ? x0 + larg : x0, D ? py - 16 : 28, nome[l], nome[l].length > 11 ? 20 : 24, vez === l ? '#ffd76a' : '#f4ead2', { fontStyle: 'bold' }).setOrigin(espelho ? 1 : 0, 0.5));
+      // Um gomo por tento; em pé, as duas barras crescem de fora para o meio.
+      const gomo = larg / alvo;
+      g.fillStyle(0x000000, 0.55).fillRoundedRect(x0 - 3, yBarra - 3, larg + 6, 28, 6);
+      for (let i = 0; i < alvo; i++) {
+        const x = espelho ? x0 + larg - (i + 1) * gomo : x0 + i * gomo;
+        g.fillStyle(i < pts ? cor : 0xffffff, i < pts ? 1 : 0.08).fillRect(x + 1, yBarra, gomo - 2, 22);
+        if (i < pts) g.fillStyle(0xffffff, 0.22).fillRect(x + 1, yBarra, gomo - 2, 7);
+      }
+      add(cabecalho(this, D ? 280 : LARGURA / 2 + (l === 'eu' ? -8 : 8), D ? py - 8 : 116, String(pts), D ? 46 : 54, '#ffd76a').setOrigin(D || l === 'eu' ? 1 : 0, 0.5));
+    }
+    if (!D) g.fillStyle(0xe8dcb5, 0.7).fillCircle(LARGURA / 2, 108, 3).fillCircle(LARGURA / 2, 124, 3);
+    let onde: string;
+    if (this.sessao) {
+      const v = this.sessao.duelo.vitorias;
+      onde = `Sala ${this.sessao.sala.codigo}${v[0] + v[1] ? `  ·  lutas ${v[this.eu]} × ${v[this.ele]}` : ''}`;
+    } else onde = `Torre  ·  andar ${this.andar + 1} de ${TORRE.length}`;
+    add(texto(this, D ? 18 : 30, D ? 36 : 150, onde, 20, '#c9a227', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    add(criarBotao(this, D ? 236 : LARGURA - 70, D ? 454 : 150, 112, 52, 'Menu', CORES.couro, () => this.abrirMenu()));
+    if (D) add(texto(this, 18, 454, `Até ${alvo} tentos`, 19, '#b8ad8f', { fontStyle: 'italic' }).setOrigin(0, 0.5));
+  }
+
+  /** O placar da mão que está na tela (o outro aparelho pode já ter seguido em frente). */
+  private placarNaTela(): Record<Lado, number> {
+    const { partida } = this.luta;
+    const fechadas = partida.historico;
+    const k = fechadas.indexOf(this.mao);
+    const maos = k >= 0 ? fechadas.slice(0, k + 1) : [...fechadas, this.mao];
+    const soma = (j: Jogador) => maos.reduce((s, m) => s + m.pontos[j], 0);
+    return { eu: soma(this.eu), ele: soma(this.ele) };
+  }
+
+  private desenharVazas(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T) {
+    const { L, mao } = this;
+    const lv = L.largVaza;
+    const av = lv * 1.45;
+    mao.vazas.forEach((vaza, i) => {
+      const x = L.xVaza(i);
+      const resolvida = vaza.vencedor !== undefined;
+      const nova = resolvida && i >= this.vazasDestacadas;
+      for (const j of [this.ele, this.eu]) {
+        const c = vaza.cartas[j];
+        if (!c) continue;
+        const y = j === this.ele ? L.yVazaDele : L.yVazaMinha;
+        const venceu = resolvida && vaza.vencedor === j;
+        if (venceu) {
+          const brilho = add(this.add.graphics());
+          brilho.lineStyle(5, 0xffd76a, 0.9).strokeRoundedRect(x - lv / 2 - 4, y - av / 2 - 4, lv + 8, av + 8, 14);
+          if (nova) {
+            brilho.setAlpha(0);
+            this.tweens.add({ targets: brilho, alpha: 1, delay: 300, duration: 250 });
+          }
+        }
+        const carta = add(criarCarta(this, c, x, y, lv));
+        const alfa = resolvida && !venceu ? (vaza.vencedor === null ? 0.85 : 0.5) : 1;
+        if (this.ultimaJogada?.jogador === j && this.ultimaJogada.vaza === i) {
+          // Sai de onde estava (na mão ou com o adversário) e desliza até a vaza.
+          const dele = j === this.ele;
+          const de = this.posicoes.get(c) ?? { x, y: dele ? L.yDele : L.yMinha, escala: dele ? 0.7 : 1.4, dele };
+          carta.setPosition(de.x, de.y).setScale(de.dele ? 0.01 : de.escala, de.escala).setAngle(dele ? -8 : 8);
+          this.tweens.add({ targets: carta, x, y, scaleX: 1, scaleY: 1, angle: 0, duration: 300, ease: 'Cubic.easeOut' });
+        }
+        if (nova && alfa < 1) this.tweens.add({ targets: carta, alpha: alfa, delay: 350, duration: 300 });
+        else carta.setAlpha(alfa);
+      }
+      if (!resolvida) return;
+      const marca = vaza.vencedor === null ? 'parda' : vaza.vencedor === this.eu ? 'sua' : this.nomes.do;
+      const cor = vaza.vencedor === null ? '#e8dcb5' : vaza.vencedor === this.eu ? '#9fe09a' : '#f0a0a0';
+      const rotulo = add(texto(this, x, (L.yVazaDele + L.yVazaMinha) / 2, marca, marca.length > 13 ? 16 : 20, cor, { fontStyle: 'bold', stroke: '#16241a', strokeThickness: 4 }));
+      if (nova) {
+        rotulo.setScale(0);
+        this.tweens.add({ targets: rotulo, scale: 1, delay: 350, duration: 220, ease: 'Back.easeOut' });
+      }
+    });
+    this.vazasDestacadas = mao.vazas.filter((v) => v.vencedor !== undefined).length;
+  }
+
+  private desenharBotoes(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, acoes: Acao[], vezMinha: boolean) {
+    const { L, mao } = this;
+    const lista = acoes.filter((a) => a.tipo !== 'jogar');
+    type Botao = { rotulo: string; cor: number; acao: () => void };
+    const botaoDe = (a: Acao): Botao => ({
+      ...rotuloDaAcao(a),
+      acao:
+        a.tipo === 'ir_ao_baralho' && config.confirmarBaralho
+          ? () => confirmar(this, `Ir ao baralho? ${this.nomes.o} leva ${mao.nivelTruco} tento${mao.nivelTruco > 1 ? 's' : ''}.`, 'Ir ao baralho', () => this.aplicar(a))
+          : () => this.aplicar(a),
+    });
+    const ehEnvido = (a: Acao) => a.tipo === 'cantar' && a.canto.includes('envido');
+    // Quem começa o canto vê os envidos juntos num botão só.
+    const agrupa = mao.pendente === null && lista.filter(ehEnvido).length > 1;
+    let botoes: Botao[];
+    if (agrupa && this.envidoAberto) {
+      botoes = [...lista.filter(ehEnvido).map(botaoDe), { rotulo: 'Voltar', cor: CORES.couroClaro, acao: () => ((this.envidoAberto = false), this.desenhar()) }];
+    } else if (agrupa) {
+      botoes = lista.filter((a) => !ehEnvido(a)).map(botaoDe);
+      botoes.splice(lista.findIndex(ehEnvido), 0, { rotulo: 'Envido…', cor: CORES.azul, acao: () => ((this.envidoAberto = true), this.desenhar()) });
+    } else botoes = lista.map(botaoDe);
+
+    botoes.forEach((b, i) => {
+      const teclas = [...new Set([TECLAS_BOTOES[i]!, ...teclasDoRotulo(b.rotulo)])];
+      if (PAISAGEM) {
+        const passo = Math.min(84, 600 / botoes.length);
+        const y0 = TELA_A / 2 - ((botoes.length - 1) * passo) / 2;
+        add(criarBotao(this, L.botoes.x, y0 + i * passo, 250, Math.min(72, passo - 10), b.rotulo, b.cor, b.acao, teclas));
+      } else {
+        const lin = Math.floor(i / 4);
+        const naLinha = Math.min(4, botoes.length - lin * 4);
+        add(criarBotao(this, LARGURA / 2 + ((i % 4) - (naLinha - 1) / 2) * 172, 1120 + lin * 96, 160, 78, b.rotulo, b.cor, b.acao, teclas));
+      }
+    });
+    if (!botoes.length && !mao.terminada && !vezMinha && mao.quemDecide === this.ele) {
+      const espera = this.sessao ? `Vez ${this.nomes.do}...` : `${this.nomes.o} está pensando...`;
+      add(texto(this, L.botoes.x, L.botoes.yEspera, espera, PAISAGEM ? 22 : 24, '#b8ad8f', { fontStyle: 'italic', align: 'center', wordWrap: { width: L.botoes.larg } }));
+    }
+  }
+
+  /** Faixa no meio da mesa quando a ligação com o amigo cai. */
+  private desenharLigacao(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T) {
+    const s = this.sessao;
+    if (!s || s.sala.estado === 'ligada' || this.acabouSala) return;
+    const t = texto(this, this.L.centro, this.L.yLigacao, `Sem sinal ${this.nomes.do}. Religando...`, 24, '#ffd76a', { fontStyle: 'bold' });
+    const g = add(this.add.graphics());
+    g.fillStyle(0x1a120c, 0.9).fillRoundedRect(t.x - t.width / 2 - 24, t.y - 28, t.width + 48, 56, 16);
+    g.lineStyle(2, 0xffd76a).strokeRoundedRect(t.x - t.width / 2 - 24, t.y - 28, t.width + 48, 56, 16);
+    add(t);
+  }
+
+  // ---------- Efeitos ----------
+
+  private voarDoMonte(carta: Phaser.GameObjects.Container, x: number, y: number, atraso: number) {
+    const escala = carta.scale;
+    carta.setPosition(this.L.monte.x, this.L.monte.y).setScale(0.45).setAngle(-30).setAlpha(0);
+    this.tweens.add({ targets: carta, x, y, scale: escala, angle: 0, alpha: 1, delay: atraso * fatorEspera(), duration: 260 * fatorEspera(), ease: 'Cubic.easeOut' });
+  }
+
+  private balao(lado: Lado, fala: string, canto?: Canto) {
+    const t = texto(this, 0, 0, fala, canto ? 40 : 32, CORES.tinta, { fontStyle: 'bold' });
+    const larg = t.width + 48;
+    const alt = t.height + 24;
+    const borda = !canto ? CORES.ouro : canto.includes('envido') ? CORES.azul : canto.includes('flor') ? COR_FLOR : CORES.vermelho;
+    const dir = lado === 'ele' ? -1 : 1;
+    const py = (dir * alt) / 2;
+    const g = this.add.graphics();
+    g.fillStyle(0x000000, 0.3).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, 18);
+    g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
+    g.lineStyle(4, borda).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
+    g.fillStyle(CORES.papel).fillTriangle(-16, py - dir * 3, 16, py - dir * 3, 0, py + dir * 22);
+    g.lineStyle(4, borda).lineBetween(-16, py, 0, py + dir * 22).lineBetween(16, py, 0, py + dir * 22);
+    const cont = this.add.container(this.L.centro, this.L.yBalao[lado], [g, t]).setDepth(50).setScale(0.6);
+    this.tweens.add({ targets: cont, scale: 1, duration: 160, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: cont, alpha: 0, delay: 1400, duration: 300, onComplete: () => cont.destroy() });
+  }
+
+  private flutuar(lado: Lado, msg: string) {
+    const y = this.L.yFlutuar[lado];
+    const t = texto(this, this.L.centro, y, msg, 30, lado === 'eu' ? '#9fe09a' : '#f0a0a0', { fontStyle: 'bold', stroke: '#000000', strokeThickness: 5 }).setDepth(60);
+    this.tweens.add({ targets: t, y: y - 60, alpha: 0, delay: 900, duration: 900, onComplete: () => t.destroy() });
+  }
+
+  /** Envido ou flor querido: os pontos de cada um. */
+  private disputa(motivo: MotivoPontos): Record<Lado, number> | null {
+    const { mao } = this;
+    if (motivo === 'envido') return { eu: mao.pontosEnvidoDe(this.eu), ele: mao.pontosEnvidoDe(this.ele) };
+    if (motivo === 'flor_contra_flor' || motivo === 'contraflor') return { eu: mao.pontosFlorDe(this.eu), ele: mao.pontosFlorDe(this.ele) };
+    return null;
+  }
+
+  private mostrarDisputa(motivo: MotivoPontos, d: Record<Lado, number>, venceu: Lado) {
+    const ehFlor = motivo !== 'envido';
+    const empate = d.eu === d.ele ? `empate: leva ${venceu === 'eu' ? 'você' : this.nomes.curto}, que é mão` : '';
+    const yP = empate ? 0 : 14;
+    const tTitulo = texto(this, 0, yP - 44, ehFlor ? 'FLOR' : 'ENVIDO', 18, '#7a5a2a', { fontStyle: 'bold', letterSpacing: 3 });
+    const tPlacar = texto(this, 0, yP, `Você ${d.eu}  ×  ${d.ele} ${this.nomes.curto}`, 38, CORES.tinta, { fontStyle: 'bold' });
+    const tEmpate = texto(this, 0, 42, empate, 18, '#7a5a2a', { fontStyle: 'italic' });
+    const larg = Math.max(tPlacar.width, tEmpate.width) + 64;
+    const alt = empate ? 150 : 116;
+    const g = this.add.graphics();
+    g.fillStyle(0x000000, 0.3).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, 18);
+    g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
+    g.lineStyle(4, venceu === 'eu' ? 0x4a8a3a : CORES.vermelho).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
+    const cont = this.add.container(this.L.centro, (this.L.yBalao.eu + this.L.yBalao.ele) / 2, [g, tTitulo, tPlacar, tEmpate]).setDepth(55).setScale(0.6);
+    this.tweens.add({ targets: cont, scale: 1, duration: 180, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: cont, alpha: 0, delay: 2600 * fatorEspera(), duration: 300, onComplete: () => cont.destroy() });
+  }
+
+  /** Entrada da luta: os dois retratos entram pelos lados e o "VS" bate no meio. Tocar pula. */
+  private mostrarVersus(aoFim: () => void) {
+    const D = PAISAGEM;
+    const cx = TELA_L / 2;
+    const cy = TELA_A / 2;
+    const cont = this.add.container(0, 0).setDepth(110);
+    cont.add(fundoFixo(this, 'fundo-noite-luta', (g) => desenharNoite(g)));
+    const raio = D ? 150 : 140;
+    const lado = (l: Lado) => {
+      const s = l === 'eu' ? -1 : 1;
+      const x = D ? cx + s * 340 : cx + s * 130;
+      const y = D ? cy - 40 : cy - s * 310;
+      const r = criarRetrato(this, this.retratoDe(l), 0, 0, raio, l === 'eu' ? CORES.erva : CORES.vermelho);
+      const nome = l === 'eu' ? carregarPerfil().nome || 'Você' : this.nomes.o;
+      const n = cabecalho(this, 0, raio + 46, nome, 44, '#f4ead2', { stroke: '#000000', strokeThickness: 8 });
+      const c = this.add.container(x + s * TELA_L, y, [r, n]);
+      cont.add(c);
+      this.tweens.add({ targets: c, x, duration: 420, ease: 'Cubic.easeOut' });
+    };
+    lado('eu');
+    lado('ele');
+    const vs = cabecalho(this, cx, D ? cy - 40 : cy, 'VS', 150, '#ffd76a', { stroke: '#5a1010', strokeThickness: 16 }).setScale(4).setAlpha(0);
+    cont.add(vs);
+    this.tweens.add({ targets: vs, scale: 1, alpha: 1, delay: 420, duration: 260, ease: 'Cubic.easeIn', onComplete: () => this.cameras.main.shake(200, 0.01) });
+    const linha = this.sessao ? `Sala ${this.sessao.sala.codigo}` : `Andar ${this.andar + 1} de ${TORRE.length}`;
+    cont.add(texto(this, cx, D ? 60 : 90, linha, 30, '#c9a227', { fontStyle: 'bold' }));
+    if (!this.sessao) cont.add(texto(this, cx, TELA_A - (D ? 60 : 100), this.lutador.estilo, 26, '#e8dcb5', { fontStyle: 'italic', align: 'center', wordWrap: { width: TELA_L - 100 } }));
+    let acabou = false;
+    const fim = () => {
+      if (acabou || !cont.active) return;
+      acabou = true;
+      this.painel = null;
+      this.tweens.add({ targets: cont, alpha: 0, duration: 220, onComplete: () => cont.destroy() });
+      aoFim();
+    };
+    const toque = this.add.rectangle(cx, cy, LARG_FUNDO, TELA_A, 0x000000, 0.001).setInteractive();
+    toque.on('pointerup', fim);
+    atalho(toque, ['enter', ' '], fim);
+    cont.add(toque);
+    this.painel = cont;
+    const relogio = this.time.delayedCall(2600, fim);
+    cont.once('destroy', () => {
+      relogio.remove(false);
+      if (this.painel === cont) this.painel = null;
+    });
+  }
+
+  // ---------- Painéis ----------
+
+  private fecharPainel() {
+    this.painel?.destroy();
+    this.painel = null;
+  }
+
+  private abrir(alt: number) {
+    this.fecharPainel();
+    const p = abrirPainel(this, alt);
+    this.painel = p.cont;
+    return p;
+  }
+
+  private mostrarResumo() {
+    const { mao, nomes } = this;
+    const alt = 640;
+    const { cont, topo } = this.abrir(alt);
+    const pts = { eu: mao.pontos[this.eu], ele: mao.pontos[this.ele] };
+    const minha = mao.vencedor !== null ? mao.vencedor === this.eu : pts.eu > pts.ele;
+    cont.add(cabecalho(this, LARGURA / 2, topo + 58, minha ? 'Mão sua!' : `Mão ${nomes.do}`, 46, minha ? CORES.tinta : '#9b2a2a'));
+    const pontos = mao.eventos.filter((e): e is Extract<Evento, { tipo: 'pontos' }> => e.tipo === 'pontos');
+    const linha = (l: Lado) => {
+      const meus = pontos.filter((e) => (e.jogador === this.eu ? 'eu' : 'ele') === l);
+      if (!meus.length) return null;
+      const motivos = meus.map((e) => {
+        const d = this.disputa(e.motivo);
+        return d ? `${NOME_MOTIVO[e.motivo]} (${d.eu} × ${d.ele})` : NOME_MOTIVO[e.motivo];
+      });
+      return `${l === 'eu' ? 'Você' : nomes.curto} +${pts[l]}  ·  ${motivos.join(', ')}`;
+    };
+    cont.add(texto(this, LARGURA / 2, topo + 124, [linha('eu'), linha('ele')].filter(Boolean).join('\n'), 22, '#5a4030', { align: 'center', lineSpacing: 4, wordWrap: { width: 580 } }));
+
+    // Contra um amigo, carta que não foi jogada fica escondida: o blefe é segredo de quem blefou.
+    const yc = topo + 270;
+    cont.add(texto(this, LARGURA / 2, yc - 88, `CARTAS ${nomes.do.toUpperCase()}`, 16, '#7a5a2a', { fontStyle: 'bold', letterSpacing: 2 }));
+    const jogadas = mao.vazas.map((v) => v.cartas[this.ele]);
+    mao.cartasIniciais[this.ele].forEach((c, i) => {
+      const x = LARGURA / 2 + (i - 1) * 112;
+      cont.add(!this.sessao || jogadas.includes(c) ? criarCarta(this, c, x, yc, 96) : criarVerso(this, x, yc, 96));
+    });
+
+    const placar = this.placarNaTela();
+    const alvo = this.luta.partida.alvo;
+    cont.add(cabecalho(this, LARGURA / 2, topo + 420, `${Math.min(alvo, placar.eu)}  ×  ${Math.min(alvo, placar.ele)}`, 68, CORES.tinta));
+    cont.add(texto(this, LARGURA / 2 - 110, topo + 420, 'Você', 24, '#4a7a2c', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    cont.add(texto(this, LARGURA / 2 + 110, topo + 420, nomes.curto, 24, '#9b2a2a', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    cont.add(texto(this, LARGURA / 2, topo + 470, `até ${alvo} tentos`, 19, '#7a5a2a', { fontStyle: 'italic' }));
+    cont.add(criarBotao(this, LARGURA / 2, topo + alt - 80, 300, 86, 'Continuar', CORES.erva, () => this.continuar()));
+  }
+
+  private abrirMenu() {
+    if (this.painel) return;
+    // Contra um amigo o jogo não para; contra a máquina, sim.
+    this.time.paused = !this.sessao;
+    const voltar = () => {
+      this.time.paused = false;
+      this.desenhar();
+    };
+    const itens: ItemMenu[] = [
+      { rotulo: 'Continuar', cor: CORES.erva, acao: voltar },
+      { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, voltar) },
+      { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, voltar) },
+    ];
+    if (this.sessao) {
+      itens.push({ rotulo: 'Sair da sala', discreto: true, acao: () => confirmar(this, `Sair da sala? A luta com ${this.nomes.curto} acaba aqui.`, 'Sair', () => this.sairDaSala(), voltar) });
+    } else {
+      itens.push({ rotulo: 'Voltar à torre', acao: () => this.irParaTorre(false) });
+    }
+    mostrarListaDeBotoes(this, 'Menu', itens, this.sessao ? '' : 'A luta fica salva neste aparelho.');
+  }
+
+  private mostrarForca() {
+    const marca = this.add.container(0, 0); // só para constar que há painel aberto
+    this.painel = marca;
+    mostrarOrdemDasCartas(this, this.mao.cartasNaMao(this.eu), [], () => {
+      // Enquanto a lista estava aberta, a mão pode ter acabado e o resumo entrado no lugar.
+      if (this.painel === marca) this.fecharPainel();
+      this.desenhar();
+    });
+  }
+
+  private mostrarHistorico() {
+    const { mao, nomes } = this;
+    const quem = (j: Jogador) => (j === this.eu ? 'Você' : nomes.curto);
+    const linhas: string[] = [];
+    for (const e of mao.eventos) {
+      if (e.tipo === 'cantou') linhas.push(`${quem(e.jogador)}: ${NOME_CANTO[e.canto]}!`);
+      else if (e.tipo === 'quis') linhas.push(`${quem(e.jogador)}: Quero.`);
+      else if (e.tipo === 'nao_quis') linhas.push(`${quem(e.jogador)}: Não quero.`);
+      else if (e.tipo === 'foi_ao_baralho') linhas.push(`${quem(e.jogador)} foi ao baralho.`);
+      else if (e.tipo === 'jogou') linhas.push(`${quem(e.jogador)} jogou ${nomeCarta(e.carta)}.`);
+      else if (e.tipo === 'vaza') linhas.push(`  → ${e.indice + 1}ª vaza: ${e.vencedor === null ? 'parda' : e.vencedor === this.eu ? 'sua' : nomes.do}`);
+      else if (e.tipo === 'pontos') {
+        const d = this.disputa(e.motivo);
+        linhas.push(`  → ${quem(e.jogador)} +${e.pontos} (${NOME_MOTIVO[e.motivo]}${d ? `, Você ${d.eu} × ${d.ele} ${nomes.curto}` : ''})`);
+      }
+    }
+    const { cont, topo } = this.abrir(1000);
+    cont.add(cabecalho(this, LARGURA / 2, topo + 60, 'Histórico da mão', 40, CORES.tinta));
+    cont.add(texto(this, 70, topo + 120, linhas.slice(-22).join('\n') || 'Nada ainda.', 22, CORES.tinta, { lineSpacing: 4, wordWrap: { width: LARGURA - 140 } }).setOrigin(0, 0));
+    cont.add(criarBotao(this, LARGURA / 2, topo + 920, 240, 76, 'Fechar', CORES.couroClaro, () => (this.fecharPainel(), this.desenhar())));
+  }
+
+  // ---------- Fim ----------
+
+  private irParaTorre(subiu: boolean) {
+    this.time.paused = false;
+    this.scene.start('torre', { subiu });
+  }
+
+  private sairDaSala() {
+    this.sessao?.sair();
+    this.scene.start('versus');
+  }
+
+  private avisarFimDaSala() {
+    this.fecharPainel();
+    this.desenhar();
+    const { cont, topo } = this.abrir(360);
+    cont.add(texto(this, LARGURA / 2, topo + 120, `${this.nomes.o} saiu da sala. A luta acabou.`, 30, CORES.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: 540 } }));
+    cont.add(criarBotao(this, LARGURA / 2, topo + 260, 300, 84, 'Continuar', CORES.erva, () => this.sairDaSala()));
+  }
+
+  private fimDaLuta() {
+    const venci = this.luta.vencedor === this.eu;
+    const placar = this.placarNaTela();
+    const alvo = this.luta.partida.alvo;
+    const maos = this.luta.partida.historico;
+    const cantosDe = (j: Jogador) => maos.reduce((s, m) => s + m.cantosVencidos.filter((c) => c.jogador === j).length, 0);
+    const linhas: LinhaFim[] = [
+      { rotulo: 'Placar', fixo: `${Math.min(alvo, placar.eu)} × ${Math.min(alvo, placar.ele)}` },
+      { rotulo: 'Mãos jogadas', valor: maos.length },
+      { rotulo: 'Cantos que você levou', valor: cantosDe(this.eu) },
+      { rotulo: `Cantos ${this.nomes.do}`, valor: cantosDe(this.ele) },
+    ];
+    const base = {
+      subtitulo: venci && placar.ele === 0 ? 'Lavada! O outro não fez nem um tento.' : `Placar final: ${Math.min(alvo, placar.eu)} × ${Math.min(alvo, placar.ele)}`,
+      retrato: this.texturaRetrato(venci ? 'eu' : 'ele'),
+      nomeRetrato: venci ? carregarPerfil().nome || 'Você' : this.nomes.curto,
+      tituloLista: 'A luta',
+      linhas,
+    };
+    if (this.sessao) {
+      this.refazerFim = () => this.mostrarFimOnline(venci, base, true);
+      this.mostrarFimOnline(venci, base, false);
+      return;
+    }
+    const s = (this.dados as { subida: Subida }).subida;
+    s.concluir();
+    const campeao = s.campeao;
+    if (campeao) {
+      const recorde = carregarRecorde();
+      if (recorde === null || s.totalQuedas < recorde) salvarRecorde(s.totalQuedas);
+      linhas.push({ rotulo: 'Derrotas na torre', valor: s.totalQuedas });
+    }
+    salvarSubida(s);
+    const proximo = TORRE[s.andar];
+    this.refazerFim = () => {
+      this.fecharPainel();
+      this.painel = mostrarTelaFim(this, {
+        ...base,
+        tipo: campeao ? 'campeao' : venci ? 'mesa' : 'derrota',
+        titulo: campeao ? 'Campeão da torre!' : venci ? 'Vitória!' : 'Derrota',
+        frase: campeao ? undefined : venci ? `Próximo: ${proximo!.nome}. ${proximo!.estilo}` : `${this.nomes.o} te espera no mesmo andar para a revanche.`,
+        botao: { rotulo: campeao ? 'Ver a torre' : venci ? 'Subir' : 'Voltar à torre', cor: venci ? CORES.erva : CORES.couroClaro, aoTocar: () => this.irParaTorre(venci) },
+      });
+    };
+    this.refazerFim();
+  }
+
+  private texturaRetrato(l: Lado): string | null {
+    const chave = `retrato-${this.retratoDe(l)}`;
+    return this.textures.exists(chave) ? chave : null;
+  }
+
+  private mostrarFimOnline(venci: boolean, base: { subtitulo: string; retrato: string | null; nomeRetrato: string; tituloLista: string; linhas: LinhaFim[] }, semAnimacao: boolean) {
+    const { duelo } = this.sessao!;
+    const v = duelo.placarDaSala;
+    const euQuero = duelo.querRevanche[this.eu];
+    const eleQuer = duelo.querRevanche[this.ele];
+    this.fecharPainel();
+    const fechou = this.acabouSala !== null;
+    this.painel = mostrarTelaFim(this, {
+      ...base,
+      semAnimacao,
+      tipo: venci ? 'mesa' : 'derrota',
+      titulo: venci ? 'Vitória!' : 'Derrota',
+      linhas: [...base.linhas, { rotulo: 'Lutas nesta sala', fixo: `${v[this.eu]} × ${v[this.ele]}` }],
+      frase: fechou ? `${this.nomes.o} saiu da sala.` : euQuero ? `Esperando ${this.nomes.curto} aceitar a revanche...` : eleQuer ? `${this.nomes.o} quer revanche!` : venci ? 'Dá a revanche?' : 'Vai deixar assim?',
+      botao: fechou || euQuero ? { rotulo: 'Sair da sala', cor: CORES.couroClaro, aoTocar: () => this.sairDaSala() } : { rotulo: 'Revanche', cor: CORES.erva, aoTocar: () => (duelo.pedirRevanche(), this.refazerFim?.()) },
+    });
+    if (fechou || euQuero) return;
+    const sair = criarBotao(this, 84, 40, 136, 54, 'Sair', CORES.couro, () => this.sairDaSala(), ['escape']);
+    this.painel.add(sair);
+    if (eleQuer) avisar(this, `${this.nomes.o} quer revanche!`, 420);
+  }
+}
+
+function rotuloDaAcao(a: Acao): { rotulo: string; cor: number } {
+  switch (a.tipo) {
+    case 'cantar':
+      return { rotulo: NOME_CANTO[a.canto], cor: a.canto.includes('flor') ? COR_FLOR : a.canto.includes('envido') ? CORES.azul : CORES.vermelho };
+    case 'quero':
+      return { rotulo: 'Quero', cor: CORES.erva };
+    case 'nao_quero':
+      return { rotulo: 'Não quero', cor: CORES.couroClaro };
+    default:
+      return { rotulo: 'Ir ao baralho', cor: CORES.couro };
+  }
+}

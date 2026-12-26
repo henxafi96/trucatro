@@ -9,6 +9,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "jogar": "tsx src/cli/jogar.ts",
+    "medir-torre": "tsx scripts/versus/medir-torre.ts",
     "simular": "tsx scripts/balanco/simular.ts",
     "dev": "vite --host",
     "build": "vite build",

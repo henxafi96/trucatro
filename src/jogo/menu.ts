@@ -145,7 +145,7 @@ function paginar(cena: Phaser.Scene): PaginaGuia[] {
 export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void) {
   const paginas = paginar(cena);
   // Uma linha por tema; o painel tem a altura da lista, com o "Fechar" embaixo dela.
-  const LINHA = 54;
+  const LINHA = 52;
   const alt = 118 + 2 * (30 + 26) + GUIA.length * LINHA + 96;
   const { cont, topo } = abrirPainel(cena, alt);
   cont.add(cabecalho(cena, LARGURA / 2, topo + 56, 'Como jogar', 42, CORES.tinta));
