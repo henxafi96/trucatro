@@ -11,6 +11,7 @@ import { CenaMesaDupla } from './cena-mesa-dupla';
 import { CenaSalaDupla } from './cena-sala-dupla';
 import { CenaLuta } from './cena-luta';
 import { CenaSala, CenaTorre } from './cena-versus';
+import { manterAtualizado } from './atualizar';
 import { prepararSom } from './som';
 import { ligarTeclado } from './teclado';
 import { ligarToqueDoIphone } from './toque-iphone';
@@ -72,6 +73,7 @@ void carregarLetras().then(() => {
 
   ligarTeclado();
   prepararSom();
+  manterAtualizado(jogo);
   ligarToqueDoIphone(jogo);
 
   // Acesso para testes automáticos no navegador.
