@@ -150,7 +150,9 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
 export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () => void) {
   const mala = corrida.malaAberta;
   if (!mala) return aoFechar();
-  const { cont, topo } = abrirPainel(cena, 1080);
+  // Levando carta nova, dá para conferir antes o baralho que se tem: uma linha a mais no pé.
+  const temCarta = mala.opcoes.some((e) => e.tipo === 'carta');
+  const { cont, topo } = abrirPainel(cena, temCarta ? 1166 : 1080);
   const fechar = () => {
     cont.destroy();
     aoFechar();
@@ -181,11 +183,21 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
       }),
     );
   });
+  if (temCarta) {
+    cont.add(
+      criarBotao(cena, LARGURA / 2, topo + 1000, 560, 70, `Ver baralho (${corrida.baralho.length})`, CORES.neutro, () => {
+        // Um painel de cada vez: deitada, os dois rolariam juntos.
+        cont.destroy();
+        mostrarBaralho(cena, corrida, null, () => mostrarMala(cena, corrida, aoFechar));
+      }),
+    );
+  }
+  const yPe = topo + (temCarta ? 1086 : 1000);
   const preco = corrida.precoTrocaPremio;
   if (preco !== null) {
     // Prêmio do Patrão: dá para trocar as 3 cartas, de graça na primeira vez e 1 pila a mais a cada troca.
     cont.add(
-      criarBotao(cena, LARGURA / 2 - 145, topo + 1000, 270, 70, preco === 0 ? 'Trocar (grátis)' : `Trocar (${preco} pila)`, corrida.podeTrocarPremio() ? CORES.apoio : CORES.apagado, () => {
+      criarBotao(cena, LARGURA / 2 - 145, yPe, 270, 70, preco === 0 ? 'Trocar (grátis)' : `Trocar (${preco} pila)`, corrida.podeTrocarPremio() ? CORES.apoio : CORES.apagado, () => {
         if (!corrida.podeTrocarPremio()) return;
         corrida.trocarPremio();
         cont.destroy();
@@ -194,7 +206,7 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
     );
   }
   cont.add(
-    criarBotao(cena, preco !== null ? LARGURA / 2 + 145 : LARGURA / 2, topo + 1000, preco !== null ? 270 : 320, 70, 'Não levar nada', CORES.neutro, () => {
+    criarBotao(cena, preco !== null ? LARGURA / 2 + 145 : LARGURA / 2, yPe, preco !== null ? 270 : 320, 70, 'Não levar nada', CORES.neutro, () => {
       corrida.escolherDaMala();
       fechar();
     }),

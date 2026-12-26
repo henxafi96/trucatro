@@ -168,7 +168,7 @@ export const GUIA: TemaGuia[] = [
       '## Mate',
       'Antes de jogar a sua primeira carta e antes de qualquer canto, você pode gastar um mate para trocar 1 ou 2 cartas por outras do seu baralho. São 3 por mesa.',
       '## Seu baralho',
-      'Você tem o seu próprio baralho, que pode mudar com causos, malas e marcas. O adversário usa um baralho comum, mas nunca recebe uma carta que está com você. O botão "Ver baralho" fica no Bolicho.',
+      'Você tem o seu próprio baralho, que pode mudar com causos, malas e marcas. O adversário usa um baralho comum, mas nunca recebe uma carta que está com você. O botão "Ver baralho" fica no Bolicho e aparece também quando você escolhe uma carta nova.',
       '## Baralhos de saída',
       'Ao começar uma corrida, você escolhe com que baralho sai:',
       IDS_BARALHOS.map((id) => `• ${BARALHOS[id].nome}: ${BARALHOS[id].descricao}`).join('\n'),
