@@ -101,7 +101,7 @@ const AJUDANTES = () => {
     };
     const [a, b] = (paginas = [await nova('anfitrião'), await nova('convidado')]);
 
-    await botao(a, 'Jogar em dupla');
+    await botao(a, 'Em dupla');
     await dormir(500);
     await foto(a, '01-dupla');
     await botao(a, 'Criar sala');
@@ -112,7 +112,7 @@ const AJUDANTES = () => {
     }
     await dormir(300);
     await foto(a, '02-codigo');
-    await botao(b, 'Jogar em dupla');
+    await botao(b, 'Em dupla');
     await botao(b, 'Entrar com código');
     await dormir(400);
     await botao(b, codigo[0]);
@@ -176,7 +176,7 @@ const AJUDANTES = () => {
         await b.reload();
         await dormir(10500);
         await foto(a, '30-parceiro-caiu');
-        await botao(b, 'Jogar em dupla');
+        await botao(b, 'Em dupla');
         await dormir(400);
         await foto(b, '31-continuar');
         const rotulo = await b.evaluate(() => { const c = JSON.parse(localStorage.getItem('trucatro.dupla.v1')); return `Continuar (pago ${c.dados.jogadores[1].corrida.pago})`; });

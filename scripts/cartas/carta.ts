@@ -2,75 +2,87 @@
  * Monta a frente de cada carta (200 × 290) e o verso. Os números dos cantos, a força e o selo
  * da marca são desenhados pelo jogo por cima: por isso os cantos ficam limpos.
  */
-import { B, C, G, K, L, P, R, T, V, folha, raios } from '../gravura/base';
+import { B, C, G, K, L, R, T, V, folha, goiva, vezes } from '../gravura/base';
 import { figura } from './figuras';
 import { type Naipe, naipe } from './naipes';
 
 export const LARG = 200;
 export const ALT = 290;
 
-/** As 4 cartas mais fortes. */
-export function ehManilha(n: number, s: Naipe): boolean {
-  return (n === 1 && (s === 'espadas' || s === 'paus')) || (n === 7 && (s === 'espadas' || s === 'ouros'));
-}
-
-const POSICOES: Record<number, [number, number][]> = {
-  2: [[0, -0.8], [0, 0.8]],
-  3: [[0, -1], [0, 0], [0, 1]],
-  4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
-  5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]],
-  6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
-  7: [[-1, -1], [1, -1], [0, -0.5], [-1, 0], [1, 0], [-1, 1], [1, 1]],
+/** Onde vão os naipes contados: [escala, [x, y] a partir do meio da carta]. */
+const POSICOES: Record<number, [number, [number, number][]]> = {
+  2: [0.82, [[0, -64], [0, 64]]],
+  3: [0.6, [[0, -82], [0, 0], [0, 82]]],
+  4: [0.62, [[-38, -56], [38, -56], [-38, 56], [38, 56]]],
+  5: [0.56, [[-40, -64], [40, -64], [0, 0], [-40, 64], [40, 64]]],
+  6: [0.54, [[-36, -66], [36, -66], [-36, 0], [36, 0], [-36, 66], [36, 66]]],
+  7: [0.48, [[-38, -66], [38, -66], [0, -33], [-38, 0], [38, 0], [-38, 66], [38, 66]]],
 };
 
-const dentro = (id: string, x: number, y: number, w: number, h: number, c: string) =>
-  `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#${id})">${c}</g>`;
+/** As "pintas" do baralho espanhol: em quantos lugares a moldura abre em cada naipe. */
+const PINTAS: Record<Naipe, number> = { ouros: 0, copas: 1, espadas: 2, paus: 3 };
+
+function moldura(s: Naipe): string {
+  let d = 'M12,12 V278 M188,12 V278 ';
+  for (const y of [12, 278]) {
+    let x = 12;
+    for (let i = 0; i < PINTAS[s]; i++) {
+      const vao = 100 + (i - (PINTAS[s] - 1) / 2) * 26;
+      d += `M${x},${y} H${vao - 6} `;
+      x = vao + 6;
+    }
+    d += `M${x},${y} H188 `;
+  }
+  return L(d, T, 3);
+}
 
 function miolo(n: number, s: Naipe): string {
-  const vermelho = s === 'copas' || s === 'ouros';
   if (n >= 10) {
-    // Naipe vermelho: fundo de destaque e roupa clara; naipe preto: o contrário.
-    const fundo = vermelho ? K : V;
-    const cor = vermelho ? V : K;
-    return (
-      dentro('painel', 28, 44, 144, 202, R(28, 44, 144, 202, fundo) + raios(100, 140, 60, 170, 34, T, 5, 3.2) + G('translate(6 62) scale(.94)', figura(n, cor, fundo))) +
-      L('M28,44 h144 v202 h-144Z', T, 5) +
-      C(146, 210, 28, T) + C(146, 210, 24, B) + naipe(s, 146, 210, 0.36)
-    );
+    const quadro = `<clipPath id="painel"><rect x="28" y="44" width="144" height="202"/></clipPath><g clip-path="url(#painel)">${G('translate(-28 46) scale(1.01)', figura(n, s === 'copas' || s === 'ouros'))}</g>`;
+    return quadro + L('M28,44 h144 v202 h-144Z', T, 5) + C(150, 216, 27, T) + C(150, 216, 23, B) + naipe(s, 150, 216, 0.36);
   }
   if (n === 1) {
-    const sol = ehManilha(1, s) ? dentro('sol', 8, 8, 184, 274, raios(100, 145, 62, 190, 44, T, 8, 3.4)) : '';
-    return sol + naipe(s, 100, 145, ehManilha(1, s) ? 1.72 : 1.3);
+    // Ás: o naipe grande, com o vento passando atrás.
+    const cortes = vezes(9, (i) => {
+      const a = 30 + ((i * 7) % 4) * 8;
+      const b = 30 + ((i * 5) % 4) * 8;
+      const alto = 62 + i * 5.5;
+      const baixo = 184 + i * 5.5;
+      return [alto, baixo].map((y) => goiva(20, y, a, 0, 2, T) + goiva(180, y, -b, 0, 2, T)).join('');
+    });
+    return cortes + naipe(s, 100, 145, s === 'copas' || s === 'ouros' ? 1.35 : 1.7);
   }
-  // As manilhas de 7 ganham raios em volta do desenho.
-  const sol = ehManilha(n, s) ? dentro('sol', 8, 8, 184, 274, raios(100, 145, 84, 200, 40, V, 11, 6)) : '';
-  const [escala, dx, dy] = n > 5 ? [0.5, 36, 74] : n === 3 ? [0.62, 40, 82] : n === 2 ? [0.8, 40, 82] : [0.64, 38, 82];
-  return sol + POSICOES[n]!.map(([x, y]) => naipe(s, 100 + x * dx!, 145 + y * dy!, escala!)).join('');
+  const [escala, lugares] = POSICOES[n]!;
+  return lugares.map(([x, y]) => naipe(s, 100 + x, 145 + y, escala)).join('');
 }
 
 /** Papel limpo embaixo dos números, na largura que cada um precisa. */
 function cantos(n: number): string {
   const w = n >= 10 ? 52 : 38;
-  return R(6, 6, w, 48, B) + R(LARG - 6 - w, ALT - 54, w, 48, B);
+  return R(6, 6, w, 46, B) + R(LARG - 6 - w, ALT - 52, w, 46, B);
+}
+
+/** Números desenhados à mão, só para as cartas da capa (no jogo quem escreve é a tela). */
+const NUMERO: Record<number, string> = {
+  1: 'M14,20 L26,12 V42 M15,42 H36',
+  7: 'M13,14 H34 L22,42',
+};
+
+/** A frente da carta sem o acabamento da impressão, para a capa. */
+export function svgMiolo(n: number, s: Naipe, comNumero = false): string {
+  const numero = comNumero && NUMERO[n] ? L(NUMERO[n], s === 'copas' || s === 'ouros' ? K : T, 7) : '';
+  return R(0, 0, LARG, ALT, T) + R(5, 5, 190, 280, B) + moldura(s) + miolo(n, s) + cantos(n) + (numero && numero + G('translate(200 290) rotate(180)', numero));
 }
 
 const TINTA_EMBAIXO = R(4, 4, LARG - 8, ALT - 8, V);
 
 /** SVG completo da frente da carta. */
-export function svgCarta(n: number, s: Naipe): string {
-  return folha(`0 0 ${LARG} ${ALT}`, R(2, 2, 196, 286, T) + R(7, 7, 186, 276, B) + miolo(n, s) + cantos(n), { falhas: true, fundo: TINTA_EMBAIXO });
-}
+export const svgCarta = (n: number, s: Naipe): string => folha(`0 0 ${LARG} ${ALT}`, svgMiolo(n, s), { falhas: true, fundo: TINTA_EMBAIXO });
 
-/** Verso: a trama de losangos do poncho. */
+/** Verso: as listras do pala e a marca de fogo da estância. */
 export function svgVerso(): string {
-  let s = R(2, 2, 196, 286, T) + R(7, 7, 186, 276, B) + R(15, 15, 170, 260, K);
-  for (let y = 0; y < 6; y++) {
-    for (let x = 0; x < 4; x++) {
-      const X = 36 + x * 42.6;
-      const Y = 36.5 + y * 43.4;
-      const losango = (r: number, f: string) => P(`M${X},${Y - r} L${X + r},${Y} L${X},${Y + r} L${X - r},${Y}Z`, f);
-      s += losango(20, T) + losango(9, B);
-    }
-  }
-  return folha(`0 0 ${LARG} ${ALT}`, s, { falhas: true, fundo: TINTA_EMBAIXO });
+  const listras = [24, 250].map((y) => R(14, y, 172, 5, B) + R(14, y + 10, 172, 4, T) + R(14, y + 16, 172, 3, B)).join('');
+  const riscos = vezes(26, (i) => goiva(18 + ((i * 37) % 140), 60 + i * 6.8, 34, 0, 1.8, T));
+  const marca = C(100, 145, 46, T) + C(100, 145, 40, B) + L('M80,172 V130 A20,20 0 0 1 120,130 V172 M100,110 V96 M86,150 H114', T, 9);
+  return folha(`0 0 ${LARG} ${ALT}`, R(0, 0, 200, 290, T) + R(6, 6, 188, 278, B) + R(14, 14, 172, 262, K) + listras + riscos + marca, { falhas: true, fundo: TINTA_EMBAIXO });
 }

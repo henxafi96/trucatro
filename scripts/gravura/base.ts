@@ -9,9 +9,13 @@ import sharp from 'sharp';
 import { PALETA } from '../../src/jogo/paleta';
 
 export const T = PALETA.tinta;
-export const V = PALETA.erva;
+/** Tinta clara: cortes na noite. */
+export const T2 = PALETA.tintaClara;
+export const V = PALETA.campo;
+export const V2 = PALETA.campoEscuro;
 export const B = PALETA.papel;
 export const K = PALETA.colorado;
+export const CZ = PALETA.cinza;
 
 export const R = (x: number, y: number, w: number, h: number, f: string, e = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${e}/>`;
 export const C = (x: number, y: number, r: number, f: string, e = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${e}/>`;
@@ -69,9 +73,10 @@ export function capim(y: number, h: number, cor: string, semente: number, x0: nu
 const TREMIDO = `<feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" result="d"/>`;
 const FALHAS = `<feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -9 7.1"/><feComposite in="d" operator="in"/>`;
 
-/** SVG com a borda tremida da goiva e, se pedir, as falhas de tinta. */
-export function folha(caixa: string, conteudo: string, opcoes: { falhas?: boolean; fundo?: string } = {}): string {
-  const [x, y, w, h] = caixa.split(' ');
+/** SVG com a borda tremida da goiva e, se pedir, as falhas de tinta. `sangra`: o desenho passa da borda da imagem (fundos). */
+export function folha(caixa: string, conteudo: string, opcoes: { falhas?: boolean; fundo?: string; sangra?: boolean } = {}): string {
+  const m = opcoes.sangra ? 4 : 0;
+  const [x, y, w, h] = caixa.split(' ').map((v, i) => Number(v) + (i < 2 ? -m : 2 * m));
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${caixa}"><defs><filter id="aspero" filterUnits="userSpaceOnUse" x="${x}" y="${y}" width="${w}" height="${h}" color-interpolation-filters="sRGB">${TREMIDO}${opcoes.falhas ? FALHAS : ''}</filter></defs>${opcoes.fundo ?? ''}<g filter="url(#aspero)">${conteudo}</g></svg>`;
 }
 
@@ -88,5 +93,13 @@ export async function gravar(svg: string, arquivo: string, larg: number): Promis
   const alt = Math.round((larg * caixa[3]!) / caixa[2]!);
   const com = svg.replace('<svg ', `<svg width="${larg}" height="${alt}" `);
   const img = sharp(Buffer.from(com));
-  await (arquivo.endsWith('.png') ? img.png() : img.webp({ quality: 88, alphaQuality: 90, effort: 6 })).toFile(arquivo);
+  await (arquivo.endsWith('.png') ? img.png() : img.webp({ quality: 88, alphaQuality: 90, effort: 4 })).toFile(arquivo);
+}
+
+/** Faz uma lista de trabalhos, três de cada vez (o tremido da goiva é pesado). */
+export async function emLotes(trabalhos: (() => Promise<void>)[]): Promise<void> {
+  const fila = [...trabalhos];
+  await Promise.all([1, 2, 3].map(async () => {
+    for (let t = fila.shift(); t; t = fila.shift()) await t();
+  }));
 }

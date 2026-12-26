@@ -1,4 +1,4 @@
-# Trucatro (nome provisório)
+# Pago Assombrado
 
 Roguelike de cartas com as regras do **truco gaudério**: cada mão é truco de verdade (envido, flor, truco, retruco, vale quatro) e, entre as mãos, amuletos e cartas especiais quebram as regras a seu favor. Feito para jogar com amigos e família, de graça, no PC e no navegador.
 
@@ -14,7 +14,7 @@ Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida com
 - Partida clássica até 12 tentos.
 - Cálculo de Glória: (Lastro + 20 × Tentos) × Gana (vencer a mão dá +1 de Gana), com níveis de benzedura.
 - Adversários com "leitura" de jogo: imaginam as suas cartas pelo que você já jogou e cantou, jogam a mão de cabeça para decidir truco, envido e carta, e cada um tem sua personalidade (Peão honesto e distraído, Capataz fanfarrão, Patrão matreiro, e chefes com jeito próprio).
-- Mesa do Trucatro: juntar 150 de Glória antes que o Peão faça 12 tentos.
+- Mesa do jogo: juntar 150 de Glória antes que o Peão faça 12 tentos.
 - Tela da mesa em Phaser 4, com cantos por botões, cartas por toque e resumo de Glória a cada mão.
 - Corrida de 8 pagos × 3 mesas (Peão, Capataz e Patrão, cada um com seu jeito de jogar).
 - Mates: trocar até 2 cartas antes da primeira vaza.
@@ -27,7 +27,7 @@ Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida com
 - Histórico da mão e prévia da Glória da mão em andamento.
 - Pontuação animada: no fim de cada mão, a Glória é montada passo a passo (cartas, marcas, tentos, cantos, benzeduras, chefe e amuletos). Tocar na tela acelera.
 - A corrida fica salva no aparelho e pode ser continuada depois.
-- Modo em dupla ("Jogar em dupla"): duas pessoas, cada uma no seu celular, contra dois da máquina. Um cria a sala e passa o código de 4 números; cada um tem baralho, amuletos, pila e Bolicho próprios, e a Glória dos dois soma. Se a ligação cair, a mesa espera e continua de onde parou.
+- Modo em dupla ("Em dupla"): duas pessoas, cada uma no seu celular, contra dois da máquina. Um cria a sala e passa o código de 4 números; cada um tem baralho, amuletos, pila e Bolicho próprios, e a Glória dos dois soma. Se a ligação cair, a mesa espera e continua de onde parou.
 - Modo versus, truco normal até 12 tentos: uma torre de dez adversários cada vez mais difíceis, ou jogador contra jogador em dois aparelhos ligados por um código de sala (navegador com navegador, via PeerJS).
 - PWA: no iPhone, abra no Safari e use "Compartilhar > Adicionar à Tela de Início".
 
@@ -53,7 +53,7 @@ src/regras/   motor de regras (TypeScript puro, sem gráficos)
   partida.ts  partida até o alvo de tentos
   gloria.ts   pontuação roguelike
   luta.ts     uma luta do versus (partida refeita pela semente e pelos lances)
-  mesa.ts     uma mesa do Trucatro (Glória contra tentos do adversário, mates)
+  mesa.ts     uma mesa do jogo (Glória contra tentos do adversário, mates)
   amuletos.ts os amuletos e como mexem na pontuação
   chefes.ts   Patrões e Assombrações
   causos.ts   os causos (consumíveis)
@@ -64,7 +64,8 @@ src/rede/     ligação entre dois aparelhos (sala.ts: sala com código; sessao-
 src/ia/       adversários (bot.ts: personalidades; leitura.ts: como imaginam a sua mão; torre.ts: os dez da torre)
 src/versus/   subida da torre e duelo entre dois aparelhos
 scripts/ia/   medir.ts compara o equilíbrio da IA nova com a antiga
-src/jogo/     tela do jogo (Phaser 4)
+src/jogo/     tela do jogo (Phaser 4); as tintas ficam em paleta.ts e o traço em gravura.ts
+scripts/gravura/, cartas/, retratos/, fundos/   geram a arte (npm run arte)
 src/cli/      jogo de teste no terminal
 tests/        testes (vitest)
 ```

@@ -1,36 +1,13 @@
 import Phaser from 'phaser';
 import { atalho, nomeTecla, registrarPainel, temMouse } from './teclado';
-import { AMULETOS, CAUSOS, type Carta, type Marca, type Naipe, ehManilha, forca } from '../regras';
+import { AMULETOS, CAUSOS, type Carta, type Marca, forca } from '../regras';
 import { config } from './configuracoes';
+import { CORES, contorno, corDaLetra, cortes, discoTracejado, moeda, placa, vetores, recorte, tento } from './gravura';
+import { PALETA } from './paleta';
 
-/**
- * Paleta do Trucatro: pampa ao entardecer, couro, madeira de bolicho, erva-mate e ouro velho.
- * Os botões usam as cores com nome de "uso" (erva = seguir/confirmar, couro = neutro, etc.).
- */
-export const CORES = {
-  feltro: 0x1f3a28,
-  feltroEscuro: 0x16241a,
-  madeira: 0x5a3a22,
-  madeiraEscura: 0x3b2616,
-  couro: 0x5c4030,
-  couroClaro: 0x7a5a3e,
-  couroEscuro: 0x2e1f15,
-  noite: 0x1a120c,
-  papel: 0xf4ead2,
-  papelSombra: 0xd9c9a3,
-  ouro: 0xc9a227,
-  bronze: 0x8a6408,
-  erva: 0x4a7a2c,
-  tinta: '#2b1d12',
-  textoClaro: '#f4ead2',
-  vermelho: 0x9b2a2a,
-  azul: 0x2c5478,
-  verde: 0x3f6b3a,
-};
+export { CORES };
 
-export const FONTE = '"Lora", Georgia, "Times New Roman", serif';
-/** Letra de título (o logo e os cabeçalhos dos painéis). */
-export const FONTE_TITULO = '"Rye", Georgia, serif';
+export const FONTE = '"Bitter", Georgia, "Times New Roman", serif';
 /** Nitidez dos textos: tantos pixels de verdade por unidade de desenho (ver `ZOOM`). */
 function res(): number {
   return Math.min(3, Math.max(1, Math.ceil(ZOOM * 2) / 2));
@@ -42,167 +19,61 @@ export function texto(
   y: number,
   conteudo: string,
   tamanho: number,
-  cor = CORES.textoClaro,
+  cor: string = PALETA.papel,
   extra: Phaser.Types.GameObjects.Text.TextStyle = {},
 ): Phaser.GameObjects.Text {
   // "Texto maior": aumenta os textos pequenos, que são os difíceis de ler no celular.
   if (config.textoMaior && tamanho < 28) tamanho = Math.round(tamanho * 1.18);
   return cena.add
-    .text(x, y, conteudo, { fontFamily: FONTE, fontSize: `${tamanho}px`, color: cor, resolution: res(), ...extra })
+    .text(x, y, conteudo, { fontFamily: FONTE, fontSize: `${tamanho}px`, color: cor, resolution: res(), ...extra, fontStyle: extra.fontStyle === 'bold' ? '800' : '600' })
     .setOrigin(0.5);
 }
 
-/** Título de painel ou tela, com a letra de cartaz campeiro. */
+/** Título de painel ou tela, na letra mais pesada. */
 export function cabecalho(
   cena: Phaser.Scene,
   x: number,
   y: number,
   conteudo: string,
   tamanho: number,
-  cor = CORES.tinta,
+  cor: string = PALETA.tinta,
   extra: Phaser.Types.GameObjects.Text.TextStyle = {},
 ): Phaser.GameObjects.Text {
   return cena.add
-    .text(x, y, conteudo, { fontFamily: FONTE_TITULO, fontSize: `${Math.round(tamanho * 0.86)}px`, color: cor, resolution: res(), ...extra })
+    .text(x, y, conteudo, { fontFamily: FONTE, fontStyle: '900', fontSize: `${Math.round(tamanho * 0.9)}px`, color: cor, resolution: res(), ...extra })
     .setOrigin(0.5);
 }
 
-/** Costura tracejada (pesponto) por dentro de um retângulo arredondado. */
-export function pesponto(g: Phaser.GameObjects.Graphics, x: number, y: number, larg: number, alt: number, raio: number, cor: number, alfa: number, passo = 16, espessura = 2) {
-  g.lineStyle(espessura, cor, alfa);
-  const traco = passo * 0.55;
-  const reta = (x1: number, y1: number, x2: number, y2: number) => {
-    const comp = Math.hypot(x2 - x1, y2 - y1);
-    const n = Math.max(1, Math.floor(comp / passo));
-    for (let i = 0; i < n; i++) {
-      const a = (i * passo) / comp;
-      const b = Math.min(1, (i * passo + traco) / comp);
-      g.lineBetween(x1 + (x2 - x1) * a, y1 + (y2 - y1) * a, x1 + (x2 - x1) * b, y1 + (y2 - y1) * b);
-    }
-  };
-  reta(x + raio, y, x + larg - raio, y);
-  reta(x + raio, y + alt, x + larg - raio, y + alt);
-  reta(x, y + raio, x, y + alt - raio);
-  reta(x + larg, y + raio, x + larg, y + alt - raio);
-}
-
-/** Clareia (t > 0) ou escurece (t < 0) uma cor. */
-export function tom(cor: number, t: number): number {
-  const c = Phaser.Display.Color.IntegerToColor(cor);
-  const alvo = t > 0 ? 255 : 0;
-  const k = Math.abs(t);
-  const f = (v: number) => Math.round(v + (alvo - v) * k);
-  return (f(c.red) << 16) | (f(c.green) << 8) | f(c.blue);
-}
-
 const ROTULO: Record<number, string> = { 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 10: '10', 11: '11', 12: '12' };
-const FIGURA: Record<number, string> = { 10: 'Sota', 11: 'Cavalo', 12: 'Rei' };
-
-/** Desenha o símbolo do naipe espanhol com formas simples. */
-export function desenharNaipe(g: Phaser.GameObjects.Graphics, naipe: Naipe, x: number, y: number, t: number) {
-  switch (naipe) {
-    case 'ouros': {
-      g.fillStyle(0xd4a017).fillCircle(x, y, t * 0.5);
-      g.lineStyle(t * 0.06, 0x8a6408).strokeCircle(x, y, t * 0.5);
-      g.strokeCircle(x, y, t * 0.3);
-      g.fillStyle(0x8a6408).fillCircle(x, y, t * 0.08);
-      break;
-    }
-    case 'copas': {
-      g.fillStyle(CORES.vermelho);
-      g.fillTriangle(x - t * 0.45, y - t * 0.45, x + t * 0.45, y - t * 0.45, x, y + t * 0.1);
-      g.fillEllipse(x, y - t * 0.45, t * 0.9, t * 0.18);
-      g.fillRect(x - t * 0.06, y, t * 0.12, t * 0.35);
-      g.fillEllipse(x, y + t * 0.4, t * 0.5, t * 0.14);
-      break;
-    }
-    case 'espadas': {
-      g.fillStyle(CORES.azul);
-      g.fillTriangle(x - t * 0.09, y - t * 0.3, x + t * 0.09, y - t * 0.3, x, y - t * 0.6);
-      g.fillRect(x - t * 0.09, y - t * 0.3, t * 0.18, t * 0.6);
-      g.fillStyle(CORES.ouro).fillRect(x - t * 0.32, y + t * 0.26, t * 0.64, t * 0.1);
-      g.fillStyle(CORES.madeira).fillRect(x - t * 0.07, y + t * 0.36, t * 0.14, t * 0.22);
-      break;
-    }
-    case 'paus': {
-      g.fillStyle(CORES.verde);
-      g.fillRoundedRect(x - t * 0.14, y - t * 0.55, t * 0.28, t * 1.1, t * 0.12);
-      g.fillStyle(0x2c4a28);
-      g.fillCircle(x - t * 0.14, y - t * 0.2, t * 0.08);
-      g.fillCircle(x + t * 0.14, y + t * 0.12, t * 0.08);
-      g.fillCircle(x - t * 0.14, y + t * 0.38, t * 0.07);
-      break;
-    }
-  }
-}
-
 export const COR_MARCA: Record<Marca, number> = {
-  ferro: 0x6e737a,
-  ouro: 0xd4a017,
-  benta: 0x4f8fc0,
-  pedra: 0x7a5a3a,
-  coringa: 0x7a4a8c,
-  vidro: 0x3fb0b0,
+  ferro: CORES.tinta,
+  ouro: CORES.colorado,
+  benta: CORES.campo,
+  pedra: CORES.cinza,
+  coringa: CORES.colorado,
+  vidro: CORES.papel,
 };
 
 /** Selo redondo da marca, com a inicial. */
 export function criarSeloMarca(cena: Phaser.Scene, marca: Marca, x: number, y: number, raio: number): Phaser.GameObjects.Container {
   const g = cena.add.graphics();
-  g.fillStyle(COR_MARCA[marca]).fillCircle(0, 0, raio);
-  g.lineStyle(Math.max(1.5, raio * 0.15), 0xffffff, 0.9).strokeCircle(0, 0, raio);
-  const t = texto(cena, 0, 1, marca[0]!.toUpperCase(), Math.round(raio * 1.15), '#ffffff', { fontStyle: 'bold' });
+  g.fillStyle(CORES.papel).fillCircle(0, 0, raio * 1.16);
+  g.fillStyle(CORES.tinta).fillCircle(0, 0, raio);
+  g.fillStyle(COR_MARCA[marca]).fillCircle(0, 0, raio * 0.86);
+  const t = texto(cena, 0, 0, marca[0]!.toUpperCase(), Math.round(raio * 1.15), corDaLetra(COR_MARCA[marca]), { fontStyle: 'bold' });
   return cena.add.container(x, y, [g, t]);
 }
 
-const COR_NAIPE: Record<Naipe, number> = { ouros: 0xb8860b, copas: 0x9b2a2a, espadas: 0x2c4f7c, paus: 0x3f6b3a };
-const COR_TEXTO_NAIPE: Record<Naipe, string> = { ouros: '#8a6408', copas: '#9b2a2a', espadas: '#2c4f7c', paus: '#3f6b3a' };
+const COR_NUMERO = (c: Carta) => (c.naipe === 'copas' || c.naipe === 'ouros' ? PALETA.colorado : PALETA.tinta);
 
-/** Posições dos naipes contados (x em quintos da largura, y em quartos da altura). */
-const POSICOES_NAIPE: Record<number, [number, number][]> = {
-  2: [[0, -1], [0, 1]],
-  3: [[0, -1], [0, 0], [0, 1]],
-  4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
-  5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]],
-  6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
-  7: [[-1, -1], [1, -1], [0, -0.5], [-1, 0], [1, 0], [-1, 1], [1, 1]],
-};
-
-/** Retrato simples das figuras: sota de pé, cavalo, rei de coroa. Placeholder até a arte final. */
-function desenharFigura(g: Phaser.GameObjects.Graphics, c: Carta, larg: number, alt: number) {
-  const cor = COR_NAIPE[c.naipe];
-  const w = larg * 0.62;
-  const h = alt * 0.56;
-  const top = -alt * 0.32;
-  g.fillStyle(cor, 0.14).fillRoundedRect(-w / 2, top, w, h, larg * 0.05);
-  g.lineStyle(Math.max(1, larg * 0.015), cor, 0.7).strokeRoundedRect(-w / 2, top, w, h, larg * 0.05);
-  const cx = 0;
-  const cabeca = top + h * 0.3;
-  const r = larg * 0.08;
-  g.fillStyle(0xe8c9a0).fillCircle(cx, cabeca, r);
-  g.fillStyle(cor);
-  // Corpo (manto).
-  g.fillTriangle(cx - w * 0.32, top + h * 0.92, cx + w * 0.32, top + h * 0.92, cx, cabeca + r * 0.6);
-  if (c.numero === 12) {
-    // Rei: coroa dourada.
-    g.fillStyle(CORES.ouro);
-    const cy = cabeca - r * 1.05;
-    g.fillRect(cx - r, cy - r * 0.15, r * 2, r * 0.45);
-    for (const dx of [-r, 0, r]) g.fillTriangle(cx + dx - r * 0.35, cy, cx + dx + r * 0.35, cy, cx + dx, cy - r * 0.8);
-  } else if (c.numero === 11) {
-    // Cavalo: cabeça de cavalo ao lado.
-    g.fillStyle(0x6b4423);
-    const hx = cx + w * 0.26;
-    const hy = top + h * 0.55;
-    g.fillEllipse(hx, hy, r * 1.4, r * 2.6);
-    g.fillTriangle(hx - r * 0.5, hy - r * 1.1, hx + r * 0.1, hy - r * 1.1, hx - r * 0.2, hy - r * 1.8);
-  } else {
-    // Sota: chapéu de aba.
-    g.fillStyle(0x3b2616);
-    g.fillEllipse(cx, cabeca - r * 0.7, r * 3, r * 0.6);
-    g.fillRect(cx - r * 0.6, cabeca - r * 1.4, r * 1.2, r * 0.8);
-  }
-  // Naipe que a figura segura.
-  desenharNaipe(g, c.naipe, cx - w * 0.26, top + h * 0.62, larg * 0.2);
+/** Imagem da arte da carta com a sombra dura embaixo. */
+function arteDaCarta(cena: Phaser.Scene, cont: Phaser.GameObjects.Container, chave: string, larg: number) {
+  const alt = larg * 1.45;
+  const s = Math.max(2, larg * 0.03);
+  cont.add(cena.add.rectangle(s, s, larg, alt, CORES.tinta));
+  if (cena.textures.exists(chave)) cont.add(cena.add.image(0, 0, chave).setDisplaySize(larg, alt));
+  else cont.add(cena.add.rectangle(0, 0, larg, alt, CORES.papel).setStrokeStyle(3, CORES.tinta));
+  cont.setSize(larg, alt);
 }
 
 /**
@@ -219,98 +90,32 @@ export function criarCarta(
 ): Phaser.GameObjects.Container {
   const alt = larg * 1.45;
   const cont = cena.add.container(x, y);
-  const g = cena.add.graphics();
   if (opcoes.escondida) {
-    g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, larg * 0.08);
-    g.fillStyle(0xcfc3a5).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
-    g.lineStyle(Math.max(2, larg * 0.03), 0x2f6b5a).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
-    desenharNaipe(g, c.naipe, 0, -alt * 0.08, larg * 0.46);
-    cont.add(g);
-    cont.add(texto(cena, 0, alt * 0.3, '?', Math.round(larg * 0.26), '#2f6b5a', { fontStyle: 'bold' }));
-    cont.setSize(larg, alt);
+    // O ás do naipe, sem número: só dá para saber o naipe.
+    arteDaCarta(cena, cont, chaveArte({ numero: 1, naipe: c.naipe }, larg), larg);
+    cont.add(texto(cena, -larg / 2 + larg * 0.15, -alt / 2 + larg * 0.16, '?', Math.round(larg * 0.2), PALETA.tinta, { fontStyle: 'bold' }));
+    cont.add(texto(cena, larg / 2 - larg * 0.15, alt / 2 - larg * 0.16, '?', Math.round(larg * 0.2), PALETA.tinta, { fontStyle: 'bold' }));
     return cont;
   }
-  const manilha = ehManilha(c);
-  const raio = larg * 0.08;
-  const corNaipe = COR_NAIPE[c.naipe];
-  const corTexto = COR_TEXTO_NAIPE[c.naipe];
-  g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, raio);
-  const arte = chaveArte(cena, c, larg);
-  if (arte) {
-    // Arte desenhada (public/cartas): só a sombra sai daqui.
-    cont.add(g);
-    cont.add(cena.add.image(0, 0, arte).setDisplaySize(larg, alt));
-  } else if (manilha) {
-    // Manilha: fundo claro como as outras (o naipe continua fácil de ver), com arte mais trabalhada
-    // na cor do naipe: moldura dupla, raios, medalhão e cantoneiras douradas.
-    g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, raio);
-    g.lineStyle(Math.max(2, larg * 0.035), corNaipe).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, raio);
-    g.lineStyle(Math.max(1, larg * 0.015), CORES.ouro).strokeRoundedRect(-larg / 2 + larg * 0.06, -alt / 2 + larg * 0.06, larg * 0.88, alt - larg * 0.12, raio * 0.6);
-    const cy = -alt * 0.02;
-    if (larg >= 80) {
-      g.fillStyle(corNaipe, 0.12);
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2;
-        const b = a + Math.PI / 32;
-        const r = larg * 0.42;
-        g.fillTriangle(0, cy, Math.cos(a) * r, cy + Math.sin(a) * r, Math.cos(b) * r, cy + Math.sin(b) * r);
-      }
-      g.fillStyle(corNaipe, 0.1).fillCircle(0, cy, larg * 0.31);
-      g.lineStyle(Math.max(1.5, larg * 0.02), corNaipe, 0.8).strokeCircle(0, cy, larg * 0.31);
-      g.lineStyle(Math.max(1, larg * 0.012), CORES.ouro).strokeCircle(0, cy, larg * 0.34);
-      // Cantoneiras douradas.
-      const cx0 = larg / 2 - larg * 0.13;
-      const cy0 = alt / 2 - larg * 0.13;
-      g.fillStyle(CORES.ouro);
-      for (const [sx, sy] of [[1, -1], [-1, 1]] as const) {
-        g.fillTriangle(sx * cx0, sy * cy0, sx * (cx0 - larg * 0.12), sy * cy0, sx * cx0, sy * (cy0 - larg * 0.12));
-      }
-      // Losangos acima e abaixo do medalhão.
-      for (const dy of [-1, 1]) {
-        const yy = cy + dy * larg * 0.42;
-        g.fillStyle(CORES.ouro).fillTriangle(-larg * 0.05, yy, larg * 0.05, yy, 0, yy - dy * larg * 0.07);
-        g.fillTriangle(-larg * 0.05, yy, larg * 0.05, yy, 0, yy + dy * larg * 0.07);
-      }
-    }
-    desenharNaipe(g, c.naipe, 0, cy, larg * 0.5);
-  } else {
-    // Carta comum: papel com moldura fina na cor do naipe.
-    g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, raio);
-    g.lineStyle(Math.max(2, larg * 0.03), CORES.papelSombra).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, raio);
-    g.lineStyle(Math.max(1, larg * 0.012), corNaipe, 0.55).strokeRoundedRect(-larg / 2 + larg * 0.06, -alt / 2 + larg * 0.06, larg * 0.88, alt - larg * 0.12, raio * 0.6);
-    const figura = c.numero >= 10;
-    if (figura) desenharFigura(g, c, larg, alt);
-    else if (larg < 80 || c.numero === 1) desenharNaipe(g, c.naipe, 0, -alt * 0.02, larg * (c.numero === 1 ? 0.6 : 0.46));
-    else {
-      // Naipes contados, como no baralho espanhol.
-      const t = larg * 0.2;
-      for (const [px, py] of POSICOES_NAIPE[c.numero]!) desenharNaipe(g, c.naipe, px * larg * 0.2, py * alt * 0.25, t);
-    }
-  }
-  if (!arte) cont.add(g);
-  const tam = Math.round(larg * 0.2);
-  cont.add(texto(cena, -larg / 2 + larg * 0.17, -alt / 2 + larg * 0.18, ROTULO[c.numero]!, tam, corTexto, { fontStyle: 'bold' }));
-  cont.add(texto(cena, larg / 2 - larg * 0.17, alt / 2 - larg * 0.18, ROTULO[c.numero]!, tam, corTexto, { fontStyle: 'bold' }).setAngle(180));
-  {
-    const figura = FIGURA[c.numero];
-    if (figura && larg >= 80) cont.add(texto(cena, 0, alt * 0.36, figura, Math.round(larg * 0.1), CORES.tinta, { fontStyle: 'bold italic' }));
-  }
+  arteDaCarta(cena, cont, chaveArte(c, larg), larg);
+  const tam = `${Math.round(larg * 0.2)}px`;
+  const dx = larg * (c.numero >= 10 ? 0.34 : 0.375);
+  const dy = alt / 2 - larg * 0.145;
+  const numero = (px: number, py: number) => cena.add.text(px, py, ROTULO[c.numero]!, { fontFamily: FONTE, fontStyle: '900', fontSize: tam, color: COR_NUMERO(c), resolution: res() }).setOrigin(0.5);
+  cont.add([numero(-dx, -dy), numero(dx, dy).setAngle(180)]);
   if (config.mostrarForca && larg >= 100) {
     // Força no truco, de 1 (o 4) a 14 (o espadão).
-    const f = forca(c);
-    const pf = cena.add.graphics();
-    const r = larg * 0.12;
-    pf.fillStyle(0x2b1d12, 0.85).fillRoundedRect(-larg / 2 + larg * 0.06, alt / 2 - larg * 0.06 - r * 1.6, r * 2.2, r * 1.6, r * 0.5);
-    cont.add(pf);
-    cont.add(texto(cena, -larg / 2 + larg * 0.06 + r * 1.1, alt / 2 - larg * 0.06 - r * 0.8, String(f), Math.round(larg * 0.13), '#ffd76a', { fontStyle: 'bold' }));
+    const l = larg * 0.26;
+    const a = larg * 0.18;
+    cont.add(cena.add.rectangle(-larg / 2 + l / 2, alt / 2 - a / 2, l, a, CORES.tinta));
+    cont.add(texto(cena, -larg / 2 + l / 2, alt / 2 - a / 2, String(forca(c)), Math.round(larg * 0.12), PALETA.papel, { fontStyle: 'bold' }));
   }
-  if (c.marca) cont.add(criarSeloMarca(cena, c.marca, larg / 2 - larg * 0.17, -alt / 2 + larg * 0.17, larg * 0.12));
-  cont.setSize(larg, alt);
+  if (c.marca) cont.add(criarSeloMarca(cena, c.marca, larg / 2 - larg * 0.15, -alt / 2 + larg * 0.15, larg * 0.12));
   return cont;
 }
 
-/** Tamanhos em que a arte das cartas é carregada (largura em pixels). */
-export const TAMANHOS_ARTE = { g: 400, m: 200, p: 100 } as const;
+/** Tamanhos em que a arte das cartas é carregada: 400, 200 e 100 pixels de largura. */
+export const TAMANHOS_ARTE = ['g', 'm', 'p'] as const;
 export const NUMEROS_CARTA = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12] as const;
 export const NAIPES_CARTA = ['espadas', 'paus', 'copas', 'ouros'] as const;
 
@@ -318,23 +123,22 @@ export const NAIPES_CARTA = ['espadas', 'paus', 'copas', 'ouros'] as const;
 export function carregarArteDasCartas(cena: Phaser.Scene) {
   for (const n of NAIPES_CARTA) {
     for (const num of NUMEROS_CARTA) {
-      for (const [t, w] of Object.entries(TAMANHOS_ARTE)) {
-        cena.load.svg(`carta-${n}-${num}-${t}`, `cartas/${n}-${num}.svg`, { width: w, height: Math.round(w * 1.45) });
-      }
+      for (const t of TAMANHOS_ARTE) cena.load.image(`carta-${n}-${num}-${t}`, `cartas/${n}-${num}-${t}.webp`);
     }
   }
+  for (const t of TAMANHOS_ARTE) cena.load.image(`verso-${t}`, `cartas/verso-${t}.webp`);
 }
 
 /** Ícones de amuletos, causos e benzedura (public/itens). */
 export function carregarIconesDosItens(cena: Phaser.Scene) {
   const ids = [...Object.keys(AMULETOS), ...Object.keys(CAUSOS).map((c) => `causo_${c}`), 'benzedura'];
-  for (const id of ids) cena.load.svg(`item-${id}`, `itens/${id}.svg`, { width: 128, height: 128 });
+  for (const id of ids) cena.load.image(`item-${id}`, `itens/${id}.webp`);
 }
 
 /** Retratos dos adversários (public/retratos). */
-export const IDS_RETRATO = ['peao', 'capataz', 'delegado', 'bolicheiro', 'tropeiro', 'comadre', 'juiz_de_paz', 'castelhano', 'charlatao', 'agiota', 'domador', 'posteiro', 'boitata', 'teiniagua', 'lobisomem', 'mula_sem_cabeca'];
+export const IDS_RETRATO = ['peao', 'capataz', 'delegado', 'bolicheiro', 'tropeiro', 'comadre', 'juiz_de_paz', 'castelhano', 'charlatao', 'agiota', 'domador', 'posteiro', 'boitata', 'teiniagua', 'lobisomem', 'mula_sem_cabeca', 'noiva_da_serra', 'fantasma_tropeiro', 'baile_dos_enforcados', 'mae_dagua', 'porca_dos_sete_leitoes'];
 export function carregarRetratos(cena: Phaser.Scene) {
-  for (const id of IDS_RETRATO) cena.load.svg(`retrato-${id}`, `retratos/${id}.svg`, { width: 240, height: 240 });
+  for (const id of IDS_RETRATO) cena.load.image(`retrato-${id}`, `retratos/${id}.webp`);
 }
 
 /** Imagem de um ícone de item, ou null se não carregou. */
@@ -343,62 +147,36 @@ export function imagemDoItem(cena: Phaser.Scene, id: string, x: number, y: numbe
   return cena.textures.exists(chave) ? cena.add.image(x, y, chave).setDisplaySize(lado, lado) : null;
 }
 
-/** Textura da arte da carta no tamanho mais próximo, ou null se ainda não carregou. */
-function chaveArte(cena: Phaser.Scene, c: Carta, larg: number): string | null {
-  const t = larg >= 110 ? 'g' : larg >= 56 ? 'm' : 'p';
-  const chave = `carta-${c.naipe}-${c.numero}-${t}`;
-  return cena.textures.exists(chave) ? chave : null;
-}
+/** Arte mais perto do tamanho em que a carta aparece. */
+const tamanhoArte = (larg: number) => (larg >= 110 ? 'g' : larg >= 56 ? 'm' : 'p');
+const chaveArte = (c: Pick<Carta, 'numero' | 'naipe'>, larg: number) => `carta-${c.naipe}-${c.numero}-${tamanhoArte(larg)}`;
 
 /** Verso da carta. */
 export function criarVerso(cena: Phaser.Scene, x: number, y: number, larg: number): Phaser.GameObjects.Container {
-  const alt = larg * 1.45;
   const cont = cena.add.container(x, y);
-  const g = cena.add.graphics();
-  g.fillStyle(0x000000, 0.35).fillRoundedRect(-larg / 2 + 3, -alt / 2 + 5, larg, alt, larg * 0.08);
-  g.fillStyle(0x7a1f1f).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, larg * 0.08);
-  // Losangos dourados, como um poncho, e um medalhão no meio.
-  const m = larg * 0.12;
-  const passo = larg * 0.19;
-  g.lineStyle(Math.max(1, larg * 0.018), CORES.ouro, 0.55);
-  for (let yy = -alt / 2 + m + passo / 2; yy < alt / 2 - m; yy += passo) {
-    for (let xx = -larg / 2 + m + passo / 2; xx < larg / 2 - m; xx += passo) {
-      const r = passo * 0.42;
-      g.strokePoints([{ x: xx, y: yy - r }, { x: xx + r, y: yy }, { x: xx, y: yy + r }, { x: xx - r, y: yy }] as Phaser.Math.Vector2[], true);
-    }
-  }
-  g.lineStyle(Math.max(2, larg * 0.03), CORES.papel).strokeRoundedRect(-larg / 2 + larg * 0.07, -alt / 2 + larg * 0.07, larg * 0.86, alt - larg * 0.14, larg * 0.05);
-  g.fillStyle(CORES.papel).fillCircle(0, 0, larg * 0.22);
-  g.fillStyle(0x7a1f1f).fillCircle(0, 0, larg * 0.18);
-  g.lineStyle(Math.max(1, larg * 0.02), CORES.ouro).strokeCircle(0, 0, larg * 0.15);
-  cont.add(g);
-  cont.add(
-    cena.add
-      .text(0, larg * 0.01, 'T', { fontFamily: FONTE_TITULO, fontSize: `${Math.round(larg * 0.2)}px`, color: '#ffd76a', resolution: res() })
-      .setOrigin(0.5),
-  );
-  cont.setSize(larg, alt);
+  arteDaCarta(cena, cont, `verso-${tamanhoArte(larg)}`, larg);
   return cont;
 }
+
 /** Teclas que os botões comuns ganham sozinhos (Esc fecha, Enter segue). */
 export function teclasDoRotulo(rotulo: string): string[] {
   if (['Fechar', 'Voltar', 'Cancelar', 'Menu'].includes(rotulo)) return ['escape'];
   if (rotulo === 'Pronto') return ['enter', 'escape'];
   if (rotulo === 'Continuar') return ['enter', 'escape'];
   if (['Sentar à mesa', 'Continuar corrida', 'Seguir viagem'].includes(rotulo)) return ['enter'];
-  if (rotulo === '← Antes') return ['arrowleft'];
-  if (rotulo === 'Depois →') return ['arrowright'];
+  if (rotulo === 'Antes') return ['arrowleft'];
+  if (rotulo === 'Depois') return ['arrowright'];
   return [];
 }
 
 /** Etiqueta pequena com o nome da tecla; (x, y) é o seu canto de cima à direita (só no computador). */
 export function seloTecla(cena: Phaser.Scene, x: number, y: number, tecla: string): Phaser.GameObjects.Container {
   const nome = nomeTecla(tecla);
-  const t = texto(cena, 0, 0, nome, 15, '#f4ead2', { fontStyle: 'bold' });
+  const t = texto(cena, 0, 0, nome, 15, PALETA.papel, { fontStyle: 'bold' });
   const larg = Math.max(24, t.width + 12);
   const g = cena.add.graphics();
-  g.fillStyle(0x1a120c, 0.85).fillRoundedRect(-larg / 2, -12, larg, 24, 6);
-  g.lineStyle(1.5, CORES.ouro, 0.8).strokeRoundedRect(-larg / 2, -12, larg, 24, 6);
+  g.fillStyle(CORES.papel).fillRect(-larg / 2 - 1.5, -13.5, larg + 3, 27);
+  g.fillStyle(CORES.tinta).fillRect(-larg / 2, -12, larg, 24);
   const c = cena.add.container(x - larg / 2, y + 12, [g, t]);
   return c;
 }
@@ -417,33 +195,28 @@ export function criarBotao(
 ): Phaser.GameObjects.Container {
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
-  const raio = Math.min(16, alt * 0.28);
   const desenhar = (apertado: boolean) => {
     g.clear();
-    const dy = apertado ? 4 : 0;
-    // Sombra e "espessura" do botão, como uma plaqueta de couro.
-    g.fillStyle(0x000000, 0.45).fillRoundedRect(-larg / 2 + 1, -alt / 2 + 8, larg, alt, raio);
-    g.fillStyle(tom(cor, -0.45)).fillRoundedRect(-larg / 2, -alt / 2 + 5, larg, alt, raio);
-    g.fillStyle(cor).fillRoundedRect(-larg / 2, -alt / 2 + dy, larg, alt, raio);
-    // Brilho em cima.
-    g.fillStyle(0xffffff, 0.12).fillRoundedRect(-larg / 2 + 3, -alt / 2 + dy + 3, larg - 6, alt * 0.42, { tl: raio - 2, tr: raio - 2, bl: 4, br: 4 });
-    pesponto(g, -larg / 2 + 6, -alt / 2 + dy + 6, larg - 12, alt - 12, Math.max(2, raio - 6), 0xffffff, 0.3, 12, 1.5);
-    g.lineStyle(2, tom(cor, -0.5), 0.9).strokeRoundedRect(-larg / 2, -alt / 2 + dy, larg, alt, raio);
+    const x0 = -larg / 2;
+    const y0 = -alt / 2;
+    // Apertado, o bloco desce em cima da própria sombra.
+    if (apertado) placa(g, cor, x0 + 4, y0 + 5, larg, alt, 0);
+    else placa(g, cor, x0, y0, larg, alt, alt > 60 ? 6 : 4);
+    if (cor === CORES.colorado && alt > 60) cortes(g, CORES.tinta, x0 + 12, alt / 2 - 13 + (apertado ? 5 : 0), larg - 30);
   };
   desenhar(false);
-  const t = texto(cena, 0, 0, rotulo, Math.min(32, Math.round(alt * 0.37)), CORES.textoClaro, {
+  const t = texto(cena, 0, 0, rotulo, Math.min(32, Math.round(alt * 0.37)), corDaLetra(cor), {
     fontStyle: 'bold',
     align: 'center',
-    wordWrap: { width: larg - 16 },
-    shadow: { offsetX: 0, offsetY: 2, color: '#000000', blur: 2, fill: true },
+    wordWrap: { width: larg - 20 },
   });
-  encaixarRotulo(t, larg - 16, alt - 10);
+  encaixarRotulo(t, larg - 20, alt - 12);
   cont.add([g, t]);
   cont.setSize(larg, alt);
   cont.setInteractive({ useHandCursor: true });
   cont.on('pointerdown', () => {
     desenhar(true);
-    t.y = 4;
+    t.setPosition(4, 5);
   });
   // No computador, o botão clareia com o mouse por cima (só enfeite: o toque não depende disso).
   cont.on('pointerover', (p: Phaser.Input.Pointer) => {
@@ -452,11 +225,11 @@ export function criarBotao(
   cont.on('pointerout', () => {
     desenhar(false);
     g.setAlpha(1);
-    t.y = 0;
+    t.setPosition(0, 0);
   });
   cont.on('pointerup', () => {
     desenhar(false);
-    t.y = 0;
+    t.setPosition(0, 0);
     if (arrastou) return;
     aoTocar();
   });
@@ -496,33 +269,33 @@ export function criarAtalho(
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
   const r = 26;
-  g.fillStyle(0x000000, 0.4).fillCircle(1, 4, r);
-  g.fillStyle(tom(cor, -0.4)).fillCircle(0, 3, r);
-  g.fillStyle(cor).fillCircle(0, 0, r);
-  g.lineStyle(2, CORES.ouro, 0.8).strokeCircle(0, 0, r);
-  g.fillStyle(CORES.papel);
-  g.lineStyle(2, CORES.papel);
+  const letra = Phaser.Display.Color.HexStringToColor(corDaLetra(cor)).color;
+  g.fillStyle(CORES.papel).fillCircle(0, 0, r + 2);
+  g.fillStyle(CORES.tinta).fillCircle(0, 0, r);
+  g.fillStyle(cor).fillCircle(0, 0, r - 3);
+  g.fillStyle(letra).lineStyle(3, letra);
   if (desenho === 'cartas') {
-    g.fillStyle(tom(CORES.papel, -0.25)).fillRoundedRect(-13, -12, 15, 21, 3);
-    g.fillStyle(CORES.papel).fillRoundedRect(-4, -9, 15, 21, 3);
+    g.fillRect(-13, -12, 15, 21);
+    g.fillStyle(cor).fillRect(-6, -11, 19, 25);
+    g.fillStyle(letra).fillRect(-4, -9, 15, 21);
     g.fillStyle(cor).fillCircle(3.5, 1.5, 3.5);
   } else if (desenho === 'lista') {
     for (const yy of [-8, 0, 8]) {
-      g.fillCircle(-9, yy, 2.2);
-      g.lineBetween(-4, yy, 11, yy);
+      g.fillRect(-12, yy - 2, 4.5, 4.5);
+      g.lineBetween(-4, yy, 12, yy);
     }
   } else if (desenho === 'causo') {
     // Balão de conversa: quem conta um causo.
-    g.fillRoundedRect(-13, -12, 26, 18, 6);
+    g.fillRect(-13, -12, 26, 18);
     g.fillTriangle(-6, 5, 2, 5, -9, 13);
     g.fillStyle(cor);
     for (const xx of [-6, 0, 6]) g.fillCircle(xx, -3, 2.2);
   } else {
-    g.fillRoundedRect(-2.5, -13, 5, 16, 2);
-    g.fillCircle(0, 9, 3);
+    g.fillRect(-3, -14, 6, 17);
+    g.fillRect(-3, 7, 6, 6);
   }
   cont.add(g);
-  const legenda = texto(cena, 0, r + 12, rotulo, 15, '#e8dcb5');
+  const legenda = texto(cena, 0, r + 12, rotulo, 15, PALETA.papel);
   encaixarRotulo(legenda, 72, 24); // não encosta na legenda do atalho vizinho
   cont.add(legenda);
   cont.setSize(r * 2 + 8, r * 2 + 24);
@@ -550,14 +323,10 @@ export function desenharBarra(
   fracao: number,
   cor: number,
 ) {
-  g.fillStyle(0x000000, 0.5).fillRoundedRect(x, y, larg, alt, alt / 2);
-  g.lineStyle(2, 0x000000, 0.4).strokeRoundedRect(x, y, larg, alt, alt / 2);
+  g.fillStyle(CORES.papel).fillRect(x, y, larg, alt);
+  g.fillStyle(CORES.tinta).fillRect(x + 3, y + 3, larg - 6, alt - 6);
   const f = Math.max(0, Math.min(1, fracao));
-  if (f > 0) {
-    const l = Math.max(alt, larg * f);
-    g.fillStyle(cor).fillRoundedRect(x, y, l, alt, alt / 2);
-    g.fillStyle(0xffffff, 0.25).fillRoundedRect(x + 3, y + 2, l - 6, alt * 0.35, alt * 0.18);
-  }
+  if (f > 0) recorte(g, cor, x + 3, y + 3, Math.max(4, (larg - 6) * f), alt - 6);
 }
 
 /** Tamanho de desenho em pé. Os painéis são sempre desenhados nesse tamanho. */
@@ -632,23 +401,21 @@ export function foiArrasto(): boolean {
   return arrastou;
 }
 
-/** Painel claro por cima da tela, com fundo escurecido que bloqueia toques. */
-/** Papel envelhecido: bordas mais escuras, moldura dourada dupla e cantos enfeitados. */
-export function desenharPergaminho(g: Phaser.GameObjects.Graphics, esquerda: number, topo: number, larg: number, alt: number) {
-  g.fillStyle(0x000000, 0.5).fillRoundedRect(esquerda + 4, topo + 12, larg, alt, 28);
-  g.fillStyle(CORES.papel).fillRoundedRect(esquerda, topo, larg, alt, 28);
-  for (let i = 0; i < 8; i++) {
-    g.lineStyle(5, 0x8a5a2a, 0.035).strokeRoundedRect(esquerda + 4 + i * 4, topo + 4 + i * 4, larg - 8 - i * 8, alt - 8 - i * 8, 26 - i * 2);
-  }
-  g.lineStyle(6, CORES.madeiraEscura).strokeRoundedRect(esquerda, topo, larg, alt, 28);
-  g.lineStyle(3, CORES.ouro).strokeRoundedRect(esquerda + 4, topo + 4, larg - 8, alt - 8, 24);
-  g.lineStyle(1.5, CORES.ouro, 0.7).strokeRoundedRect(esquerda + 14, topo + 14, larg - 28, alt - 28, 16);
-  g.fillStyle(CORES.ouro);
-  for (const [cx, cy] of [[esquerda + 14, topo + 14], [esquerda + larg - 14, topo + 14], [esquerda + 14, topo + alt - 14], [esquerda + larg - 14, topo + alt - 14]]) {
-    g.fillPoints([{ x: cx!, y: cy! - 9 }, { x: cx! + 9, y: cy! }, { x: cx!, y: cy! + 9 }, { x: cx! - 9, y: cy! }] as Phaser.Math.Vector2[], true);
-  }
+/** Folha de papel com contorno de tinta e sombra dura: o fundo dos painéis e cartões. */
+export function desenharFolha(g: Phaser.GameObjects.Graphics, esquerda: number, topo: number, larg: number, alt: number, cor: number = CORES.papel) {
+  // Um filete de papel por fora separa a folha do fundo escuro.
+  recorte(g, CORES.tinta, esquerda + 8, topo + 10, larg, alt);
+  recorte(g, CORES.papel, esquerda - 3, topo - 3, larg + 6, alt + 6);
+  placa(g, cor, esquerda, topo, larg, alt, 0);
 }
 
+/** Bloco dentro de um painel: papel mais escuro com um risco em volta. */
+export function desenharQuadro(g: Phaser.GameObjects.Graphics, x: number, y: number, larg: number, alt: number, risco: number = CORES.tinta) {
+  recorte(g, CORES.papelSombra, x, y, larg, alt);
+  contorno(g, 2.5, risco, x, y, larg, alt);
+}
+
+/** Painel de papel por cima da tela, com fundo escurecido que bloqueia toques. */
 export function abrirPainel(
   cena: Phaser.Scene,
   alt: number,
@@ -656,11 +423,11 @@ export function abrirPainel(
   folgaTopo = 0,
 ): { cont: Phaser.GameObjects.Container; topo: number; esquerda: number } {
   const cont = cena.add.container(0, 0).setDepth(100);
-  const fundo = cena.add.rectangle(LARGURA / 2, ALTURA / 2, 4000, 4000, 0x000000, 0.65).setInteractive();
+  const fundo = cena.add.rectangle(LARGURA / 2, ALTURA / 2, 4000, 4000, CORES.tinta, 0.8).setInteractive();
   const g = cena.add.graphics();
   const topo = (ALTURA - alt) / 2;
   const esquerda = (LARGURA - larg) / 2;
-  desenharPergaminho(g, esquerda, topo, larg, alt);
+  desenharFolha(g, esquerda, topo, larg, alt);
   cont.add([fundo, g]);
   registrarPainel(cont);
   // O painel é desenhado em 720×1280 e centralizado na tela real. Se for mais alto que a
@@ -710,8 +477,8 @@ export function abrirPainel(
   return { cont, topo, esquerda };
 }
 
-/** Cor e sigla de um amuleto, pela raridade. */
-export const COR_RARIDADE: Record<string, number> = { comum: 0x6b7a5a, incomum: 0x2c4f7c, raro: 0x7a4a8c, epico: 0xa8562a, lendario: 0xb8901c };
+/** Tinta de cada raridade. O lendário ainda ganha dentes em volta da ficha. */
+export const COR_RARIDADE: Record<string, number> = { comum: CORES.papel, incomum: CORES.campo, raro: CORES.cinza, epico: CORES.colorado, lendario: CORES.colorado };
 
 export function sigla(nome: string): string {
   return nome
@@ -722,10 +489,33 @@ export function sigla(nome: string): string {
     .join('');
 }
 
-/** Ficha redonda de amuleto. */
-/** Cores do anel de cada acabamento de amuleto. */
-export const COR_ACABAMENTO: Record<string, number> = { prateado: 0xdfe7ec, dourado: 0xffcf3a, encantado: 0xc77dff, assombrado: 0x7fe0c8 };
+/** Anel do acabamento, desenhado por fora da ficha: cada um tem o seu ritmo de corte. */
+function anelDoAcabamento(g: Phaser.GameObjects.Graphics, acabamento: string, raio: number) {
+  const r = raio + 4;
+  const volta = (n: number, f: (a: number, i: number) => void) => {
+    for (let i = 0; i < n; i++) f((i / n) * Math.PI * 2, i);
+  };
+  g.fillStyle(CORES.tinta).fillCircle(0, 0, r + 4);
+  if (acabamento === 'prateado') {
+    g.lineStyle(3, CORES.cinzaClaro).strokeCircle(0, 0, r + 1);
+  } else if (acabamento === 'dourado') {
+    volta(18, (a) => g.fillStyle(CORES.papel).fillCircle(Math.cos(a) * (r + 1), Math.sin(a) * (r + 1), 2.2));
+  } else if (acabamento === 'encantado') {
+    volta(12, (a, i) => {
+      g.lineStyle(5, [CORES.colorado, CORES.papel, CORES.campo][i % 3]!).beginPath();
+      g.arc(0, 0, r + 1, a, a + Math.PI / 6);
+      g.strokePath();
+    });
+  } else {
+    // Assombrado: línguas de fogo em volta.
+    volta(12, (a) => {
+      const p = (d: number, da: number) => ({ x: Math.cos(a + da) * d, y: Math.sin(a + da) * d });
+      g.fillStyle(CORES.campo).fillPoints(vetores([p(r - 1, -0.2), p(r + 9, 0.12), p(r - 1, 0.2)]), true);
+    });
+  }
+}
 
+/** Ficha redonda de amuleto. */
 export function criarFichaAmuleto(
   cena: Phaser.Scene,
   x: number,
@@ -738,39 +528,35 @@ export function criarFichaAmuleto(
 ): Phaser.GameObjects.Container {
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
-  g.fillStyle(0x000000, 0.35).fillCircle(2, 4, raio);
-  const base = COR_RARIDADE[raridade] ?? 0x555555;
-  g.fillStyle(tom(base, -0.35)).fillCircle(0, 0, raio);
-  g.fillStyle(base).fillCircle(0, -raio * 0.04, raio * 0.94);
-  const id = Object.entries(AMULETOS).find(([, d]) => d.nome === nome)?.[0];
-  const icone = id && cena.textures.exists(`item-${id}`) ? `item-${id}` : null;
-  if (icone) {
-    // Disco de papel com o desenho; a cor da raridade fica no anel.
-    g.fillStyle(CORES.papel).fillCircle(0, 0, raio * 0.76);
-    g.lineStyle(Math.max(1, raio * 0.05), tom(base, -0.4)).strokeCircle(0, 0, raio * 0.76);
-  } else g.fillStyle(0xffffff, 0.14).fillEllipse(0, -raio * 0.42, raio * 1.3, raio * 0.7);
-  g.lineStyle(3, CORES.ouro).strokeCircle(0, 0, raio);
-  if (acabamento === 'encantado') {
-    // Anel de várias cores, como um arco-íris.
-    const cores = [0xff6b6b, 0xffc93c, 0x6bcb77, 0x4d96ff, 0xc77dff, 0xff6bd6];
-    cores.forEach((cor, k) => {
-      g.lineStyle(Math.max(3, raio * 0.14), cor).beginPath();
-      g.arc(0, 0, raio + 2, (k * Math.PI) / 3, ((k + 1) * Math.PI) / 3).strokePath();
-    });
-  } else if (acabamento && COR_ACABAMENTO[acabamento]) {
-    g.lineStyle(Math.max(3, raio * 0.14), COR_ACABAMENTO[acabamento]!).strokeCircle(0, 0, raio + 2);
-    if (acabamento !== 'assombrado') {
-      // Brilho pequeno no alto, à direita.
-      g.fillStyle(0xffffff, 0.9).fillCircle(raio * 0.62, -raio * 0.62, Math.max(2, raio * 0.1));
+  const cor = COR_RARIDADE[raridade] ?? CORES.papel;
+  if (acabamento) anelDoAcabamento(g, acabamento, raio);
+  if (raridade === 'lendario') {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const p = (d: number, da: number) => ({ x: Math.cos(a + da) * d, y: Math.sin(a + da) * d });
+      g.fillStyle(CORES.colorado).fillPoints(vetores([p(raio - 1, -0.17), p(raio + 6, 0), p(raio - 1, 0.17)]), true);
     }
   }
+  g.fillStyle(CORES.tinta).fillCircle(0, 0, raio);
+  g.fillStyle(cor).fillCircle(0, 0, raio * 0.92);
+  g.fillStyle(CORES.tinta).fillCircle(0, 0, raio * 0.8);
+  g.fillStyle(CORES.papel).fillCircle(0, 0, raio * 0.75);
   cont.add(g);
-  if (icone) cont.add(cena.add.image(0, 0, icone).setDisplaySize(raio * 1.5, raio * 1.5));
-  else cont.add(texto(cena, 0, 0, sigla(nome), Math.round(raio * 0.8), CORES.textoClaro, { fontStyle: 'bold' }));
-  if (extra) cont.add(texto(cena, raio * 0.75, raio * 0.75, extra, Math.round(raio * 0.5), '#ffd76a', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }));
-  if (acabamento === 'assombrado') cont.setAlpha(0.72);
+  const id = Object.entries(AMULETOS).find(([, d]) => d.nome === nome)?.[0];
+  const icone = id && cena.textures.exists(`item-${id}`) ? `item-${id}` : null;
+  if (icone) cont.add(cena.add.image(0, 0, icone).setDisplaySize(raio * 1.42, raio * 1.42));
+  else cont.add(texto(cena, 0, 0, sigla(nome), Math.round(raio * 0.8), PALETA.tinta, { fontStyle: 'bold' }));
+  if (extra) {
+    const t = texto(cena, raio * 0.75, raio * 0.75, extra, Math.max(12, Math.round(raio * 0.5)), PALETA.papel, { fontStyle: 'bold' });
+    cont.add([cena.add.rectangle(t.x, t.y, t.width + 8, t.height, CORES.tinta), t]);
+  }
   cont.setSize(raio * 2, raio * 2);
   return cont;
+}
+
+/** Vaga de amuleto vazia. */
+export function criarVagaAmuleto(cena: Phaser.Scene, x: number, y: number, raio: number, cor: number): Phaser.GameObjects.Graphics {
+  return discoTracejado(cena.add.graphics(), cor, x, y, raio);
 }
 
 /** Ícones pequenos desenhados à mão para os selos dos painéis. */
@@ -778,26 +564,20 @@ export type IconeSelo = 'gloria' | 'tentos' | 'pila' | 'mao';
 
 export function desenharIconeSelo(g: Phaser.GameObjects.Graphics, icone: IconeSelo, x: number, y: number, r: number) {
   if (icone === 'gloria') {
-    // Estrela de cinco pontas dourada.
+    // Estrela de cinco pontas.
     const pts: { x: number; y: number }[] = [];
     for (let k = 0; k < 10; k++) {
       const a = -Math.PI / 2 + (k * Math.PI) / 5;
       const rr = k % 2 ? r * 0.45 : r;
       pts.push({ x: x + Math.cos(a) * rr, y: y + Math.sin(a) * rr });
     }
-    g.fillStyle(0x8a5a08).fillPoints(pts.map((p) => ({ x: p.x + 1, y: p.y + 2 })) as Phaser.Math.Vector2[], true);
-    g.fillStyle(CORES.ouro).fillPoints(pts as Phaser.Math.Vector2[], true);
+    g.fillStyle(CORES.colorado).fillPoints(vetores(pts), true);
+    g.lineStyle(Math.max(2, r * 0.13), CORES.tinta).strokePoints(vetores(pts), true, true);
   } else if (icone === 'tentos') {
-    // Três tentos (grãos de feijão) vermelhos.
-    for (const [dx, dy] of [[-0.45, 0.25], [0.45, 0.25], [0, -0.4]]) {
-      g.fillStyle(0x5a1a14).fillCircle(x + dx! * r, y + dy! * r + 2, r * 0.42);
-      g.fillStyle(0xc4453a).fillCircle(x + dx! * r, y + dy! * r, r * 0.42);
-      g.fillStyle(0xffffff, 0.35).fillCircle(x + dx! * r - r * 0.12, y + dy! * r - r * 0.14, r * 0.12);
-    }
+    // Três grãos de milho.
+    for (const [dx, dy] of [[-0.5, 0.35], [0.5, 0.35], [0, -0.45]]) tento(g, x + dx! * r, y + dy! * r, r * 0.42, true, false);
   } else if (icone === 'pila') {
-    g.fillStyle(0x8a5a08).fillCircle(x, y + 2, r);
-    g.fillStyle(0xe8b923).fillCircle(x, y, r * 0.86);
-    g.lineStyle(2, 0xb8860b).strokeCircle(x, y, r * 0.55);
+    moeda(g, x, y, r);
   } else {
     // Leque de três cartas.
     for (const ang of [-0.35, 0, 0.35]) {
@@ -809,8 +589,8 @@ export function desenharIconeSelo(g: Phaser.GameObjects.Graphics, icone: IconeSe
       const s = Math.sin(ang);
       const canto = (px: number, py: number) => ({ x: cx + px * c - py * s, y: cy + px * s + py * c });
       const pts = [canto(-w / 2, -h / 2), canto(w / 2, -h / 2), canto(w / 2, h / 2), canto(-w / 2, h / 2)];
-      g.fillStyle(0xfaf3e0).fillPoints(pts as Phaser.Math.Vector2[], true);
-      g.lineStyle(1.5, 0x5a4030).strokePoints(pts as Phaser.Math.Vector2[], true);
+      g.fillStyle(CORES.papel).fillPoints(vetores(pts), true);
+      g.lineStyle(2, CORES.tinta).strokePoints(vetores(pts), true, true);
     }
   }
 }
@@ -827,17 +607,16 @@ export function criarSelo(
   icone: IconeSelo,
   valor: string,
   rotulo: string,
-  corValor = CORES.tinta,
+  corValor: string = PALETA.tinta,
 ): Phaser.GameObjects.Container {
   const alt = 96;
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
-  g.fillStyle(CORES.papelSombra, 0.55).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
-  g.lineStyle(2, 0x8a5a2a, 0.35).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
+  desenharQuadro(g, -larg / 2, -alt / 2, larg, alt);
   desenharIconeSelo(g, icone, -larg / 2 + 44, 0, 22);
   cont.add(g);
   cont.add(cabecalho(cena, -larg / 2 + 84, -12, valor, 44, corValor).setOrigin(0, 0.5));
-  cont.add(texto(cena, -larg / 2 + 86, 26, rotulo, 19, '#7a5a2a').setOrigin(0, 0.5));
+  cont.add(texto(cena, -larg / 2 + 86, 26, rotulo, 19, PALETA.cinza).setOrigin(0, 0.5));
   return cont;
 }
 

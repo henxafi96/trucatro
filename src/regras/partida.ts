@@ -2,7 +2,7 @@ import { type Aleatorio, type Carta, criarBaralho, embaralhar } from './cartas';
 import { type Jogador, Mao, outro } from './mao';
 
 export interface OpcoesPartida {
-  /** Tentos para vencer. O Trucatro usa 12 no 1 contra 1. */
+  /** Tentos para vencer. O jogo usa 12 no 1 contra 1. */
   alvo?: number;
   /** Quem é mão na primeira mão. */
   primeiroMao?: Jogador;

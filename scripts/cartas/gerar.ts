@@ -3,7 +3,7 @@
  * Cada uma sai em três larguras, porque o navegador não reduz bem um traço tão fino.
  */
 import { join } from 'node:path';
-import { gravar, pasta } from '../gravura/base';
+import { emLotes, gravar, pasta } from '../gravura/base';
 import { svgCarta, svgVerso } from './carta';
 import type { Naipe } from './naipes';
 
@@ -14,7 +14,5 @@ const TAMANHOS = { g: 400, m: 200, p: 100 };
 
 const artes: [string, string][] = [['verso', svgVerso()]];
 for (const s of NAIPES) for (const n of NUMEROS) artes.push([`${s}-${n}`, svgCarta(n, s)]);
-for (const [nome, svg] of artes) {
-  for (const [t, larg] of Object.entries(TAMANHOS)) await gravar(svg, join(destino, `${nome}-${t}.webp`), larg);
-}
+await emLotes(artes.flatMap(([nome, svg]) => Object.entries(TAMANHOS).map(([t, larg]) => () => gravar(svg, join(destino, `${nome}-${t}.webp`), larg))));
 console.log(`${artes.length} cartas em ${destino}`);

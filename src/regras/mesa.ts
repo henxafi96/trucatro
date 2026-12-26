@@ -4,7 +4,7 @@ import { type NiveisBenzedura, type ResumoGloria, calcularGloria } from './glori
 import { type Jogador, type LeituraDaMao, Mao, type OpcoesMao, outro } from './mao';
 
 /**
- * Uma mesa do Trucatro: o jogador (0) precisa juntar `metaGloria` antes que o
+ * Uma mesa do jogo: o jogador (0) precisa juntar `metaGloria` antes que o
  * adversário (1) marque `alvoAdversario` tentos. Os tentos do jogador viram Glória;
  * os do adversário vão direto para o placar dele, sem multiplicador.
  */

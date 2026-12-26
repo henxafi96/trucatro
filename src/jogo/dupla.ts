@@ -6,6 +6,7 @@ import type { DadosDupla } from '../regras';
 import { CORES, LARGURA, abrirPainel, cabecalho, criarBotao, texto } from './desenho';
 import type { ItemMenu } from './menu';
 import { aoSalvarEmDupla, salvarDupla } from './salvar';
+import { PALETA } from './paleta';
 
 /** A dupla deste aparelho: a sala (ligação) e a sessão (corrida). Uma por vez. */
 export interface DuplaAberta {
@@ -90,8 +91,8 @@ export function acompanharDupla(cena: Phaser.Scene, aoAvisar: (a: AvisoDupla) =>
       saiu = true;
       const texto =
         minha.motivo === 'saiu'
-          ? 'Seu parceiro saiu da sala. A corrida ficou salva: para seguir, os dois tocam em "Jogar em dupla" e depois em "Continuar".'
-          : 'A ligação com a sala se perdeu. A corrida ficou salva: para seguir, os dois tocam em "Jogar em dupla" e depois em "Continuar".';
+          ? 'Seu parceiro saiu da sala. A corrida ficou salva: para seguir, os dois tocam em "Em dupla" e depois em "Continuar".'
+          : 'A ligação com a sala se perdeu. A corrida ficou salva: para seguir, os dois tocam em "Em dupla" e depois em "Continuar".';
       return mostrarSaida(cena, 'Sala fechada', texto);
     }
     aoAvisar(a);
@@ -106,10 +107,10 @@ export function acompanharDupla(cena: Phaser.Scene, aoAvisar: (a: AvisoDupla) =>
 function mostrarSaida(cena: Phaser.Scene, titulo: string, msg: string) {
   const { cont, topo } = abrirPainel(cena, 460);
   cont.setDepth(300);
-  cont.add(cabecalho(cena, LARGURA / 2, topo + 76, titulo, 42, CORES.tinta));
-  cont.add(texto(cena, LARGURA / 2, topo + 210, msg, 25, CORES.tinta, { align: 'center', wordWrap: { width: 540 } }));
+  cont.add(cabecalho(cena, LARGURA / 2, topo + 76, titulo, 42, PALETA.tinta));
+  cont.add(texto(cena, LARGURA / 2, topo + 210, msg, 25, PALETA.tinta, { align: 'center', wordWrap: { width: 540 } }));
   cont.add(
-    criarBotao(cena, LARGURA / 2, topo + 370, 300, 84, 'Voltar ao início', CORES.couro, () => {
+    criarBotao(cena, LARGURA / 2, topo + 370, 300, 84, 'Voltar ao início', CORES.neutro, () => {
       fecharDupla();
       cena.scene.start('inicio');
     }),

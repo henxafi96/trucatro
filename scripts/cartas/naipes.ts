@@ -1,18 +1,16 @@
 /** Os naipes espanhóis em gravura. Cada um cabe numa caixa de ~110 de altura centrada em (0, 0). */
-import { B, C, K, L, P, T, V, goiva, vezes } from '../gravura/base';
+import { B, C, K, L, P, R, T, goiva, vezes } from '../gravura/base';
 
 export type Naipe = 'espadas' | 'paus' | 'copas' | 'ouros';
-
-/** Copas e ouros saem na tinta de destaque; espadas e paus, na tinta escura. */
-export const COR_NAIPE: Record<Naipe, string> = { ouros: K, copas: K, espadas: T, paus: T };
 
 const DESENHO: Record<Naipe, () => string> = {
   ouros: () =>
     C(0, 0, 47, T) +
     C(0, 0, 41, K) +
-    vezes(16, (i) => goiva(Math.cos((i * Math.PI) / 8) * 17, Math.sin((i * Math.PI) / 8) * 17, 22, i * 22.5, 3.6, B)) +
-    C(0, 0, 13, T) +
-    C(0, 0, 6, B),
+    vezes(22, (i) => R(-1.8, -37, 3.6, 8, B, `transform="rotate(${(i * 360) / 22})"`)) +
+    C(0, 0, 25, T) +
+    C(0, 0, 21, B) +
+    P('M0,-16 L5,-5 L16,0 L5,5 L0,16 L-5,5 L-16,0 L-5,-5Z', K),
   copas: () =>
     P('M-38,-46 L38,-46 C38,-10 22,8 6,11 L6,28 C10,36 22,38 28,48 L-28,48 C-22,38 -10,36 -6,28 L-6,11 C-22,8 -38,-10 -38,-46Z', T) +
     P('M-32,-39 L32,-39 C32,-33 31,-22 27,-14 L-27,-14 C-31,-22 -32,-33 -32,-39Z', K) +
@@ -29,7 +27,6 @@ const DESENHO: Record<Naipe, () => string> = {
     C(0, 54, 4, K),
   paus: () =>
     P('M-9,56 C-12,20 -18,-20 -20,-46 C-14,-58 14,-58 20,-46 C18,-20 12,20 9,56Z M-16,-4 L-30,-16 L-24,-24 L-12,-14Z M12,14 L28,4 L32,12 L12,26Z', T) +
-    P('M-16,-46 C-26,-64 -40,-60 -44,-48 C-34,-42 -24,-42 -16,-46Z M16,-46 C26,-64 40,-60 44,-48 C34,-42 24,-42 16,-46Z', V, `stroke="${T}" stroke-width="3"`) +
     goiva(-10, -40, 60, 84, 2.4, B) +
     goiva(0, -44, 40, 90, 2.2, B) +
     goiva(9, -36, 50, 98, 2.2, B) +

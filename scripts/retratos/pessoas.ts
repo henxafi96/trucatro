@@ -1,12 +1,13 @@
 /**
- * Gente em gravura, numa caixa de 200 × 200: serve aos retratos e às figuras das cartas.
+ * Gente da vila em gravura (o Delegado, o Bolicheiro, o Juiz…), numa caixa de 200 × 200.
+ * Quem é da lida do campo vem de `gravura/gaucho.ts`.
  * O rosto é papel, a sombra é tinta e os detalhes são cortes de goiva.
  */
 import { B, C, K, L, P, R, T, V, goiva, vezes } from '../gravura/base';
 
-export type Chapeu = 'aba' | 'aba_larga' | 'palha' | 'coco' | 'cartola' | 'quepe' | 'boina' | 'coroa' | 'lenco' | 'careca' | 'grisalho';
-export type Rosto = 'liso' | 'barba' | 'barba_branca' | 'bigode' | 'bigode_grande' | 'bigode_fino' | 'bigode_enrolado' | 'bigode_branco' | 'por_fazer';
-export type Roupa = 'poncho' | 'terno' | 'farda' | 'avental' | 'camisa' | 'xale';
+export type Chapeu = 'coco' | 'cartola' | 'quepe' | 'lenco' | 'careca' | 'grisalho';
+export type Rosto = 'liso' | 'bigode' | 'bigode_fino' | 'bigode_enrolado' | 'bigode_branco';
+export type Roupa = 'terno' | 'farda' | 'avental' | 'xale';
 
 export interface Pessoa {
   chapeu: Chapeu;
@@ -14,28 +15,20 @@ export interface Pessoa {
   roupa: Roupa;
   /** Tinta dos detalhes da roupa e do chapéu. */
   cor: string;
-  lenco?: string;
   oculos?: boolean;
   monoculo?: boolean;
   bravo?: boolean;
   sorriso?: boolean;
-  extra?: string;
 }
 
 /** Chapéus que fazem sombra nos olhos: o olhar vira um risco claro no escuro. */
-const FAZ_SOMBRA: Chapeu[] = ['aba', 'aba_larga', 'palha', 'coroa', 'quepe', 'coco', 'cartola'];
+const FAZ_SOMBRA: Chapeu[] = ['quepe', 'coco', 'cartola'];
 
 const OMBROS = 'M-20,204 C0,160 46,146 100,146 C154,146 200,160 220,204Z';
 
 function corpo(p: Pessoa): string {
   const pescoco = P('M84,140 L116,140 L122,170 L78,170Z', T);
   switch (p.roupa) {
-    case 'poncho':
-      return (
-        P(OMBROS, T) +
-        P('M-2,186 C30,162 60,156 100,156 C140,156 170,162 202,186 L206,196 C170,174 140,168 100,168 C60,168 30,174 -6,196Z', p.cor) +
-        vezes(26, (i) => goiva(-6 + i * 8.4, 199 - 26 * Math.sin((i / 25) * Math.PI), 12, 96 + (i - 12) * 1.2, 1.7, B))
-      );
     case 'terno':
       return (
         P(OMBROS, T) + pescoco +
@@ -61,13 +54,6 @@ function corpo(p: Pessoa): string {
         L('M64,174 L76,150 M136,174 L124,150', B, 9) + L('M58,172 L70,149 M70,176 L82,151 M142,172 L130,149 M130,176 L118,151', T, 3) +
         L('M80,190 h40', T, 3)
       );
-    case 'camisa':
-      return (
-        P(OMBROS, T) + pescoco +
-        P('M78,150 L100,176 L72,180 L62,158Z M122,150 L100,176 L128,180 L138,158Z', p.cor, `stroke="${B}" stroke-width="2.5"`) +
-        vezes(9, (i) => L(`M${10 + i * 6},${204 - i * 4} L${24 + i * 6},${178 - i * 2.4}`, B, 2) + L(`M${190 - i * 6},${204 - i * 4} L${176 - i * 6},${178 - i * 2.4}`, B, 2)) +
-        L('M100,178 V204', B, 2.4)
-      );
     case 'xale':
       return (
         P('M-10,204 C10,164 50,152 100,150 C150,152 190,164 210,204Z', T) +
@@ -78,15 +64,7 @@ function corpo(p: Pessoa): string {
   }
 }
 
-/** Lenço de pescoço, o do gaúcho. */
-const lenco = (cor: string) =>
-  P('M58,164 L82,152 L100,172 L118,152 L142,164 L112,196 L100,180 L88,196Z', cor, `stroke="${T}" stroke-width="2.5"`) + goiva(74, 162, 18, 40, 1.8, B) + goiva(126, 162, 18, 140, 1.8, B);
-
 const PONTAS_BIGODE = 'M72,132 C80,116 94,116 100,121 C106,116 120,116 128,132 C114,128 108,129 100,130 C92,129 86,128 72,132Z';
-const BARBA = 'M64,108 L71,112 C78,122 88,120 100,124 C112,120 122,122 129,112 L136,108 C140,144 122,172 100,176 C78,172 60,144 64,108Z';
-const fios = (cor: string, larg: number) =>
-  vezes(15, (i) => goiva(71 + i * 4.1, 136 + 7 * Math.sin((i / 14) * Math.PI), 23 - Math.abs(i - 7) * 1.4, 90 + (i - 7) * 3.2, larg, cor));
-const fiosBigode = goiva(96, 123, -20, -14, 1.4, B) + goiva(104, 123, 20, 14, 1.4, B);
 
 function rosto(p: Pessoa): string {
   const sombra = FAZ_SOMBRA.includes(p.chapeu);
@@ -104,17 +82,8 @@ function rosto(p: Pessoa): string {
   s += P('M99,98 L90,121 L104,121Z', T);
   const boca = p.sorriso ? P('M82,132 Q100,140 118,132 Q112,149 100,149 Q88,149 82,132Z', T) + P('M86,134 Q100,140 114,134 L111,139 Q100,143 89,139Z', B) : P('M89,137 Q100,141 111,137 L109,141 Q100,145 91,141Z', T);
   switch (p.rosto) {
-    case 'barba':
-      s += P(BARBA, T) + P(PONTAS_BIGODE, T) + P('M91,133 Q100,139 109,133 L107,137 Q100,141 93,137Z', K) + fios(B, 1.5) + fiosBigode;
-      break;
-    case 'barba_branca':
-      s += P(BARBA, B, `stroke="${T}" stroke-width="3"`) + fios(T, 1.7) + P(PONTAS_BIGODE, T) + P('M91,133 Q100,139 109,133 L107,137 Q100,141 93,137Z', K) + fiosBigode;
-      break;
     case 'bigode':
       s += boca + P('M78,130 C84,117 95,117 100,121 C105,117 116,117 122,130 C112,126 106,128 100,128 C94,128 88,126 78,130Z', T);
-      break;
-    case 'bigode_grande':
-      s += boca + P('M64,140 C70,116 92,115 100,121 C108,115 130,116 136,140 C128,130 112,130 100,131 C88,130 72,130 64,140Z', T) + fiosBigode + goiva(84, 125, -16, -30, 1.4, B) + goiva(116, 125, 16, 30, 1.4, B);
       break;
     case 'bigode_fino':
       s += boca + P('M78,129 Q90,121 99,125 L99,128 Q90,126 78,129Z M122,129 Q110,121 101,125 L101,128 Q110,126 122,129Z', T) + P('M96,150 L104,150 L100,164Z', T);
@@ -125,9 +94,6 @@ function rosto(p: Pessoa): string {
     case 'bigode_branco':
       s += boca + P(PONTAS_BIGODE, B, `stroke="${T}" stroke-width="2.6"`) + vezes(4, (i) => goiva(96 - i * 5, 122 + i, 7, 110 + i * 8, 1.2, T) + goiva(104 + i * 5, 122 + i, 7, 70 - i * 8, 1.2, T));
       break;
-    case 'por_fazer':
-      s += boca + vezes(24, (i) => goiva(70 + (i % 12) * 5.2, 128 + Math.sin(((i % 12) / 11) * Math.PI) * 16 + (i > 11 ? 8 : 0), 5, 90, 1.3, T));
-      break;
     default:
       s += boca;
   }
@@ -136,25 +102,8 @@ function rosto(p: Pessoa): string {
   return s;
 }
 
-const COPA = 'M60,78 C58,44 72,26 88,30 Q100,38 112,30 C128,26 142,44 140,78Z';
-const riscosCopa = vezes(9, (i) => goiva(68 + i * 8, 55, -18 + Math.abs(i - 4) * 2, 90, 1.6, B));
-
-/** Aba curva, com a luz riscada em cima. `l` é a meia largura. */
-const aba = (l: number, cor: string = T) =>
-  P(`M${100 - l},86 C${100 - l * 0.73},60 60,68 100,68 C140,68 ${100 + l * 0.73},60 ${100 + l},86 C${100 + l * 0.6},98 ${100 - l * 0.6},98 ${100 - l},86Z`, cor, cor === T ? '' : `stroke="${T}" stroke-width="4"`) +
-  (cor === T ? goiva(100 - l + 14, 83, l * 0.6, -6, 2, B) + goiva(100 + l - 14, 83, l * 0.6, 186, 2, B) + goiva(60, 78, 80, 0, 1.6, B) + goiva(100 - l * 0.6, 91, l * 1.2, 0, 1.4, B) : '');
-
 function chapeu(p: Pessoa): string {
   switch (p.chapeu) {
-    case 'aba':
-      return P(COPA, T) + P('M59.5,60 L140.5,60 L141,74 L59,74Z', p.cor) + riscosCopa + aba(74);
-    case 'aba_larga':
-      return P(COPA, T) + P('M59.5,60 L140.5,60 L141,76 L59,76Z', B) + riscosCopa + aba(96);
-    case 'palha':
-      return (
-        P(COPA, B, `stroke="${T}" stroke-width="4"`) + vezes(8, (i) => L(`M${66 + i * 9},58 L${70 + i * 8},36 M${70 + i * 9},58 L${64 + i * 9},40`, T, 1.8)) +
-        P('M60,60 L140,60 L141,72 L59,72Z', p.cor, `stroke="${T}" stroke-width="3"`) + aba(84, B) + vezes(15, (i) => L(`M${28 + i * 10},${90 - Math.abs(i - 7) * 0.4} L${33 + i * 10},${76 + Math.abs(i - 7) * 0.6}`, T, 1.8))
-      );
     case 'coco':
       return P('M62,76 C58,24 142,24 138,76Z', T) + P('M61,60 L139,60 L139,73 L61,73Z', p.cor) + vezes(6, (i) => goiva(74 + i * 10, 52, -16, 90, 1.6, B)) + P('M44,78 C56,66 144,66 156,78 C164,72 160,88 150,90 C120,96 80,96 50,90 C40,88 36,72 44,78Z', T) + goiva(56, 82, 88, 0, 1.8, B);
     case 'cartola':
@@ -164,13 +113,6 @@ function chapeu(p: Pessoa): string {
         P('M50,50 C50,18 150,18 150,50 L140,70 L60,70Z', T) + P('M60,62 L140,62 L139,78 L61,78Z', p.cor, `stroke="${T}" stroke-width="3"`) +
         vezes(6, (i) => goiva(62 + i * 4, 50, -16, 80, 1.5, B) + goiva(138 - i * 4, 50, -16, 100, 1.5, B)) +
         P('M100,24 L105,38 L120,38 L108,47 L112,61 L100,52 L88,61 L92,47 L80,38 L95,38Z', B) + P('M58,78 C80,72 120,72 142,78 C138,94 118,98 100,98 C82,98 62,94 58,78Z', T) + goiva(70, 86, 60, 0, 1.8, B)
-      );
-    case 'boina':
-      return P('M60,82 C34,72 38,34 92,30 C150,28 166,58 142,82 C120,72 82,72 60,82Z', T) + L('M96,32 L100,20', T, 7) + vezes(7, (i) => goiva(62 + i * 9, 62 - i * 1.5, 18, -120 + i * 12, 1.7, B)) + L('M62,80 C84,70 118,70 140,80', p.cor, 5) + P('M64,84 L64,108 L70,108 L72,86Z M136,84 L136,108 L130,108 L128,86Z', T);
-    case 'coroa':
-      return (
-        P('M58,66 L58,30 L74,46 L86,22 L100,44 L114,22 L126,46 L142,30 L142,66Z', p.cor, `stroke="${T}" stroke-width="4"`) +
-        C(100, 56, 4, B) + C(76, 57, 3.5, B) + C(124, 57, 3.5, B) + aba(96)
       );
     case 'lenco':
       return '';
@@ -203,5 +145,5 @@ export function comadre(cor: string): string {
 }
 
 export function pessoa(p: Pessoa): string {
-  return corpo(p) + rosto(p) + (p.lenco ? lenco(p.lenco) : '') + chapeu(p) + (p.extra ?? '');
+  return corpo(p) + rosto(p) + chapeu(p);
 }

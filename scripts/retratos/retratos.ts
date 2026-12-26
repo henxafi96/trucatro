@@ -1,95 +1,174 @@
 /**
- * Retratos dos adversários: o Peão, o Capataz, os 10 Patrões e as 4 Assombrações.
- * Gente sai em fundo claro com raios de tinta; assombração, em fundo de noite.
+ * Retratos dos adversários: o Peão, o Capataz, os 10 Patrões e as Assombrações.
+ * Gente sai de dia, com o campo atrás; assombração, em fundo de noite.
  */
-import { B, C, G, K, L, P, R, T, V, folha, goiva, raios, vezes } from '../gravura/base';
+import { loboFrente, porco, teiniagua } from '../gravura/assombracoes';
+import { B, C, G, K, L, P, R, T, V, folha, goiva, vezes } from '../gravura/base';
+import { type Gaucho, gaucho } from '../gravura/gaucho';
+import { cenario, coxilha, vento } from '../gravura/paisagem';
 import { type Pessoa, comadre, pessoa } from './pessoas';
 
-/** `fundo` é a tinta atrás da pessoa; a roupa usa a outra. */
-const GENTE: Record<string, { fundo: string; p: Pessoa | null }> = {
-  peao: { fundo: V, p: { chapeu: 'aba', rosto: 'liso', roupa: 'poncho', cor: K, lenco: K } },
-  capataz: {
-    fundo: V,
-    p: {
-      chapeu: 'aba', rosto: 'bigode_grande', roupa: 'poncho', cor: K, lenco: K, bravo: true,
-      // Relho no ombro.
-      extra: L('M170,206 L184,120', T, 11) + L('M170,206 L184,120', B, 3) + L('M184,120 C200,96 172,84 168,104 C166,120 186,124 194,108', T, 5),
-    },
-  },
-  delegado: { fundo: K, p: { chapeu: 'quepe', rosto: 'bigode', roupa: 'farda', cor: V, bravo: true } },
-  bolicheiro: { fundo: K, p: { chapeu: 'careca', rosto: 'bigode', roupa: 'avental', cor: V, sorriso: true } },
-  tropeiro: { fundo: K, p: { chapeu: 'aba_larga', rosto: 'barba', roupa: 'poncho', cor: K, lenco: K } },
-  comadre: { fundo: V, p: null },
-  juiz_de_paz: { fundo: V, p: { chapeu: 'grisalho', rosto: 'bigode_branco', roupa: 'terno', cor: K, oculos: true } },
-  castelhano: { fundo: V, p: { chapeu: 'boina', rosto: 'bigode_fino', roupa: 'poncho', cor: K, lenco: K } },
-  charlatao: { fundo: K, p: { chapeu: 'coco', rosto: 'bigode_enrolado', roupa: 'terno', cor: V, sorriso: true } },
-  agiota: { fundo: K, p: { chapeu: 'cartola', rosto: 'bigode_fino', roupa: 'terno', cor: V, monoculo: true } },
-  domador: {
-    fundo: K,
-    p: {
-      chapeu: 'aba', rosto: 'bigode', roupa: 'poncho', cor: V, lenco: V, bravo: true,
-      // Laço enrolado.
-      extra: [22, 14].map((r) => `<ellipse cx="162" cy="172" rx="${r + 6}" ry="${r}" fill="none" stroke="${T}" stroke-width="9"/><ellipse cx="162" cy="172" rx="${r + 6}" ry="${r}" fill="none" stroke="${B}" stroke-width="4" stroke-dasharray="7 3"/>`).join(''),
-    },
-  },
-  posteiro: { fundo: V, p: { chapeu: 'palha', rosto: 'por_fazer', roupa: 'camisa', cor: K } },
+const busto = (g: Gaucho) => G('translate(8 14) scale(.615)', gaucho(g));
+
+/** Relho no ombro do Capataz. */
+const RELHO = L('M168,206 L182,112', T, 12) + L('M168,206 L182,112', B, 3.4) + L('M182,112 C200,86 170,74 166,96 C164,112 184,116 192,98', T, 5.5);
+/** Laço enrolado do Domador. */
+const LACO = [23, 14]
+  .map((r) => `<ellipse cx="160" cy="170" rx="${r + 6}" ry="${r}" fill="none" stroke="${T}" stroke-width="10"/><ellipse cx="160" cy="170" rx="${r + 6}" ry="${r}" fill="none" stroke="${B}" stroke-width="5" stroke-dasharray="7 3"/>`)
+  .join('');
+
+const DO_CAMPO: Record<string, () => string> = {
+  peao: () => cenario(V, B, T, 5) + busto({ barba: 'nenhuma', lenco: B, faixa: K }),
+  capataz: () => cenario(B, V, T, 7) + busto({ barba: 'bigode', bravo: true, faixa: K }) + RELHO,
+  tropeiro: () => cenario(V, B, T, 3) + busto({}),
+  castelhano: () => cenario(B, V, T, 7) + busto({ chap: 'boina', barba: 'bigode', faixa: K }),
+  domador: () => cenario(V, B, T, 9) + busto({ barba: 'bigode', pala: K, lenco: B, faixa: B, bravo: true }) + LACO,
+  posteiro: () => cenario(B, V, T, 4) + busto({ chap: 'palha', branca: true, faixa: K, cano: T }),
 };
 
-const chama = (x: number, y: number, s: number, fora: string, dentro: string) =>
-  G(`translate(${x} ${y}) scale(${s})`, P('M0,0 C-14,-8 -10,-24 0,-40 C2,-28 14,-20 0,0Z', fora) + P('M0,-2 C-6,-8 -4,-16 1,-24 C3,-14 7,-10 0,-2Z', dentro));
+const DA_VILA: Record<string, Pessoa | null> = {
+  delegado: { chapeu: 'quepe', rosto: 'bigode', roupa: 'farda', cor: K, bravo: true },
+  bolicheiro: { chapeu: 'careca', rosto: 'bigode', roupa: 'avental', cor: K, sorriso: true },
+  comadre: null,
+  juiz_de_paz: { chapeu: 'grisalho', rosto: 'bigode_branco', roupa: 'terno', cor: K, oculos: true },
+  charlatao: { chapeu: 'coco', rosto: 'bigode_enrolado', roupa: 'terno', cor: K, sorriso: true },
+  agiota: { chapeu: 'cartola', rosto: 'bigode_fino', roupa: 'terno', cor: K, monoculo: true },
+};
 
-const CORPO_COBRA = 'M-10,176 C30,210 70,196 74,164 C78,132 110,128 130,146 C156,170 190,150 180,116 C172,90 140,96 118,88';
+/** Noite com lua, atrás das assombrações. */
+const noite = (seed: number, lua?: [number, number, number]) =>
+  R(0, 0, 200, 200, T) + (lua ? C(lua[0], lua[1], lua[2], B) + vento(lua[0] - lua[2], lua[1] - lua[2] * 0.6, lua[2] * 1.6, lua[2] * 1.3, 6, T, seed + 3, 36, 2.2) : '') + vento(0, 8, 200, 130, 15, V, seed, 56, 1.8);
+
+const COBRA = 'M-10,150 C30,184 70,170 74,146 C78,118 112,112 132,128 C158,148 190,132 180,102 C172,78 140,84 118,78';
 
 const ASSOMBRACOES: Record<string, () => string> = {
   boitata: () =>
-    ([[44, 96, 1.5], [26, 140, 1], [160, 60, 1.2], [176, 196, 1.1], [112, 200, 1]] as const).map(([x, y, s]) => chama(x, y, s, K, B)).join('') +
-    L(CORPO_COBRA, T, 40, 'stroke-linecap="round"') + L(CORPO_COBRA, B, 30, 'stroke-linecap="round"') + L(CORPO_COBRA, K, 14, 'stroke-dasharray="8 12"') +
-    P('M132,60 C120,30 70,24 50,48 L22,70 C18,80 26,90 40,90 L56,92 C76,116 126,116 134,88Z', B, `stroke="${T}" stroke-width="5"`) +
-    P('M22,76 C40,84 60,84 76,78 L70,90 L40,90 C28,90 20,84 22,76Z', K) + P('M34,80 L38,90 L42,81Z M50,82 L55,91 L59,81Z', B) +
-    L('M22,78 L4,76 L-6,68 M4,76 L-6,84', K, 4) + C(86, 58, 19, T) + C(84, 58, 12, V) + C(81, 58, 5.5, T) +
-    P('M100,34 C96,14 112,10 110,-6 C124,8 122,18 118,24 C128,18 130,10 130,4 C142,24 138,46 130,54Z', K),
-  // Lagartixa encantada, com o carbúnculo aceso na testa.
-  teiniagua: () =>
-    P('M52,206 C52,170 70,152 100,150 C130,152 148,170 148,206Z', V) + vezes(5, (i) => goiva(72 + i * 14, 204, 34, -90, 3, T)) +
-    L('M58,190 C30,186 26,168 34,152 M142,190 C170,186 174,168 166,152', V, 11) + L('M34,154 L20,146 M34,154 L30,138 M34,154 L44,140 M166,154 L180,146 M166,154 L170,138 M166,154 L156,140', V, 6) +
-    P('M100,48 C136,48 160,82 156,112 C152,146 126,166 100,166 C74,166 48,146 44,112 C40,82 64,48 100,48Z', V, `stroke="${T}" stroke-width="5"`) +
-    [-1, 1].map((l) => C(100 + l * 38, 98, 23, T) + C(100 + l * 38, 98, 18, B) + `<ellipse cx="${100 + l * 38}" cy="98" rx="4.5" ry="15" fill="${T}"/>`).join('') +
-    L('M66,136 Q100,158 134,136', T, 5) + goiva(92, 122, 6, 100, 2.4, T) + goiva(108, 122, 6, 80, 2.4, T) +
-    [[78, 124], [122, 124], [86, 150], [114, 150], [66, 72], [134, 72]].map(([x, y]) => C(x!, y!, 4, T)).join('') +
-    raios(100, 46, 30, 56, 14, B, 4, 3) + P('M100,18 L122,46 L100,76 L78,46Z', K, `stroke="${T}" stroke-width="5"`) + P('M100,26 L108,46 L100,66 L92,46Z', B),
-  // Focinho comprido contra a lua cheia.
-  lobisomem: () =>
-    C(138, 62, 52, B) + vezes(7, (i) => goiva(150 + i * 5, 34 + i * 8, 16, 120 + i * 6, 2, T)) +
-    P('M20,206 C24,170 48,152 100,150 C152,152 176,170 180,206Z', T) + vezes(16, (i) => goiva(26 + i * 10, 202 - Math.sin((i / 15) * Math.PI) * 24, 18, 78 + i * 1.6, 2.2, B)) +
-    P('M50,26 L58,84 L82,60Z M150,26 L142,84 L118,60Z', T, `stroke="${B}" stroke-width="3"`) + P('M57,44 L62,72 L72,62Z M143,44 L138,72 L128,62Z', K) +
-    P('M100,52 C128,50 148,70 148,96 L160,112 L146,114 L152,130 L136,130 L122,160 C114,176 86,176 78,160 L64,130 L48,130 L54,114 L40,112 L52,96 C52,70 72,50 100,52Z', T, `stroke="${B}" stroke-width="3"`) +
-    vezes(9, (i) => goiva(76 + i * 6, 66 - Math.sin((i / 8) * Math.PI) * 6, 20, 90 + (i - 4) * -5, 1.9, B)) +
-    P('M64,92 L92,100 L88,110 L70,106Z M136,92 L108,100 L112,110 L130,106Z', V) + C(82, 103, 3, T) + C(118, 103, 3, T) +
-    P('M88,124 C92,116 108,116 112,124 L104,134 L96,134Z', B) + P('M76,142 Q100,150 124,142 L118,160 Q100,170 82,160Z', K) +
-    P('M80,144 L85,158 L90,146Z M120,144 L115,158 L110,146Z M94,148 L98,156 L102,148Z', B) +
-    vezes(4, (i) => goiva(58 + i * 4, 116 + i * 5, 14, 20, 1.8, B) + goiva(142 - i * 4, 116 + i * 5, 14, 160, 1.8, B)),
+    noite(8, [160, 40, 22]) +
+    coxilha(-10, 210, 156, 8, 40, 20, 210, V, T, 9, 18).s +
+    L(COBRA, T, 36, 'stroke-linecap="round"') +
+    L(COBRA, K, 27, 'stroke-linecap="round"') +
+    L(COBRA, B, 9, 'stroke-dasharray="3 10"') +
+    P('M132,54 C120,26 72,20 52,42 L24,62 C18,72 26,82 40,82 L56,84 C76,106 126,106 134,82Z', K, `stroke="${T}" stroke-width="5"`) +
+    P('M24,68 C40,76 60,76 76,70 L70,82 L40,82 C28,82 20,76 24,68Z', T) +
+    P('M34,72 L38,82 L42,73Z M50,74 L55,83 L59,73Z', B) +
+    C(86, 52, 17, T) + C(84, 52, 12, V) + C(82, 52, 5, T) +
+    vezes(5, (i) => goiva(98 + i * 6, 34 + i * 6, 20, 30 + i * 8, 2.4, B)),
+  // Metade princesa, metade lagartixa, com o carbúnculo aceso na testa.
+  teiniagua: () => noite(12) + G('translate(-366 -276) scale(.815)', teiniagua()),
+  // Contra a lua cheia, de lenço no pescoço.
+  lobisomem: () => R(0, 0, 200, 200, T) + C(100, 84, 82, B) + vezes(9, (i) => goiva(i % 2 ? 176 : 22, 34 + i * 13, i % 2 ? -44 : 46, 0, 2.4, T)) + G('translate(100 322) scale(.98)', loboFrente()),
   // Pescoço de mula com fogo no lugar da cabeça.
   mula_sem_cabeca: () =>
-    P('M96,120 C60,104 70,72 58,50 C76,58 78,44 74,26 C94,36 96,20 92,-4 C116,12 116,30 112,44 C124,38 126,26 124,16 C148,40 140,58 136,70 C146,66 148,58 148,50 C162,80 146,110 124,122Z', K) +
+    noite(5) +
+    P('M96,120 C60,104 70,72 58,50 C76,58 78,44 74,26 C94,36 96,20 92,-4 C116,12 116,30 112,44 C124,38 126,26 124,16 C148,40 140,58 136,70 C146,66 148,58 148,50 C162,80 146,110 124,122Z', K, `stroke="${T}" stroke-width="4"`) +
     P('M100,120 C80,104 88,84 82,70 C94,74 96,60 96,46 C112,58 108,72 108,80 C116,76 118,70 118,62 C130,84 126,106 116,120Z', B) +
-    P('M104,120 C96,108 100,98 102,86 C112,96 114,108 112,120Z', V) +
     P('M18,206 C22,176 48,170 66,150 C78,136 82,124 84,112 C96,120 118,120 134,110 C138,136 150,160 178,176 C188,184 192,196 194,206Z', T, `stroke="${B}" stroke-width="3"`) +
-    P('M134,110 C138,136 150,160 178,176 L184,166 C166,152 156,132 150,104Z', K, `stroke="${T}" stroke-width="3"`) +
+    P('M134,110 C138,136 150,160 178,176 L184,166 C166,152 156,132 150,104Z', B, `stroke="${T}" stroke-width="3"`) +
     vezes(8, (i) => goiva(142 + i * 5, 116 + i * 7, 16, 20 - i * 2, 2, T)) +
     vezes(12, (i) => goiva(88 + i * 3.6, 130 + i * 5.4, 26, 116 - i * 3, 2, B)) +
-    L('M82,126 C100,136 122,134 138,124 M80,140 C102,152 126,150 146,138', V, 5) + C(110, 146, 7, V, `stroke="${T}" stroke-width="3"`),
+    L('M82,126 C100,136 122,134 138,124 M80,140 C102,152 126,150 146,138', V, 5) + C(110, 146, 7, K, `stroke="${B}" stroke-width="3"`),
+  // O vestido e o véu brancos, o rosto na sombra do véu.
+  noiva_da_serra: () =>
+    noite(21, [44, 44, 26]) +
+    P('M100,10 C146,8 160,50 160,88 C162,126 176,160 206,206 L-6,206 C24,160 38,126 40,88 C40,50 54,12 100,10Z', B) +
+    P('M100,30 C134,30 142,60 141,92 C140,130 150,160 160,206 L40,206 C50,160 60,130 59,92 C58,60 66,30 100,30Z', T) +
+    vezes(6, (i) => goiva(66 + i * 2, 74 + i * 14, 48, 92 + i, 1.8, V) + goiva(134 - i * 2, 74 + i * 14, 48, 88 - i, 1.8, V)) +
+    vezes(7, (i) => goiva(48 - i * 4, 84 + i * 15, 48, 104 + i * 2, 2.2, T) + goiva(152 + i * 4, 84 + i * 15, 48, 76 - i * 2, 2.2, T)) +
+    P('M90,124 L110,124 L113,156 L87,156Z', V) +
+    P('M54,206 C58,172 78,158 90,152 Q100,164 110,152 C122,158 142,172 146,206Z', B, `stroke="${T}" stroke-width="3"`) +
+    vezes(6, (i) => goiva(70 + i * 12, 178 + (i % 2) * 5, 22, 92 - i, 2, T)) +
+    P('M100,52 C124,52 130,72 129,94 C128,118 112,136 100,138 C88,136 72,118 71,94 C70,72 76,52 100,52Z', B, `stroke="${T}" stroke-width="3"`) +
+    P('M129,94 C128,118 112,136 100,138 C112,126 118,110 116,84 Q124,80 129,94Z', V) +
+    // Olhos fundos, sem pupila, e o choro.
+    P('M77,86 Q88,78 97,90 Q88,104 78,96Z M123,86 Q112,78 103,90 Q112,104 122,96Z', T) +
+    C(88, 92, 2.6, B) + C(112, 92, 2.6, B) +
+    L('M84,100 L82,116 M116,100 L118,114', T, 2) +
+    L('M100,96 L97,110 L102,111', T, 2.4) +
+    P('M91,121 Q96,117 100,120 Q104,117 109,121 Q100,128 91,121Z', K) +
+    // Grinalda de flor do campo.
+    vezes(7, (i) => {
+      const a = Math.PI * (1.14 + i * 0.12);
+      const x = 100 + Math.cos(a) * 45;
+      const y = 66 + Math.sin(a) * 38;
+      return C(x, y, 8, B, `stroke="${T}" stroke-width="2.6"`) + C(x, y, 2.4, T);
+    }),
+  // O tropeiro de sempre, só que feito de cerração e com os olhos em brasa.
+  fantasma_tropeiro: () =>
+    noite(33) +
+    busto({ olho: 'brasa', lenco: 'pano', faixa: T }).replaceAll(B, V).replaceAll('pano', V).replaceAll('brasa', K) +
+    vento(-10, 158, 220, 44, 20, T, 6, 90, 6) +
+    vento(-10, 150, 220, 50, 12, V, 9, 90, 3),
+  // O tocador do baile: caveira de chapéu, com a corda no lugar do lenço.
+  baile_dos_enforcados: () =>
+    noite(41, [160, 46, 24]) +
+    P('M-4,206 C8,164 58,152 84,146 L116,146 C142,152 192,164 204,206Z', T, `stroke="${B}" stroke-width="3"`) +
+    vezes(5, (i) => goiva(44 - i * 9, 166 + i * 5, 36, 100 + i * 3, 2, B) + goiva(156 + i * 9, 166 + i * 5, 36, 80 - i * 3, 2, B)) +
+    P('M100,54 C130,54 138,72 137,92 C136,106 130,112 124,116 L122,138 C112,148 88,148 78,138 L76,116 C70,112 64,106 63,92 C62,72 70,54 100,54Z', B, `stroke="${T}" stroke-width="4"`) +
+    P('M73,88 C78,80 92,82 94,92 C94,102 84,108 77,104 C71,100 70,94 73,88Z M127,88 C122,80 108,82 106,92 C106,102 116,108 123,104 C129,100 130,94 127,88Z', T) +
+    C(84, 94, 3.4, K) + C(116, 94, 3.4, K) +
+    P('M100,102 L107,116 L100,113 L93,116Z', T) +
+    L('M80,126 Q100,132 120,126', T, 3) + vezes(7, (i) => L(`M${85 + i * 5},${122 + (i % 6 ? 1 : 0)} v14`, T, 2.6)) +
+    vezes(4, (i) => goiva(130, 96 + i * 5, -10, 14, 1.8, T)) +
+    // Corda do pescoço, com o nó e a ponta cortada.
+    L('M70,152 Q100,172 130,152', T, 15) + L('M70,152 Q100,172 130,152', B, 9) + vezes(9, (i) => L(`M${72 + i * 7},${151 + 9 * Math.sin((i / 8) * Math.PI)} l5,8`, T, 2)) +
+    P('M90,160 h20 l-2,28 h-16Z', B, `stroke="${T}" stroke-width="3"`) + vezes(4, (i) => L(`M91,${168 + i * 6} l18,-3`, T, 2.4)) + L('M96,188 L92,206 M102,188 L103,206 M106,188 L112,204', B, 3) +
+    // Chapéu de aba curta.
+    P('M64,56 C62,34 68,20 82,18 C92,18 96,24 101,24 C108,23 114,16 124,20 C136,26 138,40 136,56Z', T, `stroke="${B}" stroke-width="3"`) +
+    P('M63,46 Q100,53 136,46 L137,57 L63,57Z', K, `stroke="${T}" stroke-width="2.5"`) +
+    P('M34,62 C42,50 66,52 100,54 C134,52 156,46 168,54 C168,66 130,74 98,72 C62,72 36,70 34,62Z', T, `stroke="${B}" stroke-width="3"`) +
+    goiva(46, 62, 50, 1, 2, B) + goiva(98, 62, 54, -5, 2, B),
+  // Sai da lagoa até os ombros, com o cabelo virando água.
+  mae_dagua: () => {
+    const agua = (y: number, cor: string, corte: string) =>
+      P(`M-10,206 V${y} ${vezes(6, () => 'q10,-12 20,0 t20,0 ')}V206Z`, cor, `stroke="${T}" stroke-width="3"`) + vezes(8, (i) => goiva(6 + ((i * 67) % 170), y + 12 + ((i * 11) % 22), 34, 0, 2.2, corte));
+    return (
+      noite(17, [150, 42, 30]) +
+      P('M100,16 C140,14 150,48 148,80 C146,112 170,130 178,170 L186,206 L14,206 L22,170 C30,130 54,112 52,80 C50,48 60,18 100,16Z', V, `stroke="${B}" stroke-width="3"`) +
+      vezes(9, (i) => goiva(60 - i * 3, 50 + i * 14, 54, 106 + i, 2.6, T) + goiva(140 + i * 3, 50 + i * 14, 54, 74 - i, 2.6, T)) +
+      vezes(5, (i) => goiva(100 + (i - 2) * 8, 24, 24, 90 - (i - 2) * 24, 2.2, T)) +
+      P('M88,122 L112,122 L116,150 C140,154 154,166 158,196 L42,196 C46,166 60,154 84,150Z', B, `stroke="${T}" stroke-width="3"`) +
+      P('M100,44 C126,46 130,68 129,90 C127,114 112,132 100,134 C88,132 73,114 71,90 C70,68 74,46 100,44Z', B, `stroke="${T}" stroke-width="3.5"`) +
+      P('M129,90 C127,114 112,132 100,134 C112,120 118,104 115,80 Q124,74 129,90Z', V) +
+      P('M75,78 Q86,69 96,76 L96,80 Q86,75 76,82Z M125,78 Q114,69 104,76 L104,80 Q114,75 124,82Z', T) +
+      P('M75,90 Q86,81 96,90 Q86,97 75,90Z M125,90 Q114,81 104,90 Q114,97 125,90Z', V, `stroke="${T}" stroke-width="3"`) +
+      L('M86,85 v10 M114,85 v10', T, 3) +
+      L('M100,92 L97,107 L103,108', T, 2.6) +
+      P('M90,118 Q96,113 100,116 Q104,113 111,118 Q100,127 90,118Z', K) +
+      // Aguapé no cabelo.
+      G('translate(134 52)', vezes(6, (i) => `<ellipse cx="0" cy="-11" rx="6" ry="11" transform="rotate(${i * 60})" fill="${K}" stroke="${T}" stroke-width="2.4"/>`) + C(0, 0, 5, B, `stroke="${T}" stroke-width="2"`)) +
+      agua(166, V, T) +
+      agua(184, T, V)
+    );
+  },
+  // Metade mulher, metade porca, com os leitões na volta.
+  porca_dos_sete_leitoes: () =>
+    noite(27, [38, 42, 24]) +
+    // Vestido de gente, com o decote rasgado.
+    P('M14,206 C20,170 52,154 78,148 L122,148 C148,154 180,170 186,206Z', K, `stroke="${B}" stroke-width="3"`) +
+    vezes(6, (i) => goiva(58 - i * 7, 168 + i * 4, 40, 98 + i * 3, 2.4, T) + goiva(142 + i * 7, 168 + i * 4, 40, 82 - i * 3, 2.4, T)) +
+    // Cabelo comprido de gente.
+    P('M100,26 C136,24 146,52 146,84 C148,116 158,136 168,160 L148,152 L146,172 L130,150 L70,150 L54,172 L52,152 L32,160 C42,136 52,116 54,84 C54,52 64,28 100,26Z', T, `stroke="${B}" stroke-width="3"`) +
+    vezes(6, (i) => goiva(58 - i, 82 + i * 11, 34, 100 + i * 2, 2, V) + goiva(142 + i, 82 + i * 11, 34, 80 - i * 2, 2, V)) +
+    // Orelhas caídas.
+    P('M74,58 C58,36 38,38 26,52 C38,56 42,66 46,82 C56,84 68,76 74,58Z M126,58 C142,36 162,38 174,52 C162,56 158,66 154,82 C144,84 132,76 126,58Z', B, `stroke="${T}" stroke-width="4"`) +
+    P('M68,60 C58,48 48,48 40,54 C48,58 50,66 52,74 C60,74 64,68 68,60Z M132,60 C142,48 152,48 160,54 C152,58 150,66 148,74 C140,74 136,68 132,60Z', K) +
+    // Cabeça e focinho.
+    P('M100,44 C128,44 140,64 140,90 C140,122 124,146 100,148 C76,146 60,122 60,90 C60,64 72,44 100,44Z', B, `stroke="${T}" stroke-width="4"`) +
+    vezes(5, (i) => goiva(136 - i, 92 + i * 8, -18, 10, 2, T)) + vezes(3, (i) => goiva(90 + i * 7, 52, 14, 86 + i * 4, 1.8, T)) +
+    P('M68,74 L94,82 L93,88 L69,81Z M132,74 L106,82 L107,88 L131,81Z', T) +
+    P('M72,90 Q82,84 92,92 Q82,98 72,90Z M128,90 Q118,84 108,92 Q118,98 128,90Z', K, `stroke="${T}" stroke-width="3"`) +
+    `<ellipse cx="100" cy="114" rx="23" ry="17" fill="${V}" stroke="${T}" stroke-width="4"/><ellipse cx="91" cy="114" rx="4.4" ry="7" fill="${T}"/><ellipse cx="109" cy="114" rx="4.4" ry="7" fill="${T}"/>` +
+    L('M80,135 Q100,143 120,135', T, 3.6) +
+    P('M80,136 L77,124 L87,138Z M120,136 L123,124 L113,138Z', B, `stroke="${T}" stroke-width="2.4"`) +
+    [[40, 190, 0.5], [160, 190, -0.5]].map(([x, y, s]) => G(`translate(${x} ${y}) scale(${s} ${Math.abs(s!)})`, G('scale(1.12)', porco(T)) + porco(B) + C(-46, -30, 3.4, T))).join(''),
 };
 
-export const IDS_RETRATO = [...Object.keys(GENTE), ...Object.keys(ASSOMBRACOES)];
+export const IDS_RETRATO = [...Object.keys(DO_CAMPO), ...Object.keys(DA_VILA), ...Object.keys(ASSOMBRACOES)];
 
 export function svgRetrato(id: string): string {
   const visagem = ASSOMBRACOES[id];
-  let arte: string;
-  if (visagem) arte = R(0, 0, 200, 200, T) + raios(100, 100, 60, 150, 40, V, 8, 2.4) + visagem();
-  else {
-    const { fundo, p } = GENTE[id]!;
-    arte = R(0, 0, 200, 200, fundo) + raios(100, 96, 40, 150, 44, T, 6, 3.4) + (p ? pessoa(p) : comadre(K));
-  }
-  const quadro = `<clipPath id="quadro"><rect x="4" y="4" width="192" height="192"/></clipPath><g clip-path="url(#quadro)">${arte}</g>` + L('M5,5 h190 v190 h-190Z', visagem ? B : T, 7);
+  const p = DA_VILA[id];
+  const arte = (visagem ?? DO_CAMPO[id])?.() ?? cenario(V, B, T, id.length) + (p ? pessoa(p) : comadre(K));
+  const quadro = `<clipPath id="quadro"><rect x="0" y="0" width="200" height="200"/></clipPath><g clip-path="url(#quadro)">${arte}</g>` + L('M4,4 h192 v192 h-192Z', visagem ? B : T, 7);
   return folha('0 0 200 200', quadro, { falhas: true, fundo: R(4, 4, 192, 192, V) });
 }

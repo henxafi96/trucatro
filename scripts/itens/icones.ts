@@ -796,7 +796,7 @@ function medir(hex: string): { h: number; s: number; y: number } {
 function entintar(cor: string): string {
   const { h, s, y } = medir(cor);
   if (s > 0.35 && (h < 16 || h > 345) && y < 0.55) return PALETA.colorado;
-  if (s > 0.25 && h > 70 && h < 160) return y < 0.36 ? PALETA.tinta : PALETA.erva;
+  if (s > 0.25 && h > 70 && h < 160) return y < 0.36 ? PALETA.tinta : PALETA.campo;
   if (s < 0.2 && y < 0.7) return PALETA.tinta;
   return y > 0.5 ? PALETA.papel : PALETA.tinta;
 }
