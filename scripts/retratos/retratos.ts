@@ -1,11 +1,13 @@
 /**
  * Retratos dos adversários: o Peão, o Capataz, os 10 Patrões e as Assombrações.
  * Gente sai de dia, com o campo atrás; assombração, em fundo de noite.
+ * Os que só servem de perfil no versus estão em `perfis.ts`.
  */
 import { loboFrente, porco, teiniagua } from '../gravura/assombracoes';
 import { B, C, G, K, L, P, R, T, V, folha, goiva, vezes } from '../gravura/base';
 import { type Gaucho, gaucho } from '../gravura/gaucho';
 import { cenario, coxilha, vento } from '../gravura/paisagem';
+import { PERFIS } from './perfis';
 import { type Pessoa, comadre, pessoa } from './pessoas';
 
 const busto = (g: Gaucho) => G('translate(8 14) scale(.615)', gaucho(g));
@@ -165,12 +167,12 @@ const ASSOMBRACOES: Record<string, () => string> = {
     [[40, 190, 0.5], [160, 190, -0.5]].map(([x, y, s]) => G(`translate(${x} ${y}) scale(${s} ${Math.abs(s!)})`, G('scale(1.12)', porco(T)) + porco(B) + C(-46, -30, 3.4, T))).join(''),
 };
 
-export const IDS_RETRATO = [...Object.keys(DO_CAMPO), ...Object.keys(DA_VILA), ...Object.keys(ASSOMBRACOES)];
+export const IDS_RETRATO = [...Object.keys(DO_CAMPO), ...Object.keys(DA_VILA), ...Object.keys(ASSOMBRACOES), ...Object.keys(PERFIS)];
 
 export function svgRetrato(id: string): string {
   const visagem = ASSOMBRACOES[id];
   const p = DA_VILA[id];
-  const arte = (visagem ?? DO_CAMPO[id])?.() ?? cenario(V, B, T, id.length) + (p ? pessoa(p) : comadre(K));
+  const arte = (visagem ?? DO_CAMPO[id] ?? PERFIS[id])?.() ?? cenario(V, B, T, id.length) + (p ? pessoa(p) : comadre(K));
   const quadro = `<clipPath id="quadro"><rect x="0" y="0" width="200" height="200"/></clipPath><g clip-path="url(#quadro)">${arte}</g>` + L('M4,4 h192 v192 h-192Z', visagem ? B : T, 7);
   return folha('0 0 200 200', quadro, { falhas: true, fundo: R(4, 4, 192, 192, V) });
 }

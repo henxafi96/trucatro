@@ -9,13 +9,14 @@
 //   nivel      jogador bom e jogador casual
 //   ajustes    curvas de meta em teste, com jogador bom e casual
 //   baralhos   cada baralho de saída, com o estilo dele e com o estilo livre
+//   enxuto     regras de preço para tirar cartas, com quem persegue o baralho pequeno e com o estilo livre
 //   geadas     cada Geada, com jogador bom e casual
 //   trilha     quem está começando (tudo trancado) e quem abriu tudo
 //   metas      metas de Glória maiores (ex.: ×1,25 em tudo ou só no fim)
 
 import { writeFileSync } from 'node:fs';
 import { IDS_AMULETOS, MAIOR_GEADA, amuletosTrancados, progressoNovo } from '../../src/regras';
-import { type CorridaJogada, ESTILOS_DE_JOGO, type OpcoesJogador } from './jogador';
+import { type CorridaJogada, ESTILOS_DE_JOGO, type OpcoesJogador, type PrecoTirar } from './jogador';
 import { media, porcento, rodar, vencidas } from './rodar';
 
 type Grupos = Record<string, Omit<OpcoesJogador, 'semente'>>;
@@ -24,6 +25,14 @@ type Grupos = Record<string, Omit<OpcoesJogador, 'semente'>>;
 const CURVAS: Record<string, number[]> = {
   'começo x1,5': [1.5, 1.5, 1.4, 1.3, 1.2, 1.1, 1, 1],
   'começo x2': [2, 1.9, 1.7, 1.5, 1.3, 1.15, 1, 1],
+};
+
+/** Regras em teste para o preço de tirar carta. */
+const PRECOS_TIRAR: Record<string, PrecoTirar> = {
+  'sobe 2': { base: 3, sobe: 2 },
+  'sobe 1': { base: 3, sobe: 1 },
+  'recua 4': { base: 3, sobe: 2, alivio: 2 },
+  'recomeça': { base: 3, sobe: 2, alivio: 99 },
 };
 
 const EXPERIMENTOS: Record<string, () => Grupos> = {
@@ -50,6 +59,13 @@ const EXPERIMENTOS: Record<string, () => Grupos> = {
     miudo: { baralho: 'miudo' },
     'miudo miudeza': { baralho: 'miudo', estilo: 'miudeza', apego: 0.07 },
   }),
+  enxuto: () => {
+    const grupos: Grupos = {};
+    for (const estilo of ['enxuto', 'livre'] as const) {
+      for (const [preco, tirar] of Object.entries(PRECOS_TIRAR)) grupos[`${estilo} ${preco}`] = { estilo, tirar, vontadeDeTirar: 0.05 };
+    }
+    return grupos;
+  },
   geadas: () =>
     Object.fromEntries(
       Array.from({ length: MAIOR_GEADA + 1 }, (_, geada) => [false, true].map((casual) => [`${casual ? 'casual' : 'bom'} geada ${geada}`, { casual, corrida: { geada } }])).flat(),
@@ -81,7 +97,7 @@ async function main() {
   const saida: Resultado[] = Object.keys(grupos).map((grupo, k) => ({ grupo, corridas: r.slice(k * N, (k + 1) * N) }));
   writeFileSync(arquivo, JSON.stringify(saida));
   for (const { grupo, corridas } of saida) {
-    console.log(grupo.padEnd(24), 'vence', porcento(media(corridas.map((c) => Number(c.venceu)))), ' mesas', media(corridas.map(vencidas)).toFixed(1));
+    console.log(grupo.padEnd(24), 'vence', porcento(media(corridas.map((c) => Number(c.venceu)))), ' mesas', media(corridas.map(vencidas)).toFixed(1), ' cartas', media(corridas.map((c) => c.baralho.cartas)).toFixed(1));
   }
 }
 

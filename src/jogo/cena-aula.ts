@@ -29,7 +29,7 @@ import { NOME_CANTO, nomesDoAdversario } from './textos';
 
 /** Quem dá a aula de cada curso (retratos de public/retratos). */
 const MESTRE: Record<Curso, { retrato: string; nome: string }> = {
-  truco: { retrato: 'comadre', nome: 'Comadre' },
+  truco: { retrato: 'professora', nome: 'Professora' },
   corrida: { retrato: 'bolicheiro', nome: 'Bolicheiro' },
 };
 

@@ -108,4 +108,18 @@ describe('Raiva do adversário', () => {
     }
     expect(brabo).toBeGreaterThan(calmo * 1.5);
   });
+
+  it('com uma carta só no resto do baralho, a troca é de no máximo 1', () => {
+    const cartas = criarBaralho();
+    const mesa = new Mesa({
+      metaGloria: 1e9,
+      aleatorio: aleatorioComSemente(1),
+      baralhoJogador: cartas.slice(0, 4),
+      baralhoAdversario: cartas.slice(20),
+    });
+    const mao = mesa.novaMao().cartasNaMao(0);
+    expect(mesa.limiteTroca).toBe(1);
+    mesa.trocarCartas(mao.slice(0, 1));
+    expect(mesa.podeTrocar()).toBe(false);
+  });
 });

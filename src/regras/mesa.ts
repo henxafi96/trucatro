@@ -269,9 +269,9 @@ export class Mesa {
     );
   }
 
-  /** Quantas cartas dá para trocar de uma vez agora (sem mate, só a troca grátis de 1). */
+  /** Quantas cartas dá para trocar de uma vez agora (sem mate, só a troca grátis de 1), sem passar do que resta no baralho. */
   get limiteTroca(): number {
-    return this.mates > 0 ? (this.opcoes.cartasPorTroca ?? 2) : 1;
+    return Math.min(this.mates > 0 ? (this.opcoes.cartasPorTroca ?? 2) : 1, this.restoJogador.length);
   }
 
   /**
