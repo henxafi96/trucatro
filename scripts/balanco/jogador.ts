@@ -356,13 +356,13 @@ export class Jogador {
       let melhor: { sai: Carta[]; ganho: number } | null = null;
       for (const sai of conjuntos) {
         const fica = mao.filter((x) => !sai.includes(x));
-        const muda = tem('muda_de_flor') ? this.doNaipeQueFica(fica, outras) : null;
+        const muda = tem('muda_de_flor') ? this.queCompletaAFlor(fica, outras) : null;
         let soma = 0;
         const n = 24;
         for (let k = 0; k < n; k++) {
           const nova = [...fica];
           while (nova.length < 3) {
-            const de = muda && muda.length >= 3 ? muda : outras;
+            const de = muda?.length ? muda : outras;
             const x = de[Math.floor(this.cabeca() * de.length)]!;
             if (!nova.includes(x)) nova.push(x);
           }
@@ -376,11 +376,11 @@ export class Jogador {
     }
   }
 
-  /** Muda de Flor: as cartas de `de` que têm o naipe mais comum entre as que ficam na mão. */
-  private doNaipeQueFica(fica: readonly Carta[], de: readonly Carta[]): Carta[] {
-    if (!fica.length) return [];
-    const monte = naipeNaFrente(de, fica);
-    return monte.filter((c) => c.naipe === monte[0]!.naipe);
+  /** Muda de Flor: as cartas de `de` que podem entrar para completar a flor (nenhuma, se ela não age). */
+  private queCompletaAFlor(fica: readonly Carta[], de: readonly Carta[]): Carta[] {
+    if (fica.length !== 2) return [];
+    const naipe = fica.find((c) => c.marca !== 'coringa')?.naipe ?? naipeNaFrente(de, fica)[0]?.naipe;
+    return fica.every((c) => c.naipe === naipe || c.marca === 'coringa') ? de.filter((c) => c.naipe === naipe) : [];
   }
 
   private usarCausosNaMao(mesa: Mesa): void {

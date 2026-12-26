@@ -26,6 +26,8 @@ export type LanceDupla =
   | { tipo: 'falar'; lugar: Assento; acao: Exclude<Acao, { tipo: 'jogar' }> }
   | { tipo: 'mate'; lugar: AssentoJogador; cartas: number[] }
   | { tipo: 'causo'; lugar: AssentoJogador; i: number; cartas: number[] }
+  /** Joga fora um causo sem usar. */
+  | { tipo: 'descartar'; lugar: AssentoJogador; i: number }
   | { tipo: 'encerrar' }
   | { tipo: 'concluir' };
 
@@ -144,7 +146,7 @@ export class CorridaDupla {
       for (const c of this.corridas) c.pularMesa();
       return {};
     }
-    if ((l.tipo === 'mate' || l.tipo === 'causo') && !this.lugares.includes(l.lugar)) throw new Error('Só os jogadores usam mates e causos.');
+    if ((l.tipo === 'mate' || l.tipo === 'causo' || l.tipo === 'descartar') && !this.lugares.includes(l.lugar)) throw new Error('Só os jogadores usam mates e causos.');
     const mesa = this._mesa;
     if (!mesa) throw new Error('A dupla não está na mesa.');
     switch (l.tipo) {
@@ -169,6 +171,8 @@ export class CorridaDupla {
       }
       case 'causo':
         return { texto: this.corridaDe(l.lugar).usarCauso(l.i, l.cartas) };
+      case 'descartar':
+        return { texto: this.corridaDe(l.lugar).descartarCauso(l.i) };
       case 'encerrar':
         return { resumos: mesa.encerrarMao() };
       case 'concluir':

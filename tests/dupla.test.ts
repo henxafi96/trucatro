@@ -306,8 +306,21 @@ describe('corrida em dupla', () => {
     for (const lugar of [1, 3] as unknown as 0[]) {
       expect(() => c.lance({ tipo: 'mate', lugar, cartas: [0] })).toThrow();
       expect(() => c.lance({ tipo: 'causo', lugar, i: 0, cartas: [] })).toThrow();
+      expect(() => c.lance({ tipo: 'descartar', lugar, i: 0 })).toThrow();
     }
     expect(c.quantosLances).toBe(2);
+  });
+  it('descartar um causo é um lance: só mexe em quem descartou e volta ao reabrir', () => {
+    const c = new CorridaDupla(3);
+    for (const x of c.corridas) x.causos = ['ferreiro', 'romaria'];
+    c.lance({ tipo: 'sentar' });
+    c.lance({ tipo: 'dar' });
+    expect(c.lance({ tipo: 'descartar', lugar: 2, i: 0 }).texto).toBe('Descartou: Causo do Ferreiro.');
+    const volta = CorridaDupla.deDados(JSON.parse(JSON.stringify(c.paraDados())));
+    for (const d of [c, volta]) {
+      expect(d.corridas[0].causos).toEqual(['ferreiro', 'romaria']);
+      expect(d.corridas[1].causos).toEqual(['romaria']);
+    }
   });
   it('não senta enquanto um ainda está no Bolicho', () => {
     const c = new CorridaDupla(3);

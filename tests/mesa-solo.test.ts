@@ -58,6 +58,7 @@ function passo(m: MesaSolo, rnd: () => number) {
       if (rnd() < 0.4 && corrida.podeUsarCauso(i, ks)) return void m.usarCauso(i, ks);
     }
   }
+  if (corrida.podeDescartarCauso(0) && rnd() < 0.05) return void m.descartarCauso(0);
   if (mesa.podeTrocar() && rnd() < 0.4) return m.trocarCartas(mao.cartasNaMao(0).slice(0, rnd() < 0.5 ? 1 : 2));
   m.aplicar(botPeao(m.mao, rnd));
 }
@@ -106,7 +107,7 @@ describe('MesaSolo: continuar a mesa de onde parou', () => {
       }
     });
     expect(passos).toBeGreaterThan(1000);
-    expect([...usados].sort()).toEqual(['causo', 'dar', 'encerrar', 'falar', 'jogar', 'trocar']);
+    expect([...usados].sort()).toEqual(['causo', 'dar', 'descartar', 'encerrar', 'falar', 'jogar', 'trocar']);
   }, 120_000);
 
   it('fechar o jogo não foge da derrota: a última mão já contada volta contada', () => {
