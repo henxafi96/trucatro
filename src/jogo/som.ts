@@ -8,7 +8,7 @@ import { ehManilha } from '../regras';
 import { config } from './configuracoes';
 
 /** Quantas variações cada som tem. Na conta da Glória, elas vão subindo de nota. */
-export const SONS = { toque: 1, dar: 3, carta: 3, manilha: 1, envido: 1, truco: 1, vale4: 1, quero: 1, naoquero: 1, vaza: 1, conta: 8, meta: 1, derrota: 1, compra: 1, chefe: 1, fundo: 1 } as const;
+export const SONS = { toque: 1, dar: 3, carta: 3, manilha: 1, envido: 1, truco: 1, vale4: 1, quero: 1, naoquero: 1, vaza: 1, conta: 8, meta: 1, derrota: 1, compra: 1, chefe: 1, fogo: 1, fundo: 1 } as const;
 export type NomeSom = keyof typeof SONS;
 /** Segundos de cada volta do som de fundo (o arquivo tem uma sobra no fim, para a emenda). */
 export const VOLTA_FUNDO = 16;

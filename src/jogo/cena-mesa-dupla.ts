@@ -711,6 +711,7 @@ export class CenaMesaDupla extends CenaMesa {
   }
   protected override desenharInfo() {
     if (this.naTesta) return super.desenharInfo();
+    if (this.queima) return;
     // Em pé, a dica da troca (ou do causo) toma o lugar destas linhas.
     if (!PAISAGEM && (this.selecaoTroca ?? this.selecaoCauso) && this.podeMexer()) return;
     const { L, corrida } = this;
