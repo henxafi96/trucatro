@@ -16,6 +16,8 @@ export interface Mundo {
   dele: Carta[];
   /** As 3 cartas com que ele começou a mão (as jogadas mais as imaginadas). */
   iniciaisDele: Carta[];
+  /** A carta dele que está virada na mesa, se o bot não pode vê-la (Fantasma Tropeiro). */
+  virada?: Carta;
   /** Quanto esta mão combina com o jeito que o outro cantou (1 = bem provável). */
   peso: number;
 }
@@ -68,9 +70,16 @@ export function lerSinais(mao: Mao, eu: Jogador): Sinais {
   return s;
 }
 
-/** Cartas que `j` já jogou nesta mão. */
+/** Cartas que `j` já jogou nesta mão, sem as que o outro ainda vê viradas. */
 export function jogadasDe(mao: Mao, j: Jogador): Carta[] {
-  return mao.vazas.map((v) => v.cartas[j]).filter((c): c is Carta => c !== null);
+  const viradas = mao.viradasPara(outro(j));
+  return mao.vazas.map((v) => v.cartas[j]).filter((c): c is Carta => c !== null && !viradas.includes(c));
+}
+
+/** A carta do outro que `eu` vê na vaza atual. */
+export function cartaNaMesa(mao: Mao, eu: Jogador): Carta | null {
+  const c = mao.vazaAtual.cartas[outro(eu)];
+  return c && !mao.viradasPara(eu).includes(c) ? c : null;
 }
 
 /** Cartas do baralho padrão que o bot ainda não viu. */
@@ -132,7 +141,7 @@ export interface OpcoesLeitura {
 export function imaginarMaos(mao: Mao, eu: Jogador, aleatorio: Aleatorio, opcoes: OpcoesLeitura): Mundo[] {
   const ele = outro(eu);
   const espiada = opcoes.espiada ?? 0;
-  const verdadeira: Mundo = { dele: [...mao.cartasNaMao(ele)], iniciaisDele: [...mao.cartasIniciais[ele]], peso: 1 };
+  const verdadeira: Mundo = { dele: [...mao.cartasNaMao(ele)], iniciaisDele: [...mao.cartasIniciais[ele]], peso: 1, virada: mao.viradasPara(eu)[0] };
   if (espiada >= 1) return [verdadeira];
   const mundos = imaginar(mao, eu, aleatorio, opcoes);
   if (espiada > 0) {
@@ -146,7 +155,15 @@ function imaginar(mao: Mao, eu: Jogador, aleatorio: Aleatorio, opcoes: OpcoesLei
   const ele = outro(eu);
   const sinais = lerSinais(mao, eu);
   const jogadas = jogadasDe(mao, ele);
-  const faltam = mao.cartasNaMao(ele).length;
+  const temVirada = mao.viradasPara(eu).length > 0;
+  const faltam = mao.cartasNaMao(ele).length + (temVirada ? 1 : 0);
+  // A primeira carta imaginada é a que está virada na mesa.
+  const mundo = (cs: Carta[], peso: number): Mundo => ({
+    dele: temVirada ? cs.slice(1) : cs,
+    iniciaisDele: [...jogadas, ...cs],
+    peso,
+    virada: temVirada ? cs[0] : undefined,
+  });
   const pool = cartasEscondidas(mao, eu);
   const regras = mao.regrasEnvido[ele];
   const meuEnvido = mao.pontosEnvidoDe(eu);
@@ -190,7 +207,7 @@ function imaginar(mao: Mao, eu: Jogador, aleatorio: Aleatorio, opcoes: OpcoesLei
     const iniciais = [...jogadas, ...dele];
     if (iniciais.length === 3 && !possivel(iniciais)) continue;
     const peso = iniciais.length === 3 ? pesar(iniciais) : 1;
-    if (peso > 0) mundos.push({ dele, iniciaisDele: iniciais, peso });
+    if (peso > 0) mundos.push(mundo(dele, peso));
   }
   // Se os sinais forem contraditórios demais, imagina sem eles.
   while (mundos.length < Math.max(1, Math.floor(opcoes.quantas / 4))) {
@@ -199,23 +216,26 @@ function imaginar(mao: Mao, eu: Jogador, aleatorio: Aleatorio, opcoes: OpcoesLei
       [p[i], p[k]] = [p[k]!, p[i]!];
     }
     const dele = p.slice(0, faltam);
-    mundos.push({ dele, iniciaisDele: [...jogadas, ...dele], peso: 1 });
+    mundos.push(mundo(dele, 1));
   }
   return mundos;
 }
 
 /**
  * Joga o resto da mão de cabeça, com as cartas dos dois à vista, cada um jogando o melhor
- * para si. Devolve 1 se `eu` vence a mão, 0 se perde. `primeira` força a próxima carta de quem joga.
+ * para si. Devolve 1 se `eu` vence a mão, 0 se perde. `primeira` força a próxima carta de quem joga e
+ * `virada` é a carta imaginada no lugar da que está virada na mesa.
  */
-export function resolverMao(mao: Mao, eu: Jogador, dele: readonly Carta[], primeira?: Carta): number {
+export function resolverMao(mao: Mao, eu: Jogador, dele: readonly Carta[], primeira?: Carta, virada?: Carta): number {
   const ele = outro(eu);
   const cartas: [Carta[], Carta[]] = [[], []];
   cartas[eu] = [...mao.cartasNaMao(eu)];
   cartas[ele] = [...dele];
   const resultados = mao.vazas.slice(0, -1).map((v) => v.vencedor as Jogador | null);
   const atual = mao.vazaAtual;
-  return valor(mao, eu, resultados, atual.primeiro, [atual.cartas[0], atual.cartas[1]], cartas, primeira);
+  const naMesa: [Carta | null, Carta | null] = [atual.cartas[0], atual.cartas[1]];
+  if (virada) naMesa[ele] = virada;
+  return valor(mao, eu, resultados, atual.primeiro, naMesa, cartas, primeira);
 }
 
 function valor(
@@ -231,8 +251,10 @@ function valor(
   const minhas = cartas[quem];
   const indices = forcada ? [indiceDaCarta(minhas, forcada)] : minhas.map((_, i) => i);
   let melhor = quem === eu ? -1 : 2;
+  const presa = quem === eu && minhas.length > 1 ? mao.presaDe(eu) : null;
   for (const i of indices) {
     const c = minhas[i]!;
+    if (c === presa) continue;
     const resto = minhas.filter((_, k) => k !== i);
     const novas: [Carta[], Carta[]] = quem === 0 ? [resto, cartas[1]] : [cartas[0], resto];
     const mesa: [Carta | null, Carta | null] = [naMesa[0], naMesa[1]];
@@ -269,14 +291,15 @@ function media(mundos: readonly Mundo[], f: (m: Mundo) => number): number {
 /** Chance (0 a 1) de `eu` vencer a mão no truco, pelo que imagina. */
 export function chanceNoTruco(mao: Mao, eu: Jogador, mundos: readonly Mundo[]): number {
   if (mao.cartasNaMao(eu).length === 0) return 0;
-  return media(mundos, (m) => resolverMao(mao, eu, m.dele));
+  return media(mundos, (m) => resolverMao(mao, eu, m.dele, undefined, m.virada));
 }
 
 /** Chance de vencer a mão jogando cada uma das minhas cartas agora. */
 export function chancePorCarta(mao: Mao, eu: Jogador, mundos: readonly Mundo[]): { carta: Carta; chance: number }[] {
-  return mao.cartasNaMao(eu).map((carta) => ({
+  const soltas = mao.cartasNaMao(eu).filter((c) => c !== mao.presaDe(eu));
+  return soltas.map((carta) => ({
     carta,
-    chance: media(mundos, (m) => resolverMao(mao, eu, m.dele, carta)),
+    chance: media(mundos, (m) => resolverMao(mao, eu, m.dele, carta, m.virada)),
   }));
 }
 

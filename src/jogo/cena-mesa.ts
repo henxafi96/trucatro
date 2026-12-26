@@ -13,13 +13,15 @@ import {
   type MotivoPontos,
   type ResumoGloria,
   CHEFES,
+  LEITOES,
+  LEITOES_NO_COMECO,
   type IdChefe,
   GLORIA_POR_TENTO,
   calcularGloria,
   TOTAL_PAGOS,
-  chaveAcao,
   definicao,
   CAUSOS,
+  leitoesSoltos,
   nomeCarta,
   textoDoEstado,
   RAIVA_MAXIMA,
@@ -290,6 +292,7 @@ export class CenaMesa extends Phaser.Scene {
     this.selecaoCauso = null;
     this.vazasDestacadas = 0;
     this.posicoes.clear();
+    this.viradasNaTela.clear();
     this.ocupado = true;
     this.distribuindo = true;
     this.desenhar();
@@ -550,7 +553,7 @@ export class CenaMesa extends Phaser.Scene {
     const escondida = corrida.escondeCartas;
     const vezMinha = !this.ocupado && !this.painel && this.podeMexer();
     const acoes = vezMinha ? this.acoesAgora() : [];
-    const podeJogar = new Set(acoes.filter((a) => a.tipo === 'jogar').map(chaveAcao));
+    const podeJogar = new Set(acoes.flatMap((a) => (a.tipo === 'jogar' ? [a.carta] : [])));
     const trocando = this.selecaoTroca ?? this.selecaoCauso?.cartas ?? null;
     const comCauso = !!this.selecaoCauso;
     // Durante a contagem da Glória, a mão sai da frente do placar.
@@ -563,6 +566,7 @@ export class CenaMesa extends Phaser.Scene {
       const carta = add(criarCarta(this, c, x, y, lm, { escondida }));
       novasPosicoes.set(c, { x, y, escala: lm / 120, dele: false });
       if (this.distribuindo) this.voarDoMonte(carta, x, y, (mao.mao === 0 ? 2 * i : 2 * i + 1) * TEMPO_DAR);
+      if (c === mao.cartaPresa) carta.add(this.faixaDaCarona(lm));
       if (marcada) {
         const borda = add(this.add.graphics());
         borda.lineStyle(6, 0xffd76a).strokeRoundedRect(x - lm / 2 - 4, y - lm * 0.725 - 4, lm + 8, lm * 1.45 + 8, 16);
@@ -594,7 +598,7 @@ export class CenaMesa extends Phaser.Scene {
         return;
       }
       const acao: Acao = { tipo: 'jogar', carta: c };
-      if (podeJogar.has(chaveAcao(acao))) tocavel(() => this.aplicar(acao));
+      if (podeJogar.has(c)) tocavel(() => this.aplicar(acao));
     });
 
     this.posicoes = novasPosicoes;
@@ -731,6 +735,49 @@ export class CenaMesa extends Phaser.Scene {
 
   }
 
+  /** A Noiva da Serra pegou carona nesta carta: uma faixa diz que ela ainda não pode sair. */
+  private faixaDaCarona(larg: number): Phaser.GameObjects.Container {
+    const alt = Math.round(larg * 0.19);
+    const g = this.add.graphics();
+    g.fillStyle(CORES.papel).fillRect(-larg / 2, -alt / 2, larg, alt);
+    g.lineStyle(2, CORES.vermelho).strokeRect(-larg / 2, -alt / 2, larg, alt);
+    return this.add.container(0, larg * 0.3, [g, texto(this, 0, 0, 'carona', Math.round(alt * 0.72), CORES.tinta, { fontStyle: 'bold' })]);
+  }
+
+  /** Cartas do adversário que estão viradas na mesa (Fantasma Tropeiro), menos as que um amuleto ou causo já mostrou. */
+  protected cartasViradas(): readonly Carta[] {
+    const { mao, corrida } = this;
+    const revelada = corrida.revelaCarta ? mao.cartasIniciais[1][0] : undefined;
+    const espiada = corrida.cartaEspiada(mao);
+    return mao.cartasViradas.filter((c) => c !== revelada && c !== espiada);
+  }
+
+  /** Desenha uma carta de vaza: de costas se está virada, e virando se acabou de ser revelada. */
+  protected cartaDaVaza(c: Carta, x: number, y: number, larg: number): Phaser.GameObjects.Container {
+    if (this.cartasViradas().includes(c)) {
+      this.viradasNaTela.add(c);
+      return this.por(criarVerso(this, x, y, larg));
+    }
+    const carta = this.por(criarCarta(this, c, x, y, larg));
+    if (this.viradasNaTela.delete(c)) {
+      carta.scaleX = 0.01;
+      this.tweens.add({ targets: carta, scaleX: 1, duration: 260, ease: 'Cubic.easeOut' });
+    }
+    return carta;
+  }
+  private viradasNaTela = new Set<Carta>();
+
+  /** O que o chefe fez nesta mão ou, com a Porca, quantos leitões já estão soltos. */
+  protected avisoDoChefe(): string | null {
+    const { mesa, mao, corrida } = this;
+    if (corrida.chefeAtual === 'porca_dos_sete_leitoes') {
+      const maos = mesa.historico.map((h) => h.mao);
+      if (!maos.includes(mao)) maos.push(mao);
+      return `Leitões soltos: ${(LEITOES_NO_COMECO + leitoesSoltos(maos)) % LEITOES} de ${LEITOES}`;
+    }
+    return mesa.maoAtual === mao ? mesa.avisoDaMao : null;
+  }
+
   /** Vazas na mesa. */
   protected desenharVazas() {
     const { L, mao } = this;
@@ -755,7 +802,7 @@ export class CenaMesa extends Phaser.Scene {
             this.tweens.add({ targets: brilho, alpha: 1, delay: 300, duration: 250 });
           }
         }
-        const carta = add(criarCarta(this, c, x, y, lv));
+        const carta = this.cartaDaVaza(c, x, y, lv);
         this.cartasNaMesa.push(carta);
         const alvoAlfa = resolvida && !venceu ? (vaza.vencedor === null ? 0.85 : 0.5) : 1;
         const jogadaAgora = this.ultimaJogada && this.ultimaJogada.jogador === j && this.ultimaJogada.vaza === i;
@@ -788,7 +835,7 @@ export class CenaMesa extends Phaser.Scene {
 
   /** Os pontos de envido ou flor do jogador e o aviso desta mão. */
   protected desenharInfo() {
-    const { L, mao, mesa, corrida } = this;
+    const { L, mao, corrida } = this;
     const D = PAISAGEM;
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => this.por(o);
     const escondida = corrida.escondeCartas;
@@ -796,8 +843,9 @@ export class CenaMesa extends Phaser.Scene {
     if (escondida) info = mao.temFlorDe(0) ? 'Você tem flor (?)' : mao.semEnvido ? 'Sem envido' : 'Seu envido: ?';
     if (corrida.revelaEnvido && !mao.semEnvido) info += `  ·  ${this.adv.curto}: ${mao.temFlorDe(1) ? `flor ${mao.pontosFlorDe(1)}` : `envido ${mao.pontosEnvidoDe(1)}`}`;
     add(texto(this, L.centro, L.yInfo, `${info}${mao.mao === 0 ? '  ·  você é mão' : ''}`, 21, '#e8dcb5'));
-    if (mesa.avisoDaMao && mesa.maoAtual === mao) {
-      add(texto(this, L.centro, L.yAviso, mesa.avisoDaMao, D ? 17 : 19, '#f0a0a0', { fontStyle: 'bold', align: 'center', wordWrap: { width: D ? 600 : 640 } }));
+    const aviso = this.avisoDoChefe();
+    if (aviso) {
+      add(texto(this, L.centro, L.yAviso, aviso, D ? 17 : 19, '#f0a0a0', { fontStyle: 'bold', align: 'center', wordWrap: { width: D ? 600 : 640 } }));
     }
   }
 
@@ -1073,7 +1121,7 @@ export class CenaMesa extends Phaser.Scene {
     const { cont, topo } = this.abrir(alt, 90);
     const estilo = chefe
       ? CHEFES[chefe].assombracao
-        ? 'Assombração do último pago'
+        ? 'Assombração: o chefe do pago'
         : 'Patrão: o chefe do pago'
       : corrida.tipoMesa === 'peao'
         ? 'Canta só com jogo bom e quase não blefa'
@@ -1083,7 +1131,7 @@ export class CenaMesa extends Phaser.Scene {
     const retrato = this.chaveRetrato();
     if (retrato) cont.add(this.add.image(LARGURA / 2, topo - 10, retrato).setDisplaySize(170, 170));
     cont.add(texto(this, LARGURA / 2, topo + 96, `PAGO ${corrida.pago} DE ${TOTAL_PAGOS}`, 18, '#7a5a2a', { fontStyle: 'bold', letterSpacing: 3 }));
-    cont.add(cabecalho(this, LARGURA / 2, topo + 142, chefe ? CHEFES[chefe].nome : `Mesa ${nomesDoAdversario(corrida).do}`, 50, CORES.tinta));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 142, chefe ? CHEFES[chefe].nome : `Mesa ${nomesDoAdversario(corrida).do}`, chefe && CHEFES[chefe].nome.length > 23 ? 44 : 50, CORES.tinta));
     cont.add(texto(this, LARGURA / 2, topo + 192, estilo, 22, '#7a5a2a', { fontStyle: 'italic' }));
     // Meta e limite em dois selos, no lugar da frase comprida.
     const ys = topo + 280;
@@ -1257,7 +1305,7 @@ export class CenaMesa extends Phaser.Scene {
       else if (e.tipo === 'quis') linhas.push(`${quem(e)}: Quero.`);
       else if (e.tipo === 'nao_quis') linhas.push(`${quem(e)}: Não quero.`);
       else if (e.tipo === 'foi_ao_baralho') linhas.push(`${quem(e)} foi ao baralho.`);
-      else if (e.tipo === 'jogou') linhas.push(`${quem(e)} jogou ${nomeCarta(e.carta)}.`);
+      else if (e.tipo === 'jogou') linhas.push(`${quem(e)} jogou ${this.cartasViradas().includes(e.carta) ? 'uma carta virada' : nomeCarta(e.carta)}.`);
       else if (e.tipo === 'saci') linhas.push(`  O Saci trocou ${nomeCarta(e.sai)} por ${nomeCarta(e.entra)}.`);
       else if (e.tipo === 'vaza') linhas.push(`  → ${e.indice + 1}ª vaza: ${e.vencedor === null ? 'parda' : e.vencedor === 0 ? this.textos.vazaSua : this.adv.do}`);
       else if (e.tipo === 'pontos') {

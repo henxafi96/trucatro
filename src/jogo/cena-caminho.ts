@@ -76,7 +76,7 @@ export class CenaCaminho extends Phaser.Scene {
     if (c.podeVoltarAoBolicho) {
       criarBotao(this, PAISAGEM ? 130 : 112, PAISAGEM ? 112 : 118, PAISAGEM ? 220 : 196, 48, '← Bolicho', CORES.couroClaro, () => this.voltarAoBolicho(), ['b']);
     }
-    this.aviso = texto(this, TELA_L / 2, PAISAGEM ? 112 : 118, this.sessao ? situacaoDoParceiro(this.sessao) : 'O caminho até o Patrão', 24, '#f4ead2', {
+    this.aviso = texto(this, TELA_L / 2, PAISAGEM ? 112 : 118, this.sessao ? situacaoDoParceiro(this.sessao) : CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão', 24, '#f4ead2', {
       fontStyle: 'italic',
       stroke: '#000000',
       strokeThickness: 4,
@@ -155,8 +155,8 @@ export class CenaCaminho extends Phaser.Scene {
     const nome = info.chefe ? CHEFES[info.chefe].nome : `Mesa ${info.tipo === 'peao' ? 'do Peão' : 'do Capataz'}`;
     const tx = coluna ? meio : esq + 186;
     const ox = coluna ? 0.5 : 0;
-    cont.add(texto(this, tx, coluna ? topo + 194 : topo + 34, info.chefe ? 'PATRÃO · CHEFE' : NOME_ADVERSARIO[info.tipo].toUpperCase(), 16, info.chefe ? '#9b2a2a' : '#7a5a2a', { fontStyle: 'bold', letterSpacing: 2 }).setOrigin(ox, 0.5));
-    cont.add(cabecalho(this, tx, coluna ? topo + 232 : topo + 72, nome, nome.length > 16 ? 32 : 38, CORES.tinta).setOrigin(ox, 0.5));
+    cont.add(texto(this, tx, coluna ? topo + 194 : topo + 34, info.chefe ? (CHEFES[info.chefe].assombracao ? 'ASSOMBRAÇÃO · CHEFE' : 'PATRÃO · CHEFE') : NOME_ADVERSARIO[info.tipo].toUpperCase(), 16, info.chefe ? '#9b2a2a' : '#7a5a2a', { fontStyle: 'bold', letterSpacing: 2 }).setOrigin(ox, 0.5));
+    cont.add(cabecalho(this, tx, coluna ? topo + 232 : topo + 72, nome, nome.length > 23 ? 27 : nome.length > 16 ? 32 : 38, CORES.tinta).setOrigin(ox, 0.5));
     // Meta de Glória e prêmio, com ícones.
     const yi = coluna ? topo + 290 : topo + 128;
     const ix = coluna ? esq + 50 : tx;
@@ -209,7 +209,7 @@ export class CenaCaminho extends Phaser.Scene {
         cont.add(criarBotao(this, LARGURA / 2 + 140, yb, 250, 80, 'Pular', CORES.bronze, () => this.pular()));
         cont.add(texto(this, LARGURA / 2 + 140, yb + 54, 'ganha uma prenda', 16, '#7a5a2a', { fontStyle: 'italic' }));
       } else {
-        cont.add(criarBotao(this, meio, yb, coluna ? 300 : 320, 80, info.chefe ? 'Enfrentar o Patrão' : 'Sentar à mesa', info.chefe ? CORES.vermelho : CORES.erva, () => this.jogar()));
+        cont.add(criarBotao(this, meio, yb, coluna ? 300 : 320, 80, info.chefe ? (CHEFES[info.chefe].assombracao ? 'Enfrentar o chefe' : 'Enfrentar o Patrão') : 'Sentar à mesa', info.chefe ? CORES.vermelho : CORES.erva, () => this.jogar()));
       }
     }
     if (futura) cont.setAlpha(0.72);
@@ -233,7 +233,7 @@ export class CenaCaminho extends Phaser.Scene {
       return grupo;
     }
     const pode = this.corrida.podePular;
-    const rotulo = chefe ? 'Enfrentar o Patrão' : 'Sentar à mesa';
+    const rotulo = chefe ? 'Enfrentar o chefe' : 'Sentar à mesa';
     const cor = chefe ? CORES.vermelho : CORES.erva;
     if (pode && PAISAGEM) {
       grupo.add(criarBotao(this, meio, yb - 74, 300, 76, rotulo, cor, querer('sentar')));

@@ -2,7 +2,7 @@ import { type Aleatorio, type Carta, criarBaralho, embaralhar, mesmaCarta } from
 import { type ResumoGloria, calcularGloria } from './gloria';
 import type { Jogador, LeituraDaMao } from './mao';
 import { type Assento, type AssentoJogador, type Comparador, MaoDupla, type VistaDaDupla, proximoAssento } from './mao-dupla';
-import { Mesa, type OpcoesMesa, type ResultadoMesa, raivaDoAdversario } from './mesa';
+import { Mesa, type OpcoesMesa, type ResultadoMesa, baralhoDaMesa, raivaDoAdversario } from './mesa';
 
 /**
  * Uma mesa em dupla: dois jogadores, cada um com o próprio baralho, amuletos, benzeduras e mates,
@@ -158,7 +158,10 @@ export class MesaDupla {
   }
   /** Tentos que os adversários levam da mão, depois dos amuletos dos dois jogadores. */
   tentosAdversarioDaMao(mao: MaoDupla): number {
-    return Math.max(
+    // As vazas são da dupla: o que o chefe ganha com elas conta uma vez só.
+    const [l] = this.lugares;
+    const doChefe = mao.terminada ? (l.opcoesDoJogador.tentosNoFimDaMao?.(mao.vista(l.assento), l.historico.map((h) => h.mao)) ?? 0) : 0;
+    return doChefe + Math.max(
       0,
       this.lugares.reduce((tentos, l) => {
         const f = l.opcoesDoJogador.tentosAdversarioDaMao;
@@ -175,7 +178,7 @@ export class MesaDupla {
     if (this.resultado) throw new Error('A mesa já terminou.');
     if (this._maoAtual) throw new Error('A mão atual não foi encerrada.');
     const [la, lb] = this.lugares;
-    for (const l of this.lugares) l.monte = embaralhar(l.opcoesDoJogador.baralhoJogador ?? criarBaralho(), this.aleatorio);
+    for (const l of this.lugares) l.monte = embaralhar(baralhoDaMesa(l.opcoesDoJogador.baralhoJogador ?? criarBaralho(), l.opcoesDoJogador.foraDoBaralho), this.aleatorio);
     let d = cartas?.map((c) => [...c]) as [Carta[], Carta[], Carta[], Carta[]] | undefined;
     if (!d) {
       // Quem compra primeiro alterna, para a carta que os dois têm não ir sempre para o mesmo.
@@ -196,14 +199,16 @@ export class MesaDupla {
     for (const l of this.lugares) l.monte = l.monte.filter((c) => !d![l.assento].includes(c));
 
     const avisos: (string | null)[] = [null, null];
+    const presas: [number | undefined, number | undefined] = [undefined, undefined];
     const comparar: [Comparador | undefined, Comparador | undefined] = [undefined, undefined];
     this.lugares.forEach((l, i) => {
       const o = l.opcoesDoJogador;
       const minhas = d![l.assento];
       const resto = l.comprasPossiveis(minhas, d![l.assento === 0 ? 2 : 0], [...d![1], ...d![3]]);
-      const ajuste = o.aoDarCartas?.({ indiceMao: this.historico.length, minhas, resto });
+      const ajuste = o.aoDarCartas?.({ indiceMao: this.historico.length, minhas, dele: d![proximoAssento(l.assento)], resto });
       l.monte = l.monte.filter((c) => !minhas.includes(c));
       avisos[i] = ajuste?.aviso ?? null;
+      presas[i] = ajuste?.presa;
       comparar[i] = ajuste?.comparar ?? o.comparar;
     });
 
@@ -225,6 +230,8 @@ export class MesaDupla {
       trucoCorridoCheio: daEquipe((o) => o.extrasMao?.trucoCorridoCheio) as Jogador | undefined,
       envidoQualquerVaza: quemTem((o) => o.extrasMao?.envidoQualquerVaza === 0),
       saci: quemTem((o) => o.extrasMao?.saci === 0),
+      presas,
+      primeiraVirada: os.some((o) => o.primeiraVirada),
     });
     this._maoAtual = mao;
     this.lugares.forEach((l, i) => l.receberMao(mao.vista(l.assento), avisos[i]!));

@@ -35,10 +35,10 @@ import {
   noFundoDoNaipe,
 } from './cartas';
 import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_VISAGENS, MAX_CAUSOS, PRECO_CAUSO } from './causos';
-import { CHEFES, type IdChefe, sortearChefes } from './chefes';
+import { CHEFES, type IdChefe, LEITOES, LEITOES_NO_COMECO, TENTOS_DA_MAE_DAGUA, TENTOS_DA_PORCA, TENTOS_DO_FANTASMA, leitoesSoltos, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
 import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, florVencida } from './gloria';
-import type { Jogador, LeituraDaMao } from './mao';
+import { type Jogador, type LeituraDaMao, cartaQueVenceuAMao, vazaQueVenceuAMao } from './mao';
 import { type Assento, type EventoDupla, VistaDaDupla } from './mao-dupla';
 import { Mesa, type OpcoesMesa } from './mesa';
 import { estatisticasBaralho } from './baralho';
@@ -306,7 +306,7 @@ export class Corrida {
   ultimaRecompensa: Recompensa | null = null;
   gloriaTotal = 0;
   mesasVencidas = 0;
-  /** Chefe de cada pago: Patrões nos pagos 1 a 7, Assombração no 8. */
+  /** Chefe de cada pago: Patrões e, nos pagos 4 e 8, Assombrações. */
   chefes: IdChefe[];
   causos: IdCauso[] = [];
   /** Mala de mascate aberta, esperando o jogador escolher. */
@@ -506,6 +506,8 @@ export class Corrida {
       niveis = Object.fromEntries(BENZIVEIS.map((b) => [b, maior]));
     }
     const trocaBaralhos = tem('trocaBaralhos');
+    /** Mãe-d'Água: cartas que afundaram nesta mesa. */
+    const afundadas: Carta[] = [];
     const opcoes: OpcoesMesa = {
       metaGloria: this.meta,
       niveis,
@@ -601,6 +603,13 @@ export class Corrida {
             aviso('chefe', 'O Bolicheiro', `−${recusas * MULTA_BOLICHEIRO} pila`);
           }
         }
+        if (chefe === 'mae_dagua') {
+          const c = cartaQueVenceuAMao(ctx.mao);
+          if (c) {
+            afundadas.push(c);
+            aviso('chefe', "A Mãe-d'Água", `${nomeCarta(c)} afundou`);
+          }
+        }
         for (const c of resumo.conquistas) this.vitoriasPorCanto[c] = (this.vitoriasPorCanto[c] ?? 0) + 1;
         this.ultimasConquistas = [...new Set(resumo.conquistas)];
         this.registrarMao(ctx.mao, ctx.indiceMao, ctx.matesRestantes, resumo);
@@ -640,6 +649,42 @@ export class Corrida {
             comparar: (a, b) => compararCartas(a, b, (c) => 15 - forcaDe(c)),
             aviso: 'Lua cheia! Nesta mão as cartas fracas vencem as fortes.',
           };
+        };
+        break;
+      case 'noiva_da_serra':
+        opcoes.aoDarCartas = ({ minhas }) => {
+          let presa = 0;
+          minhas.forEach((c, i) => {
+            if (forcaDe(c) > forcaDe(minhas[presa]!)) presa = i;
+          });
+          return { presa, aviso: `A Noiva pegou carona no seu ${nomeCarta(minhas[presa]!)}: só sai na última vaza.` };
+        };
+        break;
+      case 'fantasma_tropeiro':
+        opcoes.primeiraVirada = true;
+        opcoes.tentosIniciaisAdversario = TENTOS_DO_FANTASMA;
+        break;
+      case 'baile_dos_enforcados':
+        opcoes.aoDarCartas = ({ indiceMao, minhas, dele }) => {
+          if ((indiceMao + 1) % 2 !== 0) return;
+          const i = Math.floor(this.aleatorio() * minhas.length);
+          const k = Math.floor(this.aleatorio() * dele.length);
+          const [dada, recebida] = [minhas[i]!, dele[k]!];
+          minhas[i] = recebida;
+          dele[k] = dada;
+          return { aviso: `Troca de pares! Você deu ${nomeCarta(dada)} e recebeu ${nomeCarta(recebida)}.` };
+        };
+        break;
+      case 'mae_dagua':
+        opcoes.foraDoBaralho = afundadas;
+        // Em dupla afunda uma carta só, a de quem levou a vaza: o tento também é um só.
+        opcoes.tentosNoFimDaMao = (mao) => (vazaQueVenceuAMao(mao) ? TENTOS_DA_MAE_DAGUA : 0);
+        break;
+      case 'porca_dos_sete_leitoes':
+        opcoes.tentosNoFimDaMao = (mao, anteriores) => {
+          const antes = LEITOES_NO_COMECO + leitoesSoltos(anteriores);
+          const ninhadas = Math.floor((antes + leitoesSoltos([mao])) / LEITOES) - Math.floor(antes / LEITOES);
+          return ninhadas * TENTOS_DA_PORCA;
         };
         break;
     }
@@ -1378,7 +1423,7 @@ export class Corrida {
 
   /** Carta do adversário espiada pelo Causo do Bombeiro nesta mão. */
   cartaEspiada(mao: LeituraDaMao): Carta | undefined {
-    return this.espiada?.mao === mao && mao.cartasNaMao(1).includes(this.espiada.carta) ? this.espiada.carta : undefined;
+    return this.espiada?.mao === mao ? this.espiada.carta : undefined;
   }
 
   /** O canto ou jogada que o jogador mais venceu na corrida (truco, se ainda não venceu nenhum). */

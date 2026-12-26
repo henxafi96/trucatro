@@ -476,7 +476,7 @@ export class CenaMesaDupla extends CenaMesa {
         const x = L.xVaza(i) + (naDireita ? passoPar : -passoPar);
         const y = equipeDe(a) === 1 ? L.yVazaDele : L.yVazaMinha;
         const matou = resolvida && vaza.ganhou === a;
-        const carta = this.por(criarCarta(this, c, x, y, lv));
+        const carta = this.cartaDaVaza(c, x, y, lv);
         this.cartasNaMesa.push(carta);
         if (matou) {
           const brilho = this.por(this.add.graphics());
@@ -508,7 +508,7 @@ export class CenaMesaDupla extends CenaMesa {
   }
 
   protected override desenharInfo() {
-    const { L, mesa, corrida } = this;
+    const { L, corrida } = this;
     const m = this.dupla;
     const eu = this.eu;
     const pontos = (n: number) => (corrida.escondeCartas ? '?' : n);
@@ -518,8 +518,9 @@ export class CenaMesaDupla extends CenaMesa {
     const minhaVez = !m.terminada && this.vista.minhaVez && !this.sessao.preparando;
     const x = PAISAGEM ? 740 : 470;
     this.por(texto(this, x, L.yInfo, info, 21, minhaVez ? '#ffd76a' : '#e8dcb5', { align: 'center', fontStyle: minhaVez ? 'bold' : 'normal' }));
-    if (mesa.avisoDaMao && mesa.maoAtual === this.mao) {
-      this.por(texto(this, x, L.yInfo + 30, mesa.avisoDaMao, 16, '#f0a0a0', { fontStyle: 'bold', align: 'center', wordWrap: { width: 440 } }));
+    const aviso = this.avisoDoChefe();
+    if (aviso) {
+      this.por(texto(this, x, L.yInfo + 30, aviso, 16, '#f0a0a0', { fontStyle: 'bold', align: 'center', wordWrap: { width: 440 } }));
     }
   }
 

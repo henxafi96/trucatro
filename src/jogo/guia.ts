@@ -5,6 +5,7 @@ import {
   BARALHOS,
   CAUSOS,
   CHEFES,
+  PAGOS_ASSOMBRADOS,
   GANA_POR_CANTO,
   IDS_AMULETOS,
   IDS_BARALHOS,
@@ -229,7 +230,7 @@ export const GUIA: TemaGuia[] = [
   {
     titulo: 'Chefes',
     paragrafos: [
-      `Cada pago tem um Patrão sorteado no começo da corrida; o pago ${TOTAL_PAGOS} tem uma Assombração. A regra aparece na abertura da mesa e no botão "Regra". O Bolicho mostra o próximo chefe.`,
+      `Cada pago tem um chefe sorteado no começo da corrida: um Patrão ou, nos pagos ${PAGOS_ASSOMBRADOS.join(' e ')}, uma Assombração. A regra aparece na abertura da mesa e no botão "Regra". O Bolicho mostra o próximo chefe.`,
       '## Patrões',
       ...PATROES.map((id) => `${CHEFES[id].nome}: ${CHEFES[id].regra}`),
       '## Assombrações',

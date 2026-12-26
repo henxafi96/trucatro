@@ -14,6 +14,6 @@ Roguelike de truco gaudério em TypeScript. O dono do projeto não programa: tod
 
 ## Comandos
 
-- `npm run dev` abre o jogo no navegador; `npm run build` gera `dist/`; `npm test` roda os testes; `npm run typecheck` checa tipos; `npm run jogar` abre a partida de teste no terminal; `npm run simular -- <experimento> <corridas> <arquivo.json>` simula corridas inteiras com um jogador virtual para equilibrar o jogo (`scripts/balanco/`; `resumir.ts` faz as tabelas); `npm run cartas` gera de novo a arte das cartas (`scripts/cartas/` → `public/cartas/`).
+- `npm run dev` abre o jogo no navegador; `npm run build` gera `dist/`; `npm test` roda os testes; `npm run typecheck` checa tipos; `npm run jogar` abre a partida de teste no terminal; `npm run simular -- <experimento> <corridas> <arquivo.json>` simula corridas inteiras com um jogador virtual para equilibrar o jogo (`scripts/balanco/`; `resumir.ts` faz as tabelas; `chefes.ts` compara a força dos chefes na mesma mesa); `npm run cartas` gera de novo a arte das cartas (`scripts/cartas/` → `public/cartas/`).
 - `node scripts/rede/testar-sala.cjs` e `node scripts/rede/testar-dupla.cjs [pasta] [em-pe|deitada] [mesas]` testam a sala e jogam em dupla em dois navegadores (precisam do Playwright). `VITE_SERVIDOR_SALAS=localhost:9000` troca o servidor público do PeerJS por um próprio.
 - Mensagens de commit e textos para o usuário em português.

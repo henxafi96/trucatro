@@ -20,7 +20,7 @@ Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida com
 - Mates: trocar até 2 cartas antes da primeira vaza.
 - Três baralhos de saída, escolhidos ao começar a corrida: Normal, Florido (sem espadas, copas em dobro) e Miúdo (sem figuras, 4, 5 e 6 em dobro, já com o amuleto Peonada).
 - 107 amuletos em cinco raridades (Comum, Incomum, Raro, Épico e Lendário) e em estilos de jogo (envido, flor, truco, naipe, miudeza, manilha, figuras, parda, pila, marca, baralho), benzeduras, pila, juros e o Bolicho entre as mesas, que puxa para o estilo dos amuletos que você já tem.
-- Chefes: 10 Patrões (um por pago, do 1 ao 7) e 4 Assombrações (pago 8), cada um com uma regra própria.
+- Chefes: 10 Patrões e 9 Assombrações (nos pagos 4 e 8), cada um com uma regra própria.
 - 8 causos (consumíveis usados no Bolicho), 6 marcas nas cartas e malas de mascate (escolha 1 de 3).
 - Dá para pular a mesa do Capataz em troca de uma prenda.
 - Menu na mesa e no Bolicho: "Como jogar", configurações (velocidade do adversário, texto maior, força nas cartas, confirmar "ir ao baralho") e um modo de teste com atalhos (pila, vencer ou perder a mesa, trocar o chefe, avançar pago).
