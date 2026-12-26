@@ -102,6 +102,8 @@ export interface PassoPontuacao {
   vaza?: number;
   canto?: Benzivel;
   idAmuleto?: string;
+  /** Carta que a Mãe-d'Água afundou. */
+  afundou?: Carta;
   lastro: number;
   gana: number;
   tentos: number;

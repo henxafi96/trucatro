@@ -507,6 +507,10 @@ export class CenaMesaDupla extends CenaMesa {
     return c === 0 ? adversarios.meio! : c === 1 ? adversarios.direita : adversarios.esquerda;
   }
 
+  protected override lugarDoChefe() {
+    return this.naTesta ? super.lugarDoChefe() : this.lugarDe(1);
+  }
+
   private falar(a: Assento, fala: string, grande = false, canto?: Canto) {
     if (this.naTesta) {
       const { x, y } = this.lugarDoDuelo(a);
@@ -586,9 +590,11 @@ export class CenaMesaDupla extends CenaMesa {
       const dele = equipeDe(a) === 1;
       m.cartasNaMao(a).forEach((c, i) => {
         const cx = cartas.x + i * cartas.passo;
-        const aberta = dele && (c === revelada || c === espiada);
+        const naDanca = c === this.permuta?.dada;
+        const aberta = dele && !naDanca && (c === revelada || c === espiada);
         const carta = this.por(aberta ? criarCarta(this, c, cx, cartas.y, cartas.larg) : criarVerso(this, cx, cartas.y, cartas.larg));
         novasPosicoes.set(c, { x: cx, y: cartas.y, escala: cartas.larg / 120, dele: true });
+        if (naDanca && this.permuta!.dancando) carta.setVisible(false);
         if (this.distribuindo) this.voarDoMonte(carta, cx, cartas.y, (m.n * i + ((a - m.mao + m.n) % m.n)) * TEMPO_DAR);
       });
       const raio = dele ? onde.raioAdversario : 32;
@@ -697,7 +703,7 @@ export class CenaMesaDupla extends CenaMesa {
         const alfa = !resolvida || matou ? 1 : vaza.vencedor === equipeDe(a) || vaza.vencedor === null ? 0.85 : 0.5;
         if (this.jogadaDaVez?.assento === a && this.jogadaDaVez.vaza === i) {
           const origem = this.posicoes.get(c) ?? { x, y: L.yMinha, escala: 1, dele: a !== this.eu };
-          this.animacao.voar(this.jogadaDaVez, carta, origem, { x, y });
+          this.voarParaVaza(this.jogadaDaVez, c, carta, origem, { x, y }, a === this.eu);
         }
         if (nova && alfa < 1) this.animacao.destacar(carta, { alpha: alfa }, { delay: 350, duration: 300 });
         else carta.setAlpha(alfa);
@@ -721,7 +727,7 @@ export class CenaMesaDupla extends CenaMesa {
   }
   protected override desenharInfo() {
     if (this.naTesta) return super.desenharInfo();
-    if (this.queima) return;
+    if (this.queima || this.permuta) return;
     // Em pé, a dica da troca (ou do causo) toma o lugar destas linhas.
     if (!PAISAGEM && (this.selecaoTroca ?? this.selecaoCauso) && this.podeMexer()) return;
     const { L, corrida } = this;
