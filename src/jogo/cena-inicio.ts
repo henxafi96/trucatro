@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Corrida } from '../regras';
+import { Corrida, type MesaSolo } from '../regras';
 import { CORES, LARGURA, PAISAGEM, aoGirar, carregarArteDasCartas, carregarIconesDosItens, carregarRetratos, criarBotao, texto } from './desenho';
 import { carregarFundos, fundoFixo } from './cenario';
 import { carregarCorrida, salvarCorrida } from './salvar';
@@ -38,7 +38,8 @@ export class CenaInicio extends Phaser.Scene {
     // A capa já traz o nome do jogo e as assombrações: em pé, os botões ficam no escuro de baixo;
     // deitada, à direita da gravura.
     fundoFixo(this, 'capa');
-    const salva = carregarCorrida();
+    const save = carregarCorrida();
+    const salva = save?.corrida ?? null;
     const cx = PAISAGEM ? 950 : LARGURA / 2;
     let y = PAISAGEM ? (salva ? 110 : 170) : salva ? 812 : 866;
     if (PAISAGEM || !salva) texto(this, cx, y, 'Truco gaudério em oito pagos', PAISAGEM ? 28 : 26, PALETA.papel);
@@ -50,8 +51,8 @@ export class CenaInicio extends Phaser.Scene {
           ? 'no Bolicho'
           : salva.fase === 'prenda'
             ? 'escolhendo a prenda'
-            : `mesa ${nomesDoAdversario(salva).do}`;
-      criarBotao(this, cx, y, 540, 84, 'Continuar corrida', CORES.principal, () => this.continuar(salva));
+            : `${save?.mesa ? 'no meio da mesa' : 'mesa'} ${nomesDoAdversario(salva).do}`;
+      criarBotao(this, cx, y, 540, 84, 'Continuar corrida', CORES.principal, () => this.continuar(salva, save!.mesa));
       texto(this, cx, y + 60, `Pago ${salva.pago}, ${onde} · ${salva.pila} pila`, 21, PALETA.cinzaClaro);
     } else criarBotao(this, cx, y, 540, 84, 'Nova corrida', CORES.principal, () => this.novaCorrida(null));
 
@@ -93,8 +94,9 @@ export class CenaInicio extends Phaser.Scene {
     });
   }
 
-  private continuar(c: Corrida) {
-    if (c.fase === 'bolicho') this.scene.start('bolicho', { corrida: c });
+  private continuar(c: Corrida, mesa: MesaSolo | null) {
+    if (mesa) this.scene.start('mesa', { corrida: c, retomar: mesa });
+    else if (c.fase === 'bolicho') this.scene.start('bolicho', { corrida: c });
     else if (c.fase === 'recompensa') {
       c.irAoBolicho();
       salvarCorrida(c);
