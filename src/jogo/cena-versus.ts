@@ -21,7 +21,6 @@ import {
   foiArrasto,
   texto,
 } from './desenho';
-import { confirmar } from './menu';
 import { avisar } from './paineis';
 import { carregarPerfil, carregarRecorde, carregarSala, carregarSubida, salvarPerfil, salvarSala, salvarSubida } from './salvar-versus';
 import { SessaoOnline, linkDaSala } from './sessao-online';
@@ -70,7 +69,7 @@ export class CenaVersus extends Phaser.Scene {
     const larg = D ? 560 : 640;
     const alt = D ? 400 : 390;
     const pos = D ? [{ x: 60, y: 146 }, { x: 660, y: 146 }] : [{ x: 40, y: 170 }, { x: 40, y: 590 }];
-    this.cartao(pos[0]!, larg, alt, 'Contra a máquina', ['peao', 'comadre', 'boitata'], 'Vença um para enfrentar o próximo, mais difícil.', progresso + (recorde !== null ? `  ·  recorde: ${recorde} derrota${recorde === 1 ? '' : 's'}` : ''), 'Subir a torre', CORES.colorado, ['m'], () =>
+    this.cartao(pos[0]!, larg, alt, 'Contra a máquina', ['peao', 'comadre', 'boitata'], 'Venceu, sobe. Perdeu, volta ao início.', progresso + (recorde !== null ? `  ·  recorde: ${recorde} derrota${recorde === 1 ? '' : 's'}` : subida.melhor > subida.andar ? `  ·  melhor: andar ${subida.melhor + 1}` : ''), 'Subir a torre', CORES.colorado, ['m'], () =>
       this.scene.start('torre'),
     );
     const salva = carregarSala();
@@ -160,13 +159,16 @@ function mostrarPerfil(cena: Phaser.Scene, aoFechar: () => void) {
 /** A torre: os dez adversários empilhados, o de baixo mais fácil. */
 export class CenaTorre extends Phaser.Scene {
   private subiu = false;
+  /** Andar de onde acabou de cair, para mostrar a descida. */
+  private caiuDe = 0;
 
   constructor() {
     super('torre');
   }
 
-  init(dados: { subiu?: boolean }) {
+  init(dados: { subiu?: boolean; caiuDe?: number }) {
     this.subiu = !!dados?.subiu;
+    this.caiuDe = dados?.caiuDe ?? 0;
   }
 
   create() {
@@ -196,16 +198,20 @@ export class CenaTorre extends Phaser.Scene {
       criarRetrato(this, l.id, x + 96, y, passo * 0.36, atual ? CORES.papel : CORES.tinta);
       texto(this, x + 146, y, l.nome, D ? 24 : 27, cor, { fontStyle: 'bold' }).setOrigin(0, 0.5);
       const quedas = s.quedas[i]!;
-      const nota = vencido ? (quedas ? `vencido após ${quedas} derrota${quedas > 1 ? 's' : ''}` : 'vencido de primeira') : quedas ? `${quedas} derrota${quedas > 1 ? 's' : ''}` : '';
+      const nota = quedas ? `${quedas} derrota${quedas > 1 ? 's' : ''}` : vencido ? 'vencido' : '';
       if (nota) texto(this, x + larg - 18, y, nota, 18, cor).setOrigin(1, 0.5);
     });
-    // Seu retrato na beirada do andar atual; depois de vencer, sobe do andar de baixo.
+    // Seu retrato na beirada do andar atual; depois de vencer, sobe do andar de baixo; depois de perder, cai até o primeiro.
     const yDe = (andar: number) => base - (Math.min(andar, n - 1) + 0.5) * passo;
     const eu = criarRetrato(this, carregarPerfil().retrato, x + larg + 50, yDe(s.andar), D ? 30 : 34, CORES.colorado).setDepth(5);
     if (this.subiu && s.andar > 0) {
       this.subiu = false;
       eu.y = yDe(s.andar - 1);
       this.tweens.add({ targets: eu, y: yDe(s.andar), delay: 350, duration: 700, ease: 'Back.easeInOut' });
+    } else if (this.caiuDe > 0) {
+      eu.y = yDe(this.caiuDe);
+      this.caiuDe = 0;
+      this.tweens.add({ targets: eu, y: yDe(s.andar), delay: 350, duration: 900, ease: 'Bounce.easeOut' });
     }
   }
 
@@ -222,28 +228,23 @@ export class CenaTorre extends Phaser.Scene {
       cabecalho(this, xt, D ? p.y + 270 : p.y + 60, 'Campeão da torre!', D ? 40 : 36, PALETA.tinta);
       const t = s.totalQuedas;
       texto(this, xt, D ? p.y + 340 : p.y + 140, t ? `Você venceu os ${TORRE.length}, com ${t} derrota${t > 1 ? 's' : ''} no caminho. Dá para fazer com menos?` : `Você venceu os ${TORRE.length} sem perder nenhuma!`, 23, PALETA.tinta, { align: 'center', wordWrap: { width: 400 } });
-      criarBotao(this, cx, yBotao, 340, 84, 'Subir de novo', CORES.principal, () => this.recomecar(), ['enter']);
+      criarBotao(this, cx, yBotao, 340, 84, 'Subir de novo', CORES.principal, () => this.subirDeNovo(), ['enter']);
       return;
     }
     criarRetrato(this, l.id, D ? cx : p.x + 124, D ? p.y + 124 : p.y + 126, D ? 90 : 82);
-    texto(this, xt, D ? p.y + 240 : p.y + 38, `Andar ${s.andar + 1} de ${TORRE.length}`, 18, PALETA.cinza, { fontStyle: 'bold' });
+    texto(this, xt, D ? p.y + 240 : p.y + 38, `Andar ${s.andar + 1} de ${TORRE.length}${s.melhor > s.andar && s.melhor < TORRE.length ? `  ·  melhor: andar ${s.melhor + 1}` : ''}`, 18, PALETA.cinza, { fontStyle: 'bold' });
     cabecalho(this, xt, D ? p.y + 282 : p.y + 80, l.nome, 42, PALETA.tinta);
     texto(this, xt, D ? p.y + 350 : p.y + 146, l.estilo, 23, PALETA.cinza, { align: 'center', wordWrap: { width: 390 } });
     const placar = s.luta?.placar;
-    if (placar && (placar[0] || placar[1])) texto(this, xt, D ? p.y + 412 : p.y + 196, `Luta em andamento: você ${placar[0]} × ${placar[1]}`, 20, PALETA.coloradoEscuro, { fontStyle: 'bold' });
-    const rotulo = s.luta ? 'Continuar a luta' : s.quedas[s.andar] ? 'Tentar de novo' : 'Lutar';
+    const aviso = placar && (placar[0] || placar[1]) ? `Luta em andamento: você ${placar[0]} × ${placar[1]}` : s.andar ? 'Se perder, volta ao primeiro andar.' : '';
+    if (aviso) texto(this, xt, D ? p.y + 412 : p.y + 196, aviso, 20, PALETA.coloradoEscuro, { fontStyle: 'bold' });
+    const rotulo = s.luta ? 'Continuar a luta' : 'Lutar';
     criarBotao(this, cx, yBotao, 340, 84, rotulo, CORES.principal, () => this.scene.start('luta', { subida: s }), ['enter']);
-    if (s.andar || s.totalQuedas) {
-      const recomecar = texto(this, D ? cx : TELA_L - 82, D ? yBotao - 66 : 40, D ? 'Recomeçar a torre' : 'Recomeçar', D ? 20 : 21, D ? PALETA.coloradoEscuro : PALETA.coloradoClaro, { fontStyle: 'bold' }).setInteractive({ useHandCursor: true });
-      recomecar.on('pointerup', () => confirmar(this, 'Voltar para o primeiro andar? O que você já subiu se perde.', 'Recomeçar', () => this.recomecar()));
-    }
   }
 
-  private recomecar() {
+  private subirDeNovo() {
     const s = carregarSubida();
-    s.andar = 0;
-    s.quedas = s.quedas.map(() => 0);
-    s.luta = null;
+    s.subirDeNovo();
     salvarSubida(s);
     this.scene.restart({});
   }

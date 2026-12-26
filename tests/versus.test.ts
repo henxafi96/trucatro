@@ -77,23 +77,58 @@ describe('Torre', () => {
     });
   });
 
-  it('vencer sobe um andar; perder fica no mesmo e conta a queda', () => {
+  /** Luta já terminada, com o placar pronto. */
+  function terminar(s: Subida, venceu: boolean) {
+    const l = s.lutar(1);
+    l.partida.placar[venceu ? 0 : 1] = l.partida.alvo;
+    return s.concluir();
+  }
+
+  it('vencer sobe um andar; perder volta ao primeiro e conta a queda', () => {
     const s = new Subida();
-    let semente = 0;
-    while (!s.campeao) {
-      const andar = s.andar;
-      const quedas = s.totalQuedas;
-      jogarAteOFim(s.lutar(semente), semente++);
-      if (s.concluir()) {
-        expect(s.andar).toBe(andar + 1);
-        expect(s.totalQuedas).toBe(quedas);
-      } else {
-        expect(s.andar).toBe(andar);
-        expect(s.totalQuedas).toBe(quedas + 1);
-      }
-      expect(Subida.deDados(s.paraDados()).paraDados()).toEqual(s.paraDados());
-    }
+    for (let i = 0; i < 4; i++) expect(terminar(s, true)).toBe(true);
+    expect(s.andar).toBe(4);
+    expect(terminar(s, false)).toBe(false);
+    expect(s.andar).toBe(0);
+    expect(s.quedas[4]).toBe(1);
+    expect(s.totalQuedas).toBe(1);
+    expect(s.melhor).toBe(4);
+    expect(s.luta).toBeNull();
+    expect(Subida.deDados(s.paraDados()).paraDados()).toEqual(s.paraDados());
+  });
+
+  it('perder no primeiro andar deixa no primeiro', () => {
+    const s = new Subida();
+    terminar(s, false);
+    expect(s.andar).toBe(0);
+    expect(s.quedas[0]).toBe(1);
+  });
+
+  it('dez vitórias seguidas fazem o campeão, que pode subir de novo', () => {
+    const s = new Subida();
+    terminar(s, false);
+    for (let i = 0; i < TORRE.length; i++) terminar(s, true);
+    expect(s.campeao).toBe(true);
+    expect(s.totalQuedas).toBe(1);
     expect(() => s.lutar(1)).toThrow();
+    s.subirDeNovo();
+    expect(s.andar).toBe(0);
+    expect(s.totalQuedas).toBe(0);
+    expect(s.melhor).toBe(TORRE.length);
+  });
+
+  it('subida salva antes da regra nova continua no andar em que estava', () => {
+    const quedas = TORRE.map((_, i) => (i === 6 ? 2 : 0));
+    const s = Subida.deDados({ andar: 3, quedas, luta: null });
+    expect(s.andar).toBe(3);
+    expect(s.melhor).toBe(6);
+  });
+
+  it('uma luta jogada até o fim fecha a subida', () => {
+    const s = new Subida();
+    jogarAteOFim(s.lutar(7), 7);
+    const venceu = s.concluir();
+    expect(s.andar).toBe(venceu ? 1 : 0);
   });
 });
 

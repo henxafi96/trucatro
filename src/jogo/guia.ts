@@ -264,7 +264,7 @@ export const GUIA: TemaGuia[] = [
     paragrafos: [
       'É truco normal, sem Glória, amuletos nem Bolicho: quem fizer 12 tentos primeiro vence a luta.',
       '## Contra a máquina',
-      'A torre tem dez adversários, do mais fácil ao mais difícil. Venceu, sobe um andar. Perdeu, fica no mesmo andar e pode tentar de novo quantas vezes quiser; as derrotas ficam contadas.',
+      'A torre tem dez adversários, do mais fácil ao mais difícil. Venceu, sobe um andar. Perdeu, volta ao primeiro andar e começa a subida de novo.',
       'Os dois últimos são assombrações e enxergam parte das suas cartas.',
       '## Contra um amigo',
       'Um cria a sala e manda o convite ou o código de 4 números. O outro entra com ele, no próprio aparelho.',

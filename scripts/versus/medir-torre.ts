@@ -1,5 +1,6 @@
 // Mede a dificuldade da torre do versus: cada adversário contra dois jogadores virtuais,
 // um bom e um mediano, em partidas de truco normal até 12 tentos.
+// No fim, a chance de completar a subida: perdeu, volta ao primeiro andar.
 // Rode com: npm run medir-torre -- [partidas por confronto] [primeiro] [último]
 
 import { type Bot, PERFIS, type PerfilBot, criarBot } from '../../src/ia/bot';
@@ -37,8 +38,37 @@ function vitorias(jogador: Bot, adversario: Bot, semente: number): { v: number; 
   return { v: (100 * v) / N, maos: maos / N };
 }
 
+const chances: number[][] = JOGADORES.map(() => []);
+
 TORRE.forEach((l, i) => {
   if (i + 1 < DE || i + 1 > ATE) return;
   const r = JOGADORES.map(([nome, bot]) => ({ nome, ...vitorias(bot, botDoLutador(l), 500 + i) }));
+  r.forEach((x, k) => chances[k]!.push(x.v / 100));
   console.log(`${String(i + 1).padStart(2)} ${l.nome.padEnd(16)} ${r.map((x) => `${x.nome} vence ${x.v.toFixed(0)}%`).join('   ')}   mãos por partida ${r[0]!.maos.toFixed(1)}`);
 });
+
+/** Chance de vencer todos em sequência, podendo perder até `fichas` lutas sem voltar ao início. */
+function chanceDeCompletar(p: number[], fichas: number): number {
+  let sobra: number[] = Array.from({ length: fichas + 1 }, (_, f) => (f === fichas ? 1 : 0));
+  for (const v of p) {
+    const depois = sobra.map(() => 0);
+    let daqui = [...sobra];
+    // Cada volta deste laço é mais uma ficha gasta no mesmo andar.
+    while (daqui.some((x) => x > 0)) {
+      daqui.forEach((x, f) => (depois[f]! += x * v));
+      daqui = daqui.map((_, f) => (daqui[f + 1] ?? 0) * (1 - v));
+    }
+    sobra = depois;
+  }
+  return sobra.reduce((a, b) => a + b, 0);
+}
+
+if (DE === 1 && ATE === TORRE.length) {
+  JOGADORES.forEach(([nome], k) => {
+    const p = chances[k]!;
+    const linha = [0, 1, 2, 3, 5].map((f) => `${f} fichas: ${(100 * chanceDeCompletar(p, f)).toFixed(2)}%`).join('   ');
+    console.log(`\nCompletar a torre, jogador ${nome}: ${linha}`);
+    let chega = 1;
+    console.log(`Chance de chegar a cada andar: ${p.map((v, i) => { const c = chega; chega *= v; return `${i + 1}º ${(100 * c).toFixed(1)}%`; }).join('  ')}`);
+  });
+}
