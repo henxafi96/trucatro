@@ -7,13 +7,14 @@ import { carregarCorrida, carregarDupla, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
 import { mostrarOrdemDasCartas } from './paineis';
 import { temConvite } from './cena-sala-dupla';
+import { conviteDasEquipes } from './sessao-equipes';
 import { codigoDoConvite } from './sessao-online';
 import { nomesDoAdversario } from './textos';
 import { mostrarMinhasCorridas, registrarCorrida } from './registro';
 import { PALETA } from './paleta';
 import { corDaLetra } from './gravura';
 import { criarRetrato, mostrarPerfil } from './cena-versus';
-import { carregarPerfil, carregarSala, carregarSubida } from './salvar-versus';
+import { carregarEquipes, carregarPerfil, carregarSala, carregarSubida } from './salvar-versus';
 import { atalho } from './teclado';
 import { abrirTrilha, opcoesDaTrilha } from './salvar-trilha';
 import { escolherSaida, mostrarTrilha } from './trilha';
@@ -50,6 +51,11 @@ export class CenaInicio extends Phaser.Scene {
     const convite = codigoDoConvite();
     if (convite) {
       this.scene.start('sala', { convite });
+      return;
+    }
+    const equipes = conviteDasEquipes();
+    if (equipes) {
+      this.scene.start('sala-equipes', { n: equipes.n, convite: equipes.codigo });
       return;
     }
     aoGirar(this, () => this.scene.restart());
@@ -97,9 +103,9 @@ export class CenaInicio extends Phaser.Scene {
     this.retratoDoJogador(x + 49, y + 46 * f);
     const subida = carregarSubida();
     const torre = subida.campeao ? 'Torre vencida!' : subida.andar || subida.luta || subida.totalQuedas ? `Torre: andar ${subida.andar + 1} de ${TORRE.length}` : `Torre de ${TORRE.length} adversários`;
-    const sala = carregarSala();
+    const sala = carregarSala() ?? carregarEquipes();
     this.botaoExplicado(x + 16, y + 86 * f, metade, 58 * f, 'Contra a máquina', torre, CORES.apoio, () => this.scene.start('torre'), ['m']);
-    this.botaoExplicado(direita, y + 86 * f, metade, 58 * f, 'Contra amigos', sala ? `Sala ${sala.codigo} em aberto` : 'Um contra o outro, online', CORES.apoio, () => this.scene.start('sala'), ['a']);
+    this.botaoExplicado(direita, y + 86 * f, metade, 58 * f, 'Contra amigos', sala ? `Sala ${sala.codigo} em aberto` : '1x1, 2x2 ou 3x3, online', CORES.apoio, () => this.scene.start('amigos'), ['a']);
 
     y += 158 * f + 20;
     const ajudas: [string, () => void][] = [
