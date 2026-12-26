@@ -58,7 +58,13 @@ export class LugarNaDupla extends Mesa {
     return this.dupla.tentosAdversarioAoVivo;
   }
   override tentosAdversarioDaMao(mao: LeituraDaMao): number {
-    return mao instanceof VistaDaDupla ? this.dupla.tentosAdversarioDaMao(mao.dupla) : super.tentosAdversarioDaMao(mao);
+    if (mao instanceof VistaDaDupla) return this.dupla.tentosAdversarioDaMao(mao.dupla);
+    const f = this.opcoes.tentosAdversarioDaMao;
+    const tentos = f ? f(mao, this.historico.map((h) => h.mao)) : mao.pontos[1];
+    return tentos + this.dupla.tentosDoChefe(mao);
+  }
+  override get maosDoChefe(): LeituraDaMao[] {
+    return this.dupla.maosDoChefe;
   }
   override novaMao(): never {
     throw new Error('Em dupla, quem dá as cartas é a MesaDupla.');
@@ -200,16 +206,33 @@ export class MesaDupla {
    */
   tentosAdversarioDaMao(mao: MaoDupla | Testa): number {
     if (mao instanceof Testa) return this.lugares.reduce((s, l, i) => s + Math.max(0, l.tentosAdversarioDaMao(mao.duelos[i]!)), 0);
-    // As vazas da mão de todos são da equipe: o que o chefe ganha com elas conta uma vez só.
-    const [l] = this.lugares;
-    const doChefe = mao.terminada ? (l.opcoesDoJogador.tentosNoFimDaMao?.(mao.vista(l.assento), l.historico.map((h) => h.mao)) ?? 0) : 0;
-    return doChefe + Math.max(
+    return this.tentosDoChefe(mao.vista(this.lugares[0].assento)) + Math.max(
       0,
       this.lugares.reduce((tentos, l) => {
         const f = l.opcoesDoJogador.tentosAdversarioDaMao;
         return f ? f(mao.vista(l.assento), l.historico.map((h) => h.mao), tentos) : tentos;
       }, mao.pontos[1]),
     );
+  }
+  /**
+   * As mãos desta mesa pelos olhos do chefe: cada mão de todos conta uma vez, porque as vazas são da
+   * equipe, e cada testa conta os três duelos.
+   */
+  get maosDoChefe(): LeituraDaMao[] {
+    const maos = [...this.historico];
+    if (this._maoAtual && !maos.includes(this._maoAtual)) maos.push(this._maoAtual);
+    return maos.flatMap((m): LeituraDaMao[] => (m instanceof Testa ? [...m.duelos] : [m.vista(this.lugares[0].assento)]));
+  }
+  /**
+   * Tentos que o chefe ganha no fim desta mão (ou deste duelo), além dos que venceu nela. A conta é
+   * uma só para todos: na testa, um duelo soma ao que os que acabaram, antes dele na ordem, deixaram.
+   */
+  tentosDoChefe(mao: LeituraDaMao): number {
+    const f = this.lugares[0].opcoesDoJogador.tentosNoFimDaMao;
+    if (!f || !mao.terminada) return 0;
+    const maos = this.maosDoChefe;
+    const k = maos.findIndex((m) => (m instanceof VistaDaDupla && mao instanceof VistaDaDupla ? m.dupla === mao.dupla : m === mao));
+    return f(mao, (k < 0 ? maos : maos.slice(0, k)).filter((m) => m.terminada));
   }
   get tentosAdversarioAoVivo(): number {
     return this.tentosAdversario + (this._maoAtual ? this.tentosAdversarioDaMao(this._maoAtual) : 0);

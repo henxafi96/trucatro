@@ -24,6 +24,7 @@ import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostr
 import { avisar, criarFichaCauso, mostrarBaralho, mostrarMala, mostrarOrdemDasCartas } from './paineis';
 import { acompanharDupla, itemSairDaDupla, situacaoDoParceiro } from './dupla';
 import { apagarCorrida, salvarCorrida } from './salvar';
+import type { SessaoDupla } from '../rede/sessao-dupla';
 import { registrarCorrida } from './registro';
 import { NOME_BENZIVEL, descricaoAmuleto, ondeUsarCauso, rotuloAmuleto } from './textos';
 import { moeda, placa, recorte, tracejado } from './gravura';
@@ -65,11 +66,18 @@ export class CenaBolicho extends Phaser.Scene {
 
   /** Em dupla: um aviso no cabeçalho com o que o parceiro está fazendo. */
   private mostrarParceiro() {
-    const aviso = texto(this, PAISAGEM ? TELA_L - 30 : 345, PAISAGEM ? 84 : 38, '', 18, PALETA.papel, { align: PAISAGEM ? 'right' : 'center', wordWrap: { width: PAISAGEM ? 420 : 230 } })
+    const aviso = texto(this, PAISAGEM ? TELA_L - 30 : 336, PAISAGEM ? 70 : 38, '', PAISAGEM ? 16 : 18, PALETA.papel, { align: 'center' })
       .setOrigin(PAISAGEM ? 1 : 0.5, 0.5)
       .setDepth(20);
-    const sessao = acompanharDupla(this, () => aviso.setText(situacaoDoParceiro(sessao!)));
-    if (sessao) aviso.setText(situacaoDoParceiro(sessao));
+    const escrever = (s: SessaoDupla) => {
+      const situacao = situacaoDoParceiro(s);
+      // Deitada, tudo numa linha só, embaixo do menu. Em pé, no trio, uma linha para cada parceiro.
+      const inteira = PAISAGEM || situacao.includes('\n');
+      aviso.setScale(1).setWordWrapWidth(inteira ? null : 230).setText(PAISAGEM ? situacao.replace('\n', '  ·  ') : situacao);
+      if (inteira) aviso.setScale(Math.min(1, (PAISAGEM ? 540 : 270) / aviso.width));
+    };
+    const sessao = acompanharDupla(this, () => escrever(sessao!));
+    if (sessao) escrever(sessao);
   }
 
   /** Título de seção com a dica bem discreta à direita. */
@@ -114,8 +122,9 @@ export class CenaBolicho extends Phaser.Scene {
     if (chefe) {
       const def = CHEFES[chefe.id];
       add(
-        texto(this, 30, D ? 71 : 114, `Chefe do pago ${chefe.pago}: ${def.nome}. ${def.regra}`, 18, PALETA.coloradoClaro, {
-          wordWrap: { width: TELA_L - 60 },
+        // Deitada e com parceiros, o fim da linha é do que eles estão fazendo.
+        texto(this, 30, D ? (c.emDupla ? 67 : 71) : 114, `Chefe do pago ${chefe.pago}: ${def.nome}. ${def.regra}`, D && c.emDupla ? 15 : 18, PALETA.coloradoClaro, {
+          wordWrap: { width: D && c.emDupla ? 640 : TELA_L - 60 },
         }).setOrigin(0, 0.5),
       );
     }

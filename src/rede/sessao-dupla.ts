@@ -70,6 +70,8 @@ export type AvisoDupla =
 /** O que a sessão precisa da ligação (é o que a `Sala` oferece). */
 export interface Canal {
   readonly estado: EstadoSala;
+  /** Só no trio: quem está na sala agora, contando comigo. Vazio quando fui eu que caí. */
+  readonly presentes?: readonly AssentoJogador[];
   /** Manda a todos os parceiros ou, com `para`, só a um. */
   enviar(msg: MsgDupla, para?: AssentoJogador): boolean;
 }
@@ -169,6 +171,11 @@ export class SessaoDupla {
   }
   get ligada(): boolean {
     return this.canal?.estado === 'ligada';
+  }
+  /** Quem do trio está sem conexão. Vazio se estão todos, ou se não dá para saber (eu mesmo caí). */
+  get semConexao(): AssentoJogador[] {
+    const p = this.canal?.presentes;
+    return this.ligada || !p?.length ? [] : this.lugaresDosParceiros.filter((l) => !p.includes(l));
   }
   get corrida(): Corrida {
     return this.dupla!.corridaDe(this.lugar);

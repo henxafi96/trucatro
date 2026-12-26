@@ -27,7 +27,7 @@ import {
 import { type AtalhoMesa, type BotaoMesa, CenaMesa, type PosicaoCarta, TEMPO_DAR } from './cena-mesa';
 import { esperaBot, fatorEspera } from './configuracoes';
 import { CORES, LARGURA, PAISAGEM, criarCarta, criarVerso, texto } from './desenho';
-import { acompanharDupla, irParaATelaDaDupla, itemSairDaDupla, nomeDoParceiro } from './dupla';
+import { acompanharDupla, irParaATelaDaDupla, itemSairDaDupla, nomeDoParceiro, quemCaiu } from './dupla';
 import { type ItemMenu, confirmar, mostrarListaDeBotoes } from './menu';
 import { avisar } from './paineis';
 import { NOME_CANTO, NOME_MOTIVO } from './textos';
@@ -152,7 +152,8 @@ export class CenaMesaDupla extends CenaMesa {
 
   protected override layout() {
     const L = super.layout();
-    if (this.naTesta) return L;
+    // Deitada, as vazas da testa se apertam para dar lugar aos duelos dos parceiros.
+    if (this.naTesta) return PAISAGEM ? { ...L, xVaza: (i: number) => 456 + i * 172 } : L;
     if (this.trio) {
       const mudancas = PAISAGEM
         ? { xVaza: (i: number) => 442 + i * 208, monte: { x: 990, y: 66 }, yVazaDele: 204, yVazaMinha: 364, yRotuloVaza: 284, largVaza: 66, dxMinha: 0, vale: { x: 378, y: 130 }, yAviso: 446 }
@@ -402,7 +403,7 @@ export class CenaMesaDupla extends CenaMesa {
   protected override textoDeEspera(): string {
     const s = this.sessao;
     const parceiro = this.trio ? 'os parceiros' : 'seu parceiro';
-    if (!s.ligada) return this.trio ? 'Alguém perdeu a conexão. A mesa espera voltar.' : 'Seu parceiro perdeu a conexão. A mesa espera ele voltar.';
+    if (!s.ligada) return this.trio ? `${quemCaiu(s)}. A mesa espera voltar.` : 'Seu parceiro perdeu a conexão. A mesa espera ele voltar.';
     if (!this.mao || this.mesa.maoAtual !== this.mao) return `Esperando ${parceiro} ${this.trio ? 'continuarem' : 'continuar'}…`;
     if (s.esperandoBaralho) return `Esperando ${parceiro} ${this.trio ? 'responderem' : 'responder'}…`;
     if (this.naTesta) {
@@ -623,7 +624,7 @@ export class CenaMesaDupla extends CenaMesa {
       if (PAISAGEM) this.chapeu(x - 32, y - 24, 22, a);
       else this.chapeu(x, y, 26, a);
       const [nossos, deles] = d.pontos;
-      const situacao = d.terminada ? `fez ${nossos}, levou ${deles}` : d.nivelTruco > 1 ? `jogando · vale ${d.nivelTruco}` : 'jogando';
+      const situacao = this.sessao.semConexao.includes(a) ? 'sem conexão' : d.terminada ? `fez ${nossos}, levou ${deles}` : d.nivelTruco > 1 ? `jogando · vale ${d.nivelTruco}` : 'jogando';
       const xTexto = PAISAGEM ? x - 56 : x + 38;
       const nome = texto(this, xTexto, PAISAGEM ? y + 14 : y - 14, this.nomeDe(a), 17, PALETA.tinta, { fontStyle: 'bold' });
       this.por(nome.setOrigin(0, 0.5));
@@ -700,8 +701,13 @@ export class CenaMesaDupla extends CenaMesa {
     });
   }
 
+  protected override get lugarDaDica() {
+    return this.naTesta ? super.lugarDaDica : this.onde.info;
+  }
   protected override desenharInfo() {
     if (this.naTesta) return super.desenharInfo();
+    // Em pé, a dica da troca (ou do causo) toma o lugar destas linhas.
+    if (!PAISAGEM && (this.selecaoTroca ?? this.selecaoCauso) && this.podeMexer()) return;
     const { L, corrida } = this;
     const m = this.dupla;
     const eu = this.eu;

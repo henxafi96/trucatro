@@ -258,6 +258,10 @@ export class CenaMesa extends Phaser.Scene {
 
   /** Textura do retrato do adversário desta mesa (chefe ou tipo de mesa). */
   protected chaveRetrato(): string | null {
+    return this.retratoDaMesa();
+  }
+  /** O dono da mesa, mesmo que quem está jogando agora seja um ajudante dele. */
+  private retratoDaMesa(): string | null {
     const id = this.corrida.chefeAtual ?? this.corrida.tipoMesa;
     const chave = `retrato-${id}`;
     return this.textures.exists(chave) ? chave : null;
@@ -667,10 +671,10 @@ export class CenaMesa extends Phaser.Scene {
         add(criarBotao(this, x, 1120 + lin * 96, largB, 78, b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i)));
       });
     }
-    const colB = D ? { x: 1141, yDica: 40, yEspera: TELA_A / 2, larg: 240 } : { x: LARGURA / 2, yDica: 742, yEspera: 1160, larg: 640 };
+    const colB = D ? { x: 1141, yDica: 40, yEspera: TELA_A / 2, larg: 240 } : { x: LARGURA / 2, yDica: this.lugarDaDica.y, yEspera: 1160, larg: 640 };
     if (trocando && vezMinha) {
       const dica = comCauso ? (CAUSOS[corrida.causos[this.selecaoCauso!.i]!].dica ?? '') : 'Toque nas cartas que quer trocar';
-      add(texto(this, colB.x, colB.yDica, dica, 20, PALETA.cinzaClaro, { align: 'center', wordWrap: { width: colB.larg } }).setOrigin(0.5, D ? 0 : 0.5));
+      add(texto(this, D ? colB.x : this.lugarDaDica.x, colB.yDica, dica, 20, PALETA.cinzaClaro, { align: 'center', wordWrap: { width: D ? colB.larg : this.lugarDaDica.larg } }).setOrigin(0.5, D ? 0 : 0.5));
     } else if (botoes.length === 0 && !mao.terminada) {
       const aguardando = this.textoDeEspera();
       add(texto(this, colB.x, colB.yEspera, aguardando, D ? 22 : 24, D ? PALETA.cinzaClaro : PALETA.tinta, { fontStyle: D ? 'normal' : 'bold',  align: 'center', wordWrap: { width: colB.larg } }));
@@ -774,9 +778,7 @@ export class CenaMesa extends Phaser.Scene {
   protected avisoDoChefe(): string | null {
     const { mesa, mao, corrida } = this;
     if (corrida.chefeAtual === 'porca_dos_sete_leitoes') {
-      const maos = mesa.historico.map((h) => h.mao);
-      if (!maos.includes(mao)) maos.push(mao);
-      return `Leitões soltos: ${(LEITOES_NO_COMECO + leitoesSoltos(maos)) % LEITOES} de ${LEITOES}`;
+      return `Leitões soltos: ${(LEITOES_NO_COMECO + leitoesSoltos(mesa.maosDoChefe)) % LEITOES} de ${LEITOES}`;
     }
     return mesa.maoAtual === mao ? mesa.avisoDaMao : null;
   }
@@ -840,6 +842,11 @@ export class CenaMesa extends Phaser.Scene {
   protected get desceAmuletos(): number {
     const n = this.corrida.amuletos.length;
     return PAISAGEM && n > 7 ? (Math.ceil(n / 7) - 1) * 46 : 0;
+  }
+
+  /** Em pé, onde fica a dica de escolher cartas, no lugar da linha do envido. */
+  protected get lugarDaDica(): { x: number; y: number; larg: number } {
+    return { x: LARGURA / 2, y: 742, larg: 640 };
   }
 
   /** Os pontos de envido ou flor do jogador e o aviso desta mão. */
@@ -1858,8 +1865,8 @@ export class CenaMesa extends Phaser.Scene {
       tipo: venceu ? 'campeao' : 'derrota',
       titulo: venceu ? 'Campeão do pampa!' : 'Fim da corrida',
       subtitulo: venceu ? `${this.textos.campeao} os ${TOTAL_PAGOS} pagos!` : `${this.adv.o} fechou ${this.mesa.alvoAdversario} tentos`,
-      retrato: this.chaveRetrato(),
-      nomeRetrato: this.nomeAdv,
+      retrato: this.retratoDaMesa(),
+      nomeRetrato: nomesDoAdversario(c).curto,
       tituloLista: venceu ? 'A corrida' : 'Até onde você foi',
       linhas,
       frase: venceu

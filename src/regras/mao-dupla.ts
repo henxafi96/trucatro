@@ -215,7 +215,7 @@ export class MaoDupla {
   viradasPara(a: Assento): readonly Carta[] {
     if (!this.o.primeiraVirada || equipeDe(a) === 1 || this._terminada || this.jaJogouNaPrimeira(a)) return [];
     const { cartas } = this.vazas[0]!;
-    return [cartas[1], cartas[3]].filter((c): c is Carta => c !== null);
+    return cartas.filter((c, b): c is Carta => equipeDe(b as Assento) === 1 && c !== null);
   }
   get vazaAtual(): VazaDupla {
     return this.vazas[this.vazas.length - 1]!;

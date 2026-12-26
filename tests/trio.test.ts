@@ -5,8 +5,10 @@ import {
   type Acao,
   type Assento,
   type Carta,
+  Corrida,
   CorridaDupla,
   FALTA_NA_TESTA,
+  type IdChefe,
   type LanceDupla,
   Mao,
   MaoDupla,
@@ -242,5 +244,54 @@ describe('corrida em trio', () => {
     expect(() => c.lance({ tipo: 'mate', lugar: 1 as unknown as 0, cartas: [0] })).toThrow();
     c.lance({ tipo: 'mate', lugar: 4, cartas: [0] });
     expect(c.mesa!.lugares.map((l) => l.mates)).toEqual([3, 3, 2]);
+  });
+});
+
+describe('chefes no trio', () => {
+  const daCorrida = (chefe: IdChefe) => {
+    const c = new Corrida(aleatorioComSemente(3));
+    c.pessoas = 3;
+    c.pago = 8;
+    c.mesaIndice = 2;
+    c.chefes[7] = chefe;
+    return c.opcoesDaMesa();
+  };
+  const ateOFimDaTesta = (t: Testa, ordem: number[]) => {
+    for (const i of ordem) {
+      const d = t.duelos[i]!;
+      const lugar = (i * 2) as 0 | 2 | 4;
+      while (!d.terminada) {
+        const a = d.quemDecide === 0 ? lugar : testaDe(lugar);
+        t.aplicar(a, jogar(d.cartasNaMao(d.quemDecide)[0]!));
+      }
+    }
+  };
+
+  it('Porca: os leitões dos três duelos caem numa conta só, seja qual for a ordem em que acabam', () => {
+    for (const ordem of [[0, 1, 2], [2, 0, 1], [1, 2, 0]]) {
+      const o = daCorrida('porca_dos_sete_leitoes');
+      const mesa = mesaDeTrio([o, o, o].map((x) => ({ ...x, metaGloria: 1e9 })));
+      const t = mesa.novaTesta(copiaDasCartas());
+      ateOFimDaTesta(t, ordem);
+      const perdidas = t.duelos.reduce((s, d) => s + d.vazas.filter((v) => v.vencedor === 1).length, 0);
+      expect(perdidas).toBeGreaterThanOrEqual(3);
+      const daPorca = Math.floor((4 + perdidas) / 7) * 2;
+      const dosDuelos = t.pontos[1];
+      // Os três veem a mesma conta.
+      expect(mesa.lugares.map((l) => l.maosDoChefe.length)).toEqual([3, 3, 3]);
+      mesa.encerrarMao();
+      expect(mesa.tentosAdversario).toBe(dosDuelos + daPorca);
+      expect(mesa.lugares.map((l) => l.tentosAdversario)).toEqual(Array(3).fill(mesa.tentosAdversario));
+    }
+  });
+
+  it('Fantasma: a primeira carta dos três adversários vem virada', () => {
+    const m = new MaoDupla({ cartas: CARTAS, mao: 1, primeiraVirada: true });
+    const viradas: Carta[] = [];
+    for (const a of [1, 2, 3, 4, 5] as const) {
+      if (a % 2 === 1) viradas.push(CARTAS[a][0]);
+      m.aplicar(a, jogar(CARTAS[a][0]));
+      expect(m.viradasPara(0)).toEqual(viradas);
+    }
   });
 });

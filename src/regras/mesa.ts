@@ -195,6 +195,13 @@ export class Mesa {
     return tentos + (mao.terminada ? (this.opcoes.tentosNoFimDaMao?.(mao, anteriores) ?? 0) : 0);
   }
 
+  /** As mãos que contam para o que o chefe junta na mesa (leitões da Porca), com a que está em andamento. */
+  get maosDoChefe(): LeituraDaMao[] {
+    const maos = this.historico.map((h) => h.mao);
+    if (this._maoAtual && !maos.includes(this._maoAtual)) maos.push(this._maoAtual);
+    return maos;
+  }
+
   /** Raiva do adversário nesta mesa, contando a mão em andamento (veja `raivaDoAdversario`). */
   get raiva(): number {
     const maos = this.historico.map((h) => h.mao);

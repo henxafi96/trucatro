@@ -73,8 +73,11 @@ export function metaBase(pago: number, indice: number, chefe: IdChefe | null): n
 }
 /** Em dupla, a meta de cada pago é a de sempre vezes este fator: a Glória dos dois soma. */
 export const FATOR_META_DUPLA: readonly number[] = [2, 2, 2, 2, 2, 2, 2, 2];
-/** O mesmo no trio. Ainda sem simulação: três pessoas, três vezes a meta. */
-export const FATOR_META_TRIO: readonly number[] = [3, 3, 3, 3, 3, 3, 3, 3];
+/**
+ * O mesmo no trio. Começa no triplo e vai caindo: com o triplo até o fim, três jogadores casuais
+ * quase nunca chegavam ao pago 8 (simulações do trio, `scripts/balanco/dupla.ts`).
+ */
+export const FATOR_META_TRIO: readonly number[] = [3, 3, 2.7, 2.4, 2.1, 1.95, 1.8, 1.8];
 /** Quantas pessoas jogam a corrida juntas. */
 export type Pessoas = 1 | 2 | 3;
 /** Quantas vezes a meta de um jogador sozinho a mesa pede no pago `pago`. */
