@@ -837,7 +837,7 @@ export class CenaLuta extends Phaser.Scene {
 
   private sairDaSala() {
     this.sessao?.sair();
-    this.scene.start('versus');
+    this.scene.start('inicio');
   }
 
   private avisarFimDaSala() {
