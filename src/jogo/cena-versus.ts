@@ -220,6 +220,41 @@ const TEXTO_MOTIVO: Record<MotivoFechada, string> = {
   saiu: 'O outro jogador saiu da sala.',
 };
 
+/** Os quatro números da sala, cada um no seu quadro. */
+export function desenharCodigo(cena: Phaser.Scene, cx: number, y: number, codigo: string) {
+  for (let i = 0; i < DIGITOS_DO_CODIGO; i++) {
+    const x = cx + (i - (DIGITOS_DO_CODIGO - 1) / 2) * 104;
+    const g = cena.add.graphics();
+    desenharQuadro(g, x - 44, y - 54, 88, 108);
+    cabecalho(cena, x, y, codigo[i] ?? '', 76, PALETA.tinta);
+  }
+}
+
+/** Teclado de números para digitar o código recebido. `aoMudar` recebe o que está digitado. */
+export function desenharTecladoDoCodigo(cena: Phaser.Scene, cx: number, topo: number, digitado: string, aoMudar: (codigo: string) => void) {
+  texto(cena, cx, topo + 40, 'Digite o código que o seu amigo passou', 23, PALETA.tinta);
+  desenharCodigo(cena, cx, topo + 126, digitado);
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'apagar'].forEach((d, i) => {
+    if (!d) return;
+    const apaga = d === 'apagar';
+    const novo = apaga ? digitado.slice(0, -1) : (digitado + d).slice(0, DIGITOS_DO_CODIGO);
+    criarBotao(cena, cx + ((i % 3) - 1) * 150, topo + 246 + Math.floor(i / 3) * 90, 136, 76, apaga ? 'Apagar' : d, CORES.neutro, () => aoMudar(novo), [apaga ? 'backspace' : d]);
+  });
+}
+
+/** Abre o compartilhar do celular; no computador, copia o convite. */
+export async function mandarConvite(cena: Phaser.Scene, text: string, url: string, codigo: string) {
+  try {
+    if (navigator.share) await navigator.share({ text, url });
+    else {
+      await navigator.clipboard.writeText(`${text}: ${url}`);
+      avisar(cena, 'Convite copiado! Cole na conversa.');
+    }
+  } catch (e) {
+    if ((e as Error).name !== 'AbortError') avisar(cena, `Passe o código: ${codigo}`);
+  }
+}
+
 /** Sala de espera: criar e passar o código, ou digitar o código recebido. */
 export class CenaSala extends Phaser.Scene {
   private sessao: SessaoOnline | null = null;
@@ -281,7 +316,7 @@ export class CenaSala extends Phaser.Scene {
 
   private voltar() {
     if (this.tela === 'escolha') {
-      this.scene.start('inicio');
+      this.scene.start('amigos');
       return;
     }
     // Quem reabriu uma sala antiga e desistiu de esperar ainda pode voltar a ela depois.
@@ -341,27 +376,12 @@ export class CenaSala extends Phaser.Scene {
     }, ['e']);
   }
 
-  private desenharCodigo(cx: number, y: number, codigo: string) {
-    for (let i = 0; i < DIGITOS_DO_CODIGO; i++) {
-      const x = cx + (i - (DIGITOS_DO_CODIGO - 1) / 2) * 104;
-      const g = this.add.graphics();
-      desenharQuadro(g, x - 44, y - 54, 88, 108);
-      cabecalho(this, x, y, codigo[i] ?? '', 76, PALETA.tinta);
-    }
-  }
 
   private desenharTeclado(cx: number, topo: number) {
-    texto(this, cx, topo + 40, 'Digite o código que o seu amigo passou', 23, PALETA.tinta);
-    this.desenharCodigo(cx, topo + 126, this.digitado);
-    const digitar = (d: string) => {
-      this.digitado = d === '' ? this.digitado.slice(0, -1) : (this.digitado + d).slice(0, DIGITOS_DO_CODIGO);
-      if (this.digitado.length === DIGITOS_DO_CODIGO) this.apresentar({ anfitriao: false, codigo: this.digitado });
+    desenharTecladoDoCodigo(this, cx, topo, this.digitado, (codigo) => {
+      this.digitado = codigo;
+      if (codigo.length === DIGITOS_DO_CODIGO) this.apresentar({ anfitriao: false, codigo });
       this.desenhar();
-    };
-    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'apagar'].forEach((d, i) => {
-      if (!d) return;
-      const apaga = d === 'apagar';
-      criarBotao(this, cx + ((i % 3) - 1) * 150, topo + 246 + Math.floor(i / 3) * 90, 136, 76, apaga ? 'Apagar' : d, apaga ? CORES.neutro : CORES.neutro, () => digitar(apaga ? '' : d), [apaga ? 'backspace' : d]);
     });
   }
 
@@ -370,7 +390,7 @@ export class CenaSala extends Phaser.Scene {
     const { estado, codigo, anfitriao } = s.sala;
     const abrindo = estado === 'abrindo';
     texto(this, cx, topo + 44, anfitriao ? 'Código da sala' : 'Entrando na sala', 24, PALETA.tinta);
-    this.desenharCodigo(cx, topo + 136, abrindo && anfitriao && !s.duelo.luta ? '' : codigo);
+    desenharCodigo(this, cx, topo + 136, abrindo && anfitriao && !s.duelo.luta ? '' : codigo);
     const frase =
       estado === 'ligada'
         ? 'Ligados! Dando as cartas...'
@@ -390,17 +410,7 @@ export class CenaSala extends Phaser.Scene {
     criarBotao(this, cx, topo + 500, 240, 66, 'Cancelar', CORES.neutro, () => this.voltar());
   }
 
-  private async convidar(codigo: string) {
-    const url = linkDaSala(codigo);
-    const text = `Bora um truco no Pago Assombrado? Sala ${codigo}`;
-    try {
-      if (navigator.share) await navigator.share({ text, url });
-      else {
-        await navigator.clipboard.writeText(`${text}: ${url}`);
-        avisar(this, 'Convite copiado! Cole na conversa com o seu amigo.');
-      }
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') avisar(this, `Passe o código ${codigo} para o seu amigo.`);
-    }
+  private convidar(codigo: string) {
+    return mandarConvite(this, `Bora um truco no Pago Assombrado? Sala ${codigo}`, linkDaSala(codigo), codigo);
   }
 }

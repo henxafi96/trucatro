@@ -35,12 +35,12 @@ import { contorno, recorte } from './gravura';
 import { PALETA } from './paleta';
 
 /** Recados prontos para o parceiro. Os adversários não ouvem. */
-const RECADOS = ['Tenho carta forte', 'Tô sem nada', 'Deixa comigo', 'Mata essa!', 'Pode trucar!', 'Tenho bom envido'];
+export const RECADOS = ['Tenho carta forte', 'Tô sem nada', 'Deixa comigo', 'Mata essa!', 'Pode trucar!', 'Tenho bom envido'];
 
 /** Cor da fita do chapéu de cada jogador do trio, igual nos três aparelhos. */
 const FITAS = [CORES.colorado, CORES.papel, CORES.cinza];
 
-interface Lugar {
+export interface LugarNaMesa {
   x: number;
   y: number;
   /** Primeira carta na mão e para que lado vão as outras. */
@@ -50,8 +50,8 @@ interface Lugar {
 
 interface Disposicao {
   /** Quem joga depois de mim fica à direita; o do meio só existe no trio, e é quem está na minha frente. */
-  adversarios: { esquerda: Lugar; meio?: Lugar; direita: Lugar };
-  parceiros: { esquerda: Lugar; direita: Lugar };
+  adversarios: { esquerda: LugarNaMesa; meio?: LugarNaMesa; direita: LugarNaMesa };
+  parceiros: { esquerda: LugarNaMesa; direita: LugarNaMesa };
   raioAdversario: number;
   raiva: { x: number; y: number };
   meuBalao: { x: number; y: number };
@@ -65,13 +65,13 @@ interface Disposicao {
  * cartas deles contra as nossas.
  */
 /** Na dupla o parceiro senta sempre à esquerda. */
-const soUm = (l: Lugar) => ({ esquerda: l, direita: l });
+const soUm = (l: LugarNaMesa) => ({ esquerda: l, direita: l });
 const PARCEIRO_DEITADA = soUm({ x: 362, y: 456, cartas: { x: 432, y: 462, passo: 26, larg: 36 }, balao: { x: 470, y: 400 } });
 const PARCEIRO_EM_PE = soUm({ x: 60, y: 744, cartas: { x: 128, y: 750, passo: 28, larg: 40 }, balao: { x: 200, y: 680 } });
 
-function disposicao(deitada: boolean, trio: boolean): Disposicao {
+export function disposicao(deitada: boolean, trio: boolean): Disposicao {
   if (trio && deitada) {
-    const dele = (x: number): Lugar => ({ x, y: 56, cartas: { x: x + 56, y: 62, passo: 26, larg: 42 }, balao: { x: x + 56, y: 160 } });
+    const dele = (x: number): LugarNaMesa => ({ x, y: 56, cartas: { x: x + 56, y: 62, passo: 26, larg: 42 }, balao: { x: x + 56, y: 160 } });
     return {
       adversarios: { esquerda: dele(364), meio: dele(584), direita: dele(804) },
       parceiros: {
@@ -86,7 +86,7 @@ function disposicao(deitada: boolean, trio: boolean): Disposicao {
     };
   }
   if (trio) {
-    const dele = (x: number): Lugar => ({ x, y: 300, cartas: { x: x + 58, y: 306, passo: 28, larg: 46 }, balao: { x: x + 60, y: 400 } });
+    const dele = (x: number): LugarNaMesa => ({ x, y: 300, cartas: { x: x + 58, y: 306, passo: 28, larg: 46 }, balao: { x: x + 60, y: 400 } });
     return {
       adversarios: { esquerda: dele(48), meio: dele(286), direita: dele(524) },
       parceiros: {
@@ -490,7 +490,7 @@ export class CenaMesaDupla extends CenaMesa {
     if (!this.trio) return passo === 0 || passo === 1 ? 1 : -1;
     return passo === 0 || passo === 3 ? 0 : passo < 3 ? 1 : -1;
   }
-  private lugarDe(a: Assento): Lugar {
+  private lugarDe(a: Assento): LugarNaMesa {
     const { adversarios, parceiros } = this.onde;
     const c = this.coluna(a);
     if (equipeDe(a) === 0) return c === 1 ? parceiros.direita : parceiros.esquerda;
