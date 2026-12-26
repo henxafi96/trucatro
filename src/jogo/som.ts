@@ -117,10 +117,16 @@ export function acertarFundo() {
   }
 }
 
-export const podeVibrar = () => typeof navigator !== 'undefined' && 'vibrate' in navigator && navigator.maxTouchPoints > 0;
+/** O iPhone fica de fora mesmo que diga que vibra: lá, quem dá o toque é o `toque-iphone.ts`. */
+export const podeVibrar = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints > 0;
 
 export function vibrar(padrao: number | number[]) {
-  if (config.vibrar && podeVibrar()) navigator.vibrate(padrao);
+  if (!config.vibrar || !podeVibrar()) return;
+  try {
+    navigator.vibrate(padrao);
+  } catch {
+    // aparelho que diz que vibra e não vibra: o jogo segue sem isso
+  }
 }
 
 /** Som de cada canto: a família do envido e da flor usa a gaita; o vale quatro é o truco em dobro. */
@@ -132,8 +138,19 @@ export function somDoCanto(canto: Extract<Evento, { tipo: 'cantou' }>['canto']):
 /** A carta leva um instante para chegar à mesa. */
 const CHEGADA = 130;
 
-/** O som (e a vibração) do que acabou de acontecer na mão. `meu`: foi este jogador quem fez. */
+/**
+ * O som (e a vibração) do que acabou de acontecer na mão. `meu`: foi este jogador quem fez.
+ * Um erro aqui nunca pode parar a mesa: o lance já valeu e a tela ainda vai ser redesenhada.
+ */
 export function somDoEvento(e: Evento, meu: boolean) {
+  try {
+    tocarEvento(e, meu);
+  } catch (erro) {
+    console.error(erro);
+  }
+}
+
+function tocarEvento(e: Evento, meu: boolean) {
   switch (e.tipo) {
     case 'cantou': {
       const som = somDoCanto(e.canto);
