@@ -62,14 +62,17 @@ function visivel(obj: Phaser.GameObjects.GameObject): boolean {
   return true;
 }
 
+/** Está na tela e, com um painel aberto, dentro do mais recente? */
+export function alcancavel(obj: Phaser.GameObjects.GameObject): boolean {
+  const topo = paineis.filter((p) => p.active && p.scene?.sys.isActive()).at(-1);
+  return visivel(obj) && (!topo || dentroDe(obj, topo));
+}
+
 /** Procura, do mais novo para o mais antigo, quem atende a tecla. */
 export function quemAtende(tecla: string): (() => void) | null {
-  const ativos = paineis.filter((p) => p.active && p.scene?.sys.isActive());
-  const topo = ativos[ativos.length - 1];
   for (let i = entradas.length - 1; i >= 0; i--) {
     const e = entradas[i]!;
-    if (!e.teclas.includes(tecla) || !visivel(e.obj)) continue;
-    if (topo && !dentroDe(e.obj, topo)) continue;
+    if (!e.teclas.includes(tecla) || !alcancavel(e.obj)) continue;
     return e.acao;
   }
   return null;

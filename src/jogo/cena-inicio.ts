@@ -4,7 +4,7 @@ import { TORRE } from '../ia/torre';
 import { CORES, FONTE, PAISAGEM, aoGirar, cabecalho, carregarArteDasCartas, carregarIconesDosItens, carregarRetratos, criarBotao, desenharFolha, encaixarRotulo, texto } from './desenho';
 import { carregarFundos, fundoFixo } from './cenario';
 import { carregarCorrida, carregarDupla, salvarCorrida } from './salvar';
-import { mostrarComoJogar, mostrarConfiguracoes, mostrarGuia } from './menu';
+import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
 import { mostrarOrdemDasCartas } from './paineis';
 import { temConvite } from './cena-sala-dupla';
 import { codigoDoConvite } from './sessao-online';
@@ -74,7 +74,7 @@ export class CenaInicio extends Phaser.Scene {
     const direita = x + 16 + metade + 10;
 
     let y = D ? 54 : 792;
-    this.folha(x, y, larg, 236 * f, f, 'Corrida assombrada', 'Oito pagos, com amuletos e chefes', () => mostrarGuia(this, 'corrida', () => {}));
+    this.folha(x, y, larg, 236 * f, f, 'Corrida assombrada', 'Oito pagos, com amuletos e chefes', () => this.scene.start('aulas', { curso: 'corrida' }));
     criarRetrato(this, 'lobisomem', x + 49, y + 46 * f, 28);
     const y1 = y + 88 * f;
     const a1 = 70 * f;
@@ -93,7 +93,7 @@ export class CenaInicio extends Phaser.Scene {
     }
 
     y += 236 * f + 18;
-    this.folha(x, y, larg, 158 * f, f, 'Truco normal', 'Até 12 tentos, sem amuletos', () => mostrarGuia(this, 'truco', () => {}));
+    this.folha(x, y, larg, 158 * f, f, 'Truco normal', 'Até 12 tentos, sem amuletos', () => this.scene.start('aulas', { curso: 'truco' }));
     this.retratoDoJogador(x + 49, y + 46 * f);
     const subida = carregarSubida();
     const torre = subida.campeao ? 'Torre vencida!' : subida.andar || subida.luta || subida.totalQuedas ? `Torre: andar ${subida.andar + 1} de ${TORRE.length}` : `Torre de ${TORRE.length} adversários`;

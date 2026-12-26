@@ -50,6 +50,7 @@ import {
   teclasDoRotulo,
 } from './desenho';
 import { atalho, temMouse } from './teclado';
+import { comToque } from './toque-iphone';
 import { fundoFixo } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
@@ -95,7 +96,7 @@ export function layoutMesa(deitada: boolean) {
       retrato: { x: 74, y: 312 },
       vale: { x: 74, y: 446 },
       gana: { x: 74, y: 560 },
-      yBalao: [822, 380] as const,
+      yBalao: [822, 380] as readonly [number, number],
       yFlutuar: [860, 340] as const,
       ySubir: 520,
       yGanaSubir: 470,
@@ -133,7 +134,7 @@ export function layoutMesa(deitada: boolean) {
     retrato: { x: 388, y: 74 },
     vale: { x: 846, y: 82 },
     gana: { x: 150, y: 632 },
-    yBalao: [452, 190] as const,
+    yBalao: [452, 190] as readonly [number, number],
     yFlutuar: [470, 150] as const,
     ySubir: 300,
     yGanaSubir: 300,
@@ -526,38 +527,7 @@ export class CenaMesa extends Phaser.Scene {
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => this.por(o);
     const { mesa, mao, corrida } = this;
 
-    // Placar.
-    const tentosAdv = mesa.maoAtual === mao ? mesa.tentosAdversarioAoVivo : mesa.tentosAdversario;
-    const g = add(this.add.graphics());
-    add(texto(this, D ? 20 : 30, D ? 32 : 30, `Pago ${corrida.pago}  ·  ${this.adv.o}`, 22, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    // Pila como moeda.
-    const pila = D ? { x: 34, y: 82 } : { x: LARGURA - 200, y: 30 };
-    moeda(g, pila.x, pila.y, 14);
-    add(texto(this, pila.x + 22, pila.y, String(corrida.pila), 26, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    add(criarBotao(this, D ? 228 : LARGURA - 62, D ? 82 : 30, 104, 50, 'Menu', CORES.neutro, () => this.abrirMenu()));
-    // Prévia da Glória desta mão (antes dos amuletos, que contam no fim).
-    let previa = '';
-    this.quadroNestaMao = null;
-    if (mesa.maoAtual === mao && this.gloriaExibida === null) {
-      const g0 = calcularGloria(mao, 0, mesa.niveis);
-      if (g0.gloria > 0) previa = `+${g0.gloria} nesta mão`;
-      this.quadroNestaMao = add(this.criarQuadroNestaMao(g0.lastro, g0.tentos, g0.gana));
-    }
-    const gloria = this.gloriaExibida ?? mesa.gloria;
-    const hud = D ? { x0: 20, x1: 280, yG: 136, yBarra: 152, yPrevia: 186, yT: 222, yPips: 254 } : { x0: 30, x1: LARGURA - 30, yG: 76, yBarra: 96, yPrevia: 76, yT: 136, yPips: 136 };
-    add(texto(this, hud.x0, hud.yG, 'Glória', 22, PALETA.cinzaClaro).setOrigin(0, 0.5));
-    if (previa) add(texto(this, D ? hud.x0 : 112, hud.yPrevia, previa, 20, PALETA.papel).setOrigin(0, 0.5));
-    add(texto(this, hud.x1, hud.yG, `${gloria} / ${mesa.metaGloria}`, 26, PALETA.papel, { fontStyle: 'bold' }).setOrigin(1, 0.5));
-    desenharBarra(g, hud.x0, hud.yBarra, hud.x1 - hud.x0, 18, gloria / mesa.metaGloria, CORES.colorado);
-    // Tentos do adversário como marcas: cada grão de milho cheio é um tento dele.
-    add(texto(this, hud.x0, hud.yT, `Tentos ${this.adv.do}`, 20, PALETA.cinzaClaro).setOrigin(0, 0.5));
-    const alvo = mesa.alvoAdversario;
-    const passo = D ? Math.min(22, 250 / alvo) : Math.min(32, 400 / alvo);
-    for (let i = 0; i < alvo; i++) {
-      const x = D ? hud.x0 + 9 + i * passo : LARGURA - 30 - 9 - (alvo - 1 - i) * passo;
-      const r = D ? 9 : 12;
-      tento(g, x, hud.yPips, r, i < tentosAdv);
-    }
+    this.desenharPlacar();
 
     // Amuletos (toque para ver o que fazem).
     const ativos = corrida.amuletosAtivos;
@@ -569,18 +539,7 @@ export class CenaMesa extends Phaser.Scene {
       ficha.setInteractive({ useHandCursor: true });
       ficha.on('pointerup', () => this.mostrarAmuleto(i));
     });
-    const chefe = corrida.chefeAtual;
-    // Consulta rápida: força das cartas, histórico e regra do chefe.
-    // Atalhos redondos, com legenda pequena.
-    const atalhos: AtalhoMesa[] = [
-      { rotulo: 'Cartas', desenho: 'cartas', cor: CORES.neutro, acao: () => this.mostrarForcaDasCartas() },
-      { rotulo: 'Histórico', desenho: 'lista', cor: CORES.neutro, acao: () => this.mostrarHistorico() },
-    ];
-    if (chefe) atalhos.push({ rotulo: 'Regra', desenho: 'aviso', cor: CORES.colorado, acao: () => this.mostrarRegraDoChefe() });
-    if (corrida.causos.length) {
-      atalhos.push({ rotulo: `Causos (${corrida.causos.length})`, desenho: 'causo', cor: CORES.neutro, acao: () => this.mostrarCausos() });
-    }
-    atalhos.push(...this.atalhosExtras());
+    const atalhos = this.atalhosDaMesa();
     const desce = this.desceAmuletos;
     atalhos.forEach((a, i) => {
       const pa = L.atalho(i, atalhos.length);
@@ -635,7 +594,7 @@ export class CenaMesa extends Phaser.Scene {
       // No computador: a carta sobe com o mouse por cima e as teclas 1, 2 e 3 jogam (ou marcam).
       const tecla = String(i + 1);
       const tocavel = (aoTocar: () => void) => {
-        carta.setInteractive({ useHandCursor: true });
+        comToque(carta).setInteractive({ useHandCursor: true });
         carta.on('pointerup', aoTocar);
         carta.on('pointerover', (p: Phaser.Input.Pointer) => {
           if (!p.wasTouch && !this.distribuindo) carta.y = y - 14;
@@ -706,7 +665,7 @@ export class CenaMesa extends Phaser.Scene {
       // Deitada: uma coluna de botões à direita, centralizada na altura.
       const passoB = Math.min(84, 600 / Math.max(1, botoes.length));
       const y0 = TELA_A / 2 - ((botoes.length - 1) * passoB) / 2;
-      botoes.forEach((b, i) => add(criarBotao(this, 1141, y0 + i * passoB, 250, Math.min(72, passoB - 10), b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i))));
+      botoes.forEach((b, i) => add(comToque(criarBotao(this, 1141, y0 + i * passoB, 250, Math.min(72, passoB - 10), b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i)))));
     } else {
       const colunas = 4;
       const largB = 160;
@@ -717,7 +676,7 @@ export class CenaMesa extends Phaser.Scene {
         const lin = Math.floor(i / colunas);
         const noLinha = Math.min(colunas, botoes.length - lin * colunas);
         const x = LARGURA / 2 + (col - (noLinha - 1) / 2) * (largB + 12);
-        add(criarBotao(this, x, y0 + lin * passoB, largB, altB, b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i)));
+        add(comToque(criarBotao(this, x, y0 + lin * passoB, largB, altB, b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i))));
       });
     }
     const colB = D ? { x: 1141, yDica: 40, yEspera: TELA_A / 2, larg: 240 } : { x: LARGURA / 2, yDica: this.lugarDaDica.y, yEspera: 1160, larg: 640 };
@@ -730,9 +689,65 @@ export class CenaMesa extends Phaser.Scene {
     }
   }
 
+  /** Placar da mesa: adversário, pila, Glória e tentos dele. */
+  protected desenharPlacar() {
+    const D = PAISAGEM;
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T) => this.por(o);
+    const { mesa, mao, corrida } = this;
+    const tentosAdv = mesa.maoAtual === mao ? mesa.tentosAdversarioAoVivo : mesa.tentosAdversario;
+    const g = add(this.add.graphics());
+    add(texto(this, D ? 20 : 30, D ? 32 : 30, `Pago ${corrida.pago}  ·  ${this.adv.o}`, 22, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    // Pila como moeda.
+    const pila = D ? { x: 34, y: 82 } : { x: LARGURA - 200, y: 30 };
+    moeda(g, pila.x, pila.y, 14);
+    add(texto(this, pila.x + 22, pila.y, String(corrida.pila), 26, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    add(criarBotao(this, D ? 228 : LARGURA - 62, D ? 82 : 30, 104, 50, 'Menu', CORES.neutro, () => this.abrirMenu()));
+    // Prévia da Glória desta mão (antes dos amuletos, que contam no fim).
+    let previa = '';
+    this.quadroNestaMao = null;
+    if (mesa.maoAtual === mao && this.gloriaExibida === null) {
+      const g0 = calcularGloria(mao, 0, mesa.niveis);
+      if (g0.gloria > 0) previa = `+${g0.gloria} nesta mão`;
+      this.quadroNestaMao = add(this.criarQuadroNestaMao(g0.lastro, g0.tentos, g0.gana));
+    }
+    const gloria = this.gloriaExibida ?? mesa.gloria;
+    const hud = D ? { x0: 20, x1: 280, yG: 136, yBarra: 152, yPrevia: 186, yT: 222, yPips: 254 } : { x0: 30, x1: LARGURA - 30, yG: 76, yBarra: 96, yPrevia: 76, yT: 136, yPips: 136 };
+    add(texto(this, hud.x0, hud.yG, 'Glória', 22, PALETA.cinzaClaro).setOrigin(0, 0.5));
+    if (previa) add(texto(this, D ? hud.x0 : 112, hud.yPrevia, previa, 20, PALETA.papel).setOrigin(0, 0.5));
+    add(texto(this, hud.x1, hud.yG, `${gloria} / ${mesa.metaGloria}`, 26, PALETA.papel, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    desenharBarra(g, hud.x0, hud.yBarra, hud.x1 - hud.x0, 18, gloria / mesa.metaGloria, CORES.colorado);
+    // Tentos do adversário como marcas: cada grão de milho cheio é um tento dele.
+    add(texto(this, hud.x0, hud.yT, `Tentos ${this.adv.do}`, 20, PALETA.cinzaClaro).setOrigin(0, 0.5));
+    const alvo = mesa.alvoAdversario;
+    const passo = D ? Math.min(22, 250 / alvo) : Math.min(32, 400 / alvo);
+    for (let i = 0; i < alvo; i++) {
+      const x = D ? hud.x0 + 9 + i * passo : LARGURA - 30 - 9 - (alvo - 1 - i) * passo;
+      const r = D ? 9 : 12;
+      tento(g, x, hud.yPips, r, i < tentosAdv);
+    }
+  }
+
   /** Em pé, há algo desenhado logo abaixo da primeira linha de botões. */
   protected get botoesApertados(): boolean {
     return false;
+  }
+
+  /** Atalhos redondos da mesa. */
+  protected atalhosDaMesa(): AtalhoMesa[] {
+    const { corrida } = this;
+    const chefe = corrida.chefeAtual;
+    // Consulta rápida: força das cartas, histórico e regra do chefe.
+    // Atalhos redondos, com legenda pequena.
+    const atalhos: AtalhoMesa[] = [
+      { rotulo: 'Cartas', desenho: 'cartas', cor: CORES.neutro, acao: () => this.mostrarForcaDasCartas() },
+      { rotulo: 'Histórico', desenho: 'lista', cor: CORES.neutro, acao: () => this.mostrarHistorico() },
+    ];
+    if (chefe) atalhos.push({ rotulo: 'Regra', desenho: 'aviso', cor: CORES.colorado, acao: () => this.mostrarRegraDoChefe() });
+    if (corrida.causos.length) {
+      atalhos.push({ rotulo: `Causos (${corrida.causos.length})`, desenho: 'causo', cor: CORES.neutro, acao: () => this.mostrarCausos() });
+    }
+    atalhos.push(...this.atalhosExtras());
+    return atalhos;
   }
 
   protected atalhosExtras(): AtalhoMesa[] {

@@ -152,7 +152,7 @@ export class Mesa {
   /** Regra especial que vale só para a mão atual (Assombrações). */
   avisoDaMao: string | null = null;
 
-  private proximoMao: Jogador;
+  protected proximoMao: Jogador;
   private readonly aleatorio: Aleatorio;
   private readonly baralhoJogador: readonly Carta[];
   protected readonly opcoes: OpcoesMesa;
