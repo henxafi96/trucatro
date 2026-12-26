@@ -352,6 +352,95 @@ Object.assign(SITUACOES, {
   baile3: chefeATres('baile_dos_enforcados', 3),
   lobisomem3: chefeATres('lobisomem', 3),
 
+  /** Antes de a corrida existir: um convidado fecha o jogo na escolha do baralho e volta; depois o anfitrião fecha. */
+  escolha3: {
+    pessoas: 3,
+    salvo: null,
+    async jogar(m) {
+      const { a, b, c, todos, foto, tocarEm } = m;
+      const presentes = (p) => p.evaluate(() => import('/src/jogo/dupla.ts').then((x) => x.duplaAberta()?.sala.presentes?.length ?? 0));
+      const digitar = async (p, codigo) => {
+        await tocarEm(p, 'Em trio');
+        await tocarEm(p, 'Entrar com código');
+        await dormir(400);
+        for (const d of codigo) await tocarEm(p, d);
+      };
+      const criar = async () => {
+        await tocarEm(a, 'Em trio');
+        await tocarEm(a, 'Criar sala');
+        for (let i = 0; i < 100; i++, await dormir(200)) {
+          const codigo = await a.evaluate(() => import('/src/jogo/dupla.ts').then((x) => (x.duplaAberta()?.sala.estado === 'esperando' ? x.duplaAberta().sala.codigo : null)));
+          if (codigo) return codigo;
+        }
+        throw new Error('A sala não abriu.');
+      };
+      const juntos = async () => {
+        for (let i = 0; i < 200; i++, await dormir(200)) if ((await Promise.all(todos.map(presentes))).every((n) => n === 3)) return;
+        throw new Error(`Os três não se juntaram: ${await Promise.all(todos.map(presentes))}`);
+      };
+      const escolher = async (p) => {
+        await tocarEm(p, 'Escolher baralho');
+        await tocarEm(p, 'Jogar com este');
+        await dormir(500);
+      };
+      let codigo = await criar();
+      for (const p of [b, c]) await digitar(p, codigo);
+      await juntos();
+      await escolher(a);
+      await c.reload();
+      await dormir(10500);
+      await foto('1-convidado-caiu-na-escolha');
+      await digitar(c, codigo);
+      await juntos();
+      await foto('2-convidado-voltou');
+      await a.reload();
+      await dormir(10500);
+      await foto('3-anfitriao-caiu-na-escolha');
+      codigo = await criar();
+      for (const p of [b, c]) {
+        // Quem ainda não escolheu o baralho vê "Cancelar"; quem escolheu, "Sair da sala".
+        await tocarEm(p, (await p.evaluate(() => !!window.achar('Cancelar'))) ? 'Cancelar' : 'Sair da sala');
+        await tocarEm(p, 'Entrar com código');
+        await dormir(400);
+        for (const d of codigo) await tocarEm(p, d);
+      }
+      await juntos();
+      for (const p of todos) await escolher(p);
+      for (const p of todos) await m.espera(p, (s) => s.corrida.pago === 1);
+      await foto('5-comecou');
+    },
+  },
+
+  /** Volta à corrida com o Jogador 3 digitando o código em vez de tocar em "Continuar". */
+  codigo3: {
+    pessoas: 3,
+    salvo: pagoOitoTrio('boitata'),
+    async entrar({ a, b, c, foto, tocarEm }, codigo) {
+      const continuar = async (p) => {
+        await tocarEm(p, 'Em trio');
+        await tocarEm(p, 'Continuar (pago ', false, true);
+      };
+      await continuar(a);
+      await dormir(1500);
+      await tocarEm(c, 'Em trio');
+      await dormir(400);
+      await foto('1-opcoes');
+      await tocarEm(c, 'Entrar com código');
+      await dormir(400);
+      for (const d of codigo) await tocarEm(c, d);
+      await dormir(3000);
+      await foto('2-entrou-pelo-codigo');
+      await continuar(b);
+      await dormir(6000);
+      await foto('3-o-outro-continuou');
+    },
+    async jogar(m) {
+      await m.foto('4-ligados');
+      const lugares = await Promise.all(m.todos.map((p) => p.evaluate(() => window.sessaoDupla().then((s) => s.lugar))));
+      if (String(lugares) !== '0,2,4') throw new Error(`Lugares trocados: ${lugares}`);
+    },
+  },
+
   /** Bolicho a três: compra, um que já quer sentar, um que volta, e a mesa seguinte. */
   bolicho3: {
     pessoas: 3,
@@ -525,7 +614,13 @@ async function maoPronta(m, p, maos = 0) {
 }
 async function jogarCarta(m, p) {
   if (!(await p.evaluate(() => window.possoJogar()))) return false;
-  await m.tocarCarta(p, 0);
+  // A primeira que pode sair: a Noiva, por exemplo, prende uma carta.
+  const k = await p.evaluate(() => {
+    const c = window.cena();
+    const podem = c.acoesAgora().filter((x) => x.tipo === 'jogar').map((x) => x.carta);
+    return c.mao.cartasNaMao(0).findIndex((x) => podem.includes(x));
+  });
+  await m.tocarCarta(p, Math.max(0, k));
   return true;
 }
 async function seguirAdiante(m, p) {
@@ -580,7 +675,7 @@ async function outraCorrida(m, primeiro, segundo) {
     navegador = await chromium.launch({ args: ['--use-gl=swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
     const nomes = quais ? quais.split(',') : Object.keys(SITUACOES);
     for (const [i, nome] of nomes.entries()) {
-      const { salvo, jogar, pessoas = 2 } = SITUACOES[nome];
+      const { salvo, jogar, entrar, pessoas = 2 } = SITUACOES[nome];
       const QUEM = ['anfitrião', 'convidado', 'convidado 2'];
       const erros = [];
       const nova = async (quem) => {
@@ -652,16 +747,18 @@ async function outraCorrida(m, primeiro, segundo) {
         },
       };
       try {
-        const dados = await montar(a, salvo);
+        const dados = salvo && (await montar(a, salvo));
         const codigo = String(7001 + i);
         const trio = pessoas === 3;
-        for (const [k, p] of todos.entries()) {
+        for (const [k, p] of (dados ? todos : []).entries()) {
           const guardada = { codigo, anfitriao: k === 0, lugar: k * 2, dados };
           await p.evaluate(([chave, d]) => localStorage.setItem(chave, JSON.stringify(d)), [trio ? 'trucatro.trio.v1' : 'trucatro.dupla.v1', guardada]);
+          if (entrar) continue;
           await m.tocarEm(p, trio ? 'Em trio' : 'Em dupla');
           await m.tocarEm(p, 'Continuar (pago ', false, true);
         }
-        for (const p of todos) await m.espera(p, (s) => s.ligada, 30000);
+        await entrar?.(m, codigo);
+        if (dados) for (const p of todos) await m.espera(p, (s) => s.ligada, 30000);
         await jogar(m);
         await m.iguais();
         if (erros.length) throw new Error('Houve erro na página.');

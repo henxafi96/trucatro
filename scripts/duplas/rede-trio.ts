@@ -113,22 +113,24 @@ export function atacarTrio(semente: number, o: { quedas: boolean; toqueDuplo: bo
   };
   const reabrir = (i: number) => {
     const d = salvos[i];
-    if (!d || !s[i]!.dupla) return;
-    mais(i === 0 ? 'anfitrião fechou e reabriu' : 'convidado fechou e reabriu');
-    const lugar = s[i]!.lugar;
+    // Sem corrida não há save: o convidado entra de novo com o código. O anfitrião teria de abrir outra sala.
+    if (!d && (i === 0 || s[i]!.dupla)) return;
+    if (!d) mais('convidado fechou o jogo antes de a corrida começar');
+    else mais(i === 0 ? 'anfitrião fechou e reabriu' : 'convidado fechou e reabriu');
+    const lugar = d ? s[i]!.lugar : null;
     for (const p of pontas) if (p.aparelho === i) {
       if (p.fio) cortar(p.fio);
       p.estado = 'fechada';
     }
     pontas = pontas.filter((p) => p.aparelho !== i);
-    abrir(i, d, lugar);
+    abrir(i, d ?? null, lugar);
   };
 
   const agir = (i: number) => {
     const x = s[i]!;
     const d = x.dupla;
     if (!d) {
-      if (!x.meuBaralho && x.ligada) x.escolherBaralho('normal');
+      if (x.ligada && (!x.meuBaralho ? !n(4) : !n(12))) x.escolherBaralho((['normal', 'florido', 'miudo'] as const)[n(3)]!);
       return;
     }
     if (d.fim) return;
@@ -198,7 +200,12 @@ export function atacarTrio(semente: number, o: { quedas: boolean; toqueDuplo: bo
   for (let passo = 0; passo < 100000; passo++) {
     const i = n(3);
     const calmo = parado > 200;
+    const escolhendo = s.some((x) => !x.dupla);
     if (!n(12)) religar();
+    else if (o.quedas && !calmo && escolhendo && !n(25)) {
+      mais('quedas na escolha do baralho');
+      cair();
+    } else if (o.quedas && !calmo && escolhendo && !n(60)) reabrir(1 + n(2));
     else if (o.quedas && !calmo && s.every((x) => x.dupla) && !n(220)) cair();
     else if (o.quedas && !calmo && !n(1200)) {
       reabrir(i);
