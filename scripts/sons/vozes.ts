@@ -15,6 +15,8 @@ interface Gravacao {
   arquivo: string;
   /** Um trecho sem fala, para o filtro aprender o ruído do lugar. */
   ruido: [de: number, ate: number];
+  /** Voz grave: o filtro que tira o ronco corta mais embaixo. */
+  homem?: boolean;
   /** Onde está cada grito, em segundos. Mais de um: o jogo reveza. */
   cortes: Partial<Record<NomeVoz, [de: number, ate: number][]>>;
 }
@@ -86,19 +88,41 @@ const GRAVACOES: Gravacao[] = [
     ruido: [0.08, 0.38],
     cortes: { baralho: [[0.4, 1.34]] },
   },
+  {
+    voz: '5',
+    arquivo: 'voz-5.m4a',
+    ruido: [4, 6],
+    homem: true,
+    cortes: {
+      truco: [[2.02, 3.56]],
+      retruco: [[6.28, 7.12]],
+      vale_quatro: [[9.82, 11.12]],
+      quis: [[13.34, 13.88]],
+      nao_quis: [[15.4, 16.7]],
+      envido: [[19.02, 19.86]],
+      real_envido: [[22.26, 23.18]],
+      falta_envido: [[25.8, 27.36]],
+      flor: [[30.92, 31.5]],
+      contraflor: [[34.16, 35.34]],
+      contraflor_resto: [[38, 39.7]],
+      baralho: [[42.68, 43.52]],
+    },
+  },
 ];
 
 /** Volume da fala (RMS dos trechos com voz), acima das batidas que tocam junto. */
 const ALVO = 0.2;
 
-const LIMPEZA = ['highpass=f=130', 'highpass=f=130', 'afftdn=nr=12:nf=-40', 'equalizer=f=300:t=q:w=1:g=-2', 'equalizer=f=2800:t=q:w=0.9:g=4', 'acompressor=threshold=-26dB:ratio=3:attack=4:release=90'].join(',');
+/** Tira o ronco do microfone; a voz de homem começa mais embaixo. */
+const semRonco = (homem?: boolean) => `highpass=f=${homem ? 70 : 130}`;
+const LIMPEZA = ['afftdn=nr=12:nf=-40', 'equalizer=f=300:t=q:w=1:g=-2', 'equalizer=f=2800:t=q:w=0.9:g=4', 'acompressor=threshold=-26dB:ratio=3:attack=4:release=90'].join(',');
 
 /** A gravação limpa. O trecho de ruído vai repetido na frente, porque o filtro aprende antes de ouvir o primeiro grito. */
-function limpar({ arquivo, ruido: [de, ate] }: Gravacao): Float32Array {
+function limpar({ arquivo, homem, ruido: [de, ate] }: Gravacao): Float32Array {
   const dura = ate - de;
   const filtro =
     `[0:a]aresample=${TAXA},asplit[a][b];[a]atrim=${de}:${ate},asetpts=N/SR/TB[r];[r][b]concat=n=2:v=0:a=1,` +
-    `asendcmd=c='0.02 afftdn sn start\\; ${(dura - 0.05).toFixed(2)} afftdn sn stop',${LIMPEZA},atrim=start=${dura},asetpts=N/SR/TB`;
+    `asendcmd=c='0.02 afftdn sn start\\; ${(dura - 0.05).toFixed(2)} afftdn sn stop',${semRonco(homem)},${semRonco(homem)},${LIMPEZA},atrim=start=${dura},asetpts=N/SR/TB`;
   const bruto = execFileSync('ffmpeg', ['-v', 'error', '-i', join(import.meta.dirname, 'gravacoes', arquivo), '-filter_complex', filtro, '-ac', '1', '-ar', String(TAXA), '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });
   return new Float32Array(bruto.buffer.slice(bruto.byteOffset, bruto.byteOffset + bruto.byteLength));
 }
@@ -150,7 +174,7 @@ for (const [voz, { de, ondula, filtro }] of Object.entries(CRIADAS)) {
   for (const grito of GRITOS) {
     // Quem não gravou este grito pega emprestado o da voz 2.
     const fala = prontos.get(`${de}-${grito}-0`) ?? prontos.get(`2-${grito}-0`)!;
-    const sobra = voz === 'masculina' || voz === 'homem' ? 0.05 : 0.6;
+    const sobra = voz === 'homem' ? 0.05 : 0.6;
     const s = passar(ondula ? ondular(fala, ondula) : fala, ['-filter_complex', `[0:a]apad=pad_dur=${sobra}[v];${filtro}`, ...cru, '-']);
     gravar(igualar(emFloats(s)), `${voz}-${grito}-0`, '64k');
   }

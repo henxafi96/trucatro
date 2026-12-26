@@ -16,11 +16,11 @@ const VOLUME_FUNDO = 0.32;
 
 /** Assombrações: cada uma fala com a sua voz, uma gravação com filtros (`scripts/sons/filtros.ts`). */
 export const VOZES_ASSOMBRADAS = ['boitata', 'teiniagua', 'lobisomem', 'mula_sem_cabeca', 'noiva_da_serra', 'fantasma_tropeiro', 'baile_dos_enforcados', 'mae_dagua', 'porca_dos_sete_leitoes'] as const;
-/** Todas as vozes (`npm run vozes`): as três gravadas, todas de mulher; duas de homem feitas com filtro, até chegar uma gravada; e as assombradas. */
-export const VOZES = ['1', '2', '3', 'masculina', 'homem', ...VOZES_ASSOMBRADAS] as const;
+/** Todas as vozes (`npm run vozes`): as gravadas (1, 2 e 3 de mulher, 5 de homem); a dos adversários homens, feita com filtro até chegar uma gravada; e as assombradas. */
+export const VOZES = ['1', '2', '3', '5', 'homem', ...VOZES_ASSOMBRADAS] as const;
 export type Voz = (typeof VOZES)[number];
 /** As duas vozes do jogador, que escolhe em Configurações. Ninguém mais fala com elas. */
-export const VOZ_DO_JOGADOR = { feminina: '2', masculina: 'masculina' } as const satisfies Record<string, Voz>;
+export const VOZ_DO_JOGADOR = { feminina: '2', masculina: '5' } as const satisfies Record<string, Voz>;
 export const GRITOS = ['truco', 'retruco', 'vale_quatro', 'quis', 'nao_quis', 'envido', 'real_envido', 'falta_envido', 'flor', 'contraflor', 'contraflor_resto', 'baralho'] as const;
 export type NomeVoz = (typeof GRITOS)[number];
 /** Cada voz tem uma gravação de cada grito, menos nestes casos. Sem nenhuma, toca só o som. */

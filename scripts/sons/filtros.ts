@@ -1,12 +1,12 @@
 /**
- * As vozes que saem de outra gravação: as de homem, provisórias enquanto não chega uma gravada, e a de cada assombração.
+ * As vozes que saem de outra gravação: a dos adversários homens, provisória enquanto não chega uma gravada, e a de cada assombração.
  * `filtro` é um trecho de `-filter_complex` do ffmpeg, da entrada `[v]` à saída, já com folga no fim para os ecos.
  * `ondula` faz a voz tremer antes do filtro (o `vibrato` do ffmpeg estraga o som depois de mudar o tom).
  */
 import type { Voz } from '../../src/jogo/som';
 import { TAXA } from './sintese';
 
-export type Gravada = '1' | '2' | '3';
+export type Gravada = '1' | '2' | '3' | '5';
 type Criada = Exclude<Voz, Gravada>;
 
 /** Muda o tom como fita em outra velocidade, sem mudar a duração: criança acima de 1, homem perto de 0.72, bicho abaixo. */
@@ -23,7 +23,6 @@ function coro(copias: [filtro: string, atraso: number, volume: number][], depois
 }
 
 export const CRIADAS: Record<Criada, { de: Gravada; ondula?: { vezes: number; ms: number }; filtro: string }> = {
-  masculina: { de: '2', filtro: `[v]${tom(0.74)}` },
   homem: { de: '1', filtro: `[v]${tom(0.73)}` },
   // Cobra de fogo: rouco, com a chama tremendo por cima.
   boitata: { de: '1', filtro: `[v]${tom(0.8)},asoftclip=type=atan:threshold=0.5,flanger=delay=3:depth=3:speed=3:regen=30,tremolo=f=15:d=0.35,treble=g=5,aecho=0.9:0.5:60:0.18` },
