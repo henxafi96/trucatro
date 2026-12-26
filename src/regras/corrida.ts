@@ -73,6 +73,16 @@ export function metaBase(pago: number, indice: number, chefe: IdChefe | null): n
 }
 /** Em dupla, a meta de cada pago é a de sempre vezes este fator: a Glória dos dois soma. */
 export const FATOR_META_DUPLA: readonly number[] = [2, 2, 2, 2, 2, 2, 2, 2];
+/**
+ * O mesmo no trio. Começa no triplo e vai caindo: com o triplo até o fim, três jogadores casuais
+ * quase nunca chegavam ao pago 8 (simulações do trio, `scripts/balanco/dupla.ts`).
+ */
+export const FATOR_META_TRIO: readonly number[] = [3, 3, 2.7, 2.4, 2.1, 1.95, 1.8, 1.8];
+/** Quantas pessoas jogam a corrida juntas. */
+export type Pessoas = 1 | 2 | 3;
+/** Quantas vezes a meta de um jogador sozinho a mesa pede no pago `pago`. */
+export const fatorDaMeta = (pessoas: Pessoas, pago: number): number =>
+  pessoas === 1 ? 1 : (pessoas === 2 ? FATOR_META_DUPLA : FATOR_META_TRIO)[pago - 1]!;
 
 export type TipoMesa = 'peao' | 'capataz' | 'patrao';
 export const TIPOS_MESA: readonly TipoMesa[] = ['peao', 'capataz', 'patrao'];
@@ -257,6 +267,8 @@ export interface DadosCorrida {
   ultimasConquistas?: Benzivel[];
   matesPerdidos?: number;
   baralhoDeSaida?: IdBaralho;
+  pessoas?: Pessoas;
+  /** Saves de antes do trio. */
   emDupla?: boolean;
 }
 
@@ -335,7 +347,11 @@ export class Corrida {
   /** Mates por mesa perdidos para a Pisadeira. */
   matesPerdidos = 0;
   /** Corrida jogada com um parceiro (veja `CorridaDupla`): as metas são as da dupla. */
-  emDupla = false;
+  pessoas: Pessoas = 1;
+  /** Corrida jogada com parceiros, em dupla ou em trio. */
+  get emDupla(): boolean {
+    return this.pessoas > 1;
+  }
   /** Causos da Carreira e da Romaria usados na mão em andamento. */
   private efeitosDaMao: { mao: LeituraDaMao; carreira: number; romaria: number } | null = null;
   /** Carta do adversário espiada (Causo do Bombeiro). */
@@ -386,7 +402,7 @@ export class Corrida {
   infoMesa(indice: number): { tipo: TipoMesa; chefe: IdChefe | null; meta: number; premio: number } {
     const tipo = TIPOS_MESA[indice]!;
     const chefe = tipo === 'patrao' ? (this.chefes[this.pago - 1] ?? null) : null;
-    const base = metaBase(this.pago, indice, chefe) * (this.emDupla ? FATOR_META_DUPLA[this.pago - 1]! : 1);
+    const base = metaBase(this.pago, indice, chefe) * fatorDaMeta(this.pessoas, this.pago);
     return {
       tipo,
       chefe,
@@ -1551,7 +1567,7 @@ export class Corrida {
       ultimasConquistas: this.ultimasConquistas,
       matesPerdidos: this.matesPerdidos,
       baralhoDeSaida: this.baralhoDeSaida,
-      emDupla: this.emDupla,
+      pessoas: this.pessoas,
     });
   }
 
@@ -1587,7 +1603,7 @@ export class Corrida {
     c.ultimoCauso = dados.ultimoCauso && dados.ultimoCauso in CAUSOS ? dados.ultimoCauso : null;
     c.ultimasConquistas = dados.ultimasConquistas ?? [];
     c.matesPerdidos = dados.matesPerdidos ?? 0;
-    c.emDupla = dados.emDupla ?? false;
+    c.pessoas = dados.pessoas ?? (dados.emDupla ? 2 : 1);
     c.benfeitoriaAVenda = dados.benfeitoriaAVenda && dados.benfeitoriaAVenda.id in BENFEITORIAS ? dados.benfeitoriaAVenda : null;
     // Save de antes das benfeitorias, parado no Bolicho: oferece uma agora.
     if (dados.benfeitoriaAVenda === undefined && c.fase === 'bolicho') {

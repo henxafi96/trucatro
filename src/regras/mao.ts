@@ -144,6 +144,8 @@ export interface OpcoesMao {
   saci?: Jogador;
   /** Quando o outro corre do truco deste jogador, vale o canto recusado e não o anterior (Chapéu de Aba Larga). */
   trucoCorridoCheio?: Jogador;
+  /** Quanto vale ao todo a contraflor e o resto. Padrão: 6 mais a falta. Na testa, vale 6. */
+  valorResto?: () => number;
   /** Posição da carta do jogador 0 que só pode sair na última vaza (Noiva da Serra). */
   presa?: number;
   /** A primeira carta do jogador 1 fica virada até o jogador 0 jogar a dele (Fantasma Tropeiro). */
@@ -225,6 +227,7 @@ export class Mao implements LeituraDaMao {
 
   private readonly naMao: [Carta[], Carta[]];
   private readonly valorFalta: () => number;
+  private readonly valorResto: () => number;
   private readonly deveEncerrar?: (p: readonly [number, number], mao: Mao) => boolean;
   readonly comparar: (a: Carta, b: Carta) => number;
   readonly regrasEnvido: [OpcoesEnvido, OpcoesEnvido];
@@ -260,6 +263,7 @@ export class Mao implements LeituraDaMao {
     this.cartasIniciais = [[...opcoes.cartas[0]], [...opcoes.cartas[1]]];
     this.naMao = [[...opcoes.cartas[0]], [...opcoes.cartas[1]]];
     this.valorFalta = opcoes.valorFalta ?? (() => 12);
+    this.valorResto = opcoes.valorResto ?? (() => 6 + this.valorFalta());
     this.deveEncerrar = opcoes.deveEncerrar;
     this.comparar = opcoes.comparar ?? ((a, b) => compararCartas(a, b));
     this.regrasEnvido = opcoes.regrasEnvido ?? [{}, {}];
@@ -471,6 +475,11 @@ export class Mao implements LeituraDaMao {
 
   // ---------- Execução ----------
 
+  /** Corta a mão no meio, sem vencedor: na testa, outro duelo já decidiu a mesa. */
+  interromper(): void {
+    if (!this._terminada) this.terminar(null, 'alvo');
+  }
+
   aplicar(acao: Acao): void {
     if (!this.ehValida(acao)) {
       throw new Error(`Ação inválida agora: ${chaveAcao(acao)}`);
@@ -651,7 +660,7 @@ export class Mao implements LeituraDaMao {
       case 'flor': {
         const ultimo = p.cadeia[p.cadeia.length - 1]!;
         const vencedor = this.vencedorComparando((x) => this.pontosFlorDe(x));
-        const valor = ultimo === 'contraflor_resto' ? 6 + this.valorFalta() : 6;
+        const valor = ultimo === 'contraflor_resto' ? this.valorResto() : 6;
         this.cantosVencidos.push({ jogador: vencedor, canto: ultimo, querido: true });
         this.encerrarEnvido();
         this.marcar(vencedor, valor, ultimo === 'flor' ? 'flor_contra_flor' : 'contraflor');

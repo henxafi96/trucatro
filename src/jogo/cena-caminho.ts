@@ -77,9 +77,10 @@ export class CenaCaminho extends Phaser.Scene {
     if (c.podeVoltarAoBolicho) {
       criarBotao(this, PAISAGEM ? 130 : 132, PAISAGEM ? 112 : 120, 220, 48, 'Voltar ao Bolicho', CORES.neutro, () => this.voltarAoBolicho(), ['b']);
     }
-    this.aviso = texto(this, this.sessao && c.podeVoltarAoBolicho && !PAISAGEM ? 470 : TELA_L / 2, PAISAGEM ? 104 : 118, this.sessao ? situacaoDoParceiro(this.sessao) : CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão', 24, PALETA.papel, {
-      stroke: PALETA.tinta,
-      strokeThickness: 4,
+    this.aviso = texto(this, this.sessao && c.podeVoltarAoBolicho && !PAISAGEM ? 470 : TELA_L / 2, PAISAGEM ? (this.sessao ? 92 : 104) : 118, this.sessao ? situacaoDoParceiro(this.sessao) : CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão', this.sessao ? 20 : 24, PALETA.papel, {
+      align: 'center',
+      // O que os parceiros fazem muda a toda hora: a faixa escura não deixa sumir na frente da lua.
+      ...(this.sessao ? { backgroundColor: PALETA.tinta, padding: { x: 10, y: 3 } } : { stroke: PALETA.tinta, strokeThickness: 4 }),
     });
   }
 
@@ -207,7 +208,7 @@ export class CenaCaminho extends Phaser.Scene {
     this.tweens.add({ targets: cont, y: 0, alpha: 1, duration: 300, delay: 80 * i, ease: 'Cubic.easeOut' });
   }
 
-  /** Em dupla, sentar e pular só acontecem quando os dois tocam no mesmo botão. */
+  /** Em dupla, sentar e pular só acontecem quando todos tocam no mesmo botão. */
   private botoesDaDupla(s: SessaoDupla, meio: number, yb: number, chefe: boolean): Phaser.GameObjects.Container {
     const grupo = this.add.container(0, 0);
     const querer = (q: 'sentar' | 'pular') => () => {
@@ -217,7 +218,7 @@ export class CenaCaminho extends Phaser.Scene {
     };
     if (s.meuQuer) {
       const oQue = s.meuQuer === 'sentar' ? 'sentar' : 'pular';
-      grupo.add(texto(this, meio, yb - 56, `Você quer ${oQue}. Esperando seu parceiro…`, 20, PALETA.cinza, { align: 'center', wordWrap: { width: PAISAGEM ? 320 : 580 } }).setOrigin(0.5, 1).setY(yb - 44));
+      grupo.add(texto(this, meio, yb - 56, `Você quer ${oQue}. Esperando ${s.pessoas === 2 ? 'seu parceiro' : 'os parceiros'}…`, 20, PALETA.cinza, { align: 'center', wordWrap: { width: PAISAGEM ? 320 : 580 } }).setOrigin(0.5, 1).setY(yb - 44));
       grupo.add(criarBotao(this, meio, yb + 4, 300, 72, 'Mudar de ideia', CORES.neutro, querer(s.meuQuer)));
       return grupo;
     }

@@ -19,6 +19,8 @@ export interface CorridaRegistrada {
   baralho?: IdBaralho;
   /** Corrida em dupla: os números de Glória são da mesa, dos dois juntos. */
   dupla?: boolean;
+  /** Corrida em trio: idem, dos três. */
+  trio?: boolean;
   diario: DiarioCorrida;
 }
 
@@ -49,7 +51,8 @@ export function registrarCorrida(c: Corrida, resultado: CorridaRegistrada['resul
       mesasVencidas: c.mesasVencidas,
       amuletos: c.amuletos.map((a) => AMULETOS[a.id].nome),
       baralho: c.baralhoDeSaida,
-      dupla: c.emDupla || undefined,
+      dupla: c.pessoas === 2 || undefined,
+      trio: c.pessoas === 3 || undefined,
       diario: structuredClone(c.diario),
     });
     const guardar = lista.slice(0, MAXIMO).map((r, i) =>
@@ -79,7 +82,7 @@ const comBaralho = (id?: IdBaralho) => (id && id !== 'normal' ? ` · ${BARALHOS[
 function linhaCorrida(r: CorridaRegistrada): string {
   const ultima = r.diario.mesas.at(-1);
   const onde = ultima ? `pago ${r.pago}, ${nomeMesa(ultima)}` : `pago ${r.pago}`;
-  return `${data(r.quando)} · ${NOME_RESULTADO[r.resultado]} · ${onde} · ${r.mesasVencidas} mesas · Glória ${r.gloriaTotal}${comBaralho(r.baralho)}${r.dupla ? ' · em dupla' : ''}`;
+  return `${data(r.quando)} · ${NOME_RESULTADO[r.resultado]} · ${onde} · ${r.mesasVencidas} mesas · Glória ${r.gloriaTotal}${comBaralho(r.baralho)}${r.dupla ? ' · em dupla' : r.trio ? ' · em trio' : ''}`;
 }
 
 /** Texto completo para o jogador copiar e mandar. */

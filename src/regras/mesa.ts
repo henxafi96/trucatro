@@ -129,6 +129,17 @@ export function naipeNaFrente(monte: readonly Carta[], fica: readonly Carta[]): 
   return [...monte.filter((c) => c.naipe === naipe), ...monte.filter((c) => c.naipe !== naipe)];
 }
 
+/** As regras da mesa que valem numa mão de 1 contra 1. */
+export const regrasDaMao = (o: OpcoesMesa) =>
+  ({
+    regrasEnvido: [o.regrasEnvidoJogador ?? {}, {}],
+    semEnvido: o.semEnvido,
+    pardaPara: o.pardaPara,
+    naoSobeTruco: o.adversarioNaoSobe ? 1 : undefined,
+    primeiraVirada: o.primeiraVirada,
+    ...o.extrasMao,
+  }) satisfies Partial<OpcoesMao>;
+
 export class Mesa {
   readonly metaGloria: number;
   readonly alvoAdversario: number;
@@ -184,6 +195,13 @@ export class Mesa {
     return tentos + (mao.terminada ? (this.opcoes.tentosNoFimDaMao?.(mao, anteriores) ?? 0) : 0);
   }
 
+  /** As mãos que contam para o que o chefe junta na mesa (leitões da Porca), com a que está em andamento. */
+  get maosDoChefe(): LeituraDaMao[] {
+    const maos = this.historico.map((h) => h.mao);
+    if (this._maoAtual && !maos.includes(this._maoAtual)) maos.push(this._maoAtual);
+    return maos;
+  }
+
   /** Raiva do adversário nesta mesa, contando a mão em andamento (veja `raivaDoAdversario`). */
   get raiva(): number {
     const maos = this.historico.map((h) => h.mao);
@@ -228,18 +246,13 @@ export class Mesa {
     this.avisoDaMao = ajuste?.aviso ?? null;
     const o = this.opcoes;
     const mao = new Mao({
+      ...regrasDaMao(o),
       cartas: [minhas, dele],
       mao: this.proximoMao,
       valorFalta: () => this.valorFalta(),
       deveEncerrar: (_p, m) => this.tentosAdversario + this.tentosAdversarioDaMao(m) >= this.alvoAdversario,
       comparar: ajuste?.comparar ?? o.comparar,
-      regrasEnvido: [o.regrasEnvidoJogador ?? {}, {}],
-      semEnvido: o.semEnvido,
-      pardaPara: o.pardaPara,
-      naoSobeTruco: o.adversarioNaoSobe ? 1 : undefined,
       presa: ajuste?.presa,
-      primeiraVirada: o.primeiraVirada,
-      ...o.extrasMao,
     });
     this.trocasGratis = o.trocaGratisPorMao ?? 0;
     this._maoAtual = mao;

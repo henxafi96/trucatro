@@ -276,9 +276,9 @@ describe('meta das Assombrações', () => {
     c.chefes[3] = 'mae_dagua';
     expect(c.infoMesa(1).meta).toBe(4500);
     expect(c.infoMesa(2).meta).toBe(15000);
-    c.emDupla = true;
+    c.pessoas = 2;
     expect(c.infoMesa(2).meta).toBe(30000);
-    c.emDupla = false;
+    c.pessoas = 1;
     c.pago = 8;
     c.chefes[7] = 'boitata';
     expect(c.infoMesa(2).meta).toBe(190000);

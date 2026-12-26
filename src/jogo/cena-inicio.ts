@@ -59,7 +59,8 @@ export class CenaInicio extends Phaser.Scene {
     const linhas: [string, () => void, string[]?][][] = [
       [
         ['Versus', () => this.scene.start('versus'), ['v']],
-        ['Em dupla', () => this.scene.start('sala-dupla'), ['d']],
+        ['Em dupla', () => this.scene.start('sala-dupla', { pessoas: 2 }), ['d']],
+        ['Em trio', () => this.scene.start('sala-dupla', { pessoas: 3 }), ['t']],
       ],
       [
         ['Minhas corridas', () => mostrarMinhasCorridas(this, () => {})],
@@ -77,7 +78,7 @@ export class CenaInicio extends Phaser.Scene {
     }
     linhas.forEach((linha, i) => {
       linha.forEach(([rotulo, aoTocar, teclas], k) => {
-        criarBotao(this, cx + (k ? 138 : -138), y + i * (salva ? 68 : 74), 264, 58, rotulo, i === 0 ? CORES.apoio : CORES.neutro, aoTocar, teclas);
+        criarBotao(this, cx + (k - (linha.length - 1) / 2) * (552 / linha.length), y + i * (salva ? 68 : 74), 552 / linha.length - 12, 58, rotulo, i === 0 ? CORES.apoio : CORES.neutro, aoTocar, teclas);
       });
     });
   }

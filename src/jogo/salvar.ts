@@ -1,4 +1,5 @@
-import { Corrida, type DadosCorrida, type DadosDupla } from '../regras';
+import type { AparelhosDoTrio } from '../rede/sala-trio';
+import { Corrida, type DadosCorrida, type AssentoJogador, type DadosDupla } from '../regras';
 
 const CHAVE = 'trucatro.corrida.v1';
 
@@ -35,27 +36,33 @@ export function apagarCorrida(): void {
   }
 }
 
-const CHAVE_DUPLA = 'trucatro.dupla.v1';
+const CHAVE_DUPLA = { 2: 'trucatro.dupla.v1', 3: 'trucatro.trio.v1' } as const;
 
-/** Corrida em dupla guardada neste aparelho, com a sala em que ela continua. */
+/** Corrida em dupla ou em trio guardada neste aparelho, com a sala em que ela continua. */
 export interface DuplaSalva {
   codigo: string;
   anfitriao: boolean;
+  /** O meu lugar. Os saves de dupla antigos não têm: 0 é o anfitrião e 2 o convidado. */
+  lugar?: AssentoJogador;
+  /** No anfitrião do trio: de que aparelho é cada lugar. Os saves antigos não têm. */
+  aparelhos?: AparelhosDoTrio;
   dados: DadosDupla;
 }
 
-export function salvarDupla(d: DuplaSalva | null): void {
+export const lugarNaDupla = (d: DuplaSalva): AssentoJogador => d.lugar ?? (d.anfitriao ? 0 : 2);
+
+export function salvarDupla(pessoas: 2 | 3, d: DuplaSalva | null): void {
   try {
-    if (d) localStorage.setItem(CHAVE_DUPLA, JSON.stringify(d));
-    else localStorage.removeItem(CHAVE_DUPLA);
+    if (d) localStorage.setItem(CHAVE_DUPLA[pessoas], JSON.stringify(d));
+    else localStorage.removeItem(CHAVE_DUPLA[pessoas]);
   } catch {
     // sem armazenamento
   }
 }
 
-export function carregarDupla(): DuplaSalva | null {
+export function carregarDupla(pessoas: 2 | 3): DuplaSalva | null {
   try {
-    const bruto = localStorage.getItem(CHAVE_DUPLA);
+    const bruto = localStorage.getItem(CHAVE_DUPLA[pessoas]);
     return bruto ? (JSON.parse(bruto) as DuplaSalva) : null;
   } catch {
     return null;

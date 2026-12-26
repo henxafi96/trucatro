@@ -72,6 +72,8 @@ export function layoutMesa(deitada: boolean) {
   if (!deitada) {
     return {
       centro: LARGURA / 2,
+      /** O meio da minha mão de cartas. */
+      centroMinha: LARGURA / 2,
       xVaza: (i: number) => 196 + i * 196,
       monte: { x: 656, y: 322 },
       yDele: 316,
@@ -110,8 +112,9 @@ export function layoutMesa(deitada: boolean) {
   }
   return {
     centro: 648,
+    centroMinha: 648,
     xVaza: (i: number) => 468 + i * 180,
-    monte: { x: 924, y: 96 },
+    monte: { x: 938, y: 96 },
     yDele: 82,
     largDele: 76,
     passoDele: 92,
@@ -120,7 +123,7 @@ export function layoutMesa(deitada: boolean) {
     yRotuloVaza: 322,
     largVaza: 100,
     dxMinha: 0,
-    yAviso: 150,
+    yAviso: 300,
     yMinha: 612,
     largMinha: 140,
     passoMinha: 164,
@@ -255,6 +258,10 @@ export class CenaMesa extends Phaser.Scene {
 
   /** Textura do retrato do adversário desta mesa (chefe ou tipo de mesa). */
   protected chaveRetrato(): string | null {
+    return this.retratoDaMesa();
+  }
+  /** O dono da mesa, mesmo que quem está jogando agora seja um ajudante dele. */
+  private retratoDaMesa(): string | null {
     const id = this.corrida.chefeAtual ?? this.corrida.tipoMesa;
     const chave = `retrato-${id}`;
     return this.textures.exists(chave) ? chave : null;
@@ -558,7 +565,7 @@ export class CenaMesa extends Phaser.Scene {
     // Durante a contagem da Glória, a mão sai da frente do placar.
     const minhasAgora = this.gloriaExibida === null ? mao.cartasNaMao(0) : [];
     minhasAgora.forEach((c, i) => {
-      const x = L.centro + (i - (minhasAgora.length - 1) / 2) * L.passoMinha;
+      const x = L.centroMinha + (i - (minhasAgora.length - 1) / 2) * L.passoMinha;
       const marcada = trocando?.includes(c) ?? false;
       const y = marcada ? L.yMinha - 18 : L.yMinha;
       const lm = L.largMinha;
@@ -656,22 +663,29 @@ export class CenaMesa extends Phaser.Scene {
     } else {
       const colunas = 4;
       const largB = 160;
+      // Duas linhas e algo embaixo delas: botões mais baixos, para caber.
+      const [y0, passoB, altB] = this.botoesApertados && botoes.length > colunas ? [1096, 70, 64] : [1120, 96, 78];
       botoes.forEach((b, i) => {
         const col = i % colunas;
         const lin = Math.floor(i / colunas);
         const noLinha = Math.min(colunas, botoes.length - lin * colunas);
         const x = LARGURA / 2 + (col - (noLinha - 1) / 2) * (largB + 12);
-        add(criarBotao(this, x, 1120 + lin * 96, largB, 78, b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i)));
+        add(criarBotao(this, x, y0 + lin * passoB, largB, altB, b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i)));
       });
     }
-    const colB = D ? { x: 1141, yDica: 40, yEspera: TELA_A / 2, larg: 240 } : { x: LARGURA / 2, yDica: 742, yEspera: 1160, larg: 640 };
+    const colB = D ? { x: 1141, yDica: 40, yEspera: TELA_A / 2, larg: 240 } : { x: LARGURA / 2, yDica: this.lugarDaDica.y, yEspera: 1160, larg: 640 };
     if (trocando && vezMinha) {
       const dica = comCauso ? (CAUSOS[corrida.causos[this.selecaoCauso!.i]!].dica ?? '') : 'Toque nas cartas que quer trocar';
-      add(texto(this, colB.x, colB.yDica, dica, 20, PALETA.cinzaClaro, { align: 'center', wordWrap: { width: colB.larg } }).setOrigin(0.5, D ? 0 : 0.5));
+      add(texto(this, D ? colB.x : this.lugarDaDica.x, colB.yDica, dica, 20, PALETA.cinzaClaro, { align: 'center', wordWrap: { width: D ? colB.larg : this.lugarDaDica.larg } }).setOrigin(0.5, D ? 0 : 0.5));
     } else if (botoes.length === 0 && !mao.terminada) {
       const aguardando = this.textoDeEspera();
       add(texto(this, colB.x, colB.yEspera, aguardando, D ? 22 : 24, D ? PALETA.cinzaClaro : PALETA.tinta, { fontStyle: D ? 'normal' : 'bold',  align: 'center', wordWrap: { width: colB.larg } }));
     }
+  }
+
+  /** Em pé, há algo desenhado logo abaixo da primeira linha de botões. */
+  protected get botoesApertados(): boolean {
+    return false;
   }
 
   protected atalhosExtras(): AtalhoMesa[] {
@@ -716,7 +730,7 @@ export class CenaMesa extends Phaser.Scene {
     const retrato = this.chaveRetrato();
     if (retrato) add(this.add.image(L.retrato.x, L.retrato.y, retrato).setDisplaySize(100, 100));
     add(texto(this, L.retrato.x, L.retrato.y + 64, this.nomeAdv, 19, PALETA.papel, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
-    if (mao.mao === 1) add(texto(this, L.retrato.x, L.retrato.y + 88, 'é mão', 16, PALETA.papel));
+    if (mao.mao === 1) add(texto(this, L.retrato.x - (PAISAGEM ? 14 : 0), L.retrato.y + 88, 'é mão', 16, PALETA.papel));
     this.desenharRaiva(L.retrato.x + 92, L.retrato.y);
   }
 
@@ -771,9 +785,7 @@ export class CenaMesa extends Phaser.Scene {
   protected avisoDoChefe(): string | null {
     const { mesa, mao, corrida } = this;
     if (corrida.chefeAtual === 'porca_dos_sete_leitoes') {
-      const maos = mesa.historico.map((h) => h.mao);
-      if (!maos.includes(mao)) maos.push(mao);
-      return `Leitões soltos: ${(LEITOES_NO_COMECO + leitoesSoltos(maos)) % LEITOES} de ${LEITOES}`;
+      return `Leitões soltos: ${(LEITOES_NO_COMECO + leitoesSoltos(mesa.maosDoChefe)) % LEITOES} de ${LEITOES}`;
     }
     return mesa.maoAtual === mao ? mesa.avisoDaMao : null;
   }
@@ -839,6 +851,11 @@ export class CenaMesa extends Phaser.Scene {
     return PAISAGEM && n > 7 ? (Math.ceil(n / 7) - 1) * 46 : 0;
   }
 
+  /** Em pé, onde fica a dica de escolher cartas, no lugar da linha do envido. */
+  protected get lugarDaDica(): { x: number; y: number; larg: number } {
+    return { x: LARGURA / 2, y: 742, larg: 640 };
+  }
+
   /** Os pontos de envido ou flor do jogador e o aviso desta mão. */
   protected desenharInfo() {
     const { L, mao, corrida } = this;
@@ -860,7 +877,8 @@ export class CenaMesa extends Phaser.Scene {
     }
     const aviso = this.avisoDoChefe();
     if (aviso) {
-      add(texto(this, L.centro, L.yAviso, aviso, D ? 17 : 19, PALETA.coloradoClaro, { fontStyle: 'bold', align: 'center', wordWrap: { width: D ? 600 : 640 } }));
+      // Deitada, uma coluna estreita à direita das vazas: embaixo das cartas do adversário não há vão.
+      add(texto(this, D ? 948 : L.centro, L.yAviso, aviso, D ? 17 : 19, PALETA.coloradoClaro, { fontStyle: 'bold', align: 'center', wordWrap: { width: D ? 126 : 640 } }));
     }
   }
 
@@ -1078,7 +1096,7 @@ export class CenaMesa extends Phaser.Scene {
     return null;
   }
 
-  protected readonly textos = { maoSua: 'Mão sua!', vazaSua: 'sua', campeao: 'Você venceu', perde: 'tentos e você perde' };
+  protected textos = { maoSua: 'Mão sua!', vazaSua: 'sua', campeao: 'Você venceu', perde: 'tentos e você perde' };
 
   /** Como o placar chama cada lado. */
   protected get nos(): string {
@@ -1855,8 +1873,8 @@ export class CenaMesa extends Phaser.Scene {
       tipo: venceu ? 'campeao' : 'derrota',
       titulo: venceu ? 'Campeão do pampa!' : 'Fim da corrida',
       subtitulo: venceu ? `${this.textos.campeao} os ${TOTAL_PAGOS} pagos!` : `${this.adv.o} fechou ${this.mesa.alvoAdversario} tentos`,
-      retrato: this.chaveRetrato(),
-      nomeRetrato: this.nomeAdv,
+      retrato: this.retratoDaMesa(),
+      nomeRetrato: nomesDoAdversario(c).curto,
       tituloLista: venceu ? 'A corrida' : 'Até onde você foi',
       linhas,
       frase: venceu
