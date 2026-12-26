@@ -56,6 +56,8 @@ import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostr
 import { avisar, criarFichaCauso, mostrarOrdemDasCartas } from './paineis';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import { registrarCorrida } from './registro';
+import { conferirNaTrilha } from './salvar-trilha';
+import { mostrarAbertos } from './trilha';
 import { type LinhaFim, mostrarTelaFim } from './fim';
 import { NOME_BENZIVEL, NOME_CANTO, NOME_MOTIVO, type NomesAdversario, descricaoAmuleto, nomesDoAdversario, rotuloAmuleto } from './textos';
 import { contorno, corDaLetra, marcaDeFogo, moeda, recorte, tento, vetores } from './gravura';
@@ -1803,6 +1805,7 @@ export class CenaMesa extends Phaser.Scene {
   protected mostrarFimDaMesa() {
     const corrida = this.corrida;
     this.desenhar();
+    const abertos = corrida.emDupla ? [] : conferirNaTrilha(corrida);
     if (corrida.fase === 'recompensa') {
       salvarCorrida(corrida);
       this.mostrarRecompensa();
@@ -1811,6 +1814,19 @@ export class CenaMesa extends Phaser.Scene {
       if (!corrida.emDupla) apagarCorrida();
       this.mostrarFimDaCorrida();
     }
+    if (!abertos.length) return;
+    // O que a trilha abriu aparece por cima do fim da mesa, e continua lá se a tela girar.
+    const semAviso = this.refazerFim!;
+    let aviso: Phaser.GameObjects.Container;
+    const avisar = () => (aviso = mostrarAbertos(this, abertos, () => (this.refazerFim = semAviso)));
+    avisar();
+    this.refazerFim = () => {
+      const refazer = this.refazerFim;
+      aviso.destroy();
+      semAviso();
+      this.refazerFim = refazer;
+      avisar();
+    };
   }
 
   protected mostrarRecompensa() {

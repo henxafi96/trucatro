@@ -4,6 +4,7 @@ import { CORES, LARGURA, abrirPainel, criarBotao, foiArrasto, texto, cabecalho }
 import { GUIA } from './guia';
 import { alternarTelaCheia, telaCheiaDisponivel } from './teclado';
 import { PALETA } from './paleta';
+import { mudarTudoAberto, trilha } from './salvar-trilha';
 
 export interface ItemMenu {
   rotulo: string;
@@ -89,13 +90,14 @@ export function mostrarConfiguracoes(cena: Phaser.Scene, aoFechar: () => void) {
         { rotulo: `Texto maior: ${simNao(config.textoMaior)}`, acao: mudar(() => (config.textoMaior = !config.textoMaior)) },
         { rotulo: `Força nas cartas: ${simNao(config.mostrarForca)}`, acao: mudar(() => (config.mostrarForca = !config.mostrarForca)) },
         { rotulo: `Confirmar "ir ao baralho": ${simNao(config.confirmarBaralho)}`, acao: mudar(() => (config.confirmarBaralho = !config.confirmarBaralho)) },
+        { rotulo: `Trilha toda aberta: ${simNao(!!trilha().tudoAberto)}`, acao: mudar(() => mudarTudoAberto(!trilha().tudoAberto)) },
         { rotulo: `Modo de teste: ${simNao(config.modoTeste)}`, acao: mudar(() => (config.modoTeste = !config.modoTeste)) },
         ...(telaCheiaDisponivel()
           ? [{ rotulo: `Tela cheia: ${simNao(!!document.fullscreenElement)}`, acao: () => (alternarTelaCheia(), setTimeout(abrir, 300)) }]
           : []),
         { rotulo: 'Pronto', cor: CORES.principal, acao: aoFechar },
       ],
-      'Toque numa opção para mudar. Fica salvo neste aparelho.',
+      'Toque numa opção para mudar. Fica salvo neste aparelho. A trilha toda aberta vale a partir da próxima corrida.',
     );
   };
   abrir();

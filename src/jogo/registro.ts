@@ -3,6 +3,7 @@ import { AMULETOS, BARALHOS, CHEFES, type Corrida, type DiarioCorrida, type IdBa
 import { CORES, LARGURA, abrirPainel, criarBotao, texto, cabecalho } from './desenho';
 import { avisar } from './paineis';
 import { carregarCorrida } from './salvar';
+import { conferirNaTrilha } from './salvar-trilha';
 import { recorte } from './gravura';
 import { PALETA } from './paleta';
 
@@ -17,6 +18,8 @@ export interface CorridaRegistrada {
   amuletos: string[];
   /** Baralho de saída (registros antigos não têm: era sempre o normal). */
   baralho?: IdBaralho;
+  /** Geada em que foi jogada (não aparece sem Geada). */
+  geada?: number;
   /** Corrida em dupla: os números de Glória são da mesa, dos dois juntos. */
   dupla?: boolean;
   /** Corrida em trio: idem, dos três. */
@@ -40,6 +43,8 @@ export function carregarRegistro(): CorridaRegistrada[] {
 
 /** Guarda a corrida que acabou (vitória, derrota ou abandono). */
 export function registrarCorrida(c: Corrida, resultado: CorridaRegistrada['resultado']): void {
+  // As que terminam na mesa já foram conferidas lá.
+  if (resultado === 'abandonada') conferirNaTrilha(c);
   try {
     const lista = carregarRegistro();
     lista.unshift({
@@ -51,6 +56,7 @@ export function registrarCorrida(c: Corrida, resultado: CorridaRegistrada['resul
       mesasVencidas: c.mesasVencidas,
       amuletos: c.amuletos.map((a) => AMULETOS[a.id].nome),
       baralho: c.baralhoDeSaida,
+      geada: c.geada || undefined,
       dupla: c.pessoas === 2 || undefined,
       trio: c.pessoas === 3 || undefined,
       diario: structuredClone(c.diario),
@@ -82,7 +88,7 @@ const comBaralho = (id?: IdBaralho) => (id && id !== 'normal' ? ` · ${BARALHOS[
 function linhaCorrida(r: CorridaRegistrada): string {
   const ultima = r.diario.mesas.at(-1);
   const onde = ultima ? `pago ${r.pago}, ${nomeMesa(ultima)}` : `pago ${r.pago}`;
-  return `${data(r.quando)} · ${NOME_RESULTADO[r.resultado]} · ${onde} · ${r.mesasVencidas} mesas · Glória ${r.gloriaTotal}${comBaralho(r.baralho)}${r.dupla ? ' · em dupla' : r.trio ? ' · em trio' : ''}`;
+  return `${data(r.quando)} · ${NOME_RESULTADO[r.resultado]} · ${onde} · ${r.mesasVencidas} mesas · Glória ${r.gloriaTotal}${comBaralho(r.baralho)}${r.geada ? ` · Geada ${r.geada}` : ''}${r.dupla ? ' · em dupla' : r.trio ? ' · em trio' : ''}`;
 }
 
 /** Texto completo para o jogador copiar e mandar. */
@@ -146,7 +152,7 @@ export function relatorioCompleto(lista: CorridaRegistrada[], atual: Corrida | n
   const partes = [`Pago Assombrado · relatório completo · ${data(new Date().toISOString())}`, ''];
   if (atual) {
     partes.push(
-      ...relatorioDaCorrida(`=== Corrida em andamento · pago ${atual.pago} · ${atual.pila} pila · Glória ${atual.gloriaTotal}${comBaralho(atual.baralhoDeSaida)} ===`, {
+      ...relatorioDaCorrida(`=== Corrida em andamento · pago ${atual.pago} · ${atual.pila} pila · Glória ${atual.gloriaTotal}${comBaralho(atual.baralhoDeSaida)}${atual.geada ? ` · Geada ${atual.geada}` : ''} ===`, {
         amuletos: atual.amuletos.map((a) => AMULETOS[a.id].nome),
         diario: atual.diario,
       }),

@@ -16,13 +16,16 @@ import {
   type IdChefe,
   type Marca,
   type Mesa,
+  type OpcoesCorrida,
   TOTAL_PAGOS,
   aleatorioComSemente,
   carta,
+  conferirTrilha,
   ehManilha,
   forca,
   miuda,
   naipeNaFrente,
+  progressoNovo,
   descerUmDegrau,
   noFundoDoNaipe,
   noTopoDoNaipe,
@@ -63,6 +66,8 @@ export interface OpcoesJogador {
   casual?: boolean;
   /** Baralho de saída (padrão: o normal). */
   baralho?: IdBaralho;
+  /** Geada, amuletos trancados e estreias (experimentos "geadas" e "trilha"). */
+  corrida?: OpcoesCorrida;
   /** Quanto o jogador se apega aos amuletos do estilo (padrão 0,2; baixo = só desempata). */
   apego?: number;
 }
@@ -94,6 +99,8 @@ export interface CorridaJogada {
   niveis: Partial<Record<Benzivel, number>>;
   gasto: number;
   sobra: number;
+  /** Passos da trilha que a corrida cumpriria para quem está começando. */
+  passos: string[];
   /** Quantos 4, 5 e 6 o baralho tem no fim. */
   miudas: number;
   /** De todas as mãos jogadas: quantas tiveram flor, e quantas o jogador venceu. */
@@ -146,7 +153,7 @@ export class Jogador {
     this.rnd = aleatorioComSemente(o.semente);
     this.cabeca = aleatorioComSemente(o.semente ^ 0x5bd1e995);
     this.estilo = o.estilo ?? 'livre';
-    this.c = corrida ?? new Corrida(this.rnd, o.baralho);
+    this.c = corrida ?? new Corrida(this.rnd, o.baralho, o.corrida);
     this.calarDiario();
     for (const id of o.presente ?? []) this.c.amuletos.push({ id, acabamento: 'assombrado' });
     this.julgar();
@@ -598,6 +605,7 @@ export class Jogador {
       niveis: c.niveis,
       gasto: this.gasto,
       sobra: c.pila,
+      passos: conferirTrilha(progressoNovo(), c).novos.map((t) => t.id),
       miudas: b.filter(miuda).length,
       maos: this.vistas.length,
       flores: this.vistas.filter((v) => v.mao.temFlorDe(0)).length,

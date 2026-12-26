@@ -16,3 +16,5 @@ export * from './corrida-dupla';
 export * from './baralho';
 export * from './baralhos';
 export * from './benfeitorias';
+export * from './geadas';
+export * from './progresso';
