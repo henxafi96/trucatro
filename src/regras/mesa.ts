@@ -70,6 +70,13 @@ export interface AjusteDaMao {
   presa?: number;
   /** Carta que saiu da mão antes de a mão começar, e a que ficou no lugar dela (Boitatá). */
   queimada?: CartaQueimada;
+  /** Cartas que trocaram de mão (Baile dos Enforcados). */
+  permuta?: Permuta;
+}
+
+export interface Permuta {
+  dada: Carta;
+  recebida: Carta;
 }
 
 export interface CartaQueimada {
@@ -161,6 +168,8 @@ export class Mesa {
   avisoDaMao: string | null = null;
   /** A carta que o Boitatá levou nesta mão, para a tela mostrar o fogo. */
   cartaQueimada: CartaQueimada | null = null;
+  /** A troca de pares do Baile nesta mão. */
+  permuta: Permuta | null = null;
 
   protected proximoMao: Jogador;
   private readonly aleatorio: Aleatorio;
@@ -255,6 +264,7 @@ export class Mesa {
     });
     this.avisoDaMao = ajuste?.aviso ?? null;
     this.cartaQueimada = ajuste?.queimada ?? null;
+    this.permuta = ajuste?.permuta ?? null;
     const o = this.opcoes;
     const mao = new Mao({
       ...regrasDaMao(o),

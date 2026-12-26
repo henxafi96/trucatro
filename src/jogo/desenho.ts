@@ -145,9 +145,12 @@ export const IDS_RETRATO = [
   ...['cavalo', 'cusco', 'quero_quero', 'capivara', 'touro', 'ovelha', 'graxaim', 'coruja'],
   ...['boitata', 'teiniagua', 'lobisomem', 'mula_sem_cabeca', 'noiva_da_serra', 'fantasma_tropeiro', 'baile_dos_enforcados', 'mae_dagua', 'porca_dos_sete_leitoes'],
 ];
-/** Os retratos e as caretas das falas prontas. */
+/** Figuras que atravessam a mesa nas assombrações (`scripts/visagens/`). */
+const FIGURAS_VISAGEM = ['leitao', 'porca', 'mula_0', 'mula_1', 'lua'];
+/** Os retratos, as caretas das falas prontas e as figuras das assombrações. */
 export function carregarRetratos(cena: Phaser.Scene) {
   for (const id of IDS_RETRATO) cena.load.image(`retrato-${id}`, `retratos/${id}.webp`);
+  for (const id of FIGURAS_VISAGEM) cena.load.image(`visagem-${id}`, `visagens/${id}.webp`);
   for (const { careta } of FALAS) cena.load.image(`careta-${careta}`, `caretas/${careta}.webp`);
 }
 

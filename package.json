@@ -16,7 +16,7 @@
     "preview": "vite preview --host",
     "sons": "tsx scripts/sons/gerar.ts",
     "vozes": "tsx scripts/sons/vozes.ts",
-    "arte": "tsx scripts/cartas/gerar.ts && tsx scripts/itens/gerar.ts && tsx scripts/retratos/gerar.ts && tsx scripts/caretas/gerar.ts && tsx scripts/fundos/gerar.ts",
+    "arte": "tsx scripts/cartas/gerar.ts && tsx scripts/itens/gerar.ts && tsx scripts/retratos/gerar.ts && tsx scripts/caretas/gerar.ts && tsx scripts/fundos/gerar.ts && tsx scripts/visagens/gerar.ts",
     "servidor": "node scripts/rankeado/juntar.mjs"
   },
   "license": "SEE LICENSE IN LICENSE.md",
