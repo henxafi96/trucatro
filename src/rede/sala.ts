@@ -36,7 +36,10 @@ export interface OpcoesSala<M> {
   aoMudar: (estado: EstadoSala, motivo?: MotivoFechada) => void;
 }
 
-type Envelope<M> = { t: 'msg'; m: M } | { t: 'vivo' } | { t: 'cheia' } | { t: 'tchau' };
+type Envelope<M> = { t: 'msg'; m: M } | { t: 'pedaco'; p: string; fim: boolean } | { t: 'vivo' } | { t: 'cheia' } | { t: 'tchau' };
+
+/** O PeerJS recusa mensagens de mais de 16 KB: as maiores (uma corrida inteira) vão em pedaços deste tamanho, em letras. */
+const PEDACO = 4000;
 
 const DIGITOS = 4;
 /** De quanto em quanto tempo cada lado avisa que está vivo. */
@@ -119,7 +122,12 @@ export class Sala<M> {
   /** Manda uma mensagem. Devolve `false` (e não manda) se a ligação não está de pé. */
   enviar(msg: M): boolean {
     if (this._estado !== 'ligada') return false;
-    return this.mandar(this.conexao, { t: 'msg', m: msg });
+    const inteira = JSON.stringify(msg);
+    if (inteira.length <= PEDACO) return this.mandar(this.conexao, { t: 'msg', m: msg });
+    for (let i = 0; i < inteira.length; i += PEDACO) {
+      if (!this.mandar(this.conexao, { t: 'pedaco', p: inteira.slice(i, i + PEDACO), fim: i + PEDACO >= inteira.length })) return false;
+    }
+    return true;
   }
 
   /** Sai da sala de vez e avisa o outro. */
@@ -245,12 +253,20 @@ export class Sala<M> {
   }
 
   private escutar(c: DataConnection) {
+    /** Pedaços já recebidos de uma mensagem grande. Os de uma ligação que caiu se perdem com ela. */
+    let pedacos = '';
     c.on('data', (dado) => {
       if (c !== this.conexao) return;
       this.ultimaNoticia = Date.now();
       const e = dado as Envelope<M>;
       if (e?.t === 'msg') this.opcoes.aoReceber(e.m);
-      else if (e?.t === 'cheia') this.encerrar('cheia');
+      else if (e?.t === 'pedaco') {
+        pedacos += e.p;
+        if (!e.fim) return;
+        const inteira = pedacos;
+        pedacos = '';
+        this.opcoes.aoReceber(JSON.parse(inteira) as M);
+      } else if (e?.t === 'cheia') this.encerrar('cheia');
       else if (e?.t === 'tchau') this.encerrar('saiu');
     });
     const caiu = () => {

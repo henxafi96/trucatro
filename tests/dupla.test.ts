@@ -139,9 +139,39 @@ describe('mão em dupla: cantos', () => {
       CARTAS[3],
     ];
     const m = nova({ cartas: flores });
-    fazer(m, [0, cantar('flor')], [3, QUERO]);
+    fazer(m, [0, cantar('flor')]);
+    // Só quem tem flor responde: o parceiro dele não pode querer nem subir.
+    expect(m.decidem).toEqual([1]);
+    m.aplicar(1, QUERO);
     expect(m.pontos).toEqual([6, 0]);
     expect(m.vista(2).pontosFlorDe(0)).toBe(0);
+  });
+  describe('flor vem primeiro', () => {
+    const FLOR2: OpcoesMaoDupla['cartas'] = [CARTAS[0], CARTAS[1], [carta(7, 'copas'), carta(5, 'copas'), carta(1, 'copas')], CARTAS[3]];
+    it('o parceiro de quem tem flor não canta envido, mas canta truco', () => {
+      const m = nova({ cartas: FLOR2 });
+      expect(m.parceiroTemFlorACantar(0)).toBe(true);
+      expect(m.ehValida(0, cantar('envido'))).toBe(false);
+      expect(m.ehValida(0, cantar('truco'))).toBe(true);
+    });
+    it('responde quem tem flor, e não o parceiro', () => {
+      const m = nova({ cartas: FLOR2, mao: 1 });
+      m.aplicar(1, cantar('envido'));
+      expect(m.decidem).toEqual([2]);
+      m.aplicar(2, cantar('flor'));
+      expect(m.pontos).toEqual([3, 0]);
+      expect(m.pendente).toBeNull();
+    });
+    it('vale mesmo depois do truco aceito, até ele jogar a primeira carta', () => {
+      const m = nova({ cartas: FLOR2 });
+      fazer(m, [0, cantar('truco')], [1, QUERO], [0, jogar(E1)], [1, jogar(carta(6, 'ouros'))]);
+      expect(m.ehValida(2, cantar('envido'))).toBe(false);
+      m.aplicar(2, cantar('flor'));
+      expect(m.pontos).toEqual([3, 0]);
+      expect(m.decidem).toEqual([2]);
+      m.aplicar(2, jogar(carta(5, 'copas')));
+      expect(m.parceiroTemFlorACantar(0)).toBe(false);
+    });
   });
   it('ir ao baralho entrega a mão da dupla', () => {
     const m = nova();
@@ -268,6 +298,16 @@ describe('corrida em dupla', () => {
     if (c.fim) return;
     c.corridas.forEach((x) => x.irAoBolicho());
     expect(c.corridas[0].oferta).not.toEqual(c.corridas[1].oferta);
+  });
+  it('mate e causo só no lugar de um dos jogadores', () => {
+    const c = new CorridaDupla(3);
+    c.lance({ tipo: 'sentar' });
+    c.lance({ tipo: 'dar' });
+    for (const lugar of [1, 3] as unknown as 0[]) {
+      expect(() => c.lance({ tipo: 'mate', lugar, cartas: [0] })).toThrow();
+      expect(() => c.lance({ tipo: 'causo', lugar, i: 0, cartas: [] })).toThrow();
+    }
+    expect(c.quantosLances).toBe(2);
   });
   it('não senta enquanto um ainda está no Bolicho', () => {
     const c = new CorridaDupla(3);

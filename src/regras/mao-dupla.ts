@@ -28,6 +28,8 @@ import {
  * - A vaza é da equipe da carta mais forte. Só é parda se as mais fortes forem de equipes diferentes.
  * - Qualquer um da dupla responde ao canto do outro lado, e a resposta vale pelos dois.
  * - Envido e flor: vale o maior da dupla. Empate fica com quem está mais perto do mão.
+ * - Flor vem primeiro: quem tem flor pode cantá-la até jogar a sua primeira carta, mesmo com o truco
+ *   já aceito. Até lá, o parceiro não canta envido nem responde canto no lugar dele.
  * - Ir ao baralho entrega a mão da dupla.
  */
 export type Assento = 0 | 1 | 2 | 3;
@@ -153,12 +155,21 @@ export class MaoDupla {
   get nivelTruco(): 1 | 2 | 3 | 4 {
     return this._nivelTruco;
   }
-  /** Quem pode agir agora: o da vez ou, com canto pendente, qualquer um da outra dupla. */
+  /**
+   * Quem pode agir agora: o da vez ou, com canto pendente, qualquer um da outra dupla. Se um dos
+   * dois tem flor para cantar, a palavra é dele; flor só quem tem responde.
+   */
   get decidem(): Assento[] {
     if (this._terminada) return [];
     if (!this._pendente) return [this.vez];
     const primeiro = proximoAssento(this._quemCantou!);
-    return [primeiro, parceiroDe(primeiro)];
+    const dupla = [primeiro, parceiroDe(primeiro)];
+    const daFlor = dupla.filter((a) => (this._pendente!.tipo === 'flor' ? this.temFlorDe(a) : this.podeCantarFlor(a)));
+    return daFlor.length ? daFlor : dupla;
+  }
+  /** O parceiro de `a` tem flor e ainda pode cantá-la. */
+  parceiroTemFlorACantar(a: Assento): boolean {
+    return this.podeCantarFlor(parceiroDe(a));
   }
   get equipeQueDecide(): Jogador {
     return this._pendente ? outro(this._pendente.cantou) : equipeDe(this.vez);
@@ -216,7 +227,10 @@ export class MaoDupla {
 
   private podeCantarFlor(a: Assento): boolean {
     if (!this.temFlorDe(a) || this.envidoEncerrado || this.jaJogouNaPrimeira(a)) return false;
-    return this._pendente?.tipo === 'envido' || this.janelaEnvidoAberta(a);
+    const p = this._pendente;
+    if (p?.tipo === 'envido') return true;
+    // O truco pode ter sido cantado e aceito antes de ele ter a palavra: a flor continua valendo.
+    return this.o.semEnvidoPara !== equipeDe(a) && (p === null || (p.tipo === 'truco' && this.trucoSuspenso === null));
   }
 
   /** O que o jogador do lugar `a` pode fazer agora. */
@@ -226,7 +240,7 @@ export class MaoDupla {
     const acoes: Acao[] = [];
     const cantar = (canto: Canto) => acoes.push({ tipo: 'cantar', canto });
     const envidos = () => {
-      if (!this.janelaEnvidoAberta(a) || this.semEnvido) return;
+      if (!this.janelaEnvidoAberta(a) || this.semEnvido || this.parceiroTemFlorACantar(a)) return;
       cantar('envido');
       cantar('real_envido');
       cantar('falta_envido');
