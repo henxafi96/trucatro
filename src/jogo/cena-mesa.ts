@@ -8,8 +8,8 @@ import {
   type Evento,
   type Jogador,
   type LeituraDaMao,
-  type Mao,
   type Mesa,
+  MesaSolo,
   type MotivoPontos,
   type ResumoGloria,
   CHEFES,
@@ -54,7 +54,7 @@ import { fundoFixo } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, criarFichaCauso, mostrarOrdemDasCartas } from './paineis';
-import { apagarCorrida, salvarCorrida } from './salvar';
+import { apagarCorrida, salvarCorrida, salvarMesa } from './salvar';
 import { registrarCorrida } from './registro';
 import { type LinhaFim, mostrarTelaFim } from './fim';
 import { NOME_BENZIVEL, NOME_CANTO, NOME_MOTIVO, type NomesAdversario, descricaoAmuleto, nomesDoAdversario, rotuloAmuleto } from './textos';
@@ -174,8 +174,8 @@ export class CenaMesa extends Phaser.Scene {
   protected mesa!: Mesa;
   /** A mão pelos olhos deste jogador: é por ela que a tela lê tudo. */
   protected mao!: LeituraDaMao;
-  /** A mão que o jogador e o bot jogam (a dupla joga por outro caminho). */
-  private emJogo!: Mao;
+  /** A mesa que o jogador e o bot jogam, salva a cada lance (a dupla joga por outro caminho). */
+  private solo: MesaSolo | null = null;
   protected eventosLidos = 0;
   protected ocupado = false;
   protected camada!: Phaser.GameObjects.Container;
@@ -222,8 +222,9 @@ export class CenaMesa extends Phaser.Scene {
     return layoutMesa(PAISAGEM);
   }
 
-  init(dados: { corrida: Corrida }) {
+  init(dados: { corrida: Corrida; retomar?: MesaSolo }) {
     this.corrida = dados.corrida;
+    this.solo = dados.retomar ?? null;
     this.fundo = null;
     this.refazerFim = null;
     this.L = this.layout();
@@ -250,10 +251,40 @@ export class CenaMesa extends Phaser.Scene {
 
   /** Senta à mesa e mostra quem é o adversário. */
   protected comecar() {
-    this.mesa = this.corrida.iniciarMesa();
+    const retomada = !!this.solo;
+    this.solo ??= new MesaSolo(this.corrida, Math.floor(Math.random() * 0x100000000));
+    this.mesa = this.solo.mesa;
     this.bot = botDaMesa(this.corrida.tipoMesa, this.corrida.chefeAtual, this.corrida.adversarioMedroso);
-    salvarCorrida(this.corrida);
-    this.mostrarAbertura();
+    salvarMesa(this.solo);
+    if (retomada) this.retomar();
+    else this.mostrarAbertura();
+  }
+
+  /** O jogo foi fechado no meio desta mesa: volta ao ponto em que ela estava. */
+  private retomar() {
+    const { mesa } = this;
+    const ultima = mesa.historico.at(-1);
+    if (!mesa.maoAtual && !ultima) return this.mostrarAbertura();
+    this.mao = mesa.maoAtual ?? ultima!.mao;
+    this.eventosLidos = this.mao.eventos.length;
+    this.ganaAnterior = calcularGloria(this.mao, 0, mesa.niveis).gana;
+    this.vazasDestacadas = this.mao.vazas.filter((v) => v.vencedor !== undefined).length;
+    this.ultimaJogada = null;
+    this.envidoAberto = false;
+    this.gloriaExibida = null;
+    this.posicoes.clear();
+    this.viradasNaTela.clear();
+    this.cartasNaMesa = [];
+    if (!mesa.maoAtual) {
+      // Fechou depois de contar a mão: mostra o resumo dela de novo e segue dali.
+      this.ocupado = true;
+      this.desenhar();
+      this.mostrarResumo(ultima!.gloria);
+    } else if (this.mao.terminada) {
+      this.ocupado = true;
+      this.desenhar();
+      this.time.delayedCall(600 * fatorEspera(), () => this.fecharMao());
+    } else this.depoisDeDar();
   }
 
   /** Textura do retrato do adversário desta mesa (chefe ou tipo de mesa). */
@@ -302,7 +333,8 @@ export class CenaMesa extends Phaser.Scene {
   }
 
   protected darCartas() {
-    this.mao = this.emJogo = this.mesa.novaMao();
+    this.mao = this.solo!.darCartas();
+    salvarMesa(this.solo!);
     this.mostrarMaoNova(6);
   }
 
@@ -348,7 +380,8 @@ export class CenaMesa extends Phaser.Scene {
     this.envidoAberto = false;
     this.selecaoTroca = null;
     this.selecaoCauso = null;
-    this.emJogo.aplicar(acao);
+    this.solo!.aplicar(acao);
+    salvarMesa(this.solo!);
     this.processarEventos();
   }
 
@@ -371,7 +404,9 @@ export class CenaMesa extends Phaser.Scene {
 
   /** Mão terminada: conta a Glória. */
   protected fecharMao() {
-    void this.animarPontuacao(this.mesa.encerrarMao());
+    const resumo = this.solo!.encerrarMao();
+    salvarMesa(this.solo!);
+    void this.animarPontuacao(resumo);
   }
 
   /** Se a Gana da mão subiu desde o último desenho (canto vencido), devolve o que comemorar. */
@@ -413,7 +448,7 @@ export class CenaMesa extends Phaser.Scene {
       this.ocupado = false;
       const mesa = this.mesa;
       this.aplicar(
-        this.bot(this.emJogo, Math.random, {
+        this.bot(this.solo!.mao, this.solo!.sorteioDoBot(), {
           tentosFaltando: mesa.alvoAdversario - mesa.tentosAdversarioAoVivo,
           progressoDoJogador: mesa.gloria / mesa.metaGloria,
           raiva: mesa.raiva,
@@ -1007,8 +1042,8 @@ export class CenaMesa extends Phaser.Scene {
 
   protected usarCauso(i: number, indices: number[]) {
     const def = CAUSOS[this.corrida.causos[i]!];
-    const resultado = this.corrida.usarCauso(i, indices);
-    salvarCorrida(this.corrida);
+    const resultado = this.solo!.usarCauso(i, indices);
+    salvarMesa(this.solo!);
     avisar(this, `${def.nome}: ${resultado}`);
     this.desenhar();
   }
@@ -1036,7 +1071,8 @@ export class CenaMesa extends Phaser.Scene {
     const sel = this.selecaoTroca;
     if (!sel || sel.length === 0) return;
     const gratis = sel.length === 1 && this.mesa.trocasGratis > 0;
-    this.mesa.trocarCartas(sel);
+    this.solo!.trocarCartas(sel);
+    salvarMesa(this.solo!);
     this.selecaoTroca = null;
     this.balao(0, gratis ? 'A vela do Negrinho trouxe carta nova!' : 'Um mate e cartas novas!');
     this.desenhar();
@@ -1270,8 +1306,8 @@ export class CenaMesa extends Phaser.Scene {
         {
           rotulo: '+20 pila',
           acao: () => {
-            c.pila += 20;
-            salvarCorrida(c);
+            this.solo!.ganharPila(20);
+            salvarMesa(this.solo!);
             this.abrirMenuDepois();
           },
         },
