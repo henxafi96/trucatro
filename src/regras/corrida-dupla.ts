@@ -3,7 +3,7 @@ import type { IdBaralho } from './baralhos';
 import { Corrida, type DadosCorrida, type FaseCorrida } from './corrida';
 import type { ResumoGloria } from './gloria';
 import type { Acao } from './mao';
-import type { Assento, AssentoJogador } from './mao-dupla';
+import { type Assento, type AssentoJogador, testaDe } from './mao-dupla';
 import type { OpcoesMesa } from './mesa';
 import { MesaDupla, type UmPorJogador } from './mesa-dupla';
 
@@ -95,6 +95,14 @@ export class CorridaDupla {
   /** Quantos lances a mesa em andamento já teve. */
   get quantosLances(): number {
     return this.lances.length;
+  }
+  /**
+   * Quantos lances já mexeram com o lugar `a` nesta mesa. Na testa, os dos outros duelos não
+   * contam: um pedido continua valendo se só eles andaram.
+   */
+  lancesDe(a: Assento): number {
+    if (!this._mesa?.testaAtual) return this.lances.length;
+    return this.lances.filter((l) => !('lugar' in l) || l.lugar === a || l.lugar === testaDe(a)).length;
   }
   /** Todos estão no mesmo ponto do caminho e prontos para sentar. */
   get prontos(): boolean {

@@ -1,3 +1,4 @@
+import { type Bot, botDaMesa } from '../ia/bot';
 import { type BotDupla, botDaMesaDupla } from '../ia/dupla';
 import {
   type Acao,
@@ -10,20 +11,22 @@ import {
   type IdBaralho,
   type LanceDupla,
   type RespostaDoLance,
+  type UmPorJogador,
   equipeDe,
+  testaDe,
 } from '../regras';
 import type { EstadoSala } from './sala';
 
 /**
- * A corrida em dupla de um dos aparelhos, ligada à do outro. Não desenha nada: as telas leem
- * daqui e são avisadas por `aoAvisar`.
+ * A corrida em dupla ou em trio de um dos aparelhos, ligada à dos outros. Não desenha nada: as
+ * telas leem daqui e são avisadas por `aoAvisar`.
  *
  * O anfitrião (lugar 0) é quem põe os lances da mesa em ordem e quem faz os adversários jogarem.
- * O convidado (lugar 2) pede os lances e só joga quando eles voltam. Fora da mesa, cada um mexe
- * na própria corrida e manda uma cópia ao outro.
+ * Os convidados (lugares 2 e, no trio, 4) pedem os lances e só jogam quando eles voltam. Fora da
+ * mesa, cada um mexe na própria corrida e manda uma cópia aos outros.
  */
 
-/** O que cada um quer fazer no caminho: só acontece quando os dois querem o mesmo. */
+/** O que cada um quer fazer no caminho: só acontece quando todos querem o mesmo. */
 export type Quer = 'sentar' | 'pular' | null;
 
 export type MsgDupla =
@@ -35,7 +38,7 @@ export type MsgDupla =
   | { t: 'eu'; etapa: number; d: DadosDeUm; quer: Quer }
   /** Do convidado: quero fazer este lance, visto até o lance `n`. */
   | { t: 'peco'; n: number; l: LanceDupla }
-  /** Do anfitrião: o lance `n` da mesa é este. `conta` confere se os dois aparelhos estão iguais. */
+  /** Do anfitrião: o lance `n` da mesa é este. `conta` confere se os aparelhos estão iguais. */
   | { t: 'lance'; etapa: number; n: number; l: LanceDupla; conta: number }
   /** O pedido não vale mais (o parceiro foi mais rápido, por exemplo). */
   | { t: 'nao' }
@@ -44,7 +47,7 @@ export type MsgDupla =
   | { t: 'segue'; ponto: number }
   /** Já usei (ou não quero usar) mates e causos na mão `mao`: pode começar. */
   | { t: 'pronto'; mao: number }
-  /** Quero ir ao baralho, o que entrega a mão dos dois. `n` é o lance em que pedi. */
+  /** Quero ir ao baralho, o que entrega a mão de todos. `n` é o lance em que pedi. */
   | { t: 'baralho?'; n: number }
   | { t: 'baralho!'; n: number; sim: boolean }
   | { t: 'recado'; i: number };
@@ -56,18 +59,19 @@ export type AvisoDupla =
   | { t: 'lance' }
   /** O parceiro mudou (Bolicho, vontade de sentar, baralho, pronto para seguir) ou a ligação mudou. */
   | { t: 'parceiro' }
-  | { t: 'recado'; i: number }
+  | { t: 'recado'; i: number; de: AssentoJogador }
   /** O parceiro quer ir ao baralho e espera a resposta (`responderBaralho`). */
   | { t: 'baralho?' }
-  /** O parceiro respondeu ao meu pedido de ir ao baralho. */
-  | { t: 'baralho!'; sim: boolean }
-  /** Os dois aparelhos não conseguem ficar iguais: versões diferentes do jogo. */
+  /** Os parceiros deixaram, ou um deles (`de`) não deixou, eu ir ao baralho. */
+  | { t: 'baralho!'; sim: boolean; de: AssentoJogador }
+  /** Os aparelhos não conseguem ficar iguais: versões diferentes do jogo. */
   | { t: 'versao' };
 
 /** O que a sessão precisa da ligação (é o que a `Sala` oferece). */
 export interface Canal {
   readonly estado: EstadoSala;
-  enviar(msg: MsgDupla): boolean;
+  /** Manda a todos os parceiros ou, com `para`, só a um. */
+  enviar(msg: MsgDupla, para?: AssentoJogador): boolean;
 }
 
 export interface LanceMostrado {
@@ -78,28 +82,38 @@ export interface LanceMostrado {
 /** Lances por mesa ficam muito abaixo disso; junta etapa e lance num número só. */
 const PONTOS_POR_ETAPA = 100000;
 
+/** O que sei de um parceiro. */
+class Parceiro {
+  quer: Quer = null;
+  /** O baralho que ele escolheu para a próxima corrida. */
+  baralho: IdBaralho | null = null;
+  /** Até que ponto da mesa ele já viu. */
+  ponto = -1;
+  maoPronta = -1;
+  /** Em que lance ele pediu para ir ao baralho. */
+  pediuBaralhoEm = -1;
+  /** Ele deixou eu ir ao baralho (vale para o meu pedido atual). */
+  deixou = false;
+  constructor(readonly lugar: AssentoJogador) {}
+}
+
 export class SessaoDupla {
   dupla: CorridaDupla | null = null;
   canal: Canal | null = null;
   aoAvisar: (a: AvisoDupla) => void = () => {};
   meuQuer: Quer = null;
-  querDoParceiro: Quer = null;
   meuBaralho: IdBaralho | null = null;
-  /** O baralho que o parceiro escolheu para a próxima corrida. */
-  baralhoDoParceiro: IdBaralho | null = null;
   /** Fiz um pedido que ainda não saiu em `proximo()`: até lá não faço outro (toque duplo). */
   esperandoResposta = false;
 
   /** Lances recebidos (convidado) ou pedidos (anfitrião) que a tela ainda não mostrou. */
-  private fila: { l: LanceDupla; n: number; conta?: number; meu?: boolean; adversario?: boolean }[] = [];
+  private fila: { l: LanceDupla; n: number; conta?: number; de?: AssentoJogador; adversario?: boolean }[] = [];
+  private readonly parceiros: Parceiro[];
   private meuPonto = -1;
-  private pontoDoParceiro = -1;
   private minhaMaoPronta = -1;
-  private maoProntaDoParceiro = -1;
-  /** Em que lance eu (ou o parceiro) pedi para ir ao baralho. */
+  /** Em que lance eu pedi para ir ao baralho. */
   private meuBaralhoEm = -1;
-  private baralhoDeleEm = -1;
-  private bot: { etapa: number; joga: BotDupla } | null = null;
+  private bot: { etapa: number; joga: BotDupla; naTesta: Bot } | null = null;
   private desiguais = 0;
   /** Corrida que já acabou, para não voltar a ela ao começar outra. */
   private terminada: number | null = null;
@@ -108,13 +122,41 @@ export class SessaoDupla {
     readonly lugar: AssentoJogador,
     private readonly salvar: (d: DadosDupla | null) => void = () => {},
     private readonly semear: () => number = () => Math.floor(Math.random() * 2 ** 31),
-  ) {}
+    readonly pessoas: 2 | 3 = 2,
+  ) {
+    const lugares: AssentoJogador[] = pessoas === 2 ? [0, 2] : [0, 2, 4];
+    // Na ordem da roda, a partir de mim.
+    const eu = lugares.indexOf(lugar);
+    this.parceiros = lugares.slice(1).map((_, i) => new Parceiro(lugares[(eu + 1 + i) % pessoas]!));
+  }
+
 
   get anfitriao(): boolean {
     return this.lugar === 0;
   }
+  /** O parceiro (na dupla) ou o primeiro deles na roda, depois de mim. */
   get parceiro(): AssentoJogador {
-    return this.lugar === 0 ? 2 : 0;
+    return this.parceiros[0]!.lugar;
+  }
+  get lugaresDosParceiros(): AssentoJogador[] {
+    return this.parceiros.map((p) => p.lugar);
+  }
+  private de(lugar: AssentoJogador): Parceiro {
+    const p = this.parceiros.find((x) => x.lugar === lugar);
+    if (!p) throw new Error(`Não há parceiro no lugar ${lugar}.`);
+    return p;
+  }
+  querDe(lugar: AssentoJogador): Quer {
+    return this.de(lugar).quer;
+  }
+  baralhoDe(lugar: AssentoJogador): IdBaralho | null {
+    return this.de(lugar).baralho;
+  }
+  get querDoParceiro(): Quer {
+    return this.parceiros[0]!.quer;
+  }
+  get baralhoDoParceiro(): IdBaralho | null {
+    return this.parceiros[0]!.baralho;
   }
   get ligada(): boolean {
     return this.canal?.estado === 'ligada';
@@ -131,33 +173,49 @@ export class SessaoDupla {
   get jaSegui(): boolean {
     return this.meuPonto === this.ponto;
   }
+  /** Todos os parceiros já viram este ponto da mesa. */
   get parceiroJaSeguiu(): boolean {
-    return this.pontoDoParceiro === this.ponto;
+    return this.parceiros.every((p) => p.ponto === this.ponto);
   }
 
   /** Número da mão em andamento na corrida, ou -1 se não há mão. */
   private get maoAgora(): number {
     const m = this.dupla?.mesa;
-    return m?.maoAtual ? this.dupla!.etapa * PONTOS_POR_ETAPA + m.historico.length : -1;
+    return m?.maoAtual || m?.testaAtual ? this.dupla!.etapa * PONTOS_POR_ETAPA + m.historico.length : -1;
   }
   get estouPronto(): boolean {
     return this.minhaMaoPronta === this.maoAgora;
   }
   get parceiroPronto(): boolean {
-    return this.maoProntaDoParceiro === this.maoAgora;
+    return this.parceiros.every((p) => p.maoPronta === this.maoAgora);
   }
-  /** Começo da mão: ninguém faz o primeiro lance até os dois dizerem que já usaram mates e causos. */
+  /**
+   * Começo da mão: ninguém faz o primeiro lance até todos dizerem que já usaram mates e causos.
+   * Na testa, cada duelo começa quando o jogador dele está pronto, sem esperar os outros.
+   */
   get preparando(): boolean {
-    const mao = this.dupla?.mesa?.maoAtual;
+    return this.preparandoEm(this.lugar);
+  }
+  private preparandoEm(lugar: AssentoJogador): boolean {
+    const mesa = this.dupla?.mesa;
+    const duelo = mesa?.testaAtual?.dueloDe(lugar);
+    if (duelo) return !duelo.terminada && duelo.eventos.length === 0 && !this.prontoEm(lugar);
+    const mao = mesa?.maoAtual;
     return !!mao && !mao.terminada && mao.eventos.length === 0 && !(this.estouPronto && this.parceiroPronto);
   }
-  /** Estou esperando o parceiro dizer se vamos ao baralho. */
+  private prontoEm(lugar: AssentoJogador): boolean {
+    return lugar === this.lugar ? this.estouPronto : this.de(lugar).maoPronta === this.maoAgora;
+  }
+  /** Estou esperando os parceiros dizerem se vamos ao baralho. */
   get esperandoBaralho(): boolean {
     return this.meuBaralhoEm === this.ponto;
   }
-  /** O parceiro espera a minha resposta sobre ir ao baralho. */
+  /** O parceiro que espera a minha resposta sobre ir ao baralho, se houver. */
+  get quemQuerBaralho(): AssentoJogador | null {
+    return this.parceiros.find((p) => p.pediuBaralhoEm === this.ponto)?.lugar ?? null;
+  }
   get parceiroQuerBaralho(): boolean {
-    return this.baralhoDeleEm === this.ponto;
+    return this.quemQuerBaralho !== null;
   }
 
   private mandarBaralho(): void {
@@ -171,7 +229,7 @@ export class SessaoDupla {
     this.esperandoResposta = false;
     // Um pedido de baralho feito antes da queda pode ter se perdido: quem quiser pede de novo.
     this.meuBaralhoEm = -1;
-    this.baralhoDeleEm = -1;
+    for (const p of this.parceiros) p.pediuBaralhoEm = -1;
     if (this.ligada) {
       this.mandarBaralho();
       if (this.anfitriao) this.mandarEstado();
@@ -184,10 +242,12 @@ export class SessaoDupla {
     this.aoAvisar({ t: 'parceiro' });
   }
 
-  receber(m: MsgDupla): void {
+  /** Chegou uma mensagem do parceiro `lugar`. */
+  receber(m: MsgDupla, lugar: AssentoJogador = this.parceiro): void {
+    const quem = this.de(lugar);
     switch (m.t) {
       case 'baralho':
-        this.baralhoDoParceiro = m.id;
+        quem.baralho = m.id;
         if (!m.id && !this.dupla && this.meuBaralho) this.mandarBaralho();
         this.comecarSePronta();
         return this.aoAvisar({ t: 'parceiro' });
@@ -195,14 +255,14 @@ export class SessaoDupla {
         return this.receberEstado(m.d);
       case 'eu':
         if (!this.dupla || this.dupla.mesa || m.etapa !== this.dupla.etapa) return;
-        this.dupla.receberCorrida(this.parceiro, m.d);
-        this.querDoParceiro = m.quer;
+        this.dupla.receberCorrida(lugar, m.d);
+        quem.quer = m.quer;
         this.guardar();
         if (!this.decidirCaminho()) this.aoAvisar({ t: 'parceiro' });
         return;
       case 'peco':
         if (!this.anfitriao) return;
-        this.fila.push({ l: m.l, n: m.n });
+        this.fila.push({ l: m.l, n: m.n, de: lugar });
         return this.aoAvisar({ t: 'lance' });
       case 'lance': {
         if (this.anfitriao || !this.dupla) return;
@@ -220,27 +280,29 @@ export class SessaoDupla {
         if (this.anfitriao) this.mandarEstado();
         return;
       case 'segue':
-        this.pontoDoParceiro = m.ponto;
+        quem.ponto = m.ponto;
         this.aoAvisar({ t: 'parceiro' });
         return this.aoAvisar({ t: 'lance' });
       case 'pronto':
-        this.maoProntaDoParceiro = m.mao;
-        this.aoAvisar({ t: 'parceiro' });
-        return;
+        quem.maoPronta = m.mao;
+        return this.aoAvisar({ t: 'parceiro' });
       case 'baralho?':
-        this.baralhoDeleEm = m.n;
+        quem.pediuBaralhoEm = m.n;
         // Se a minha tela ainda não chegou ao lance do pedido, ele espera (veja `proximo`).
-        if (m.n < this.ponto) this.canal?.enviar({ t: 'baralho!', n: m.n, sim: false });
+        if (m.n < this.ponto) this.canal?.enviar({ t: 'baralho!', n: m.n, sim: false }, lugar);
         else this.avisarBaralho();
         return;
       case 'baralho!':
         if (m.n !== this.ponto || !this.esperandoBaralho) return;
+        quem.deixou = m.sim;
+        // Um "não" basta para ficar; para ir, todos têm que deixar.
+        if (m.sim && !this.parceiros.every((p) => p.deixou)) return;
         this.meuBaralhoEm = -1;
-        this.aoAvisar({ t: 'baralho!', sim: m.sim });
+        this.aoAvisar({ t: 'baralho!', sim: m.sim, de: lugar });
         if (m.sim) this.pedir({ tipo: 'falar', lugar: this.lugar, acao: { tipo: 'ir_ao_baralho' } });
         return;
       case 'recado':
-        return this.aoAvisar({ t: 'recado', i: m.i });
+        return this.aoAvisar({ t: 'recado', i: m.i, de: lugar });
     }
   }
 
@@ -274,7 +336,7 @@ export class SessaoDupla {
     this.fila = [];
     this.meuBaralhoEm = -1;
     this.meuQuer = null;
-    this.querDoParceiro = null;
+    for (const p of this.parceiros) p.quer = null;
     this.esperandoResposta = false;
     this.guardar();
     this.aoAvisar({ t: 'refazer' });
@@ -294,8 +356,11 @@ export class SessaoDupla {
   }
 
   private comecarSePronta(): void {
-    if (!this.anfitriao || this.dupla || !this.meuBaralho || !this.baralhoDoParceiro || !this.ligada) return;
-    this.dupla = new CorridaDupla(this.semear(), [this.meuBaralho, this.baralhoDoParceiro]);
+    if (!this.anfitriao || this.dupla || !this.meuBaralho || !this.ligada) return;
+    // O anfitrião é o lugar 0: os parceiros já estão na ordem dos lugares.
+    const baralhos = [this.meuBaralho, ...this.parceiros.map((p) => p.baralho)];
+    if (baralhos.includes(null)) return;
+    this.dupla = new CorridaDupla(this.semear(), baralhos as UmPorJogador<IdBaralho>);
     this.mandarEstado();
     this.refeita();
   }
@@ -317,7 +382,7 @@ export class SessaoDupla {
     this.fila = [];
     this.meuBaralho = null;
     // A escolha guardada pode ser a da corrida velha. Se ele já escolheu a nova, repete ao saber da minha.
-    this.baralhoDoParceiro = null;
+    for (const p of this.parceiros) p.baralho = null;
     this.mandarBaralho();
   }
 
@@ -340,7 +405,7 @@ export class SessaoDupla {
   private decidirCaminho(): boolean {
     const d = this.dupla;
     const q = this.meuQuer;
-    if (!this.anfitriao || !d || !q || q !== this.querDoParceiro || !d.prontos || !this.ligada) return false;
+    if (!this.anfitriao || !d || !q || this.parceiros.some((p) => p.quer !== q) || !d.prontos || !this.ligada) return false;
     if (q === 'pular' && !d.corridas.every((c) => c.podePular)) return false;
     d.lance({ tipo: q });
     this.meuQuer = null;
@@ -354,10 +419,10 @@ export class SessaoDupla {
   /** Peço um lance meu. Ele só acontece quando sair em `proximo()`. */
   pedir(l: LanceDupla): void {
     if (!this.dupla || !this.ligada || this.esperandoResposta) return;
-    const n = this.dupla.quantosLances;
+    const n = this.dupla.lancesDe(this.lugar);
     if (this.anfitriao) {
       this.esperandoResposta = true;
-      this.fila.push({ l, n, meu: true });
+      this.fila.push({ l, n, de: this.lugar });
       this.aoAvisar({ t: 'lance' });
     } else this.esperandoResposta = this.canal!.enviar({ t: 'peco', n, l });
   }
@@ -365,7 +430,7 @@ export class SessaoDupla {
   /** Uma ação da mão, já com a carta trocada pelo índice dela. */
   lanceDaAcao(lugar: Assento, acao: Acao): LanceDupla {
     if (acao.tipo !== 'jogar') return { tipo: 'falar', lugar, acao };
-    return { tipo: 'jogar', lugar, k: this.dupla!.mesa!.maoAtual!.cartasNaMao(lugar).indexOf(acao.carta) };
+    return { tipo: 'jogar', lugar, k: this.dupla!.mesa!.cartasNaMao(lugar).indexOf(acao.carta) };
   }
 
   /** Já usei os mates e causos que queria nesta mão. */
@@ -376,19 +441,25 @@ export class SessaoDupla {
     this.aoAvisar({ t: 'parceiro' });
   }
 
-  /** Ir ao baralho entrega a mão dos dois: só acontece se o parceiro disser que sim. */
+  /**
+   * Ir ao baralho entrega a mão de todos: só acontece se os parceiros disserem que sim. Na testa,
+   * cada um entrega só o próprio duelo e não precisa perguntar.
+   */
   pedirBaralho(): void {
+    if (this.dupla?.mesa?.testaAtual) return this.pedir({ tipo: 'falar', lugar: this.lugar, acao: { tipo: 'ir_ao_baralho' } });
+    for (const p of this.parceiros) p.deixou = false;
     this.meuBaralhoEm = this.ponto;
     this.canal?.enviar({ t: 'baralho?', n: this.ponto });
     this.aoAvisar({ t: 'parceiro' });
   }
   responderBaralho(sim: boolean): void {
-    if (!this.parceiroQuerBaralho) return;
-    this.baralhoDeleEm = -1;
-    this.canal?.enviar({ t: 'baralho!', n: this.ponto, sim });
+    const quem = this.quemQuerBaralho;
+    if (quem === null) return;
+    this.de(quem).pediuBaralhoEm = -1;
+    this.canal?.enviar({ t: 'baralho!', n: this.ponto, sim }, quem);
   }
 
-  /** Terminei de ver este ponto da mesa (abertura, mão jogada, contagem). Com os dois prontos, anda. */
+  /** Terminei de ver este ponto da mesa (abertura, mão jogada, contagem). Com todos prontos, anda. */
   seguir(): void {
     if (this.jaSegui) return;
     this.meuPonto = this.ponto;
@@ -430,24 +501,29 @@ export class SessaoDupla {
     if (!this.ligada || !d.mesa) return null;
     while (this.fila.length) {
       const f = this.fila.shift()!;
-      if (f.meu) this.esperandoResposta = false;
+      if (f.de === this.lugar) this.esperandoResposta = false;
       const r = this.pedidoVale(d, f) ? this.executar(d, f.l) : null;
       if (r) return r;
-      if (!f.meu && !f.adversario) this.canal!.enviar({ t: 'nao' });
+      if (f.de !== undefined && f.de !== this.lugar) this.canal!.enviar({ t: 'nao' }, f.de);
     }
     if (!this.jaSegui || !this.parceiroJaSeguiu) return null;
-    const mao = d.mesa.maoAtual;
+    const mao = d.mesa.maoAtual ?? d.mesa.testaAtual;
     if (mao) return mao.terminada ? this.executar(d, { tipo: 'encerrar' }) : null;
     return this.executar(d, { tipo: d.mesa.resultado ? 'concluir' : 'dar' });
   }
 
-  private pedidoVale(d: CorridaDupla, f: { l: LanceDupla; n: number; meu?: boolean; adversario?: boolean }): boolean {
+  private pedidoVale(d: CorridaDupla, f: { l: LanceDupla; n: number; de?: AssentoJogador; adversario?: boolean }): boolean {
     const l = f.l;
     if (!('lugar' in l)) return false;
     // Pedido feito antes de outro lance sair: um "quero" atrasado cairia em outro canto, e um repetido valeria duas vezes.
-    if (f.n !== d.quantosLances) return false;
-    if ((l.tipo === 'falar' || l.tipo === 'jogar') && this.preparando) return false;
-    return l.lugar === (f.meu ? this.lugar : this.parceiro) || (!!f.adversario && equipeDe(l.lugar) === 1);
+    if (f.n !== d.lancesDe(l.lugar)) return false;
+    if ((l.tipo === 'falar' || l.tipo === 'jogar') && this.preparandoEm(this.jogadorDoDuelo(l.lugar))) return false;
+    return f.adversario ? equipeDe(l.lugar) === 1 : l.lugar === f.de;
+  }
+
+  /** Na testa, o jogador do duelo em que o lugar `a` está. */
+  private jogadorDoDuelo(a: Assento): AssentoJogador {
+    return (equipeDe(a) === 0 ? a : testaDe(a)) as AssentoJogador;
   }
 
   private executar(d: CorridaDupla, l: LanceDupla): LanceMostrado | null {
@@ -463,7 +539,7 @@ export class SessaoDupla {
     return { lance: l, resposta };
   }
 
-  /** Um número que só bate se os dois aparelhos tiverem as mesmas cartas e o mesmo placar. */
+  /** Um número que só bate se os aparelhos tiverem as mesmas cartas e o mesmo placar. */
   private conta(d: CorridaDupla): number {
     let h = d.etapa;
     const junta = (n: number) => (h = (Math.imul(h, 31) + n) | 0);
@@ -471,7 +547,7 @@ export class SessaoDupla {
     if (m) {
       junta(m.gloria * 10);
       junta(m.tentosAdversarioAoVivo);
-      for (const cs of m.maoAtual?.cartasIniciais ?? []) for (const c of cs) junta(c.numero * 10 + c.naipe.charCodeAt(0));
+      for (const cs of m.maoAtual || m.testaAtual ? m.cartasIniciais : []) for (const c of cs) junta(c.numero * 10 + c.naipe.charCodeAt(0));
     }
     for (const c of d.corridas) junta(c.pila * 7 + c.causos.length);
     return h;
@@ -479,8 +555,12 @@ export class SessaoDupla {
 
   /** De qual adversário é a vez, se for de algum. Só o anfitrião joga por eles. */
   get adversarioDaVez(): Assento | null {
-    const mao = this.dupla?.mesa?.maoAtual;
-    if (!this.anfitriao || !mao || mao.terminada || this.preparando) return null;
+    const mesa = this.dupla?.mesa;
+    if (!this.anfitriao || !mesa) return null;
+    const testa = mesa.testaAtual;
+    if (testa) return testa.decidem.find((a) => equipeDe(a) === 1 && !this.preparandoEm(testaDe(a) as AssentoJogador)) ?? null;
+    const mao = mesa.maoAtual;
+    if (!mao || mao.terminada || this.preparando) return null;
     return mao.decidem.find((a) => equipeDe(a) === 1) ?? null;
   }
 
@@ -493,14 +573,16 @@ export class SessaoDupla {
     const c = d.corridaDe(0);
     if (this.bot?.etapa !== d.etapa) {
       const medroso = d.corridas.some((x) => x.adversarioMedroso);
-      this.bot = { etapa: d.etapa, joga: botDaMesaDupla(c.tipoMesa, c.chefeAtual, medroso) };
+      this.bot = { etapa: d.etapa, joga: botDaMesaDupla(c.tipoMesa, c.chefeAtual, medroso), naTesta: botDaMesa(c.tipoMesa, c.chefeAtual, medroso) };
     }
-    const acao = this.bot.joga(mesa.maoAtual!, a, Math.random, {
+    const contexto = {
       tentosFaltando: mesa.alvoAdversario - mesa.tentosAdversarioAoVivo,
       progressoDoJogador: mesa.gloria / mesa.metaGloria,
       raiva: mesa.raiva,
-    });
-    this.fila.push({ l: this.lanceDaAcao(a, acao), n: d.quantosLances, adversario: true });
+    };
+    const duelo = mesa.testaAtual?.dueloDe(a);
+    const acao = duelo ? this.bot.naTesta(duelo, Math.random, contexto) : this.bot.joga(mesa.maoAtual!, a, Math.random, contexto);
+    this.fila.push({ l: this.lanceDaAcao(a, acao), n: d.lancesDe(a), adversario: true });
     this.aoAvisar({ t: 'lance' });
   }
 
