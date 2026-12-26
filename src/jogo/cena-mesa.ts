@@ -1474,7 +1474,7 @@ export class CenaMesa extends Phaser.Scene {
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, () => this.abrirMenuDepois()) },
       itemReportarBug(this, () => this.abrirMenuDepois()),
     ];
-    if (config.modoTeste && !this.corrida.emDupla) itens.push({ rotulo: 'Ferramentas de teste', acao: () => this.mostrarFerramentas() });
+    if (config.ferramentasDeTeste && !this.corrida.emDupla) itens.push({ rotulo: 'Ferramentas de teste', acao: () => this.mostrarFerramentas() });
     itens.push(this.itemDeSair());
     mostrarListaDeBotoes(this, 'Menu', itens);
   }
@@ -1498,7 +1498,7 @@ export class CenaMesa extends Phaser.Scene {
     this.abrirMenu();
   }
 
-  /** Atalhos para testar: só aparecem com o "Modo de teste" ligado. */
+  /** Atalhos para testar: só aparecem com o "Modo de teste" ligado, que fica escondido. */
   protected mostrarFerramentas() {
     const c = this.corrida;
     const ids = Object.keys(CHEFES) as IdChefe[];
