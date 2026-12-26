@@ -4,6 +4,7 @@ import type { Bot } from '../ia/bot';
 import { TORRE, botDoLutador } from '../ia/torre';
 import type { MotivoFechada } from '../rede/sala';
 import { type Acao, type Canto, type Carta, type Evento, type Jogador, type LeituraDaMao, type Mao, type MotivoPontos, chaveAcao, nomeCarta, outro } from '../regras';
+import { RETRATOS_DA_TORRE } from '../versus/retratos';
 import type { Subida } from '../versus/torneio';
 import { criarRetrato } from './cena-versus';
 import { fundoFixo } from './cenario';
@@ -31,7 +32,7 @@ import {
 import { type LinhaFim, mostrarTelaFim } from './fim';
 import { type ItemMenu, confirmar, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, mostrarOrdemDasCartas } from './paineis';
-import { carregarPerfil, carregarRecorde, salvarRecorde, salvarSubida } from './salvar-versus';
+import { carregarPerfil, carregarRecorde, conferirRetratos, salvarRecorde, salvarSubida } from './salvar-versus';
 import type { SessaoOnline } from './sessao-online';
 import type { SessaoRank } from './sessao-rank';
 import { esperaAtual } from './espera';
@@ -940,6 +941,8 @@ export class CenaLuta extends Phaser.Scene {
     const s = (this.dados as { subida: Subida }).subida;
     const andar = s.andar;
     const fichas = s.fichas;
+    const aberto = conferirRetratos();
+    const novos = venci ? RETRATOS_DA_TORRE[andar]!.filter((id) => !aberto(id)) : [];
     s.concluir();
     const caiu = !venci && fichas === 0;
     const restam = s.fichas === 0 ? 'Era a última.' : s.fichas === 1 ? 'Resta 1.' : `Restam ${s.fichas}.`;
@@ -959,6 +962,7 @@ export class CenaLuta extends Phaser.Scene {
         tipo: campeao ? 'campeao' : venci ? 'mesa' : 'derrota',
         titulo: campeao ? 'Campeão da torre!' : venci ? 'Vitória!' : 'Derrota',
         frase: campeao ? undefined : venci ? `${s.fichas > fichas ? 'Ganhou uma ficha! ' : ''}Próximo: ${proximo!.nome}. ${proximo!.estilo}` : caiu ? `Acabaram as fichas. ${andar ? 'Você volta ao primeiro andar' : 'Você recomeça a subida'}, com ${s.fichas} novas.` : `Ficha gasta: você segue no andar ${andar + 1}. ${restam}`,
+        retratosNovos: novos,
         botao: { rotulo: campeao ? 'Ver a torre' : venci ? 'Subir' : 'Voltar à torre', cor: venci ? CORES.principal : CORES.neutro, aoTocar: () => this.irParaTorre(venci, caiu ? andar : 0) },
       });
     };

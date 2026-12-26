@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { TORRE } from '../ia/torre';
 import { DIGITOS_DO_CODIGO, type EstadoSala, type MotivoFechada } from '../rede/sala';
+import { RETRATOS_DA_TORRE, andarDoRetrato } from '../versus/retratos';
 import { ANDARES_COM_FICHA, type Subida } from '../versus/torneio';
 import { cabecalhoDaTela, fundoFixo } from './cenario';
 import {
@@ -21,7 +22,7 @@ import {
   texto,
 } from './desenho';
 import { avisar } from './paineis';
-import { carregarPerfil, carregarRecorde, carregarSala, carregarSubida, salvarPerfil, salvarSala, salvarSubida } from './salvar-versus';
+import { carregarPerfil, carregarRecorde, carregarSala, carregarSubida, conferirRetratos, salvarPerfil, salvarSala, salvarSubida } from './salvar-versus';
 import { SessaoOnline, linkDaSala } from './sessao-online';
 import { recorte, moeda } from './gravura';
 import { PALETA } from './paleta';
@@ -36,6 +37,20 @@ export function criarRetrato(cena: Phaser.Scene, id: string, x: number, y: numbe
   const chave = `retrato-${id}`;
   if (cena.textures.exists(chave)) cont.add(cena.add.image(0, 0, chave).setDisplaySize(raio * 2, raio * 2));
   return cont.setSize(raio * 2, raio * 2);
+}
+
+/** O retrato que ainda falta ganhar: escurecido, com um cadeado no canto. */
+export function criarRetratoTrancado(cena: Phaser.Scene, id: string, x: number, y: number, raio: number): Phaser.GameObjects.Container {
+  const cont = criarRetrato(cena, id, x, y, raio, CORES.cinza);
+  for (const o of cont.list) if (o instanceof Phaser.GameObjects.Image) o.setTint(CORES.cinza);
+  const g = cena.add.graphics();
+  const k = raio / 42;
+  const c = raio - 13 * k;
+  recorte(g, CORES.papel, c - 17 * k, c - 17 * k, 34 * k, 34 * k);
+  g.lineStyle(4 * k, CORES.tinta).strokeRect(c - 6 * k, c - 11 * k, 12 * k, 12 * k);
+  g.fillStyle(CORES.tinta).fillRect(c - 11 * k, c - 2 * k, 22 * k, 14 * k);
+  cont.add(g);
+  return cont;
 }
 
 export function fundoVersus(cena: Phaser.Scene, titulo: string, aoVoltar: () => void) {
@@ -82,7 +97,7 @@ function pedirNome(cena: Phaser.Scene, atual: string, aoSalvar: (nome: string) =
 /** Escolha do nome e do retrato. `aoMudar` redesenha a tela a cada troca; sem ele, só o painel é refeito. */
 export function mostrarPerfil(cena: Phaser.Scene, aoFechar: () => void, botao = 'Pronto', aoMudar?: () => void) {
   const perfil = carregarPerfil();
-  const alt = 850;
+  const alt = 900;
   const { cont, topo } = abrirPainel(cena, alt);
   cont.add(cabecalho(cena, LARGURA / 2, topo + 56, 'Quem é você?', 38, PALETA.tinta));
   const mudar = (p: Partial<typeof perfil>) => {
@@ -102,15 +117,32 @@ export function mostrarPerfil(cena: Phaser.Scene, aoFechar: () => void, botao = 
   });
   cont.add(toque);
   cont.add(criarBotao(cena, 528, topo + 132, 240, 72, botao, CORES.principal, () => (cont.destroy(), aoFechar())));
-  IDS_RETRATO.forEach((id, i) => {
-    const r = criarRetrato(cena, id, LARGURA / 2 + ((i % 6) - 2.5) * 102, topo + 232 + Math.floor(i / 6) * 104, 42, id === perfil.retrato ? CORES.colorado : CORES.tinta);
+  const aberto = conferirRetratos();
+  const livres = IDS_RETRATO.filter((id) => andarDoRetrato(id) === null);
+  const yTorre = topo + 180 + Math.ceil(livres.length / 6) * 104;
+  cont.add(texto(cena, LARGURA / 2, yTorre + 18, 'Da torre: vença um adversário para ganhar', 22, PALETA.tinta, { fontStyle: 'bold' }));
+  const por = (id: string, i: number, y0: number) => {
+    const x = LARGURA / 2 + ((i % 6) - 2.5) * 102;
+    const y = y0 + Math.floor(i / 6) * 104;
+    if (!aberto(id)) {
+      const andar = andarDoRetrato(id)!;
+      const t = criarRetratoTrancado(cena, id, x, y, 42).setInteractive({ useHandCursor: true });
+      t.on('pointerup', () => {
+        if (!foiArrasto()) avisar(cena, `Para ganhar este retrato, vença ${TORRE[andar]!.nome.replace(/^[OA]/, (a) => a.toLowerCase())} no andar ${andar + 1} da torre.`);
+      });
+      cont.add(t);
+      return;
+    }
+    const r = criarRetrato(cena, id, x, y, 42, id === perfil.retrato ? CORES.colorado : CORES.tinta);
     if (id === perfil.retrato) r.setScale(1.14);
     r.setInteractive({ useHandCursor: true });
     r.on('pointerup', () => {
       if (!foiArrasto()) mudar({ retrato: id });
     });
     cont.add(r);
-  });
+  };
+  livres.forEach((id, i) => por(id, i, topo + 232));
+  RETRATOS_DA_TORRE.flat().forEach((id, i) => por(id, i, yTorre + 90));
 }
 
 /** A torre: os dez adversários empilhados, o de baixo mais fácil. */
@@ -202,7 +234,13 @@ export class CenaTorre extends Phaser.Scene {
     const aviso = placar && (placar[0] || placar[1]) ? `Luta em andamento: você ${placar[0]} × ${placar[1]}` : s.andar && !s.fichas ? 'Sem fichas: se perder, volta ao início.' : '';
     if (aviso) texto(this, xt, D ? p.y + 412 : p.y + 196, aviso, 20, PALETA.coloradoEscuro, { fontStyle: 'bold' });
     const rotulo = s.luta ? 'Continuar a luta' : 'Lutar';
-    criarBotao(this, cx, yBotao, 340, 84, rotulo, CORES.principal, () => this.scene.start('luta', { subida: s }), ['enter']);
+    const aberto = conferirRetratos();
+    const premios = RETRATOS_DA_TORRE[s.andar]!.filter((id) => !aberto(id));
+    if (premios.length) {
+      texto(this, cx + 70, yBotao, premios.length > 1 ? 'Valem\nestes' : 'Vale\neste', 18, PALETA.tinta, { fontStyle: 'bold', align: 'center' });
+      premios.forEach((id, i) => criarRetrato(this, id, cx + 138 + i * 74, yBotao, 31));
+    }
+    criarBotao(this, premios.length ? cx - 106 : cx, yBotao, premios.length ? 270 : 340, 84, rotulo, CORES.principal, () => this.scene.start('luta', { subida: s }), ['enter']);
   }
 
   private subirDeNovo() {
