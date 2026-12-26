@@ -2,7 +2,9 @@
 
 **Em resumo:** o código e a arte podem ser vistos, estudados, copiados e modificados de graça, para qualquer fim **não comercial**. É proibido vender o jogo, cobrar por ele, colocar anúncios nele ou usar qualquer parte dele num produto comercial, com ou sem mudanças. Toda cópia precisa levar esta licença e o aviso de autoria abaixo.
 
-O resumo ajuda a entender, mas o que vale é o texto da licença PolyForm Noncommercial 1.0.0, que vem a seguir. Ela cobre tudo neste repositório: código, desenhos, sons e textos. As bibliotecas de terceiros usadas pelo jogo seguem as licenças delas.
+O resumo ajuda a entender, mas o que vale é o texto da licença PolyForm Noncommercial 1.0.0, que vem a seguir. Ela cobre o que está neste repositório: código, desenhos, sons e textos, **menos as vozes gravadas**. As bibliotecas de terceiros usadas pelo jogo seguem as licenças delas.
+
+**Vozes:** as gravações em `scripts/sons/gravacoes/` e os gritos em `public/vozes/`, incluindo os feitos com filtro a partir delas, são de quem emprestou a voz e não fazem parte desta licença. Todos os direitos reservados: elas só podem ser usadas dentro do Pago Assombrado oficial. Não é permitido copiar, redistribuir, modificar, clonar ou treinar modelos com elas. Quem fizer uma cópia do jogo precisa tirar esses arquivos.
 
 Required Notice: Copyright 2026 henxafi96 (https://github.com/henxafi96/trucatro)
 
