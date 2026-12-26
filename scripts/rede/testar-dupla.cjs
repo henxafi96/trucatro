@@ -47,7 +47,7 @@ const AJUDANTES = () => {
       const topo = Math.max(0, ...todos.filter((t) => t.f >= 100 && t.f < 200 && t.o.parentContainer?.input).map((t) => t.f));
       for (const { o, f } of todos.reverse()) {
         if (o.text !== rotulo || f < topo || !o.parentContainer?.input?.enabled) continue;
-        const m = o.getWorldTransformMatrix();
+        const m = o.parentContainer.getWorldTransformMatrix();
         return naTela(cena, m.tx, m.ty);
       }
     }
@@ -177,6 +177,21 @@ const AJUDANTES = () => {
         if (deSeis !== null && !fotos.has(`seis-${quem}-${deSeis}`)) {
           fotos.add(`seis-${quem}-${deSeis}`);
           await foto(p, `15-mao-de-seis-${quem}-${deSeis}`);
+        }
+        // Uma fala por tipo de mão: chega aos parceiros com a careta.
+        const tipoDeMao = await p.evaluate(() => { const c = window.trucatro.scene.getScenes(true)[0]; return window.minhaCarta() && c.mao.vazas.length ? (c.mao.dupla ? 'todos' : 'testa') : null; });
+        if (i === 1 && tipoDeMao && !fotos.has(`fala-${tipoDeMao}`)) {
+          fotos.add(`fala-${tipoDeMao}`);
+          await botao(p, 'Falar');
+          await dormir(300);
+          await foto(p, `16-gaveta-${tipoDeMao}`);
+          await botao(p, 'Escapei por pouco');
+          await dormir(600);
+          const viram = await Promise.all(paginas.map((q) => q.evaluate(() => window.trucatro.scene.getScenes(true)[0].children.list.some((o) => o.depth === 105 && o.list?.some((t) => t.text === 'Escapei por pouco')))));
+          await Promise.all(paginas.map((q, k) => foto(q, `17-fala-${tipoDeMao}-vista-por-${k}`)));
+          if (viram.includes(false)) throw new Error(`Fala não chegou: ${viram}`);
+          console.log('ok  fala pronta,', tipoDeMao);
+          await dormir(2600);
         }
         const carta = await p.evaluate(() => window.minhaCarta());
         if (carta) {

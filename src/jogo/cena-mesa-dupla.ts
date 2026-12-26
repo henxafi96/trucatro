@@ -28,7 +28,8 @@ import { type AtalhoMesa, type BotaoMesa, CenaMesa, type PosicaoCarta, TEMPO_DAR
 import { esperaBot, fatorEspera } from './configuracoes';
 import { CORES, LARGURA, PAISAGEM, criarCarta, criarVerso, texto } from './desenho';
 import { acompanharDupla, irParaATelaDaDupla, itemSairDaDupla, nomeDoParceiro, quemCaiu } from './dupla';
-import { type ItemMenu, confirmar, mostrarListaDeBotoes } from './menu';
+import { Conversa, abaDeFalas, abaDeRecados } from './falas';
+import { type ItemMenu, confirmar } from './menu';
 import { avisar } from './paineis';
 import { NOME_CANTO, NOME_MOTIVO } from './textos';
 import { contorno, recorte } from './gravura';
@@ -146,6 +147,8 @@ export class CenaMesaDupla extends CenaMesa {
   /** Já mostrei o fim do meu duelo: quando os outros acabarem, sigo. */
   private viMeuDuelo = false;
 
+  private conversa = new Conversa(this);
+
   constructor() {
     super('mesa-dupla');
   }
@@ -192,6 +195,7 @@ export class CenaMesaDupla extends CenaMesa {
     const sessao = acompanharDupla(this, (a) => this.avisoDaDupla(a));
     const mesa = sessao?.dupla?.mesa;
     if (!sessao || !mesa) return irParaATelaDaDupla(this);
+    if (this.sessao !== sessao) this.conversa = new Conversa(this);
     this.sessao = sessao;
     this.relogioDoAdversario = null;
     this.gloriaExibida = null;
@@ -243,7 +247,10 @@ export class CenaMesaDupla extends CenaMesa {
 
   private avisoDaDupla(a: AvisoDupla) {
     if (a.t === 'recado') this.falar(a.de, RECADOS[a.i] ?? '');
-    else if (a.t === 'baralho?') this.perguntarBaralho();
+    else if (a.t === 'fala') {
+      if (!this.refazerFim && this.conversa.aceita(a.de, a.i)) this.mostrarFala(a.de, a.i);
+      return;
+    } else if (a.t === 'baralho?') this.perguntarBaralho();
     else if (a.t === 'baralho!' && !a.sim) this.falar(a.de, 'Não, vamos jogar!');
     if (!this.ocupado) this.andar();
   }
@@ -433,24 +440,23 @@ export class CenaMesaDupla extends CenaMesa {
   }
 
   protected override atalhosExtras(): AtalhoMesa[] {
-    return [{ rotulo: 'Falar', desenho: 'causo', cor: CORES.principal, acao: () => this.escolherRecado() }];
+    return [{ rotulo: 'Falar', desenho: 'causo', cor: CORES.principal, acao: () => this.escolherFala() }];
   }
-  private escolherRecado() {
-    mostrarListaDeBotoes(
-      this,
-      this.trio ? 'Falar com os parceiros' : 'Falar com o parceiro',
-      [
-        ...RECADOS.map((r, i) => ({
-          rotulo: r,
-          acao: () => {
-            this.sessao.mandarRecado(i);
-            this.falar(this.eu, r);
-          },
-        })),
-        { rotulo: 'Voltar', cor: CORES.neutro, acao: () => {} },
-      ],
-      'Os adversários não ouvem.',
-    );
+  /** Contra a máquina, só os parceiros ouvem: as falas são para brincar, e os recados, para combinar. */
+  private escolherFala() {
+    this.conversa.abrir([
+      abaDeFalas('Falas', (i) => {
+        this.sessao.mandarFala(i);
+        this.mostrarFala(this.eu, i);
+      }),
+      abaDeRecados('Combinar', RECADOS, (i) => {
+        this.sessao.mandarRecado(i);
+        this.falar(this.eu, RECADOS[i]!);
+      }),
+    ]);
+  }
+  private mostrarFala(a: Assento, i: number) {
+    this.conversa.mostrar(a, i, this.lugarDaFala(a), 1);
   }
 
   // ---------- Nomes ----------
@@ -507,12 +513,19 @@ export class CenaMesaDupla extends CenaMesa {
     return c === 0 ? adversarios.meio! : c === 1 ? adversarios.direita : adversarios.esquerda;
   }
 
+  protected override lugarDoChefe() {
+    return this.naTesta ? super.lugarDoChefe() : this.lugarDe(1);
+  }
+
+  private lugarDaFala(a: Assento): { x: number; y: number } {
+    if (!this.naTesta) return a === this.eu ? this.onde.meuBalao : this.lugarDe(a).balao;
+    if (a === this.eu) return { x: this.L.centro, y: this.L.yBalao[0] };
+    // Em cima do quadro do duelo do parceiro.
+    const { x, y } = this.lugarDoDuelo(a);
+    return { x, y: y - (PAISAGEM ? 100 : 82) };
+  }
   private falar(a: Assento, fala: string, grande = false, canto?: Canto) {
-    if (this.naTesta) {
-      const { x, y } = this.lugarDoDuelo(a);
-      return this.balao(equipeDe(a), fala, grande, canto, a === this.eu ? undefined : { x, y: y + 70 });
-    }
-    this.balao(equipeDe(a), fala, grande, canto, a === this.eu ? this.onde.meuBalao : this.lugarDe(a).balao);
+    this.balao(equipeDe(a), fala, grande, canto, this.lugarDaFala(a));
   }
 
   protected override reagir(evento: Evento) {
@@ -586,9 +599,11 @@ export class CenaMesaDupla extends CenaMesa {
       const dele = equipeDe(a) === 1;
       m.cartasNaMao(a).forEach((c, i) => {
         const cx = cartas.x + i * cartas.passo;
-        const aberta = dele && (c === revelada || c === espiada);
+        const naDanca = c === this.permuta?.dada;
+        const aberta = dele && !naDanca && (c === revelada || c === espiada);
         const carta = this.por(aberta ? criarCarta(this, c, cx, cartas.y, cartas.larg) : criarVerso(this, cx, cartas.y, cartas.larg));
         novasPosicoes.set(c, { x: cx, y: cartas.y, escala: cartas.larg / 120, dele: true });
+        if (naDanca && this.permuta!.dancando) carta.setVisible(false);
         if (this.distribuindo) this.voarDoMonte(carta, cx, cartas.y, (m.n * i + ((a - m.mao + m.n) % m.n)) * TEMPO_DAR);
       });
       const raio = dele ? onde.raioAdversario : 32;
@@ -697,7 +712,7 @@ export class CenaMesaDupla extends CenaMesa {
         const alfa = !resolvida || matou ? 1 : vaza.vencedor === equipeDe(a) || vaza.vencedor === null ? 0.85 : 0.5;
         if (this.jogadaDaVez?.assento === a && this.jogadaDaVez.vaza === i) {
           const origem = this.posicoes.get(c) ?? { x, y: L.yMinha, escala: 1, dele: a !== this.eu };
-          this.animacao.voar(this.jogadaDaVez, carta, origem, { x, y });
+          this.voarParaVaza(this.jogadaDaVez, c, carta, origem, { x, y }, a === this.eu);
         }
         if (nova && alfa < 1) this.animacao.destacar(carta, { alpha: alfa }, { delay: 350, duration: 300 });
         else carta.setAlpha(alfa);
@@ -721,7 +736,7 @@ export class CenaMesaDupla extends CenaMesa {
   }
   protected override desenharInfo() {
     if (this.naTesta) return super.desenharInfo();
-    if (this.queima) return;
+    if (this.queima || this.permuta) return;
     // Em pé, a dica da troca (ou do causo) toma o lugar destas linhas.
     if (!PAISAGEM && (this.selecaoTroca ?? this.selecaoCauso) && this.podeMexer()) return;
     const { L, corrida } = this;
@@ -779,6 +794,9 @@ export class CenaMesaDupla extends CenaMesa {
 
   /** O parceiro continua jogando: a mesa não para com um painel aberto. */
   protected override pausar() {}
+  protected override itensDoMenu(voltar: () => void): ItemMenu[] {
+    return [this.conversa.itemDoMenu(voltar)];
+  }
   protected override itemDeSair(): ItemMenu {
     return itemSairDaDupla(this);
   }

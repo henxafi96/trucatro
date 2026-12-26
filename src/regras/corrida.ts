@@ -647,9 +647,9 @@ export class Corrida {
         }
         const resumo = aplicarAmuletos(ajustada, { ...ctx, amuletos, pila: this.pila, baralho: this.baralho });
         // Marcas que mexem na corrida: Ouro dá pila, Vidro pode quebrar. Não mudam a Glória.
-        const aviso = (origem: 'marca' | 'pila' | 'chefe', nome: string, texto: string, vaza?: number) => {
+        const aviso = (origem: 'marca' | 'pila' | 'chefe', nome: string, texto: string, vaza?: number, afundou?: Carta) => {
           resumo.efeitos.push({ amuleto: nome, texto });
-          resumo.passos.push({ origem, nome, texto, vaza, lastro: resumo.lastro, gana: resumo.gana, tentos: resumo.tentos });
+          resumo.passos.push({ origem, nome, texto, vaza, ...(afundou ? { afundou } : {}), lastro: resumo.lastro, gana: resumo.gana, tentos: resumo.tentos });
         };
         const quebradas: Carta[] = [];
         ctx.mao.vazas.forEach((v, i) => {
@@ -689,7 +689,7 @@ export class Corrida {
           const c = cartaQueVenceuAMao(ctx.mao);
           if (c) {
             afundadas.push(c);
-            aviso('chefe', "A Mãe-d'Água", `${nomeCarta(c)} afundou`);
+            aviso('chefe', "A Mãe-d'Água", `${nomeCarta(c)} afundou`, undefined, c);
           }
         }
         for (const c of resumo.conquistas) this.vitoriasPorCanto[c] = (this.vitoriasPorCanto[c] ?? 0) + 1;
@@ -755,7 +755,7 @@ export class Corrida {
           const [dada, recebida] = [minhas[i]!, dele[k]!];
           minhas[i] = recebida;
           dele[k] = dada;
-          return { aviso: `Troca de pares! Você deu ${nomeCarta(dada)} e recebeu ${nomeCarta(recebida)}.` };
+          return { aviso: `Troca de pares! Você deu ${nomeCarta(dada)} e recebeu ${nomeCarta(recebida)}.`, permuta: { dada, recebida } };
         };
         break;
       case 'mae_dagua':

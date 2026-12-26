@@ -8,7 +8,7 @@ export interface OuvinteSessaoEquipes extends OuvinteEquipes {
   aoEstado(estado: EstadoSala, motivo?: MotivoFechada): void;
 }
 
-const SURDO: OuvinteSessaoEquipes = { aoTrocarLuta() {}, aoLance() {}, aoMudar() {}, aoRecado() {}, aoRecusarBaralho() {}, aoEstado() {} };
+const SURDO: OuvinteSessaoEquipes = { aoTrocarLuta() {}, aoLance() {}, aoMudar() {}, aoRecado() {}, aoFala() {}, aoRecusarBaralho() {}, aoEstado() {} };
 
 /** Uma partida entre equipes: a sala de quatro ou seis aparelhos, a partida e o que fica salvo. Sobrevive à troca de cenas. */
 export class SessaoEquipes {
@@ -32,6 +32,7 @@ export class SessaoEquipes {
         aoLance: guardando(() => this.ouvinte.aoLance()),
         aoMudar: guardando(() => this.ouvinte.aoMudar()),
         aoRecado: (de, i) => this.ouvinte.aoRecado(de, i),
+        aoFala: (de, i) => this.ouvinte.aoFala(de, i),
         aoRecusarBaralho: (de) => this.ouvinte.aoRecusarBaralho(de),
       },
       () => crypto.getRandomValues(new Uint32Array(1))[0]!,

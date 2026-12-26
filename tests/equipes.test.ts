@@ -184,10 +184,20 @@ describe('luta entre equipes em vários aparelhos', () => {
   it('recado só chega aos parceiros', () => {
     const { rede, todos } = comecar(6);
     const ouviram: number[] = [];
-    todos.forEach((s, i) => s.ouvir({ aoTrocarLuta() {}, aoLance() {}, aoMudar() {}, aoEstado() {}, aoRecusarBaralho() {}, aoRecado: () => ouviram.push(i) }));
+    todos.forEach((s, i) => s.ouvir({ aoTrocarLuta() {}, aoLance() {}, aoMudar() {}, aoEstado() {}, aoRecusarBaralho() {}, aoFala() {}, aoRecado: () => ouviram.push(i) }));
     todos[1]!.equipes.mandarRecado(2);
     rede.entregar();
     expect(ouviram.sort()).toEqual([3, 5]);
+  });
+
+  it('fala chega a todos os outros, dizendo de quem é', () => {
+    const { rede, todos } = comecar(6);
+    const ouviram: [number, number, number][] = [];
+    todos.forEach((s, i) => s.ouvir({ aoTrocarLuta() {}, aoLance() {}, aoMudar() {}, aoEstado() {}, aoRecusarBaralho() {}, aoRecado() {}, aoFala: (de, f) => ouviram.push([i, de, f]) }));
+    const de = todos[1]!.equipes.meuLugar;
+    todos[1]!.equipes.falar(3);
+    rede.entregar();
+    expect(ouviram.sort()).toEqual([0, 2, 3, 4, 5].map((i) => [i, de, 3]));
   });
 
   for (const n of [4, 6] as const) {

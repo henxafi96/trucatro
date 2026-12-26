@@ -128,6 +128,7 @@ export class CenaSalaEquipes extends Phaser.Scene {
       aoMudar: mudou,
       aoLance() {},
       aoRecado() {},
+      aoFala() {},
       aoRecusarBaralho() {},
       aoEstado: (estado, motivo) => {
         if (estado === 'fechada') {
