@@ -143,9 +143,9 @@ export class CenaSalaDupla extends Phaser.Scene {
       const motivo = d.motivo ?? 'saiu';
       fecharDupla();
       this.telaInicial(MOTIVO[motivo]);
-    } else if (sala.estado === 'ligada' || sessao.meuBaralho) this.telaDosBaralhos();
+    } else if (sala.estado === 'ligada' || sessao.meuBaralho || (sala.estado === 'caiu' && !sessao.dupla)) this.telaDosBaralhos();
     else if (sala.estado === 'esperando' && !sala.anfitriao) this.telaDeEsperaDoConvidado(sala.codigo);
-    else if (sala.estado === 'esperando' || (sala.estado === 'caiu' && !sessao.dupla)) this.telaDeEspera(sala.codigo, sala.presentes?.length ?? 1);
+    else if (sala.estado === 'esperando') this.telaDeEspera(sala.codigo, sala.presentes?.length ?? 1);
     else if (sessao.dupla) this.telaDeVolta(sala.codigo);
     else this.telaAbrindo(sala.anfitriao);
   }
@@ -182,7 +182,7 @@ export class CenaSalaDupla extends Phaser.Scene {
   }
 
   private continuar(s: DuplaSalva) {
-    this.abrir({ anfitriao: s.anfitriao, lugar: lugarNaDupla(s), codigo: s.codigo, dados: s.dados });
+    this.abrir({ anfitriao: s.anfitriao, lugar: lugarNaDupla(s), codigo: s.codigo, aparelhos: s.aparelhos, dados: s.dados });
   }
 
   private telaAbrindo(anfitriao: boolean) {
@@ -260,21 +260,27 @@ export class CenaSalaDupla extends Phaser.Scene {
   }
 
   private telaDosBaralhos() {
-    const { sessao } = duplaAberta()!;
-    const { cx, topo } = this.quadro(560, this.trio ? 'Trio formado!' : 'Dupla formada!');
+    const { sessao, sala } = duplaAberta()!;
+    const { cx, topo } = this.quadro(620, this.trio ? 'Trio formado!' : 'Dupla formada!');
     const meu = sessao.meuBaralho;
     this.linha(cx, topo + 150, `${this.trio ? `Você é o ${nomeDoParceiro(sessao, sessao.lugar)}${meu ? ', com' : '. Escolha o seu baralho.'}` : meu ? 'Você vai com' : 'Escolha o seu baralho.'}${meu ? ` o ${BARALHOS[meu].nome}.` : ''}`, 26);
+    // Antes da corrida nada está salvo: o convidado que fechou o jogo volta pelo código, mas o
+    // anfitrião que fechou só consegue abrir uma sala nova.
+    const quem = this.trio ? quemCaiu(sessao) : 'Seu parceiro perdeu a conexão';
+    const comoVolta = sala.anfitriao || sessao.semConexao.length
+      ? `Esperando voltar. Quem fechou o jogo entra de novo com o código ${sala.codigo}.`
+      : `Esperando voltar. Se ${this.trio ? 'o Jogador 1' : 'ele'} fechou o jogo, vai criar outra sala: saia desta e entre com o código novo.`;
     const parceiro = !sessao.ligada
-      ? this.trio ? `${quemCaiu(sessao)}. Esperando voltar…` : 'Seu parceiro perdeu a conexão. Esperando voltar…'
+      ? `${quem}. ${comoVolta}`
       : sessao.lugaresDosParceiros
           .map((l) => {
             const dele = sessao.baralhoDe(l);
             return `${this.trio ? nomeDoParceiro(sessao, l) : 'Seu parceiro'} ${dele ? `escolheu o ${BARALHOS[dele].nome}.` : 'ainda está escolhendo…'}`;
           })
           .join('\n');
-    this.linha(cx, topo + 215, parceiro, 24, PALETA.cinza);
-    this.botao(cx, topo + 340, 440, meu ? 'Trocar de baralho' : 'Escolher baralho', meu ? CORES.neutro : CORES.principal, () => this.escolher());
-    this.botao(cx, topo + 450, 240, 'Sair da sala', CORES.neutro, () => this.voltar(), 60);
+    this.linha(cx, topo + 240, parceiro, 24, PALETA.cinza);
+    this.botao(cx, topo + 390, 440, meu ? 'Trocar de baralho' : 'Escolher baralho', meu ? CORES.neutro : CORES.principal, () => this.escolher());
+    this.botao(cx, topo + 505, 240, 'Sair da sala', CORES.neutro, () => this.voltar(), 60);
   }
 
   private escolher() {

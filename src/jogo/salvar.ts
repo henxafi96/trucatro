@@ -1,3 +1,4 @@
+import type { AparelhosDoTrio } from '../rede/sala-trio';
 import { Corrida, type DadosCorrida, type AssentoJogador, type DadosDupla } from '../regras';
 
 const CHAVE = 'trucatro.corrida.v1';
@@ -43,6 +44,8 @@ export interface DuplaSalva {
   anfitriao: boolean;
   /** O meu lugar. Os saves de dupla antigos não têm: 0 é o anfitrião e 2 o convidado. */
   lugar?: AssentoJogador;
+  /** No anfitrião do trio: de que aparelho é cada lugar. Os saves antigos não têm. */
+  aparelhos?: AparelhosDoTrio;
   dados: DadosDupla;
 }
 

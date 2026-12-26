@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EstadoSala, MotivoFechada, OpcoesSala } from '../src/rede/sala';
-import { type AbrirSala, SalaTrio } from '../src/rede/sala-trio';
+import { type AbrirSala, type AparelhosDoTrio, SalaTrio } from '../src/rede/sala-trio';
 import { type MsgDupla, SessaoDupla } from '../src/rede/sessao-dupla';
 import { type AssentoJogador, aleatorioComSemente, chaveAcao } from '../src/regras';
 
@@ -9,7 +9,11 @@ class RedeFalsa {
   readonly fila: (() => void)[] = [];
   private readonly donas = new Map<string, Falsa>();
   private sorteio = 1000;
-  readonly abrir = (<M>(o: OpcoesSala<M>) => new Falsa(this, o as OpcoesSala<unknown>)) as unknown as AbrirSala;
+  private aparelhos = 0;
+  /** As salas abertas por um aparelho; sem nome, um aparelho novo. */
+  abrirDe(quem = `aparelho-${++this.aparelhos}`): AbrirSala {
+    return (<M>(o: OpcoesSala<M>) => new Falsa(this, o as OpcoesSala<unknown>, quem)) as unknown as AbrirSala;
+  }
 
   codigo() {
     return String(++this.sorteio);
@@ -21,7 +25,16 @@ class RedeFalsa {
   ligar(f: Falsa) {
     const dona = this.donas.get(f.nome);
     if (!dona || dona.estado === 'fechada') return f.mudar('fechada', 'nao_existe');
-    if (dona.outro && dona.outro !== f) return f.mudar('fechada', 'cheia');
+    // As mesmas regras de `Sala.aceita`.
+    const { dono, outros = [] } = dona.o.reserva ?? {};
+    const vaga = !dona.outro || dona.outro.quem === f.quem;
+    if (f.quem !== dono && (outros.includes(f.quem) || !vaga)) {
+      // Como na de verdade: a ligação abre só para dizer que está cheia.
+      f.mudar('ligada');
+      return f.mudar('fechada', 'cheia');
+    }
+    if (!vaga) dona.outro!.mudar('fechada', 'cheia');
+    if (dona.outro !== f) dona.mudar('caiu');
     dona.outro = f;
     f.outro = dona;
     dona.mudar('ligada');
@@ -38,9 +51,13 @@ class Falsa {
   constructor(
     readonly rede: RedeFalsa,
     readonly o: OpcoesSala<unknown>,
+    readonly quem: string,
   ) {
     this.codigo = o.codigo ?? rede.codigo();
     rede.registrar(this);
+  }
+  get aparelhoDoConvidado() {
+    return this.outro?.quem ?? null;
   }
   get nome() {
     return `${this.o.modo}-${this.codigo}`;
@@ -57,6 +74,7 @@ class Falsa {
     return true;
   }
   fechar() {
+    if (this.estado === 'fechada') return;
     const outro = this.outro;
     this.estado = 'fechada';
     this.rede.fila.push(() => outro?.mudar('fechada', 'saiu'));
@@ -71,7 +89,7 @@ interface Aparelho {
   sala: SalaTrio<MsgDupla>;
   sessao: SessaoDupla | null;
 }
-function aparelho(rede: RedeFalsa, lugar: AssentoJogador | null, codigo?: string): Aparelho {
+function aparelho(rede: RedeFalsa, lugar: AssentoJogador | null, codigo?: string, extra: { quem?: string; voltando?: boolean; aparelhos?: AparelhosDoTrio } = {}): Aparelho {
   const a: Aparelho = { sala: null!, sessao: null };
   const sentar = (l: AssentoJogador) => {
     let n = 7;
@@ -81,7 +99,9 @@ function aparelho(rede: RedeFalsa, lugar: AssentoJogador | null, codigo?: string
   a.sala = new SalaTrio<MsgDupla>({
     lugar,
     codigo,
-    abrir: rede.abrir,
+    voltando: extra.voltando,
+    aparelhos: extra.aparelhos,
+    abrir: rede.abrirDe(extra.quem),
     aoSentar: (l) => {
       sentar(l);
       a.sessao!.canal = a.sala;
@@ -176,6 +196,50 @@ describe('sala de três', () => {
     t.rede.ligar(convidado);
     t.rede.entregar();
     expect([a, b, c].map((x) => x.sala.estado)).toEqual(['ligada', 'ligada', 'ligada']);
+  });
+});
+
+describe('sala de três reaberta com a corrida salva', () => {
+  const reabrir = () => {
+    const rede = new RedeFalsa();
+    const a = aparelho(rede, 0, '1234', { quem: 'a', voltando: true, aparelhos: { 2: 'b', 4: 'c' } });
+    rede.entregar();
+    const entrar = (quem: string, lugar: AssentoJogador | null) => {
+      const x = aparelho(rede, lugar, '1234', { quem, voltando: lugar !== null });
+      rede.entregar();
+      return x;
+    };
+    return { a, entrar };
+  };
+  it('guarda de que aparelho é cada lugar', () => {
+    const rede = new RedeFalsa();
+    const a = aparelho(rede, 0, undefined, { quem: 'a' });
+    rede.entregar();
+    expect(a.sala.aparelhos).toEqual({});
+    for (const quem of ['b', 'c']) {
+      aparelho(rede, null, a.sala.codigo, { quem });
+      rede.entregar();
+    }
+    expect(a.sala.aparelhos).toEqual({ 2: 'b', 4: 'c' });
+  });
+  it('quem entra pelo código volta ao seu lugar, mesmo chegando primeiro', () => {
+    const { a, entrar } = reabrir();
+    expect(a.sala.aparelhos).toEqual({ 2: 'b', 4: 'c' });
+    const c = entrar('c', null);
+    expect(c.sala.lugar).toBe(4);
+    const b = entrar('b', 2);
+    expect([a, b, c].map((x) => x.sala.estado)).toEqual(['ligada', 'ligada', 'ligada']);
+  });
+  it('um aparelho novo pode ocupar um lugar vago, mas o dono toma o lugar de volta', () => {
+    const { a, entrar } = reabrir();
+    const novo = entrar('celular novo', null);
+    expect(novo.sala.lugar).toBe(2);
+    const b = entrar('b', 2);
+    expect(novo.sala.estado).toBe('fechada');
+    const deNovo = entrar('celular novo', null);
+    expect(deNovo.sala.lugar).toBe(4);
+    expect([a, b, deNovo].map((x) => x.sala.estado)).toEqual(['ligada', 'ligada', 'ligada']);
+    expect(a.sala.aparelhos).toEqual({ 2: 'b', 4: 'celular novo' });
   });
 });
 

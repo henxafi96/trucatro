@@ -123,7 +123,7 @@ export function layoutMesa(deitada: boolean) {
     yRotuloVaza: 322,
     largVaza: 100,
     dxMinha: 0,
-    yAviso: 150,
+    yAviso: 300,
     yMinha: 612,
     largMinha: 140,
     passoMinha: 164,
@@ -663,12 +663,14 @@ export class CenaMesa extends Phaser.Scene {
     } else {
       const colunas = 4;
       const largB = 160;
+      // Duas linhas e algo embaixo delas: botões mais baixos, para caber.
+      const [y0, passoB, altB] = this.botoesApertados && botoes.length > colunas ? [1096, 70, 64] : [1120, 96, 78];
       botoes.forEach((b, i) => {
         const col = i % colunas;
         const lin = Math.floor(i / colunas);
         const noLinha = Math.min(colunas, botoes.length - lin * colunas);
         const x = LARGURA / 2 + (col - (noLinha - 1) / 2) * (largB + 12);
-        add(criarBotao(this, x, 1120 + lin * 96, largB, 78, b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i)));
+        add(criarBotao(this, x, y0 + lin * passoB, largB, altB, b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i)));
       });
     }
     const colB = D ? { x: 1141, yDica: 40, yEspera: TELA_A / 2, larg: 240 } : { x: LARGURA / 2, yDica: this.lugarDaDica.y, yEspera: 1160, larg: 640 };
@@ -679,6 +681,11 @@ export class CenaMesa extends Phaser.Scene {
       const aguardando = this.textoDeEspera();
       add(texto(this, colB.x, colB.yEspera, aguardando, D ? 22 : 24, D ? PALETA.cinzaClaro : PALETA.tinta, { fontStyle: D ? 'normal' : 'bold',  align: 'center', wordWrap: { width: colB.larg } }));
     }
+  }
+
+  /** Em pé, há algo desenhado logo abaixo da primeira linha de botões. */
+  protected get botoesApertados(): boolean {
+    return false;
   }
 
   protected atalhosExtras(): AtalhoMesa[] {
@@ -723,7 +730,7 @@ export class CenaMesa extends Phaser.Scene {
     const retrato = this.chaveRetrato();
     if (retrato) add(this.add.image(L.retrato.x, L.retrato.y, retrato).setDisplaySize(100, 100));
     add(texto(this, L.retrato.x, L.retrato.y + 64, this.nomeAdv, 19, PALETA.papel, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
-    if (mao.mao === 1) add(texto(this, L.retrato.x, L.retrato.y + 88, 'é mão', 16, PALETA.papel));
+    if (mao.mao === 1) add(texto(this, L.retrato.x - (PAISAGEM ? 14 : 0), L.retrato.y + 88, 'é mão', 16, PALETA.papel));
     this.desenharRaiva(L.retrato.x + 92, L.retrato.y);
   }
 
@@ -870,7 +877,8 @@ export class CenaMesa extends Phaser.Scene {
     }
     const aviso = this.avisoDoChefe();
     if (aviso) {
-      add(texto(this, L.centro, L.yAviso, aviso, D ? 17 : 19, PALETA.coloradoClaro, { fontStyle: 'bold', align: 'center', wordWrap: { width: D ? 600 : 640 } }));
+      // Deitada, uma coluna estreita à direita das vazas: embaixo das cartas do adversário não há vão.
+      add(texto(this, D ? 948 : L.centro, L.yAviso, aviso, D ? 17 : 19, PALETA.coloradoClaro, { fontStyle: 'bold', align: 'center', wordWrap: { width: D ? 126 : 640 } }));
     }
   }
 

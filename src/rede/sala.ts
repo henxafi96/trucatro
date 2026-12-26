@@ -32,6 +32,12 @@ export interface OpcoesSala<M> {
   anfitriao: boolean;
   /** Reabrindo uma sala de antes (o jogo foi fechado): insiste até o outro voltar, em vez de desistir. */
   voltando?: boolean;
+  /**
+   * Só para o anfitrião que divide o código entre várias salas (o trio): de que aparelho é esta e
+   * quais são donos das outras. O dono sempre entra, mesmo que alguém tenha pegado o lugar dele, e
+   * os donos das outras dão com ela cheia. Um aparelho desconhecido entra se a sala está vaga.
+   */
+  reserva?: { dono?: string; outros: readonly string[] };
   aoReceber: (msg: M) => void;
   aoMudar: (estado: EstadoSala, motivo?: MotivoFechada) => void;
 }
@@ -117,6 +123,11 @@ export class Sala<M> {
   }
   get estado(): EstadoSala {
     return this._estado;
+  }
+
+  /** Anfitrião: o aparelho que está nesta sala, ou esteve antes de cair. */
+  get aparelhoDoConvidado(): string | null {
+    return this.convidado;
   }
 
   /** Manda uma mensagem. Devolve `false` (e não manda) se a ligação não está de pé. */
@@ -219,9 +230,15 @@ export class Sala<M> {
     this.escutar(c);
   }
 
+  private aceita(quem: string): boolean {
+    const { dono, outros = [] } = this.opcoes.reserva ?? {};
+    if (quem === dono) return true;
+    return !outros.includes(quem) && (!this.convidado || this.convidado === quem);
+  }
+
   private receberConvidado(c: DataConnection) {
     const quem = String((c.metadata as { aparelho?: unknown } | undefined)?.aparelho ?? c.peer);
-    if (this.convidado && this.convidado !== quem) {
+    if (!this.aceita(quem)) {
       c.on('open', () => {
         this.mandar(c, { t: 'cheia' });
         setTimeout(() => c.close(), 1000);
@@ -230,14 +247,17 @@ export class Sala<M> {
     }
     c.on('open', () => {
       // Dois podem ter chegado juntos: fica quem abriu primeiro.
-      if (this.convidado && this.convidado !== quem) {
+      if (!this.aceita(quem)) {
         this.mandar(c, { t: 'cheia' });
         return;
       }
-      this.convidado = quem;
       const antiga = this.conexao;
+      // O dono do lugar voltou: quem estava nele precisa saber que não é mais daqui.
+      if (this.convidado && this.convidado !== quem) this.mandar(antiga, { t: 'cheia' });
+      this.convidado = quem;
       this.conexao = c;
-      if (antiga && antiga !== c) antiga.close();
+      // Um instante para o aviso sair antes de fechar.
+      if (antiga && antiga !== c) setTimeout(() => antiga.close(), 1000);
       this.ligou(c);
     });
     this.escutar(c);
