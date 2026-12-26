@@ -77,17 +77,18 @@ describe('Peonada', () => {
 describe('Muda de Flor', () => {
   const monte = [carta(1, 'paus'), carta(4, 'copas'), carta(2, 'paus'), carta(5, 'copas'), carta(3, 'ouros')];
 
-  it('põe na frente o naipe mais comum entre as cartas que ficam', () => {
-    expect(naipeNaFrente(monte, [carta(7, 'copas')]).slice(0, 2)).toEqual([carta(4, 'copas'), carta(5, 'copas')]);
+  it('ficando 2 cartas do mesmo naipe, põe esse naipe na frente', () => {
+    expect(naipeNaFrente(monte, [carta(7, 'copas'), carta(6, 'copas')]).slice(0, 2)).toEqual([carta(4, 'copas'), carta(5, 'copas')]);
     expect(naipeNaFrente(monte, [carta(7, 'ouros'), carta(6, 'ouros')])[0]).toEqual(carta(3, 'ouros'));
   });
 
-  it('no empate vale o naipe com mais cartas no monte, e a marca Coringa conta para todos', () => {
-    expect(naipeNaFrente(monte, [carta(7, 'ouros'), carta(6, 'paus')])[0]!.naipe).toBe('paus');
+  it('a marca Coringa conta para todos os naipes', () => {
     expect(naipeNaFrente(monte, [carta(7, 'copas', 'coringa'), carta(6, 'ouros')])[0]!.naipe).toBe('ouros');
   });
 
-  it('trocando a mão inteira, o monte fica como está', () => {
+  it('com naipes diferentes, ou trocando 2 ou 3 cartas, o monte fica como está', () => {
+    expect(naipeNaFrente(monte, [carta(7, 'ouros'), carta(6, 'copas')])).toEqual(monte);
+    expect(naipeNaFrente(monte, [carta(7, 'copas')])).toEqual(monte);
     expect(naipeNaFrente(monte, [])).toEqual(monte);
   });
 
@@ -103,13 +104,13 @@ describe('Muda de Flor', () => {
     }
     const seco = new Mesa({
       metaGloria: 999, mateDoNaipe: true, aleatorio: aleatorioComSemente(1),
-      baralhoJogador: [carta(4, 'copas'), carta(10, 'paus'), carta(11, 'paus'), carta(5, 'copas'), carta(6, 'ouros')],
+      baralhoJogador: [carta(4, 'copas'), carta(5, 'copas'), carta(11, 'paus'), carta(6, 'ouros')],
     });
     seco.novaMao([
-      [carta(4, 'copas'), carta(10, 'paus'), carta(11, 'paus')],
+      [carta(4, 'copas'), carta(5, 'copas'), carta(11, 'paus')],
       [carta(1, 'espadas'), carta(3, 'ouros'), carta(2, 'paus')],
     ]);
-    expect(seco.trocarCartas([carta(10, 'paus'), carta(11, 'paus')])).toEqual([carta(5, 'copas'), carta(6, 'ouros')]);
+    expect(seco.trocarCartas([carta(11, 'paus')])).toEqual([carta(6, 'ouros')]);
   });
 
   it('comprada na corrida, muda os mates da mesa', () => {
