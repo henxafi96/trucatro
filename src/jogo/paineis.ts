@@ -1,20 +1,24 @@
 import Phaser from 'phaser';
 import {
   AMULETOS,
+  BARALHOS,
   CAUSOS,
   type Carta,
   type Corrida,
   type EscolhaMala,
+  IDS_BARALHOS,
+  type IdBaralho,
   NAIPES,
   MARCAS,
   NOME_MALA,
+  carta,
   estatisticasBaralho,
   forca,
   regrasEnvidoDosAmuletos,
   lastro,
   nomeCarta,
 } from '../regras';
-import { CORES, LARGURA, TELA_A, TELA_L, abrirPainel, foiArrasto, criarBotao, criarCarta, criarFichaAmuleto, imagemDoItem, sigla, texto, cabecalho } from './desenho';
+import { CORES, LARGURA, PAISAGEM, TELA_A, TELA_L, abrirPainel, foiArrasto, criarBotao, criarCarta, criarFichaAmuleto, imagemDoItem, sigla, texto, cabecalho } from './desenho';
 import { DESCRICAO_MARCA, NOME_BENZIVEL, NOME_MARCA, NOME_RARIDADE } from './textos';
 import { mostrarListaDeBotoes } from './menu';
 
@@ -71,6 +75,71 @@ export function descreverEscolha(corrida: Corrida, e: EscolhaMala): { titulo: st
       return { titulo: `${d.nome} (${NOME_RARIDADE[d.raridade]})`, descricao: d.descricao };
     }
   }
+}
+
+/** Três cartas que mostram a cara de cada baralho de saída. */
+const LEQUE_DO_BARALHO: Record<IdBaralho, readonly [Carta, Carta, Carta]> = {
+  normal: [carta(1, 'espadas'), carta(7, 'ouros'), carta(1, 'paus')],
+  florido: [carta(5, 'copas'), carta(6, 'copas'), carta(7, 'copas')],
+  miudo: [carta(4, 'ouros'), carta(5, 'espadas'), carta(6, 'paus')],
+};
+
+/**
+ * Escolha do baralho de saída, antes de começar a corrida. Em pé, um baralho embaixo do outro;
+ * deitada, os três lado a lado. `aviso` aparece embaixo do título.
+ */
+export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEscolher: (id: IdBaralho) => void) {
+  const deitada = PAISAGEM;
+  const { cont, topo, esquerda } = deitada ? abrirPainel(cena, 684, 1200) : abrirPainel(cena, 1200, LARGURA - 24);
+  const meio = LARGURA / 2;
+  cont.add(cabecalho(cena, meio, topo + (deitada ? 42 : 54), 'Escolha o baralho', deitada ? 36 : 42, CORES.tinta));
+  if (aviso) cont.add(texto(cena, meio, topo + (deitada ? 76 : 98), aviso, 20, '#7a5a2a', { fontStyle: 'italic' }));
+  const larg = deitada ? 368 : 648;
+  const alt = deitada ? 488 : 306;
+  IDS_BARALHOS.forEach((id, i) => {
+    const d = BARALHOS[id];
+    const x = esquerda + (deitada ? 36 + i * (larg + 12) : 24);
+    const y = topo + (deitada ? 98 : 128 + i * (alt + 14));
+    const g = cena.add.graphics();
+    g.fillStyle(CORES.papelSombra).fillRoundedRect(x, y, larg, alt, 20);
+    cont.add(g);
+    // Leque: em cima do texto (deitada) ou à esquerda dele (em pé).
+    const lx = deitada ? x + larg / 2 : x + 106;
+    const ly = deitada ? y + 76 : y + 108;
+    LEQUE_DO_BARALHO[id].forEach((c, k) => {
+      cont.add(criarCarta(cena, c, lx + (k - 1) * 44, ly + Math.abs(k - 1) * 6, deitada ? 72 : 82).setAngle((k - 1) * 12));
+    });
+    const tx = deitada ? x + 20 : x + 214;
+    const tl = deitada ? larg - 40 : larg - 234;
+    let ty = deitada ? y + 146 : y + 18;
+    const linha = (conteudo: string, tamanho: number, cor: string, negrito = false, recuo = 0) => {
+      const t = texto(cena, tx + recuo, ty, conteudo, tamanho, cor, { fontStyle: negrito ? 'bold' : 'normal', wordWrap: { width: tl - recuo } }).setOrigin(0, 0);
+      cont.add(t);
+      ty += t.height + 6;
+      return t;
+    };
+    linha(d.nome, 26, CORES.tinta, true);
+    linha(d.descricao, 19, CORES.tinta);
+    for (const a of d.amuletos ?? []) {
+      const def = AMULETOS[a.id];
+      const t = linha(`${def.nome}: ${def.descricao[0]!.toLowerCase()}${def.descricao.slice(1)}`, 18, '#5a3d1a', false, 50);
+      cont.add(criarFichaAmuleto(cena, tx + 20, t.y + t.height / 2, 20, def.nome, def.raridade));
+    }
+    const e = estatisticasBaralho(d.cartas());
+    const flor = `Flor em ${Math.round(e.chanceFlor * 100)}% das mãos · ${e.manilhas} manilhas`;
+    cont.add(texto(cena, deitada ? x + larg / 2 : lx, y + alt - (deitada ? 92 : 78), deitada ? flor : flor.replace(' · ', '\n'), 17, '#7a5a2a', { align: 'center' }));
+    cont.add(
+      criarBotao(
+        cena, deitada ? x + larg / 2 : tx + tl / 2, y + alt - 42, deitada ? larg - 60 : tl, 60, 'Jogar com este', CORES.erva,
+        () => {
+          cont.destroy();
+          aoEscolher(id);
+        },
+        [String(i + 1)],
+      ),
+    );
+  });
+  cont.add(criarBotao(cena, meio, topo + (deitada ? 634 : 1138), 240, deitada ? 60 : 70, 'Voltar', CORES.couroClaro, () => cont.destroy()));
 }
 
 /** Painel da mala de mascate aberta: escolha 1 de 3, ou nenhuma. */

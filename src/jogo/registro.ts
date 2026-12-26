@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { AMULETOS, CHEFES, type Corrida, type DiarioCorrida, NOME_ADVERSARIO, type TipoMesa } from '../regras';
+import { AMULETOS, BARALHOS, CHEFES, type Corrida, type DiarioCorrida, type IdBaralho, NOME_ADVERSARIO, type TipoMesa } from '../regras';
 import { CORES, LARGURA, abrirPainel, criarBotao, texto, cabecalho } from './desenho';
 import { avisar } from './paineis';
 import { carregarCorrida } from './salvar';
@@ -13,6 +13,8 @@ export interface CorridaRegistrada {
   gloriaTotal: number;
   mesasVencidas: number;
   amuletos: string[];
+  /** Baralho de saída (registros antigos não têm: era sempre o normal). */
+  baralho?: IdBaralho;
   diario: DiarioCorrida;
 }
 
@@ -42,6 +44,7 @@ export function registrarCorrida(c: Corrida, resultado: CorridaRegistrada['resul
       gloriaTotal: c.gloriaTotal,
       mesasVencidas: c.mesasVencidas,
       amuletos: c.amuletos.map((a) => AMULETOS[a.id].nome),
+      baralho: c.baralhoDeSaida,
       diario: structuredClone(c.diario),
     });
     const guardar = lista.slice(0, MAXIMO).map((r, i) =>
@@ -65,10 +68,13 @@ function nomeMesa(m: { tipo: TipoMesa; chefe: string | null }): string {
   return m.chefe ? CHEFES[m.chefe as keyof typeof CHEFES].nome : NOME_ADVERSARIO[m.tipo];
 }
 
+/** Só os baralhos diferentes aparecem: o normal não precisa de aviso. */
+const comBaralho = (id?: IdBaralho) => (id && id !== 'normal' ? ` · ${BARALHOS[id].nome}` : '');
+
 function linhaCorrida(r: CorridaRegistrada): string {
   const ultima = r.diario.mesas.at(-1);
   const onde = ultima ? `pago ${r.pago}, ${nomeMesa(ultima)}` : `pago ${r.pago}`;
-  return `${data(r.quando)} · ${NOME_RESULTADO[r.resultado]} · ${onde} · ${r.mesasVencidas} mesas · Glória ${r.gloriaTotal}`;
+  return `${data(r.quando)} · ${NOME_RESULTADO[r.resultado]} · ${onde} · ${r.mesasVencidas} mesas · Glória ${r.gloriaTotal}${comBaralho(r.baralho)}`;
 }
 
 /** Texto completo para o jogador copiar e mandar. */
@@ -132,7 +138,7 @@ export function relatorioCompleto(lista: CorridaRegistrada[], atual: Corrida | n
   const partes = [`Trucatro · relatório completo · ${data(new Date().toISOString())}`, ''];
   if (atual) {
     partes.push(
-      ...relatorioDaCorrida(`=== Corrida em andamento · pago ${atual.pago} · ${atual.pila} pila · Glória ${atual.gloriaTotal} ===`, {
+      ...relatorioDaCorrida(`=== Corrida em andamento · pago ${atual.pago} · ${atual.pila} pila · Glória ${atual.gloriaTotal}${comBaralho(atual.baralhoDeSaida)} ===`, {
         amuletos: atual.amuletos.map((a) => AMULETOS[a.id].nome),
         diario: atual.diario,
       }),

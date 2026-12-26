@@ -10,25 +10,26 @@ import {
   Corrida,
   type Estilo,
   type IdAmuleto,
+  type IdBaralho,
   type IdBenfeitoria,
   type IdCauso,
   type IdChefe,
   type Marca,
   type Mesa,
-  type OpcoesMesa,
   TOTAL_PAGOS,
   aleatorioComSemente,
   carta,
   ehManilha,
   forca,
+  miuda,
+  naipeNaFrente,
   descerUmDegrau,
   noFundoDoNaipe,
   noTopoDoNaipe,
   subirUmDegrau,
 } from '../../src/regras';
 import { PERFIS, type PerfilBot, botDaMesa, criarBot } from '../../src/ia/bot';
-import { type Ideia, PRECO_TINTURARIA, aplicarIdeias, baralhoInicial, ganaDaMiudeza, idNovo } from './ajustes';
-import { GANHO_FIXO, Juiz, type MaoVista, type Situacao, amostra, forcaDaSituacao, medirPesos, naipePrincipal, regraDaMiudeza, subirNivel } from './avaliar';
+import { GANHO_FIXO, Juiz, type MaoVista, type Situacao, amostra, forcaDaSituacao, medirPesos, naipePrincipal, subirNivel } from './avaliar';
 
 export type EstiloDeJogo = 'livre' | 'espadao' | 'envido' | 'flor' | 'blefe' | 'miudeza' | 'figuras' | 'parda' | 'marcas';
 export const ESTILOS_DE_JOGO: readonly EstiloDeJogo[] = ['livre', 'espadao', 'envido', 'flor', 'blefe', 'miudeza', 'figuras', 'parda', 'marcas'];
@@ -60,8 +61,8 @@ export interface OpcoesJogador {
   metas?: readonly number[];
   /** Joga como quem está aprendendo: erra carta, canta pouco e compra meio no palpite. */
   casual?: boolean;
-  /** Ideias em teste (`ajustes.ts`). */
-  ideias?: readonly Ideia[];
+  /** Baralho de saída (padrão: o normal). */
+  baralho?: IdBaralho;
   /** Quanto o jogador se apega aos amuletos do estilo (padrão 0,2; baixo = só desempata). */
   apego?: number;
 }
@@ -125,7 +126,6 @@ const MARCA_DO_CAUSO: Partial<Record<IdCauso, Marca>> = {
   ferrador: 'ferro', garimpeiro: 'ouro', padre: 'benta', pedreiro: 'pedra', vidraceiro: 'vidro', mascarado: 'coringa',
 };
 
-const miuda = (c: Carta) => c.numero >= 4 && c.numero <= 6;
 const multiplica = (id: IdAmuleto) => /Gana ×|×1,05/.test(AMULETOS[id].descricao);
 
 class Jogador {
@@ -140,18 +140,16 @@ class Jogador {
   mesas: MesaJogada[] = [];
   gasto = 0;
   juiz!: Juiz;
-  private tingidas = 0;
 
   constructor(readonly o: OpcoesJogador) {
     this.rnd = aleatorioComSemente(o.semente);
     this.cabeca = aleatorioComSemente(o.semente ^ 0x5bd1e995);
     this.estilo = o.estilo ?? 'livre';
-    this.c = new Corrida(this.rnd);
+    this.c = new Corrida(this.rnd, o.baralho);
     // O diário completo só serve para o relatório da tela e é lento.
     const mudo = this.c as unknown as Record<string, () => void>;
     mudo.registrarBolicho = () => {};
     mudo.registrarMao = () => {};
-    if (o.ideias?.length) this.c.baralho = baralhoInicial(o.ideias);
     for (const id of o.presente ?? []) this.c.amuletos.push({ id, acabamento: 'assombrado' });
     this.julgar();
   }
@@ -221,11 +219,6 @@ class Jogador {
     if (c.chefeAtual === 'domador' && c.amuletos.length) this.sacrificarParaODomador();
     this.julgar();
     const mesa = c.iniciarMesa();
-    if (regraDaMiudeza.ligada) {
-      const opcoes = (mesa as unknown as { opcoes: OpcoesMesa }).opcoes;
-      const pontuar = opcoes.pontuar!;
-      opcoes.pontuar = (base, ctx) => pontuar({ ...base, gana: base.gana + ganaDaMiudeza(ctx.mao) }, ctx);
-    }
     const fator = o.metas?.[c.pago - 1];
     if (fator) (mesa as { metaGloria: number }).metaGloria = Math.round(mesa.metaGloria * fator);
     const espia = c.revelaCarta || c.revelaEnvido ? 0.35 : 0;
@@ -317,7 +310,7 @@ class Jogador {
       let melhor: { sai: Carta[]; ganho: number } | null = null;
       for (const sai of conjuntos) {
         const fica = mao.filter((x) => !sai.includes(x));
-        const muda = tem(idNovo('muda_de_flor')) ? this.doNaipeQueFica(fica, outras) : null;
+        const muda = tem('muda_de_flor') ? this.doNaipeQueFica(fica, outras) : null;
         let soma = 0;
         const n = 24;
         for (let k = 0; k < n; k++) {
@@ -333,12 +326,6 @@ class Jogador {
         if (ganho > (melhor?.ganho ?? 0)) melhor = { sai, ganho };
       }
       if (!melhor) return;
-      if (tem(idNovo('muda_de_flor'))) {
-        // A compra sai do resto do baralho: põe na frente as cartas do naipe certo.
-        const resto = (mesa as unknown as { restoJogador: Carta[] }).restoJogador;
-        const certas = new Set(this.doNaipeQueFica(mao.filter((x) => !melhor.sai.includes(x)), resto));
-        resto.sort((a, b) => Number(certas.has(b)) - Number(certas.has(a)));
-      }
       mesa.trocarCartas(melhor.sai);
     }
   }
@@ -346,8 +333,8 @@ class Jogador {
   /** Muda de Flor: as cartas de `de` que têm o naipe mais comum entre as que ficam na mão. */
   private doNaipeQueFica(fica: readonly Carta[], de: readonly Carta[]): Carta[] {
     if (!fica.length) return [];
-    const n = naipePrincipal(fica);
-    return de.filter((c) => c.naipe === n);
+    const monte = naipeNaFrente(de, fica);
+    return monte.filter((c) => c.naipe === monte[0]!.naipe);
   }
 
   private usarCausosNaMao(mesa: Mesa): void {
@@ -531,18 +518,6 @@ class Jogador {
           propor(((com[m]! - semMarca.n) * 3) / c.baralho.length + (this.estilo === 'marcas' ? 0.04 : 0), c.precoFerraria, () => c.gravarMarca(semMarca.k, marcas[m]!));
         }
       }
-      const tinta = PRECO_TINTURARIA + this.tingidas;
-      if (this.o.ideias?.includes('tinturaria')) {
-        const n = naipePrincipal(c.baralho);
-        const novas = this.juiz.cartas(c.baralho.map((x) => carta(x.numero, n, x.marca)), c.baralho, this.cabeca, 40);
-        const ganhos = novas.map((v, k) => (c.baralho[k]!.naipe === n ? 0 : v - notas[k]!));
-        const k = ganhos.indexOf(Math.max(...ganhos));
-        propor((ganhos[k]! * 3) / c.baralho.length, tinta, () => {
-          c.pila -= tinta;
-          this.tingidas++;
-          c.baralho[k] = carta(c.baralho[k]!.numero, n, c.baralho[k]!.marca);
-        });
-      }
       if (!opcoes.length) return;
       opcoes.sort((a, z) => z.nota - a.nota)[0]!.fazer();
     }
@@ -612,7 +587,5 @@ class Jogador {
 }
 
 export function jogarCorrida(o: OpcoesJogador): CorridaJogada {
-  aplicarIdeias(o.ideias);
-  regraDaMiudeza.ligada = !!o.ideias?.includes('jogada_miudeza');
   return new Jogador(o).jogar();
 }

@@ -20,12 +20,13 @@ import {
   embaralhar,
   envidoVencido,
   florVencida,
+  figura,
   forca,
+  miuda,
   pontosEnvido,
   regrasEnvidoDosAmuletos,
   temFlor,
 } from '../../src/regras';
-import { ganaDaMiudeza } from './ajustes';
 import { PERFIS, criarBot } from '../../src/ia/bot';
 
 /** Uma mão já jogada, com o contexto dela, para recalcular a Glória com outros amuletos. */
@@ -42,12 +43,8 @@ export const GANHO_FIXO: Partial<Record<IdAmuleto, number>> = {
   polaina: 0.07, sino_de_capela: 0.04, mala_de_garupa: 0.04, gaveta_do_bolicheiro: 0.1, terco_da_vo: 0.02, bruaca: 0.1,
   rede_de_pesca: 0.01, sanfona_encantada: 0.05, lobisomem_manso: 0.03, corte_real: 0.12, pito_do_saci: 0.15,
   vela_do_negrinho: 0.1, mae_do_ouro: 0.5, troca_de_baralhos: -1, pala_invisivel: 0.15, porteira_aberta: 0.2,
-  arca_do_tropeiro: 0.3, chapeu_de_aba_larga: 0.1, espelho_da_teiniagua: 0.02, benzedeira_de_mao_cheia: 0.2,
+  muda_de_flor: 0.12, peonada: 0.12, arca_do_tropeiro: 0.3, chapeu_de_aba_larga: 0.1, espelho_da_teiniagua: 0.02, benzedeira_de_mao_cheia: 0.2,
 };
-
-/** O mesmo, para os amuletos em teste (`ajustes.ts`). */
-const GANHO_NOVO: Record<string, number> = { muda_de_flor: 0.12, peonada: 0.12 };
-const ganhoFixo = (id: string) => GANHO_FIXO[id as IdAmuleto] ?? GANHO_NOVO[id] ?? 0;
 
 /** Mãos comuns, jogadas sem amuletos, para o começo da corrida (quando ainda há poucas mãos vistas). */
 let maosPadrao: MaoVista[] | null = null;
@@ -104,9 +101,6 @@ export interface Situacao {
   mesasFaltando: number;
 }
 
-/** Liga a regra de base em teste (`jogada_miudeza`) nas contas do jogador virtual. */
-export const regraDaMiudeza = { ligada: false };
-
 /** A Glória base de cada mão já vista, para não refazer a conta a cada amuleto avaliado. */
 const basesVistas = new WeakMap<object, { niveis: string; base: ResumoGloria }>();
 function baseDe(v: MaoVista, niveis: NiveisBenzedura): ResumoGloria {
@@ -114,7 +108,6 @@ function baseDe(v: MaoVista, niveis: NiveisBenzedura): ResumoGloria {
   const guardada = basesVistas.get(v);
   if (guardada?.niveis === chave) return guardada.base;
   const { passos: _passos, efeitos: _efeitos, ...base } = calcularGloria(v.mao, 0, niveis);
-  if (regraDaMiudeza.ligada) base.gana += ganaDaMiudeza(v.mao);
   basesVistas.set(v, { niveis: chave, base });
   return base;
 }
@@ -131,7 +124,7 @@ const projetar = (s: Situacao, vistas: readonly MaoVista[]) =>
 export function forcaDaSituacao(s: Situacao, vistas: readonly MaoVista[]): number {
   const am = projetar(s, vistas);
   const media = vistas.reduce((t, v) => t + gloriaDe(v, s, am), 0) / vistas.length;
-  return Math.log(Math.max(1, media)) + s.amuletos.reduce((t, a) => t + ganhoFixo(a.id), 0);
+  return Math.log(Math.max(1, media)) + s.amuletos.reduce((t, a) => t + (GANHO_FIXO[a.id] ?? 0), 0);
 }
 
 /** Quanto vale vencer a mão, o envido e a flor com os amuletos de agora (em Glória relativa). */
@@ -173,8 +166,6 @@ export function medirPesos(s: Situacao, vistas: readonly MaoVista[]): Pesos {
 
 const PADRAO = criarBaralho();
 const NAIPES4 = ['espadas', 'paus', 'copas', 'ouros'] as const;
-const miuda = (c: Carta) => c.numero >= 4 && c.numero <= 6;
-const figura = (c: Carta) => c.numero >= 10;
 
 /** Chance de os pontos de envido vencerem uma mão qualquer do baralho padrão. */
 const CHANCE_ENVIDO: number[] = (() => {
@@ -263,7 +254,6 @@ export class Juiz {
         l += 25;
         g += 1;
       }
-      if (miuda(c) && this.tem('formigueiro' as IdAmuleto)) g += 1 / Math.max(0.3, vence);
       if (figura(c) && (this.tem('corte_pequena') || this.tem('pala_de_la'))) l += 9;
       if (c.naipe === 'paus' && this.tem('fumo_de_corda')) l += 10;
       if (c.naipe === 'espadas' && this.tem('arreio_de_prata')) l += 10;
@@ -271,9 +261,6 @@ export class Juiz {
       if (c.naipe === 'copas' && this.tem('rosario_de_copas')) l += 8;
       v += vence * (g / p.gana + l / p.lastro + x);
     }
-    const miudas = cartas.filter(miuda).length;
-    if (this.tem('enxame' as IdAmuleto)) v += 0.8 * (1.3 ** miudas - 1);
-    if (regraDaMiudeza.ligada && miudas >= 2) v += (chance * 3) / p.gana;
     if (this.tem('facao_de_prata') && cartas.every((c) => forca(c) <= 7)) v += chance;
     if (this.tem('bandeira_farroupilha') && cartas.every((c) => c.naipe === cartas[0]!.naipe)) v += 2 * chance;
     return v + this.gosto(cartas);

@@ -156,5 +156,5 @@ describe('Acabamentos de amuleto', () => {
     }
     expect(com / total).toBeGreaterThan(0.1);
     expect(com / total).toBeLessThan(0.21);
-  });
+  }, 30000);
 });

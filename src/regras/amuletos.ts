@@ -150,6 +150,8 @@ export interface DefinicaoAmuleto {
   trocaGratis?: boolean;
   /** Cartas por mate. */
   cartasPorTroca?: number;
+  /** As cartas que entram no mate vêm do naipe mais comum entre as que ficam na mão. */
+  mateDoNaipe?: boolean;
   /** Vaza parda é sua. */
   pardaSua?: boolean;
   adversarioSemEnvido?: boolean;
@@ -187,8 +189,8 @@ function cartasJogadas(mao: Mao): Carta[] {
   return mao.vazas.filter((v) => v.cartas[0]).map((v) => v.cartas[0]!);
 }
 
-const miuda = (c: Carta) => c.numero >= 4 && c.numero <= 6;
-const figura = (c: Carta) => c.numero >= 10;
+export const miuda = (c: Carta) => c.numero >= 4 && c.numero <= 6;
+export const figura = (c: Carta) => c.numero >= 10;
 
 /** O adversário correu: não quis o seu truco ou foi ao baralho. */
 function adversarioCorreu(mao: Mao): boolean {
@@ -253,6 +255,7 @@ export type IdAmuleto =
   | 'cara_de_pau'
   | 'rebenque'
   | 'taba'
+  | 'peonada'
   | 'chiripa'
   | 'brinco_de_prenda'
   | 'bombacha_remendada'
@@ -276,6 +279,7 @@ export type IdAmuleto =
   | 'viola_de_dez_cordas'
   | 'candeeiro'
   | 'coxonilho'
+  | 'muda_de_flor'
   | 'arapuca'
   | 'trovao_de_agosto'
   | 'cabresto'
@@ -659,6 +663,14 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
       return `+${extra} Lastro, +${miudas.length} Gana`;
     },
   },
+  peonada: {
+    nome: 'Peonada',
+    descricao: 'Seus 4, 5 e 6 vencem a sota, o cavalo e o rei do adversário.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['miudeza'],
+    vantagem: (minha, dele) => miuda(minha) && figura(dele),
+  },
   chiripa: {
     nome: 'Chiripá',
     descricao: 'Perder a primeira vaza com um 4, 5 ou 6 dá +2 Gana.',
@@ -926,6 +938,14 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
     preco: 6,
     estilos: ['flor'],
     envido: { florVale: 4 },
+  },
+  muda_de_flor: {
+    nome: 'Muda de Flor',
+    descricao: 'No mate, as cartas que entram são do naipe mais comum entre as que ficaram na sua mão, enquanto o baralho tiver.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['flor', 'naipe'],
+    mateDoNaipe: true,
   },
   arapuca: {
     nome: 'Arapuca',
