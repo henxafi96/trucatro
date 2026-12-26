@@ -21,9 +21,13 @@ Roguelike de truco gaudério em TypeScript. O dono do projeto não programa: tod
 - Toda regra nova ou alterada ganha teste em `tests/`.
 - A tela (`src/jogo/`) é desenhada para celular em pé (720×1280) e deitado (1280×720), com toque; nada pode depender de passar o mouse por cima. As cenas usam `TELA_L`/`TELA_A`/`PAISAGEM` e reagem a `aoGirar`; deitada, a tela de jogo fica mais larga que 1280 quando o celular é mais largo (`LARG_FUNDO`), a câmera centraliza o desenho de 1280 e os fundos vão até as bordas (de `-SOBRA_X` até `LARG_FUNDO - SOBRA_X`); os painéis (`abrirPainel`) seguem em 720×1280, são centralizados e rolam quando não cabem.
 
+- Atualização: o jogo fica guardado no aparelho e `src/jogo/atualizar.ts` baixa a versão nova e recarrega sozinho, só na tela inicial e sem painel aberto (painel novo precisa passar por `registrarPainel`). A folga do recorte do iPhone fica em `#tela`, no `index.html`; não ponha margem interna em `#jogo`, porque o Phaser a conta duas vezes e corta o pé da tela.
+
 - Visual (decisão do dono): gravura em linóleo do pampa, quatro tintas. Cores só de `src/jogo/paleta.ts` (`PALETA` para textos, `CORES` de `gravura.ts` para preencher); blocos com `placa`, `recorte`, `contorno` e afins, borda reta e sombra dura. Nada de degradê, desfoque, canto redondo, transparência, itálico ou rótulo todo em maiúsculas. Letra Bitter (600, 800, 900), que não tem ← → ≥ ✓. Chapéu sempre de aba curta com barbicacho; o dono não quer nada que lembre México.
 
-- Som (decisão do dono, dez/2026): mistura de três estilos, feitos por conta em `scripts/sons/` (`MISTURA` em `estilos.ts` diz qual estilo cada momento usa; `npm run sons` gera `public/sons/`, precisa do ffmpeg). Tudo toca por `src/jogo/som.ts`: `tocar`, `somDoEvento` (lances da mão, nos três modos) e `fundoDaMesa`. O navegador do iPhone não deixa o jogo vibrar; `vibrar` só funciona no Android.
+- Naipes e manilhas (decisão do dono, dez/2026): espadas e paus (escuros) e copas e ouros (colorados) se separam pela forma, por acessibilidade: não troque um desenho sem conferir o par na carta de 43 de largura. As quatro manilhas têm arte própria em bloco cheio (`scripts/cartas/manilhas.ts`); a carta escondida da Teiniaguá usa a arte de número 0.
+
+- Som (decisão do dono, dez/2026): mistura de três estilos, feitos por conta em `scripts/sons/` (`MISTURA` em `estilos.ts` diz qual estilo cada momento usa; `npm run sons` gera `public/sons/`, precisa do ffmpeg). Tudo toca por `src/jogo/som.ts`: `tocar`, `somDoEvento` (lances da mão, nos três modos) e `fundoDaMesa`. `vibrar` só funciona no Android. O iPhone só dá um toque curto onde o dedo encosta: carta ou botão da mesa que deve dar esse toque passa por `comToque` (`toque-iphone.ts`, um interruptor do sistema invisível por cima; testado pelo dono no aparelho dele).
 
 ## Comandos
 

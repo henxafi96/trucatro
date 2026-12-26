@@ -12,7 +12,7 @@ export interface Configuracoes {
   sons: boolean;
   /** Fogo de chão e grilos enquanto se joga. */
   somDeFundo: boolean;
-  /** Vibração (só onde o navegador deixa: Android). */
+  /** Vibração (no iPhone, só um toque curto onde o dedo encosta). */
   vibrar: boolean;
   /** Liga as ferramentas de teste no menu. */
   modoTeste: boolean;

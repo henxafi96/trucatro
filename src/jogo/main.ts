@@ -13,8 +13,10 @@ import { CenaLuta } from './cena-luta';
 import { CenaLutaEquipes } from './cena-luta-equipes';
 import { CenaAmigos, CenaSalaEquipes } from './cena-sala-equipes';
 import { CenaSala, CenaTorre } from './cena-versus';
+import { manterAtualizado } from './atualizar';
 import { prepararSom } from './som';
 import { ligarTeclado } from './teclado';
+import { ligarToqueDoIphone } from './toque-iphone';
 import { definirTela, encaixarCamera, janelaDeitada, LARG_FUNDO, PAISAGEM, TELA_A, ZOOM } from './desenho';
 import { PALETA } from './paleta';
 
@@ -73,6 +75,8 @@ void carregarLetras().then(() => {
 
   ligarTeclado();
   prepararSom();
+  manterAtualizado(jogo);
+  ligarToqueDoIphone(jogo);
 
   // Acesso para testes automáticos no navegador.
   (window as unknown as { trucatro: Phaser.Game }).trucatro = jogo;

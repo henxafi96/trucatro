@@ -1,7 +1,7 @@
 /**
  * Sons e vibração. Os arquivos ficam em `public/sons/` (feitos por `npm run sons`) e tocam pelo
  * Web Audio: no iPhone, o som só começa depois do primeiro toque na tela, e a chave do silencioso
- * cala o jogo. Vibrar só existe no Android; o navegador do iPhone não deixa.
+ * cala o jogo. `vibrar` só existe no Android; o toque curto do iPhone fica em `toque-iphone.ts`.
  */
 import type { Carta, Evento } from '../regras';
 import { ehManilha } from '../regras';

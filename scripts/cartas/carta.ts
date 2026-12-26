@@ -4,6 +4,7 @@
  */
 import { B, C, G, K, L, R, T, V, folha, goiva, vezes } from '../gravura/base';
 import { figura } from './figuras';
+import { manilha } from './manilhas';
 import { type Naipe, naipe } from './naipes';
 
 export const LARG = 200;
@@ -11,12 +12,12 @@ export const ALT = 290;
 
 /** Onde vão os naipes contados: [escala, [x, y] a partir do meio da carta]. */
 const POSICOES: Record<number, [number, [number, number][]]> = {
-  2: [0.82, [[0, -64], [0, 64]]],
-  3: [0.6, [[0, -82], [0, 0], [0, 82]]],
+  2: [0.88, [[0, -64], [0, 64]]],
+  3: [0.62, [[0, -82], [0, 0], [0, 82]]],
   4: [0.62, [[-38, -56], [38, -56], [-38, 56], [38, 56]]],
   5: [0.56, [[-40, -64], [40, -64], [0, 0], [-40, 64], [40, 64]]],
-  6: [0.54, [[-36, -66], [36, -66], [-36, 0], [36, 0], [-36, 66], [36, 66]]],
-  7: [0.48, [[-38, -66], [38, -66], [0, -33], [-38, 0], [38, 0], [-38, 66], [38, 66]]],
+  6: [0.5, [[-36, -66], [36, -66], [-36, 0], [36, 0], [-36, 66], [36, 66]]],
+  7: [0.45, [[-38, -66], [38, -66], [0, -33], [-38, 0], [38, 0], [-38, 66], [38, 66]]],
 };
 
 /** As "pintas" do baralho espanhol: em quantos lugares a moldura abre em cada naipe. */
@@ -39,10 +40,12 @@ function moldura(s: Naipe): string {
 function miolo(n: number, s: Naipe): string {
   if (n >= 10) {
     const quadro = `<clipPath id="painel"><rect x="28" y="44" width="144" height="202"/></clipPath><g clip-path="url(#painel)">${G('translate(-28 46) scale(1.01)', figura(n, s === 'copas' || s === 'ouros'))}</g>`;
-    return quadro + L('M28,44 h144 v202 h-144Z', T, 5) + C(150, 216, 27, T) + C(150, 216, 23, B) + naipe(s, 150, 216, 0.36);
+    return quadro + L('M28,44 h144 v202 h-144Z', T, 5) + C(136, 196, 41, T) + C(136, 196, 36, B) + naipe(s, 136, 196, s === 'ouros' ? 0.56 : 0.5);
   }
-  if (n === 1) {
-    // Ás: o naipe grande, com o vento passando atrás.
+  const cena = manilha(n, s);
+  if (cena) return cena;
+  if (n <= 1) {
+    // Ás (e o 0, a carta escondida): o naipe grande, com o vento passando atrás.
     const cortes = vezes(9, (i) => {
       const a = 30 + ((i * 7) % 4) * 8;
       const b = 30 + ((i * 5) % 4) * 8;
@@ -50,7 +53,7 @@ function miolo(n: number, s: Naipe): string {
       const baixo = 184 + i * 5.5;
       return [alto, baixo].map((y) => goiva(20, y, a, 0, 2, T) + goiva(180, y, -b, 0, 2, T)).join('');
     });
-    return cortes + naipe(s, 100, 145, s === 'copas' || s === 'ouros' ? 1.35 : 1.7);
+    return cortes + naipe(s, 100, 145, s === 'ouros' ? 1.3 : s === 'espadas' ? 1.75 : 1.5);
   }
   const [escala, lugares] = POSICOES[n]!;
   return lugares.map(([x, y]) => naipe(s, 100 + x, 145 + y, escala)).join('');
@@ -76,7 +79,7 @@ export function svgMiolo(n: number, s: Naipe, comNumero = false): string {
 
 const TINTA_EMBAIXO = R(4, 4, LARG - 8, ALT - 8, V);
 
-/** SVG completo da frente da carta. */
+/** SVG completo da frente da carta. O número 0 é o naipe sozinho, para a carta que esconde o número. */
 export const svgCarta = (n: number, s: Naipe): string => folha(`0 0 ${LARG} ${ALT}`, svgMiolo(n, s), { falhas: true, fundo: TINTA_EMBAIXO });
 
 /** Verso: as listras do pala e a marca de fogo da estância. */
