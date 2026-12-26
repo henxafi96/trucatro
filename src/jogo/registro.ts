@@ -254,7 +254,7 @@ export function mostrarMinhasCorridas(cena: Phaser.Scene, aoFechar: () => void) 
   if (lista.length || atual) {
     cont.add(
       criarBotao(cena, lista.length ? LARGURA / 2 : LARGURA / 2 - 130, topo + 1120, 210, 76, 'Baixar relatório', CORES.principal, () => {
-        void baixarRelatorio(cena, relatorioCompleto(lista, carregarCorrida()));
+        void baixarRelatorio(cena, relatorioCompleto(lista, carregarCorrida()?.corrida ?? null));
       }),
     );
   }

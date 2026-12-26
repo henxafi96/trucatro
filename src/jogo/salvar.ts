@@ -1,5 +1,5 @@
 import type { AparelhosDoTrio } from '../rede/sala-trio';
-import { Corrida, type DadosCorrida, type AssentoJogador, type DadosDupla } from '../regras';
+import { Corrida, type DadosCorrida, MesaSolo, type AssentoJogador, type DadosDupla } from '../regras';
 
 const CHAVE = 'trucatro.corrida.v1';
 
@@ -11,18 +11,30 @@ export function aoSalvarEmDupla(f: () => void): void {
 
 export function salvarCorrida(c: Corrida): void {
   if (c.emDupla) return guardarDupla();
+  guardar(c.paraDados());
+}
+
+/** Salva a corrida com a mesa em andamento: chamar a cada lance. */
+export function salvarMesa(m: MesaSolo): void {
+  guardar(m.paraDados());
+}
+
+function guardar(d: DadosCorrida): void {
   try {
-    localStorage.setItem(CHAVE, JSON.stringify(c.paraDados()));
+    localStorage.setItem(CHAVE, JSON.stringify(d));
   } catch {
     // Sem armazenamento (navegação privada): o jogo segue sem salvar.
   }
 }
 
-export function carregarCorrida(): Corrida | null {
+/** A corrida salva e, se o jogo foi fechado no meio de uma mesa, a mesa de onde parou. */
+export function carregarCorrida(): { corrida: Corrida; mesa: MesaSolo | null } | null {
   try {
     const bruto = localStorage.getItem(CHAVE);
     if (!bruto) return null;
-    return Corrida.deDados(JSON.parse(bruto) as DadosCorrida);
+    const dados = JSON.parse(bruto) as DadosCorrida;
+    const mesa = MesaSolo.deDados(dados);
+    return { corrida: mesa?.corrida ?? Corrida.deDados(dados), mesa };
   } catch {
     return null;
   }

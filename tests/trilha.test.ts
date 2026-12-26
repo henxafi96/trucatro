@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AMULETOS, Corrida, CorridaDupla, IDS_AMULETOS, IDS_BARALHOS, MAIOR_GEADA, METAS, type Progresso, TRILHA, aleatorioComSemente,
+  AMULETOS, Corrida, CorridaDupla, IDS_AMULETOS, IDS_BARALHOS, MAIOR_GEADA, METAS, MesaSolo, type Progresso, TRILHA, aleatorioComSemente,
   amuletosTrancados, baralhosAbertos, conferirTrilha, geadaAberta, lerProgresso, progressoDoHistorico, progressoNovo, textosDaGeada,
 } from '../src/regras';
+import { botPeao } from '../src/ia/bot';
 
 /** Uma corrida que acabou de vencer o chefe do pago `pago`. */
 function venceuChefe(pago: number, geada = 0): Corrida {
@@ -70,6 +71,20 @@ describe('Geadas', () => {
     const { geada: _g, trancados: _t, estreias: _e, estreados: _d, ...antigo } = na(0).paraDados();
     const velha = Corrida.deDados(antigo);
     expect([velha.geada, velha.trancados.length]).toEqual([0, 0]);
+  });
+
+  it('a mesa salva no meio volta na mesma Geada, com os mesmos amuletos trancados e as estreias', () => {
+    const c = new Corrida(aleatorioComSemente(5), 'normal', { geada: 8, trancados: ['garrucha'], estreias: ['corte_real'] });
+    const m = new MesaSolo(c, 77);
+    const mao = m.darCartas();
+    while (!mao.terminada) m.aplicar(botPeao(mao, m.sorteioDoBot()));
+    m.encerrarMao();
+    m.darCartas();
+    const volta = MesaSolo.deDados(JSON.parse(JSON.stringify(m.paraDados())))!;
+    expect([volta.corrida.geada, volta.corrida.trancados, volta.corrida.estreias]).toEqual([8, ['garrucha'], ['corte_real']]);
+    expect([volta.mesa.metaGloria, volta.mesa.alvoAdversario, volta.mesa.mates]).toEqual([252, 11, 2]);
+    expect(volta.corrida.vazasMiudas).toBe(c.vazasMiudas);
+    expect(volta.mesa.gloria).toBe(m.mesa.gloria);
   });
 
   it('a lista de regras troca a meta de 10% pela de 20%', () => {

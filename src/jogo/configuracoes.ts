@@ -8,6 +8,12 @@ export interface Configuracoes {
   mostrarForca: boolean;
   /** Pede confirmação antes de ir ao baralho. */
   confirmarBaralho: boolean;
+  /** Sons do jogo; desligado, cala tudo. */
+  sons: boolean;
+  /** Fogo de chão e grilos enquanto se joga. */
+  somDeFundo: boolean;
+  /** Vibração (só onde o navegador deixa: Android). */
+  vibrar: boolean;
   /** Liga as ferramentas de teste no menu. */
   modoTeste: boolean;
 }
@@ -19,6 +25,9 @@ const PADRAO: Configuracoes = {
   textoMaior: false,
   mostrarForca: true,
   confirmarBaralho: true,
+  sons: true,
+  somDeFundo: true,
+  vibrar: true,
   modoTeste: false,
 };
 

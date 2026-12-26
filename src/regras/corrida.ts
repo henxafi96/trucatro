@@ -21,6 +21,7 @@ import {
 } from './amuletos';
 import {
   type Aleatorio,
+  aleatorioComSemente,
   type Carta,
   MARCAS,
   type Marca,
@@ -42,6 +43,7 @@ import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, f
 import { type Jogador, type LeituraDaMao, cartaQueVenceuAMao, vazaQueVenceuAMao } from './mao';
 import { type Assento, type EventoDupla, VistaDaDupla } from './mao-dupla';
 import { Mesa, type OpcoesMesa } from './mesa';
+import type { DadosMesaSolo } from './mesa-solo';
 import { estatisticasBaralho } from './baralho';
 import { BARALHOS, type IdBaralho } from './baralhos';
 import { MAIOR_GEADA, type RegrasDaGeada, regrasDaGeada } from './geadas';
@@ -277,6 +279,8 @@ export interface DadosCorrida {
   vazasMiudas?: number;
   /** Saves de antes do trio. */
   emDupla?: boolean;
+  /** Mesa em andamento; o resto do save é a corrida como estava ao sentar (veja `MesaSolo`). */
+  mesa?: DadosMesaSolo;
 }
 
 /** O que muda na corrida conforme o que o jogador já abriu na trilha (veja `progresso.ts`). */
@@ -388,6 +392,8 @@ export class Corrida {
   private maiorMaoDaMesa = 0;
 
   private _mesa: Mesa | null = null;
+  /** O sorteio da corrida, guardado enquanto a mesa usa o da semente dela. */
+  private aleatorioDeFora: Aleatorio | null = null;
   /** Pila ganho por amuletos durante a mesa atual. */
   private pilaDeAmuletos = 0;
   private pilaDeMarcas = 0;
@@ -535,9 +541,23 @@ export class Corrida {
 
   // ---------- Mesa ----------
 
-  /** Começa (ou recomeça) a mesa atual com os amuletos e benzeduras da corrida. */
-  iniciarMesa(): Mesa {
+  /**
+   * Começa (ou recomeça) a mesa atual com os amuletos e benzeduras da corrida.
+   * Com `semente`, todo sorteio até o fim da mesa sai dela, para poder refazer a mesa igual.
+   */
+  iniciarMesa(semente?: number): Mesa {
+    this.sairDaSemente();
+    if (semente !== undefined) {
+      this.aleatorioDeFora = this.aleatorio;
+      this.aleatorio = aleatorioComSemente(semente);
+    }
     return this.sentar(new Mesa(this.opcoesDaMesa()));
+  }
+
+  /** Acabou a mesa com semente: os sorteios voltam a ser os da corrida. */
+  private sairDaSemente(): void {
+    if (this.aleatorioDeFora) this.aleatorio = this.aleatorioDeFora;
+    this.aleatorioDeFora = null;
   }
 
   /** Senta numa mesa já montada com as `opcoesDaMesa` (a mesa em dupla monta uma para cada jogador). */
@@ -838,6 +858,7 @@ export class Corrida {
     if (!mesa || !mesa.resultado) throw new Error('A mesa não terminou.');
     this.gloriaTotal += mesa.gloria;
     this._mesa = null;
+    this.sairDaSemente();
     this.diario.mesas.push({
       pago: this.pago,
       tipo: this.tipoMesa,
@@ -904,6 +925,7 @@ export class Corrida {
   pularMesa(): void {
     if (!this.podePular) throw new Error('Não dá para pular esta mesa.');
     this._mesa = null;
+    this.sairDaSemente();
     this.fecharBolicho();
     this.diario.mesas.push({
       pago: this.pago,

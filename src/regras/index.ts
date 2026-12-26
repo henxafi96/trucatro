@@ -13,6 +13,7 @@ export * from './chefes';
 export * from './causos';
 export * from './corrida';
 export * from './corrida-dupla';
+export * from './mesa-solo';
 export * from './baralho';
 export * from './baralhos';
 export * from './benfeitorias';
