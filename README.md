@@ -83,3 +83,7 @@ tests/        testes (vitest)
 ## Publicação
 
 O workflow `.github/workflows/pages.yml` publica a versão de navegador no GitHub Pages a cada push na `main`, desde que o repositório seja público e o Pages esteja ativado com a fonte "GitHub Actions".
+
+## Licença
+
+Pode ver, copiar e modificar de graça, para fins não comerciais. Vender o jogo ou qualquer parte dele é proibido: veja [LICENSE.md](LICENSE.md).

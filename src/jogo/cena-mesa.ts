@@ -65,6 +65,7 @@ import { type LinhaFim, mostrarTelaFim } from './fim';
 import { NOME_BENZIVEL, NOME_CANTO, NOME_MOTIVO, type NomesAdversario, descricaoAmuleto, nomesDoAdversario, rotuloAmuleto } from './textos';
 import { contorno, corDaLetra, marcaDeFogo, moeda, recorte, tento, vetores } from './gravura';
 import { PALETA } from './paleta';
+import { itemReportarBug } from './recado';
 
 export { ALTURA, LARGURA };
 
@@ -1297,6 +1298,7 @@ export class CenaMesa extends Phaser.Scene {
       { rotulo: 'Lista de cartas', acao: () => { this.pausar(false); this.mostrarForcaDasCartas(); } },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, () => this.abrirMenuDepois()) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, () => this.abrirMenuDepois()) },
+      itemReportarBug(this, () => this.abrirMenuDepois()),
     ];
     if (config.modoTeste && !this.corrida.emDupla) itens.push({ rotulo: 'Ferramentas de teste', acao: () => this.mostrarFerramentas() });
     itens.push(this.itemDeSair());

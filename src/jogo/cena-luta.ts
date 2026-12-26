@@ -3,7 +3,7 @@ import { AnimacaoDaMesa } from './animacao-mesa';
 import type { Bot } from '../ia/bot';
 import { TORRE, botDoLutador } from '../ia/torre';
 import type { MotivoFechada } from '../rede/sala';
-import { type Acao, type Canto, type Carta, type Evento, type Jogador, type Luta, type Mao, type MotivoPontos, chaveAcao, nomeCarta, outro } from '../regras';
+import { type Acao, type Canto, type Carta, type Evento, type Jogador, type LeituraDaMao, type Mao, type MotivoPontos, chaveAcao, nomeCarta, outro } from '../regras';
 import type { Subida } from '../versus/torneio';
 import { criarRetrato } from './cena-versus';
 import { fundoFixo } from './cenario';
@@ -33,6 +33,10 @@ import { type ItemMenu, confirmar, mostrarComoJogar, mostrarConfiguracoes, mostr
 import { avisar, mostrarOrdemDasCartas } from './paineis';
 import { carregarPerfil, carregarRecorde, salvarRecorde, salvarSubida } from './salvar-versus';
 import type { SessaoOnline } from './sessao-online';
+import type { SessaoRank } from './sessao-rank';
+import { esperaAtual } from './espera';
+import { itemReportarBug } from './recado';
+import { PARTIDAS_POR_DIA_COM_O_MESMO } from '../rankeado/elo';
 import { fundoDaMesa, somDoEvento, tocar } from './som';
 import { atalho, temMouse } from './teclado';
 import { comToque } from './toque-iphone';
@@ -87,10 +91,23 @@ function layoutLuta(deitada: boolean) {
 }
 
 const TEMPO_DAR = 90;
+/** Quando a contagem da vez aparece no rankeado. */
+const AVISO_DO_TEMPO_MS = 20_000;
 const COR_FLOR = CORES.campo;
 const TECLAS_BOTOES = ['q', 'w', 'e', 'r', 't', 'y'];
 
-type Dados = { subida: Subida } | { sessao: SessaoOnline };
+type Dados = { subida: Subida } | { sessao: SessaoOnline } | { rank: SessaoRank };
+
+/** O que a tela lê de uma luta: a `Luta` jogada neste aparelho ou a `LutaContada` pelo servidor. */
+interface LutaNaTela {
+  semente: number | string;
+  lances: readonly unknown[];
+  mao: LeituraDaMao;
+  vencedor: Jogador | null;
+  placar: [number, number];
+  partida: { alvo: number; historico: readonly LeituraDaMao[] };
+  proximaMao(): LeituraDaMao;
+}
 type Lado = 'eu' | 'ele';
 
 /** Como chamar o adversário: "O Peão", "do Peão", "Peão"; um amigo não leva artigo. */
@@ -103,9 +120,9 @@ interface Nomes {
 /** Uma luta do versus: truco normal contra a máquina (torre) ou contra outro aparelho. */
 export class CenaLuta extends Phaser.Scene {
   private dados!: Dados;
-  private luta!: Luta;
+  private luta!: LutaNaTela;
   /** A mão na tela. O outro aparelho pode já estar na próxima; esta só muda no "Continuar". */
-  private mao!: Mao;
+  private mao!: LeituraDaMao;
   private eu: Jogador = 0;
   private bot: Bot | null = null;
   private L = layoutLuta(false);
@@ -121,6 +138,8 @@ export class CenaLuta extends Phaser.Scene {
   private readonly animacao = new AnimacaoDaMesa(this);
   private posicoes = new Map<Carta, { x: number; y: number; escala: number; dele: boolean }>();
   private refazerFim: (() => void) | null = null;
+  private contagem: Phaser.GameObjects.Text | null = null;
+  private cobrou = 0;
   /** O outro saiu ou a sala fechou: não há mais com quem jogar. */
   private acabouSala: MotivoFechada | null = null;
 
@@ -131,12 +150,20 @@ export class CenaLuta extends Phaser.Scene {
   private get sessao(): SessaoOnline | null {
     return 'sessao' in this.dados ? this.dados.sessao : null;
   }
+  /** Partida valendo elo, com o servidor no comando. */
+  private get rank(): SessaoRank | null {
+    return 'rank' in this.dados ? this.dados.rank : null;
+  }
+  /** Do outro lado há uma pessoa: o jogo não para e o blefe dela é segredo. */
+  private get contraGente(): boolean {
+    return !('subida' in this.dados);
+  }
   private get ele(): Jogador {
     return outro(this.eu);
   }
   private get nomes(): Nomes {
-    if (this.sessao) {
-      const nome = this.sessao.duelo.adversario?.nome ?? 'Adversário';
+    if (this.contraGente) {
+      const nome = (this.rank?.luta.adversario ?? this.sessao?.duelo.adversario)?.nome ?? 'Adversário';
       return { o: nome, do: `de ${nome}`, curto: nome };
     }
     const nome = this.lutador.nome;
@@ -149,7 +176,7 @@ export class CenaLuta extends Phaser.Scene {
   private andar = 0;
   private retratoDe(l: Lado): string {
     if (l === 'eu') return carregarPerfil().retrato;
-    return this.sessao ? (this.sessao.duelo.adversario?.retrato ?? 'peao') : this.lutador.id;
+    return this.contraGente ? ((this.rank?.luta.adversario ?? this.sessao?.duelo.adversario)?.retrato ?? 'peao') : this.lutador.id;
   }
 
   init(dados: Dados) {
@@ -159,6 +186,7 @@ export class CenaLuta extends Phaser.Scene {
     this.painel = null;
     this.refazerFim = null;
     this.acabouSala = null;
+    this.contagem = null;
     this.bot = null;
     this.eu = 0;
     this.time.paused = false;
@@ -175,6 +203,12 @@ export class CenaLuta extends Phaser.Scene {
       this.luta = s.lutar(crypto.getRandomValues(new Uint32Array(1))[0]!);
       this.bot = botDoLutador(TORRE[s.andar]!);
       salvarSubida(s);
+    } else if ('rank' in this.dados) {
+      const { rank } = this.dados;
+      this.luta = rank.luta;
+      this.eu = rank.luta.eu;
+      rank.ouvir({ aoLance: () => this.chegouLance(), aoMudar: () => this.desenharSePuder() });
+      this.events.once('shutdown', () => rank.fechar());
     } else {
       const s = this.dados.sessao;
       this.luta = s.duelo.luta!;
@@ -272,6 +306,12 @@ export class CenaLuta extends Phaser.Scene {
   private aplicar(acao: Acao) {
     if (this.ocupado || this.mao !== this.luta.mao || this.mao.terminada || this.mao.quemDecide !== this.eu) return;
     this.envidoAberto = false;
+    if (this.rank) {
+      // O lance só aparece quando o servidor confirmar.
+      this.rank.jogar(acao);
+      this.desenhar();
+      return;
+    }
     if (this.sessao) this.sessao.jogar(acao);
     else this.aplicarNaTorre(acao);
     this.processarEventos();
@@ -279,12 +319,22 @@ export class CenaLuta extends Phaser.Scene {
 
   private aplicarNaTorre(acao: Acao) {
     const s = (this.dados as { subida: Subida }).subida;
-    this.luta.aplicar(acao);
+    s.luta!.aplicar(acao);
     salvarSubida(s);
   }
 
   /** O outro aparelho jogou. Se a tela ainda está na mão anterior, o lance espera o "Continuar". */
   private chegouLance() {
+    const fim = this.rank?.luta.fim;
+    if (fim && fim.motivo !== 'placar') {
+      // Acabou no meio da mão: tempo esgotado ou desistência.
+      if (this.refazerFim) return;
+      this.time.removeAllEvents();
+      this.fecharPainel();
+      this.desenhar();
+      this.fimDaLuta();
+      return;
+    }
     // Este lance pode ser justamente o que terminou a mão da tela: o que manda é ter evento novo nela.
     if (this.ocupado || this.mao.eventos.length === this.eventosLidos) return;
     this.processarEventos();
@@ -344,7 +394,7 @@ export class CenaLuta extends Phaser.Scene {
       this.ocupado = false;
       const placar = this.luta.placar;
       const alvo = this.luta.partida.alvo;
-      this.aplicarNaTorre(bot(this.mao, Math.random, { tentosFaltando: alvo - placar[this.ele], progressoDoJogador: placar[this.eu] / alvo }));
+      this.aplicarNaTorre(bot(this.mao as Mao, Math.random, { tentosFaltando: alvo - placar[this.ele], progressoDoJogador: placar[this.eu] / alvo }));
       this.processarEventos();
     });
   }
@@ -509,7 +559,8 @@ export class CenaLuta extends Phaser.Scene {
     if (this.sessao) {
       const v = this.sessao.duelo.vitorias;
       onde = `Sala ${this.sessao.sala.codigo}${v[0] + v[1] ? `  ·  lutas ${v[this.eu]} × ${v[this.ele]}` : ''}`;
-    } else onde = `Torre  ·  andar ${this.andar + 1} de ${TORRE.length}`;
+    } else if (this.rank) onde = this.rank.luta.vale ? `Valendo elo  ·  ${this.nomes.curto}: ${this.rank.luta.adversario.elo}` : 'Partida sem valer elo';
+    else onde = `Torre  ·  andar ${this.andar + 1} de ${TORRE.length}${esperaAtual() ? '  ·  na fila' : ''}`;
     add(texto(this, D ? 18 : 30, D ? 36 : 150, onde, 20, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
     add(criarBotao(this, D ? 236 : LARGURA - 70, D ? 454 : 150, 112, 52, 'Menu', CORES.neutro, () => this.abrirMenu()));
     if (D) add(texto(this, 18, 454, `Até ${alvo} tentos`, 19, PALETA.cinzaClaro).setOrigin(0, 0.5));
@@ -604,7 +655,7 @@ export class CenaLuta extends Phaser.Scene {
       }
     });
     if (!botoes.length && !mao.terminada && !vezMinha && mao.quemDecide === this.ele) {
-      const espera = this.sessao ? `Vez ${this.nomes.do}...` : `${this.nomes.o} está pensando...`;
+      const espera = this.contraGente ? `Vez ${this.nomes.do}...` : `${this.nomes.o} está pensando...`;
       add(texto(this, L.botoes.x, L.botoes.yEspera, espera, PAISAGEM ? 22 : 24, PAISAGEM ? PALETA.cinzaClaro : PALETA.tinta, { fontStyle: PAISAGEM ? 'normal' : 'bold', align: 'center', wordWrap: { width: L.botoes.larg } }));
     }
   }
@@ -612,8 +663,9 @@ export class CenaLuta extends Phaser.Scene {
   /** Faixa no meio da mesa quando a ligação com o amigo cai. */
   private desenharLigacao(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T) {
     const s = this.sessao;
-    if (!s || s.sala.estado === 'ligada' || this.acabouSala) return;
-    const t = texto(this, this.L.centro, this.L.yLigacao, `Sem sinal ${this.nomes.do}. Religando...`, 24, PALETA.papel, { fontStyle: 'bold' });
+    const falta = this.rank ? (this.rank.semSinal ? 'Sem sinal. Tentando de novo...' : this.rank.recusa) : s && s.sala.estado !== 'ligada' && !this.acabouSala ? `Sem sinal ${this.nomes.do}. Religando...` : null;
+    if (!falta) return;
+    const t = texto(this, this.L.centro, this.L.yLigacao, falta, 24, PALETA.papel, { fontStyle: 'bold' });
     const g = add(this.add.graphics());
     recorte(g, CORES.tinta, t.x - t.width / 2 - 24, t.y - 28, t.width + 48, 56);
     contorno(g, 2, CORES.papel, t.x - t.width / 2 - 24, t.y - 28, t.width + 48, 56);
@@ -703,9 +755,9 @@ export class CenaLuta extends Phaser.Scene {
     const vs = cabecalho(this, cx, D ? cy - 40 : cy, 'VS', 150, PALETA.papel, { stroke: PALETA.colorado, strokeThickness: 20 }).setScale(4).setAlpha(0);
     cont.add(vs);
     this.tweens.add({ targets: vs, scale: 1, alpha: 1, delay: 420, duration: 260, ease: 'Cubic.easeIn', onComplete: () => this.cameras.main.shake(200, 0.01) });
-    const linha = this.sessao ? `Sala ${this.sessao.sala.codigo}` : `Andar ${this.andar + 1} de ${TORRE.length}`;
+    const linha = this.rank ? `Elo ${this.rank.luta.adversario.elo}${this.rank.luta.vale ? '' : '  ·  sem valer'}` : this.sessao ? `Sala ${this.sessao.sala.codigo}` : `Andar ${this.andar + 1} de ${TORRE.length}`;
     cont.add(texto(this, cx, D ? 60 : 90, linha, 30, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 8, fontStyle: 'bold' }));
-    if (!this.sessao) cont.add(texto(this, cx, TELA_A - (D ? 60 : 84), this.lutador.estilo, 26, PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: TELA_L - 100 } }));
+    if (!this.contraGente) cont.add(texto(this, cx, TELA_A - (D ? 60 : 84), this.lutador.estilo, 26, PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: TELA_L - 100 } }));
     let acabou = false;
     const fim = () => {
       if (acabou || !cont.active) return;
@@ -765,7 +817,7 @@ export class CenaLuta extends Phaser.Scene {
     const jogadas = mao.vazas.map((v) => v.cartas[this.ele]);
     mao.cartasIniciais[this.ele].forEach((c, i) => {
       const x = LARGURA / 2 + (i - 1) * 112;
-      cont.add(!this.sessao || jogadas.includes(c) ? criarCarta(this, c, x, yc, 96, { trucoNormal: true }) : criarVerso(this, x, yc, 96));
+      cont.add(!this.contraGente || jogadas.includes(c) ? criarCarta(this, c, x, yc, 96, { trucoNormal: true }) : criarVerso(this, x, yc, 96));
     });
 
     const placar = this.placarNaTela();
@@ -780,7 +832,7 @@ export class CenaLuta extends Phaser.Scene {
   private abrirMenu() {
     if (this.painel) return;
     // Contra um amigo o jogo não para; contra a máquina, sim.
-    this.time.paused = !this.sessao;
+    this.time.paused = !this.contraGente;
     const voltar = () => {
       this.time.paused = false;
       this.desenhar();
@@ -789,13 +841,18 @@ export class CenaLuta extends Phaser.Scene {
       { rotulo: 'Continuar', cor: CORES.principal, acao: voltar },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, voltar) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, voltar) },
+      itemReportarBug(this, voltar),
     ];
-    if (this.sessao) {
+    if (this.rank) {
+      const { rank } = this;
+      const desistir = () => void rank.desistir().catch((e: Error) => (avisar(this, e.message), voltar()));
+      itens.push({ rotulo: 'Desistir da partida', discreto: true, acao: () => confirmar(this, 'Desistir agora conta como derrota. Tem certeza?', 'Desistir', desistir, voltar) });
+    } else if (this.sessao) {
       itens.push({ rotulo: 'Sair da sala', discreto: true, acao: () => confirmar(this, `Sair da sala? A luta com ${this.nomes.curto} acaba aqui.`, 'Sair', () => this.sairDaSala(), voltar) });
     } else {
       itens.push({ rotulo: 'Voltar à torre', acao: () => this.irParaTorre(false) });
     }
-    mostrarListaDeBotoes(this, 'Menu', itens, this.sessao ? '' : 'A luta fica salva neste aparelho.');
+    mostrarListaDeBotoes(this, 'Menu', itens, this.rank ? 'O tempo da sua vez continua correndo.' : this.sessao ? '' : 'A luta fica salva neste aparelho.');
   }
 
   private mostrarForca() {
@@ -870,6 +927,11 @@ export class CenaLuta extends Phaser.Scene {
       tituloLista: 'A luta',
       linhas,
     };
+    if (this.rank) {
+      this.refazerFim = () => this.mostrarFimRank(venci, base, true);
+      this.mostrarFimRank(venci, base, false);
+      return;
+    }
     if (this.sessao) {
       this.refazerFim = () => this.mostrarFimOnline(venci, base, true);
       this.mostrarFimOnline(venci, base, false);
@@ -906,6 +968,51 @@ export class CenaLuta extends Phaser.Scene {
   private texturaRetrato(l: Lado): string | null {
     const chave = `retrato-${this.retratoDe(l)}`;
     return this.textures.exists(chave) ? chave : null;
+  }
+
+  private mostrarFimRank(venci: boolean, base: { subtitulo: string; retrato: string | null; nomeRetrato: string; tituloLista: string; linhas: LinhaFim[] }, semAnimacao: boolean) {
+    const { luta } = this.rank!;
+    const fim = luta.fim!;
+    const { o } = this.nomes;
+    const como =
+      fim.motivo === 'tempo' ? (venci ? `${o} ficou parado e perdeu por tempo.` : 'Você ficou 1 minuto parado e perdeu por tempo.') : fim.motivo === 'desistiu' ? (venci ? `${o} desistiu.` : 'Você desistiu.') : '';
+    const elo: LinhaFim[] = luta.vale ? [{ rotulo: 'Pontos de elo', valor: fim.delta, sinal: true }, { rotulo: 'Seu elo agora', valor: fim.elo }] : [];
+    const limite = luta.vale ? '' : `Só ${PARTIDAS_POR_DIA_COM_O_MESMO} partidas por dia com a mesma pessoa valem elo.`;
+    this.fecharPainel();
+    this.painel = mostrarTelaFim(this, {
+      ...base,
+      // "Lavada" só quando a partida foi jogada até o fim.
+      subtitulo: como || base.subtitulo,
+      semAnimacao,
+      tipo: venci ? 'mesa' : 'derrota',
+      titulo: venci ? 'Vitória!' : 'Derrota',
+      linhas: [...elo, ...base.linhas],
+      frase: limite || (venci ? 'Bora outra?' : 'Vai deixar assim?'),
+      botao: { rotulo: 'Procurar outra', cor: CORES.principal, aoTocar: () => this.scene.start('rapida', { procurar: true }) },
+    });
+    this.painel.add(criarBotao(this, 84, 40, 136, 54, 'Sair', CORES.neutro, () => this.scene.start('rapida', {}), ['escape']));
+  }
+
+  /** Contagem dos últimos segundos da vez, por cima de tudo. */
+  override update() {
+    const luta = this.rank?.luta;
+    const falta = luta && !luta.fim && this.mao ? luta.prazo - Date.now() : Infinity;
+    if (falta > AVISO_DO_TEMPO_MS) {
+      this.contagem?.destroy();
+      this.contagem = null;
+      return;
+    }
+    if (falta < -2500 && Date.now() - this.cobrou > 3000) {
+      this.cobrou = Date.now();
+      void this.rank!.perguntar();
+    }
+    const s = Math.max(0, Math.ceil(falta / 1000));
+    const minha = luta!.mao.quemDecide === this.eu;
+    const msg = minha ? `Sua vez! ${s} s` : `${this.nomes.curto}: ${s} s`;
+    this.contagem ??= texto(this, 0, 0, '', 28, PALETA.papel, { fontStyle: 'bold', padding: { x: 18, y: 8 } }).setDepth(150);
+    const [x, y] = PAISAGEM ? [1141, 40] : [LARGURA / 2, 196];
+    if (this.contagem.text !== msg) this.contagem.setText(msg).setBackgroundColor(minha ? PALETA.colorado : PALETA.tinta);
+    this.contagem.setPosition(x, y);
   }
 
   private mostrarFimOnline(venci: boolean, base: { subtitulo: string; retrato: string | null; nomeRetrato: string; tituloLista: string; linhas: LinhaFim[] }, semAnimacao: boolean) {
