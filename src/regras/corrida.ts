@@ -36,7 +36,7 @@ import {
   descerUmDegrau,
   noFundoDoNaipe,
 } from './cartas';
-import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_VISAGENS, MAX_CAUSOS, PRECO_CAUSO } from './causos';
+import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_VISAGENS, MAX_CAUSOS, PRECO_CAUSO, precoVendaCauso } from './causos';
 import { CHEFES, type IdChefe, LEITOES, LEITOES_NO_COMECO, TENTOS_DA_MAE_DAGUA, TENTOS_DA_PORCA, TENTOS_DO_FANTASMA, leitoesSoltos, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
 import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, florVencida } from './gloria';
@@ -1568,6 +1568,31 @@ export class Corrida {
     this.pila += this.precoVenda(i);
     this.anotar(`vendeu ${AMULETOS[this.amuletos[i]!.id].nome} por ${this.precoVenda(i)}`);
     this.amuletos.splice(i, 1);
+  }
+
+  podeVenderCauso(i: number): boolean {
+    return this.fase === 'bolicho' && !!this.causos[i];
+  }
+
+  venderCauso(i: number): void {
+    if (!this.podeVenderCauso(i)) throw new Error('Não dá para vender isso.');
+    const [id] = this.causos.splice(i, 1) as [IdCauso];
+    this.pila += precoVendaCauso(id);
+    this.anotar(`vendeu ${CAUSOS[id].nome} por ${precoVendaCauso(id)}`);
+  }
+
+  /** Dá para jogar fora o causo `i`? Só na mesa, com a mão em andamento (no Bolicho ele se vende). */
+  podeDescartarCauso(i: number): boolean {
+    const mao = this._mesa?.maoAtual;
+    return this.fase === 'mesa' && !!mao && !mao.terminada && !!this.causos[i];
+  }
+
+  /** Joga fora o causo `i` sem usar e sem ganhar nada, para abrir a vaga. Devolve o que aconteceu. */
+  descartarCauso(i: number): string {
+    if (!this.podeDescartarCauso(i)) throw new Error('Não dá para descartar este causo agora.');
+    const [id] = this.causos.splice(i, 1) as [IdCauso];
+    this.anotar(`descartou ${CAUSOS[id].nome}`);
+    return `Descartou: ${CAUSOS[id].nome}.`;
   }
 
   /** Muda a ordem dos amuletos (a ordem importa: são aplicados da esquerda para a direita). */

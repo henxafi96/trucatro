@@ -193,7 +193,7 @@ export const GUIA: TemaGuia[] = [
       '## Benzeduras',
       `Por ${PRECO_BENZEDURA} pila, um canto ou jogada sobe de nível. Cada nível acima do 1 dá +15 de Lastro e +1 de Gana toda vez que você vencer aquele canto.`,
       '## Causos',
-      `Por ${PRECO_CAUSO} pila. Uso único. Você guarda até ${MAX_CAUSOS}. Os que mudam cartas se usam na mesa, pelo botão Causos, no começo de uma mão: escolha cartas da sua mão, e elas mudam na hora e ficam assim no baralho. Veja a lista em Causos.`,
+      `Por ${PRECO_CAUSO} pila. Uso único. Você guarda até ${MAX_CAUSOS}. Os que mudam cartas se usam na mesa, pelo botão Causos, no começo de uma mão: escolha cartas da sua mão, e elas mudam na hora e ficam assim no baralho. Para abrir vaga, toque num causo no Bolicho e venda (1 pila, ou 2 por uma visagem), ou descarte na mesa, pelo botão Causos, sem ganhar nada. Veja a lista em Causos.`,
       '## Malas de mascate',
       `Abra e leve 1 de 3 coisas (ou nenhuma). ${TIPOS_MALA.map((t) => `${NOME_MALA[t]}: ${PRECO_MALA[t]} pila`).join('. ')}.`,
       '## Trocar mercadoria',
