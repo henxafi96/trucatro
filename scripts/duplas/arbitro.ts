@@ -1,5 +1,5 @@
 // Árbitro: refaz uma mão só pelos lances (sem usar o motor `Mao`) e aponta onde o motor errou.
-// Serve para 2 lugares (1 contra 1) e 4 lugares (duplas: 0 e 2 contra 1 e 3, na ordem da roda).
+// Serve para 2 lugares (1 contra 1 e cada duelo da testa), 4 (duplas) e 6 (trios): pares contra ímpares, na ordem da roda.
 
 import { type Carta, compararCartas, mesmaCarta, nomeCarta, pontosEnvido, pontosFlor, temFlor } from '../../src/regras';
 
@@ -13,10 +13,12 @@ export type Lance =
   | { tipo: 'fim'; vencedora: number | null; porAlvo: boolean };
 
 export interface Registro {
-  /** Cartas iniciais de cada lugar, na ordem da roda (2 ou 4 lugares). */
+  /** Cartas iniciais de cada lugar, na ordem da roda (2, 4 ou 6 lugares). */
   cartas: readonly (readonly Carta[])[];
   mao: number;
   valorFalta: number;
+  /** Quanto vale ao todo a contraflor e o resto. Padrão: 6 mais a falta; na testa, 6. */
+  valorResto?: number;
   lances: readonly Lance[];
   /** Quantos tentos vale uma flor sem flor contrária quando os dois parceiros têm flor. Padrão: 3 (uma só). */
   florDeDois?: number;
@@ -167,7 +169,7 @@ export function conferir(r: Registro): string[] {
         if (flor) {
           const ultimo = flor.cadeia.at(-1)!;
           if (!quis && ultimo === 'flor') erro('correu de flor simples');
-          if (quis) dever(equipe(melhorLugar(r, pontosFlor)), ultimo === 'contraflor_resto' ? 6 + r.valorFalta : 6);
+          if (quis) dever(equipe(melhorLugar(r, pontosFlor)), ultimo === 'contraflor_resto' ? (r.valorResto ?? 6 + r.valorFalta) : 6);
           else dever(flor.equipe, flor.cadeia.at(-2) === 'contraflor' ? 6 : 4);
           flor = null;
           envidoFechado = true;

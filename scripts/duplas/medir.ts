@@ -98,7 +98,7 @@ function medir(semente: number, segundos: number): Soma {
         }
         amuletos('dupla', {
           mao: m.vista(l), indiceMao: mesa.historico.length, matesRestantes: 1, matesPorMesa: 3, tentosAdversario: mesa.tentosAdversario,
-          anteriores: mesa.historico.map((x) => x.vista(l)),
+          anteriores: mesa.historico.map((x) => (x as MaoDupla).vista(l)),
         });
       }
       mesa.encerrarMao();

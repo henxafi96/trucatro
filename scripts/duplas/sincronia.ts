@@ -1,12 +1,12 @@
-// Tenta quebrar a corrida em dupla: joga ao acaso com amuletos, causos, chefes, marcas e baralhos sorteados,
-// em três cópias (anfitrião, convidado e uma que cai e volta pelo save), e mete lances inválidos no meio.
-// Rode com: npx tsx scripts/duplas/sincronia.ts [corridas] [semente inicial]
+// Tenta quebrar a corrida em dupla ou em trio: joga ao acaso com amuletos, causos, chefes, marcas e baralhos sorteados,
+// numa cópia por jogador e mais uma que cai e volta pelo save, e mete lances inválidos no meio.
+// Rode com: npx tsx scripts/duplas/sincronia.ts [corridas] [semente inicial] [2|3 pessoas]
 
 import { isMainThread, parentPort, workerData, Worker } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import {
   ACABAMENTOS, ASSOMBRACOES, CorridaDupla, type IdBaralho, IDS_AMULETOS, IDS_BENFEITORIAS, type LanceDupla, MARCAS, METAS, PATROES,
-  TODOS_OS_CAUSOS, type Assento, type AssentoJogador, aleatorioComSemente, carta,
+  TODOS_OS_CAUSOS, type AssentoJogador, Testa, type UmPorJogador, aleatorioComSemente, assentosDe, carta,
 } from '../../src/regras';
 
 const rede = <T>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -15,13 +15,16 @@ const METAS_DO_JOGO = METAS.map((m) => [...m]);
 /** Tudo o que precisa ser igual nos dois aparelhos, em texto. */
 export function retrato(c: CorridaDupla): string {
   const m = c.mesa;
+  const mao = m && (m.maoAtual ?? m.testaAtual);
+  const roda = m ? assentosDe(m.n) : [];
   return JSON.stringify({
-    jogadores: [c.dadosDe(0), c.dadosDe(2)],
+    jogadores: c.lugares.map((l) => c.dadosDe(l)),
     mesa: m && {
       gloria: m.gloriaDe, tentos: m.tentosAdversario, vivo: m.tentosAdversarioAoVivo, alvo: m.alvoAdversario, meta: m.metaGloria, raiva: m.raiva,
-      mao: m.maoAtual && {
-        eventos: m.maoAtual.eventos, cartas: [0, 1, 2, 3].map((a) => m.maoAtual!.cartasNaMao(a as Assento)), iniciais: m.maoAtual.cartasIniciais,
-        decidem: m.maoAtual.decidem, cantos: m.maoAtual.cantosVencidos, pontos: m.maoAtual.pontos,
+      testa: !!m.testaAtual,
+      mao: mao && {
+        eventos: mao.eventos, cartas: roda.map((a) => m.cartasNaMao(a)), iniciais: m.cartasIniciais, decidem: mao.decidem, pontos: mao.pontos,
+        cantos: mao instanceof Testa ? mao.duelos.map((d) => d.cantosVencidos) : mao.cantosVencidos,
       },
       lugares: m.lugares.map((l) => [l.mates, l.trocasGratis, l.monte, l.avisoDaMao, l.niveis, l.gloria, l.podeTrocar()]),
     },
@@ -29,9 +32,9 @@ export function retrato(c: CorridaDupla): string {
 }
 
 export interface Achado { semente: number; tipo: string; detalhe: string }
-export interface Contagem { mesas: number; lances: number; invalidos: number; /** Mates aceitos em nome de um adversário. */ lugarErrado: number; retomadas: number; causos: Record<string, number>; chefes: Record<string, number>; amuletos: number }
+export interface Contagem { mesas: number; lances: number; invalidos: number; /** Mates aceitos em nome de um adversário. */ lugarErrado: number; retomadas: number; testas: number; causos: Record<string, number>; chefes: Record<string, number>; amuletos: number }
 
-export function atacar(semente: number, conta: Contagem): Achado | null {
+export function atacar(semente: number, conta: Contagem, pessoas: 2 | 3 = 2): Achado | null {
   const rnd = aleatorioComSemente(semente ^ 0x2c1b3c6d);
   const n = (k: number) => Math.floor(rnd() * k);
   const um = <T>(xs: readonly T[]): T => xs[n(xs.length)]!;
@@ -39,9 +42,14 @@ export function atacar(semente: number, conta: Contagem): Achado | null {
   // Metade das corridas tem metas pequenas, para passar por muitas mesas e Bolichos.
   const facil = semente % 2 === 0;
   METAS_DO_JOGO.forEach((m, i) => m.forEach((v, k) => ((METAS as unknown as number[][])[i]![k] = facil ? 60 : v)));
-  const a = new CorridaDupla(semente, [um(saidas), um(saidas)]);
+  const a = new CorridaDupla(semente, Array.from({ length: pessoas }, () => um(saidas)) as UmPorJogador<IdBaralho>);
   a.corridas.forEach((c) => (c.pago = 1 + (semente % 8)));
-  const b = CorridaDupla.deDados(rede(a.paraDados()));
+  const convidados = Array.from({ length: pessoas - 1 }, () => CorridaDupla.deDados(rede(a.paraDados())));
+  const aparelhos = [a, ...convidados];
+  /** Cada um manda a própria corrida aos outros, como no jogo. */
+  const trocarCorridas = () => {
+    for (const [i, x] of aparelhos.entries()) for (const y of aparelhos) if (x !== y) y.receberCorrida(a.lugares[i]!, rede(x.dadosDe(a.lugares[i]!)));
+  };
   let volta = CorridaDupla.deDados(rede(a.paraDados()));
   const falha = (tipo: string, detalhe: string): Achado => ({ semente, tipo, detalhe });
 
@@ -61,14 +69,12 @@ export function atacar(semente: number, conta: Contagem): Achado | null {
   for (let rodada = 0; rodada < 5 && !a.fim; rodada++) {
     // Cada um mexe na própria corrida, no próprio aparelho.
     const chefe = rnd() < 0.8 ? um([...PATROES, ...ASSOMBRACOES]) : null;
-    for (const c of [a, b, volta]) for (const x of c.corridas) if (chefe) {
+    for (const c of [...aparelhos, volta]) for (const x of c.corridas) if (chefe) {
       x.chefes[x.pago - 1] = chefe;
       x.mesaIndice = 2;
     }
-    enfeitar(a.corridas[0]);
-    enfeitar(b.corridas[1]);
-    a.receberCorrida(2, rede(b.dadosDe(2)));
-    b.receberCorrida(0, rede(a.dadosDe(0)));
+    for (const [i, x] of aparelhos.entries()) enfeitar(x.corridas[i]!);
+    trocarCorridas();
     volta = CorridaDupla.deDados(rede(a.paraDados()));
     if (chefe) conta.chefes[chefe] = (conta.chefes[chefe] ?? 0) + 1;
 
@@ -77,7 +83,7 @@ export function atacar(semente: number, conta: Contagem): Achado | null {
       conta.lances++;
       a.lance(l);
       const certo = retrato(a);
-      for (const [nome, c] of [['convidado', b], ['quem voltou', volta]] as const) {
+      for (const [nome, c] of [...convidados.map((c) => ['convidado', c] as const), ['quem voltou', volta] as const]) {
         c.lance(rede(l));
         const r = retrato(c);
         if (r !== certo) {
@@ -90,11 +96,11 @@ export function atacar(semente: number, conta: Contagem): Achado | null {
     };
     /** Lance errado: tem de dar erro e não mudar nada. Se for válido por acaso, vale nos três. */
     const lixo = (): Achado | null => {
-      const lugar = n(4) as Assento;
+      const lugar = um(assentosDe(a.mesa!.n));
       const l = um<LanceDupla>([
         { tipo: 'jogar', lugar, k: n(6) - 1 },
         { tipo: 'mate', lugar: lugar as AssentoJogador, cartas: um([[], [0, 0], [0, 1, 2], [7], [n(3)]]) },
-        { tipo: 'causo', lugar: um([0, 2] as const), i: n(4), cartas: um([[], [0], [0, 0], [0, 1], [5], [0, 1, 2]]) },
+        { tipo: 'causo', lugar: um(a.lugares), i: n(4), cartas: um([[], [0], [0, 0], [0, 1], [5], [0, 1, 2]]) },
         { tipo: 'falar', lugar, acao: um([{ tipo: 'quero' }, { tipo: 'nao_quero' }, { tipo: 'ir_ao_baralho' }, { tipo: 'cantar', canto: 'vale_quatro' }, { tipo: 'cantar', canto: 'flor' }] as const) },
         { tipo: 'encerrar' }, { tipo: 'concluir' }, { tipo: 'dar' }, { tipo: 'sentar' },
       ]);
@@ -108,8 +114,8 @@ export function atacar(semente: number, conta: Contagem): Achado | null {
         return null;
       }
       if (l.tipo === 'mate' && lugar % 2) conta.lugarErrado++;
-      for (const c of [b, volta]) c.lance(rede(l));
-      if (retrato(b) !== retrato(a) || retrato(volta) !== retrato(a)) return falha('dessincronia', `lance sorteado ${JSON.stringify(l)}`);
+      for (const c of [...convidados, volta]) c.lance(rede(l));
+      if ([...convidados, volta].some((c) => retrato(c) !== retrato(a))) return falha('dessincronia', `lance sorteado ${JSON.stringify(l)}`);
       return null;
     };
 
@@ -126,13 +132,16 @@ export function atacar(semente: number, conta: Contagem): Achado | null {
         volta = CorridaDupla.deDados(rede(a.paraDados()));
         if (retrato(volta) !== retrato(a)) return falha('save não refaz a mesa', `chefe ${chefe}`);
       }
-      const m = a.mesa.maoAtual;
+      const m = a.mesa.maoAtual ?? a.mesa.testaAtual;
       let l: LanceDupla;
       if (a.mesa.resultado) l = { tipo: 'concluir' };
-      else if (!m) l = { tipo: 'dar' };
+      else if (!m) {
+        if (a.mesa.vezDaTesta) conta.testas++;
+        l = { tipo: 'dar' };
+      }
       else if (m.terminada) l = { tipo: 'encerrar' };
       else {
-        const i = n(2);
+        const i = n(pessoas);
         const lugar = (i * 2) as AssentoJogador;
         const c = a.corridas[i]!;
         const causo = n(c.causos.length || 1);
@@ -146,13 +155,13 @@ export function atacar(semente: number, conta: Contagem): Achado | null {
           const quem = um(m.decidem);
           const acoes = m.acoesValidas(quem).filter((x) => x.tipo !== 'ir_ao_baralho' || rnd() < 0.2);
           const x = um(acoes);
-          l = x.tipo === 'jogar' ? { tipo: 'jogar', lugar: quem, k: m.cartasNaMao(quem).indexOf(x.carta) } : { tipo: 'falar', lugar: quem, acao: x };
+          l = x.tipo === 'jogar' ? { tipo: 'jogar', lugar: quem, k: a.mesa.cartasNaMao(quem).indexOf(x.carta) } : { tipo: 'falar', lugar: quem, acao: x };
         }
       }
       if ((e = lance(l))) return e;
     }
     if (a.fim) break;
-    for (const [c, i] of [[a, 0], [b, 1]] as const) {
+    for (const [i, c] of aparelhos.entries()) {
       const x = c.corridas[i]!;
       if (x.fase !== 'recompensa') return falha('fase estranha depois da mesa', x.fase);
       x.irAoBolicho();
@@ -164,22 +173,21 @@ export function atacar(semente: number, conta: Contagem): Achado | null {
       if (x.malaAberta) x.escolherDaMala();
       x.seguir();
     }
-    a.receberCorrida(2, rede(b.dadosDe(2)));
-    b.receberCorrida(0, rede(a.dadosDe(0)));
+    trocarCorridas();
     volta = CorridaDupla.deDados(rede(a.paraDados()));
     if (!a.prontos) return falha('dupla não fica pronta', `${a.corridas.map((c) => `${c.pago}/${c.mesaIndice}/${c.fase}`)}`);
   }
   return null;
 }
 
-export const contagemVazia = (): Contagem => ({ mesas: 0, lances: 0, invalidos: 0, lugarErrado: 0, retomadas: 0, causos: {}, chefes: {}, amuletos: 0 });
+export const contagemVazia = (): Contagem => ({ mesas: 0, lances: 0, invalidos: 0, lugarErrado: 0, retomadas: 0, testas: 0, causos: {}, chefes: {}, amuletos: 0 });
 
-function rodar(de: number, ate: number, passo: number) {
+function rodar(de: number, ate: number, passo: number, pessoas: 2 | 3) {
   const conta = contagemVazia();
   const achados: Achado[] = [];
   for (let s = de; s < ate; s += passo) {
     try {
-      const f = atacar(s, conta);
+      const f = atacar(s, conta, pessoas);
       if (f) achados.push(f);
     } catch (e) {
       achados.push({ semente: s, tipo: 'erro', detalhe: String((e as Error).stack).split('\n').slice(0, 6).join('\n') });
@@ -189,21 +197,22 @@ function rodar(de: number, ate: number, passo: number) {
 }
 
 if (process.argv[1]?.endsWith('sincronia.ts')) {
-  if (!isMainThread) parentPort!.postMessage(rodar(workerData.de, workerData.ate, workerData.passo));
+  if (!isMainThread) parentPort!.postMessage(rodar(workerData.de, workerData.ate, workerData.passo, workerData.pessoas));
   else {
     const N = Number(process.argv[2] ?? 400);
     const s0 = Number(process.argv[3] ?? 1);
+    const pessoas = process.argv[4] === '3' ? 3 : 2;
     const k = Math.min(availableParallelism(), N);
     const partes = await Promise.all(
       Array.from({ length: k }, (_, i) => new Promise<ReturnType<typeof rodar>>((ok, erro) => {
-        const w = new Worker(new URL(import.meta.url), { workerData: { de: s0 + i, ate: s0 + N, passo: k }, argv: process.argv.slice(2) });
+        const w = new Worker(new URL(import.meta.url), { workerData: { de: s0 + i, ate: s0 + N, passo: k, pessoas }, argv: process.argv.slice(2) });
         w.on('message', ok);
         w.on('error', erro);
       })),
     );
     const total = contagemVazia();
     for (const { conta } of partes) {
-      for (const c of ['mesas', 'lances', 'invalidos', 'lugarErrado', 'retomadas', 'amuletos'] as const) total[c] += conta[c];
+      for (const c of ['mesas', 'lances', 'invalidos', 'lugarErrado', 'retomadas', 'testas', 'amuletos'] as const) total[c] += conta[c];
       for (const c of ['causos', 'chefes'] as const) for (const [id, v] of Object.entries(conta[c])) total[c][id] = (total[c][id] ?? 0) + v;
     }
     const achados = partes.flatMap((p) => p.achados);

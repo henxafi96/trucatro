@@ -1,6 +1,6 @@
-// Situações difíceis do modo em dupla, tocadas na tela em dois navegadores: pular com prenda,
+// Situações difíceis da dupla e do trio, tocadas na tela com um navegador por pessoa: pular com prenda,
 // mates e causos, chefes que mexem na mão, girar o celular, mala no Bolicho e fim de corrida.
-// Cada situação começa de uma corrida salva montada na hora, e no fim os dois aparelhos têm de
+// As do trio terminam em 3. Cada uma começa de uma corrida salva montada na hora, e no fim os aparelhos têm de
 // estar iguais, sem erro na página.
 // Rode com: node scripts/duplas/tela.cjs [pasta dos prints] [em-pe|deitada] [situações, com vírgula]
 const { spawn } = require('node:child_process');
@@ -86,6 +86,38 @@ const pagoOito = (chefe, extra) => `(CorridaDupla) => {
   for (const c of d.corridas) { c.pago = 8; c.mesaIndice = 2; c.pila = 30; c.chefes[7] = '${chefe}'; (${extra})(c); }
   return d;
 }`;
+
+const pagoOitoTrio = (chefe, extra = '(c) => {}') => `(CorridaDupla) => {
+  const d = new CorridaDupla(4242, ['normal', 'florido', 'miudo']);
+  for (const c of d.corridas) { c.pago = 8; c.mesaIndice = 2; c.pila = 30; c.chefes[7] = '${chefe}'; (${extra})(c); }
+  return d;
+}`;
+/** Uma mesa contra um chefe a três: fotos da testa, da mão de seis e dos resumos, jogando até `maos` mãos. */
+const chefeATres = (chefe, maos = 4) => ({
+  pessoas: 3,
+  salvo: pagoOitoTrio(chefe),
+  async jogar(m) {
+    const { a, todos, foto } = m;
+    await foto('0-antes');
+    await sentar(m);
+    const vistas = new Set();
+    for (const fim = Date.now() + 200000; ; await dormir(120)) {
+      if (Date.now() > fim) throw new Error(`Não chegou à mão ${maos}: ${JSON.stringify(await m.estado(a))}`);
+      const e = await m.estado(a);
+      if (e.fim || e.maos >= maos) break;
+      const vazas = await a.evaluate(() => { const c = window.cena(); return c.mao && !c.painel && !c.ocupado && !c.sessao.preparando ? c.mao.vazas.length : null; });
+      const resumo = await a.evaluate(() => !!window.achar('Continuar'));
+      const nome = resumo ? `${e.maos}-resumo` : vazas !== null ? `${e.maos + 1}-${e.maos % 2 ? 'seis' : 'testa'}-vaza${vazas}` : null;
+      if (nome && !vistas.has(nome) && vistas.size < 12) {
+        vistas.add(nome);
+        await foto(nome);
+      }
+      for (const p of todos) if (!(await jogarCarta(m, p))) await seguirAdiante(m, p);
+    }
+    await dormir(1500);
+    await foto('9-fim');
+  },
+});
 
 const SITUACOES = {
   /** Os dois pulam o Peão, escolhem a prenda um depois do outro e abrem a mala. */
@@ -307,11 +339,174 @@ const SITUACOES = {
   },
 };
 
-async function sentar({ a, b, tocarEm, estado }) {
+Object.assign(SITUACOES, {
+  fantasma3: chefeATres('fantasma_tropeiro', 2),
+  porca3: chefeATres('porca_dos_sete_leitoes', 3),
+  noiva3: chefeATres('noiva_da_serra', 2),
+  maedagua3: chefeATres('mae_dagua', 2),
+  baile3: chefeATres('baile_dos_enforcados', 3),
+  lobisomem3: chefeATres('lobisomem', 3),
+
+  /** Bolicho a três: compra, um que já quer sentar, um que volta, e a mesa seguinte. */
+  bolicho3: {
+    pessoas: 3,
+    salvo: `(CorridaDupla) => {
+      const d = new CorridaDupla(99, ['normal', 'florido', 'miudo']);
+      for (const c of d.corridas) { c.mesaIndice = 0; c.pago = 2; c.fase = 'bolicho'; c.pila = 60; c.gerarOferta(); }
+      return d;
+    }`,
+    async jogar(m) {
+      const { a, b, c, todos, foto, tocarEm } = m;
+      await dormir(600);
+      await foto('1-bolicho');
+      await tocarEm(c, 'Seguir viagem');
+      await dormir(600);
+      await tocarEm(c, 'Sentar à mesa');
+      await dormir(600);
+      await foto('2-um-ja-quer-sentar');
+      await tocarEm(b, 'Seguir viagem');
+      await tocarEm(b, 'Sentar à mesa');
+      await dormir(600);
+      await foto('3-dois-querem-sentar');
+      await tocarEm(c, '← Bolicho');
+      await dormir(600);
+      await foto('4-um-voltou-ao-bolicho');
+      await tocarEm(c, 'Seguir viagem');
+      await tocarEm(c, 'Sentar à mesa');
+      await tocarEm(a, 'Seguir viagem');
+      await tocarEm(a, 'Sentar à mesa');
+      for (const p of todos) await tocarEm(p, 'Sentar à mesa').catch(() => {});
+      for (const p of todos) await maoPronta(m, p);
+      await foto('5-na-mesa');
+    },
+  },
+
+  /** Vitória da corrida inteira a três e "Outra corrida em trio" com um tocando antes. */
+  vitoria3: {
+    pessoas: 3,
+    salvo: pagoOitoTrio('boitata', `(c) => { for (const k of ['envido', 'flor', 'truco', 'vaza', 'mao']) c.niveis[k] = 90; }`),
+    async jogar(m) {
+      const { a, b, c, todos, foto, tocarEm } = m;
+      await sentar(m);
+      for (const fim = Date.now() + 200000; ; await dormir(120)) {
+        if (Date.now() > fim) throw new Error(`A corrida não acabou: ${JSON.stringify(await m.estado(a))}`);
+        if ((await m.estado(a)).fim) break;
+        for (const p of todos) if (!(await jogarCarta(m, p))) await seguirAdiante(m, p);
+      }
+      await dormir(3000);
+      await foto('1-fim');
+      console.log(`        fim: ${(await m.estado(a)).fim}`);
+      const escolher = async (p) => {
+        await tocarEm(p, 'Outra corrida em trio');
+        await tocarEm(p, 'Escolher baralho');
+        await tocarEm(p, 'Jogar com este');
+        await dormir(1200);
+      };
+      await escolher(a);
+      await foto('2-anfitriao-pediu-outra');
+      await escolher(c);
+      await foto('3-dois-pediram');
+      await escolher(b);
+      for (const p of todos) await m.espera(p, (s) => !!s.dupla && !s.dupla.fim && s.corrida.pago === 1);
+      await dormir(600);
+      await foto('4-corrida-nova');
+    },
+  },
+
+  /** No meio da testa: o anfitrião fecha o jogo e volta; depois os dois convidados ao mesmo tempo. */
+  queda3: {
+    pessoas: 3,
+    salvo: pagoOitoTrio('boitata'),
+    async jogar(m) {
+      const { a, b, c, todos, foto, tocarEm } = m;
+      const voltar = async (p) => {
+        await tocarEm(p, 'Em trio');
+        await tocarEm(p, 'Continuar (pago ', false, true);
+      };
+      const seguemIguais = async () => {
+        for (const p of todos) await m.espera(p, (s) => s.ligada, 40000);
+        await dormir(1500);
+        await m.iguais();
+      };
+      await sentar(m);
+      for (const p of todos) await maoPronta(m, p);
+      for (let k = 0; k < 6; k++, await dormir(150)) for (const p of todos) await seguirAdiante(m, p);
+      await a.reload();
+      await dormir(10500);
+      await foto('1-anfitriao-caiu');
+      await voltar(a);
+      await seguemIguais();
+      await foto('2-anfitriao-voltou');
+      for (const p of todos) await jogarCarta(m, p);
+      await dormir(800);
+      await Promise.all([b.reload(), c.reload()]);
+      await dormir(10500);
+      await foto('3-convidados-cairam');
+      await voltar(c);
+      await dormir(2500);
+      await foto('4-um-voltou');
+      await voltar(b);
+      await seguemIguais();
+      await foto('5-todos-voltaram');
+      const antes = (await m.estado(a)).maos;
+      for (const fim = Date.now() + 90000; ; await dormir(120)) {
+        if (Date.now() > fim) throw new Error('A mão não andou depois das quedas.');
+        const e = await m.estado(a);
+        if (e.fim || e.maos > antes) break;
+        for (const p of todos) if (!(await jogarCarta(m, p))) await seguirAdiante(m, p);
+      }
+    },
+  },
+
+  /** Gira os aparelhos na testa, no resumo e na mão de seis. */
+  girar3: {
+    pessoas: 3,
+    salvo: pagoOitoTrio('teiniagua', `(c) => { c.causos = ['ferrador']; }`),
+    async jogar(m) {
+      const { a, b, todos, foto, tocarEm } = m;
+      const girar = async (p, tela) => (await p.setViewportSize(tela), await dormir(900));
+      await sentar(m);
+      for (const p of todos) await maoPronta(m, p);
+      await girar(a, OUTRA_TELA);
+      await foto('1-girou-no-preparo');
+      await tocarEm(a, 'Pronto');
+      await b.evaluate(() => window.cena().mostrarCausos());
+      await dormir(400);
+      await girar(b, OUTRA_TELA);
+      await foto('2-girou-com-painel');
+      await tocarEm(b, 'Fechar');
+      let girou = 0;
+      let resumo = false;
+      for (const fim = Date.now() + 120000; ; await dormir(150)) {
+        if (Date.now() > fim) throw new Error('A mão de seis não chegou depois de girar.');
+        if (!resumo && (await a.evaluate(() => !!window.achar('Continuar')))) {
+          resumo = true;
+          await girar(a, TELA);
+          await foto('4-girou-no-resumo');
+        }
+        const e = await m.estado(a);
+        if (e.fim || (e.maos === 1 && (await a.evaluate(() => { const c = window.cena(); return c.mao?.dupla?.n === 6 && c.mao.vazas.length > 0 && !c.ocupado && !c.sessao.preparando; })))) break;
+        for (const p of todos) {
+          if (await jogarCarta(m, p)) {
+            if (girou++ < 2) {
+              await p.setViewportSize(girou === 1 ? TELA : OUTRA_TELA);
+              await dormir(700);
+              await foto(`3-girou-com-carta-no-ar-${girou}`);
+            }
+          } else await seguirAdiante(m, p);
+        }
+      }
+      await girar(a, OUTRA_TELA);
+      await foto('5-girou-na-mao-de-seis');
+    },
+  },
+});
+
+async function sentar({ a, todos, tocarEm, estado }) {
   await dormir(400);
   const rotulo = (await estado(a)).chefe ? 'Enfrentar o Patrão' : 'Sentar à mesa';
-  for (const p of [a, b]) await tocarEm(p, rotulo);
-  for (const p of [a, b]) {
+  for (const p of todos) await tocarEm(p, rotulo);
+  for (const p of todos) {
     for (let i = 0; i < 100 && (await estado(p)).tela !== 'mesa-dupla'; i++) await dormir(100);
     await tocarEm(p, 'Sentar à mesa');
   }
@@ -379,7 +574,8 @@ async function outraCorrida(m, primeiro, segundo) {
     navegador = await chromium.launch({ args: ['--use-gl=swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
     const nomes = quais ? quais.split(',') : Object.keys(SITUACOES);
     for (const [i, nome] of nomes.entries()) {
-      const { salvo, jogar } = SITUACOES[nome];
+      const { salvo, jogar, pessoas = 2 } = SITUACOES[nome];
+      const QUEM = ['anfitrião', 'convidado', 'convidado 2'];
       const erros = [];
       const nova = async (quem) => {
         const ctx = await navegador.newContext({ viewport: TELA, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
@@ -391,13 +587,16 @@ async function outraCorrida(m, primeiro, segundo) {
         await p.goto(URL_JOGO);
         return p;
       };
-      const [a, b] = [await nova('anfitrião'), await nova('convidado')];
+      const todos = [];
+      for (const quem of QUEM.slice(0, pessoas)) todos.push(await nova(quem));
+      const [a, b, c] = todos;
       const m = {
         a,
         b,
+        c,
+        todos,
         foto: async (n) => {
-          await a.screenshot({ path: `${pasta}/${nome}-${n}-a.png` });
-          await b.screenshot({ path: `${pasta}/${nome}-${n}-b.png` });
+          for (const [k, p] of todos.entries()) await p.screenshot({ path: `${pasta}/${nome}-${n}-${'abc'[k]}.png` });
         },
         tocar: (p, onde) => p.touchscreen.tap(onde.x, onde.y),
         tocarCarta: async (p, k) => {
@@ -415,10 +614,10 @@ async function outraCorrida(m, primeiro, segundo) {
             const onde = (await p.evaluate((x) => window.achar(...x), args)) ?? visto;
             return p.touchscreen.tap(onde.x, onde.y);
           }
-          throw new Error(`Não achei "${rotulo}" na tela do ${p === a ? 'anfitrião' : 'convidado'}.`);
+          throw new Error(`Não achei "${rotulo}" na tela do ${QUEM[todos.indexOf(p)]}.`);
         },
-        espera: async (p, cond) => {
-          for (let k = 0; k < 100; k++, await dormir(120)) {
+        espera: async (p, cond, limite = 12000) => {
+          for (let k = 0; k < limite / 120; k++, await dormir(120)) {
             if (await p.evaluate((f) => window.sessaoDupla().then((s) => !!s?.dupla && !!new Function('s', `return (${f})(s)`)(s)), cond.toString())) return;
           }
           throw new Error(`Esperei demais por: ${cond}`);
@@ -438,8 +637,9 @@ async function outraCorrida(m, primeiro, segundo) {
           const retrato = (p) => p.evaluate(() => window.sessaoDupla().then((s) => (s?.dupla ? JSON.stringify(s.dupla.paraDados()) : '')));
           let x, y;
           for (let k = 0; k < 40; k++, await dormir(150)) {
-            [x, y] = [await retrato(a), await retrato(b)];
-            if (x === y) return;
+            const [meu, ...outros] = await Promise.all(todos.map(retrato));
+            [x, y] = [meu, outros.find((o) => o !== meu)];
+            if (y === undefined) return;
           }
           const onde = [...x].findIndex((c, k) => c !== y[k]);
           throw new Error(`Os aparelhos ficaram diferentes: …${x.slice(onde - 80, onde + 80)}… e …${y.slice(onde - 80, onde + 80)}…`);
@@ -448,12 +648,14 @@ async function outraCorrida(m, primeiro, segundo) {
       try {
         const dados = await montar(a, salvo);
         const codigo = String(7001 + i);
-        for (const [p, anfitriao] of [[a, true], [b, false]]) {
-          await p.evaluate((d) => localStorage.setItem('trucatro.dupla.v1', JSON.stringify(d)), { codigo, anfitriao, dados });
-          await m.tocarEm(p, 'Jogar em dupla');
+        const trio = pessoas === 3;
+        for (const [k, p] of todos.entries()) {
+          const guardada = { codigo, anfitriao: k === 0, lugar: k * 2, dados };
+          await p.evaluate(([chave, d]) => localStorage.setItem(chave, JSON.stringify(d)), [trio ? 'trucatro.trio.v1' : 'trucatro.dupla.v1', guardada]);
+          await m.tocarEm(p, trio ? 'Em trio' : 'Em dupla');
           await m.tocarEm(p, 'Continuar (pago ', false, true);
         }
-        for (const p of [a, b]) await m.espera(p, (s) => s.ligada);
+        for (const p of todos) await m.espera(p, (s) => s.ligada, 30000);
         await jogar(m);
         await m.iguais();
         if (erros.length) throw new Error('Houve erro na página.');
@@ -464,8 +666,7 @@ async function outraCorrida(m, primeiro, segundo) {
         await m.foto('99-falha').catch(() => {});
       }
       for (const e of [...new Set(erros)].slice(0, 4)) console.log(`        ${e.replace(/\n/g, '\n        ')}`);
-      await a.context().close();
-      await b.context().close();
+      for (const p of todos) await p.context().close();
     }
   } catch (e) {
     falhas++;

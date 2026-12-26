@@ -3,10 +3,10 @@ import { type Lance, type Registro, conferir } from '../scripts/duplas/arbitro';
 import { atacarRede } from '../scripts/duplas/rede';
 import { atacar, contagemVazia } from '../scripts/duplas/sincronia';
 import { botAleatorio } from '../src/ia/bot';
-import { type Assento, type Carta, Mao, MaoDupla, aleatorioComSemente, carta, criarBaralho, embaralhar } from '../src/regras';
+import { type Assento, type Carta, Mao, MaoDupla, MesaDupla, type Testa, aleatorioComSemente, carta, criarBaralho, embaralhar } from '../src/regras';
 
 /** Traduz uma mão do motor (1 contra 1 ou em dupla) para o árbitro. */
-function registroDaMao(m: Mao | MaoDupla, valorFalta: number): Registro {
+function registroDaMao(m: Mao | MaoDupla, valorFalta: number, valorResto?: number): Registro {
   const lances = (m.eventos as MaoDupla['eventos']).flatMap((e): Lance[] => {
     switch (e.tipo) {
       case 'jogou': return [{ tipo: 'jogou', lugar: e.assento ?? e.jogador, carta: e.carta }];
@@ -20,7 +20,7 @@ function registroDaMao(m: Mao | MaoDupla, valorFalta: number): Registro {
       default: return [];
     }
   });
-  return { cartas: m.cartasIniciais, mao: m.mao, valorFalta, lances };
+  return { cartas: m.cartasIniciais, mao: m.mao, valorFalta, valorResto, lances };
 }
 
 /** Cópia da lista com uma posição trocada. */
@@ -140,6 +140,67 @@ describe('motor em duplas', () => {
     for (let s = 1; s <= 25; s++) expect(atacar(s, conta)).toBeNull();
     expect(conta.invalidos).toBeGreaterThan(50);
     expect(conta.retomadas).toBeGreaterThan(20);
+  }, 30000);
+});
+
+describe('motor em trios', () => {
+  /** Joga ao acaso até o fim; metade das vezes só cartas, para as mãos chegarem à terceira vaza. */
+  const jogarAoAcaso = (m: MaoDupla | Testa, rnd: () => number) => {
+    while (!m.terminada) {
+      const lugar = m.decidem[Math.floor(rnd() * m.decidem.length)]!;
+      const todas = m.acoesValidas(lugar);
+      const cartasSo = todas.filter((a) => a.tipo === 'jogar');
+      const acoes = cartasSo.length && rnd() < 0.5 ? cartasSo : todas;
+      m.aplicar(lugar, acoes[Math.floor(rnd() * acoes.length)]!);
+    }
+  };
+  /** Seis mãos; `flor` põe flor em vários lugares. */
+  const seisMaos = (rnd: () => number, flor: boolean) => {
+    const b = embaralhar(criarBaralho(), rnd);
+    const cartas: Carta[][] = [[], [], [], [], [], []];
+    if (flor) {
+      for (const [k, naipe] of (['copas', 'ouros', 'espadas', 'paus'] as const).entries()) {
+        const l = (k * 5 + Math.floor(rnd() * 3)) % 6;
+        if (rnd() < 0.7 && !cartas[l]!.length) for (const c of b.filter((x) => x.naipe === naipe).slice(0, 3)) cartas[l]!.push(b.splice(b.indexOf(c), 1)[0]!);
+      }
+    }
+    for (const cs of cartas) while (cs.length < 3) cs.push(b.pop()!);
+    return cartas as [Carta[], Carta[], Carta[], Carta[], Carta[], Carta[]];
+  };
+
+  it('o árbitro concorda em 6000 mãos de seis ao acaso', () => {
+    const rnd = aleatorioComSemente(66);
+    for (let i = 0; i < 6000; i++) {
+      const m = new MaoDupla({ cartas: seisMaos(rnd, i % 2 === 0), mao: (i % 6) as Assento, valorFalta: () => 7 });
+      jogarAoAcaso(m, rnd);
+      expect(conferir(registroDaMao(m, 7))).toEqual([]);
+    }
+  });
+
+  it('o árbitro concorda em 3000 testas: três duelos com quem está na frente, falta e resto valendo 6, até 10 tentos', () => {
+    const rnd = aleatorioComSemente(67);
+    for (let i = 0; i < 3000; i++) {
+      const cartas = seisMaos(rnd, i % 2 === 0);
+      const primeiroMao = (i % 6) as Assento;
+      const opcoes = { metaGloria: 1e9, alvoAdversario: 1000 };
+      const t = new MesaDupla({ jogadores: [opcoes, opcoes, opcoes], aleatorio: rnd, primeiroMao }).novaTesta(cartas);
+      jogarAoAcaso(t, rnd);
+      t.duelos.forEach((d, k) => {
+        const [eu, dele] = [k * 2, (k * 2 + 3) % 6];
+        expect(d.cartasIniciais).toEqual([cartas[eu], cartas[dele]]);
+        const vezDe = (l: number) => (l - primeiroMao + 6) % 6;
+        expect(d.mao).toBe(vezDe(eu) < vezDe(dele) ? 0 : 1);
+        expect(conferir(registroDaMao(d, 6, 6))).toEqual([]);
+        expect(d.pontos[0] + d.pontos[1]).toBeLessThanOrEqual(10);
+      });
+    }
+  });
+
+  it('três aparelhos ficam iguais, com quem caiu e voltou, amuletos, causos e chefes', () => {
+    const conta = contagemVazia();
+    for (let s = 1; s <= 12; s++) expect(atacar(s, conta, 3)).toBeNull();
+    expect(conta.testas).toBeGreaterThan(20);
+    expect(conta.retomadas).toBeGreaterThan(10);
   }, 30000);
 });
 
