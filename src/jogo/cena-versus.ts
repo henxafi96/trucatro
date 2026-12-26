@@ -10,7 +10,6 @@ import {
   LARG_FUNDO,
   PAISAGEM,
   SOBRA_X,
-  TELA_A,
   TELA_L,
   abrirPainel,
   aoGirar,
@@ -22,7 +21,7 @@ import {
   texto,
 } from './desenho';
 import { avisar } from './paineis';
-import { carregarEquipes, carregarPerfil, carregarRecorde, carregarSala, carregarSubida, salvarPerfil, salvarSala, salvarSubida } from './salvar-versus';
+import { carregarPerfil, carregarRecorde, carregarSala, carregarSubida, salvarPerfil, salvarSala, salvarSubida } from './salvar-versus';
 import { SessaoOnline, linkDaSala } from './sessao-online';
 import { recorte, moeda } from './gravura';
 import { PALETA } from './paleta';
@@ -44,61 +43,6 @@ export function fundoVersus(cena: Phaser.Scene, titulo: string, aoVoltar: () => 
   cabecalhoDaTela(cena.add.graphics(), -SOBRA_X, LARG_FUNDO, 80);
   cabecalho(cena, TELA_L / 2, 40, titulo, 40, PALETA.papel);
   criarBotao(cena, 76, 40, 124, 54, 'Voltar', CORES.neutro, aoVoltar);
-}
-
-/** Entrada do versus: escolher entre a torre (máquina) e a sala (amigo). */
-export class CenaVersus extends Phaser.Scene {
-  constructor() {
-    super('versus');
-  }
-
-  create() {
-    aoGirar(this, () => this.scene.restart());
-    fundoVersus(this, 'Versus', () => this.scene.start('inicio'));
-    const D = PAISAGEM;
-    texto(this, TELA_L / 2, D ? 112 : 124, 'Truco normal até 12 tentos: sem Glória, sem amuletos.', D ? 23 : 25, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 9 });
-
-    const subida = carregarSubida();
-    const recorde = carregarRecorde();
-    const andar = Math.min(subida.andar + 1, TORRE.length);
-    const progresso = subida.campeao
-      ? 'Torre vencida! Suba de novo quando quiser.'
-      : subida.andar || subida.luta || subida.totalQuedas
-        ? `Você está no andar ${andar} de ${TORRE.length}`
-        : `${TORRE.length} adversários, do fácil ao muito difícil`;
-    const larg = D ? 560 : 640;
-    const alt = D ? 400 : 390;
-    const pos = D ? [{ x: 60, y: 146 }, { x: 660, y: 146 }] : [{ x: 40, y: 170 }, { x: 40, y: 590 }];
-    this.cartao(pos[0]!, larg, alt, 'Contra a máquina', ['peao', 'comadre', 'boitata'], 'Sem fichas, quem perde volta ao início.', progresso + (recorde !== null ? `  ·  recorde: ${recorde} derrota${recorde === 1 ? '' : 's'}` : subida.melhor > subida.andar ? `  ·  melhor: andar ${subida.melhor + 1}` : ''), 'Subir a torre', CORES.colorado, ['m'], () =>
-      this.scene.start('torre'),
-    );
-    const aberta = carregarSala() ?? carregarEquipes();
-    this.cartao(pos[1]!, larg, alt, 'Entre amigos', [carregarPerfil().retrato, 'castelhano'], '1 contra 1, 2x2 ou 3x3 com testa, cada um no seu celular.', aberta ? `Sala ${aberta.codigo} em aberto` : 'Precisa de internet', 'Jogar com amigos', CORES.neutro, ['a'], () =>
-      this.scene.start('amigos'),
-    );
-    this.cartaoPerfil(D ? { x: 340, y: 572, l: 600 } : { x: 40, y: 1016, l: 640 });
-  }
-
-  private cartao(p: { x: number; y: number }, larg: number, alt: number, titulo: string, retratos: string[], frase: string, estado: string, rotulo: string, cor: number, teclas: string[], ir: () => void) {
-    desenharFolha(this.add.graphics(), p.x, p.y, larg, alt);
-    const cx = p.x + larg / 2;
-    cabecalho(this, cx, p.y + 50, titulo, 40, PALETA.tinta);
-    retratos.forEach((id, i) => criarRetrato(this, id, cx + (i - (retratos.length - 1) / 2) * 130, p.y + 140, 52));
-    if (retratos.length === 2) cabecalho(this, cx, p.y + 140, '×', 40, PALETA.coloradoEscuro);
-    texto(this, cx, p.y + 222, frase, 22, PALETA.tinta, { align: 'center', wordWrap: { width: larg - 60 } });
-    texto(this, cx, p.y + 256, estado, 20, PALETA.cinza, { align: 'center', wordWrap: { width: larg - 60 } });
-    criarBotao(this, cx, p.y + alt - 66, 340, 80, rotulo, cor, ir, teclas);
-  }
-
-  private cartaoPerfil(p: { x: number; y: number; l: number }) {
-    const perfil = carregarPerfil();
-    const g = this.add.graphics();
-    desenharFolha(g, p.x, p.y, p.l, 116);
-    criarRetrato(this, perfil.retrato, p.x + 70, p.y + 58, 44);
-    texto(this, p.x + 134, p.y + 40, 'Você joga como', 19, PALETA.cinza).setOrigin(0, 0.5);
-    texto(this, p.x + 134, p.y + 72, perfil.nome || 'Sem nome', 28, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5);
-    criarBotao(this, p.x + p.l - 96, p.y + 58, 150, 62, 'Mudar', CORES.neutro, () => mostrarPerfil(this, () => this.scene.restart()), ['p']);
-  }
 }
 
 /** Campo de texto do navegador por cima do jogo: o teclado do celular só abre com um campo de verdade. */
@@ -187,7 +131,7 @@ export class CenaTorre extends Phaser.Scene {
   create() {
     aoGirar(this, () => this.scene.restart({}));
     const s = carregarSubida();
-    fundoVersus(this, 'A torre', () => this.scene.start('versus'));
+    fundoVersus(this, 'A torre', () => this.scene.start('inicio'));
     if (!s.campeao) {
       moeda(this.add.graphics(), TELA_L - 146, 40, 17);
       texto(this, TELA_L - 118, 40, `${s.fichas} ficha${s.fichas === 1 ? '' : 's'}`, 24, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5);
@@ -239,6 +183,7 @@ export class CenaTorre extends Phaser.Scene {
     desenharFolha(this.add.graphics(), p.x, p.y, p.l, p.a);
     const cx = p.x + p.l / 2;
     const l = TORRE[s.andar];
+    const recorde = carregarRecorde();
     const xt = D ? cx : p.x + 420;
     const yBotao = D ? p.y + p.a - 74 : p.y + p.a - 66;
     if (!l) {
@@ -250,7 +195,7 @@ export class CenaTorre extends Phaser.Scene {
       return;
     }
     criarRetrato(this, l.id, D ? cx : p.x + 124, D ? p.y + 124 : p.y + 126, D ? 90 : 82);
-    texto(this, xt, D ? p.y + 240 : p.y + 38, `Andar ${s.andar + 1} de ${TORRE.length}${s.melhor > s.andar && s.melhor < TORRE.length ? `  ·  melhor: andar ${s.melhor + 1}` : ''}`, 18, PALETA.cinza, { fontStyle: 'bold' });
+    texto(this, xt, D ? p.y + 240 : p.y + 38, `Andar ${s.andar + 1} de ${TORRE.length}${recorde !== null ? `  ·  recorde: ${recorde} derrota${recorde === 1 ? '' : 's'}` : s.melhor > s.andar ? `  ·  melhor: andar ${s.melhor + 1}` : ''}`, 18, PALETA.cinza, { fontStyle: 'bold' });
     cabecalho(this, xt, D ? p.y + 282 : p.y + 80, l.nome, 42, PALETA.tinta);
     texto(this, xt, D ? p.y + 350 : p.y + 146, l.estilo, 23, PALETA.cinza, { align: 'center', wordWrap: { width: 390 } });
     const placar = s.luta?.placar;

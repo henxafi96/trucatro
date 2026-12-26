@@ -21,7 +21,7 @@ export class CenaAmigos extends Phaser.Scene {
 
   create() {
     aoGirar(this, () => this.scene.restart());
-    fundoVersus(this, 'Entre amigos', () => this.scene.start('versus'));
+    fundoVersus(this, 'Contra amigos', () => this.scene.start('inicio'));
     const D = PAISAGEM;
     texto(this, TELA_L / 2, D ? 112 : 124, 'Cada um no seu celular. Um cria a sala e manda o convite.', D ? 23 : 24, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 9 });
     const um = carregarSala();
@@ -42,8 +42,8 @@ export class CenaAmigos extends Phaser.Scene {
     cabecalho(this, cx, y + 48, titulo, D ? 34 : 38, PALETA.tinta);
     // Um chapéu por pessoa: metade de cada lado.
     const retratos = [carregarPerfil().retrato, 'castelhano', 'comadre', 'tropeiro', 'domador', 'posteiro'].slice(0, pessoas);
-    const raio = pessoas === 6 ? 24 : 32;
-    const passo = raio * 2 + 12;
+    const raio = pessoas === 6 ? 22 : 32;
+    const passo = raio * 2 + (pessoas === 6 ? 8 : 12);
     const metade = pessoas / 2;
     const yr = y + (D ? 140 : 116);
     retratos.forEach((id, k) => criarRetrato(this, id, cx + (k < metade ? -1 : 1) * (28 + raio) + (k < metade ? k - metade + 1 : k - metade) * passo, yr, raio));

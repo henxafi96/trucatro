@@ -127,9 +127,7 @@ const AJUDANTES = () => {
     // Reunir a turma: um cria, um digita o código, os outros chegam pelo convite.
     const casa = await nova(0);
     paginas.push(casa);
-    await botao(casa, 'Versus');
-    await foto(casa, '01-versus');
-    await botao(casa, 'Jogar com amigos');
+    await botao(casa, 'Contra amigos');
     await ate('escolha do formato', () => casa.evaluate(() => window.tela() === 'amigos'));
     await dormir(300);
     await foto(casa, '02-amigos');

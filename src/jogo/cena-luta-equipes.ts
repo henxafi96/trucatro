@@ -64,7 +64,7 @@ function layout(deitada: boolean, trio: boolean, testa: boolean) {
     };
   }
   const vaza = testa
-    ? { xVaza: (i: number) => 500 + i * 150, yVazaDele: 226, yVazaMinha: 376, largVaza: 86 }
+    ? { xVaza: (i: number) => 500 + i * 150, yVazaDele: 206, yVazaMinha: 346, largVaza: 78 }
     : trio
       ? { xVaza: (i: number) => 442 + i * 208, yVazaDele: 204, yVazaMinha: 364, largVaza: 66 }
       : { xVaza: (i: number) => 484 + i * 166, yVazaDele: 212, yVazaMinha: 368, largVaza: 76 };
@@ -80,7 +80,7 @@ function layout(deitada: boolean, trio: boolean, testa: boolean) {
     vale: { x: 160, y: 544 },
     yBalao: 440,
     yFlutuar: { nos: 430, eles: 180 },
-    meio: 290,
+    meio: testa ? 276 : 290,
     frente: { x: 520, y: 70, raio: 42, cartas: { x: 620, y: 74, passo: 72, larg: 60 } },
     botoes: { x: 1141, y: TELA_A / 2, larg: 250 },
   };
