@@ -17,7 +17,7 @@ export interface ItemMenu {
 }
 
 /** Painel com uma coluna de botões. Cada botão fecha o painel antes de agir. */
-export function mostrarListaDeBotoes(cena: Phaser.Scene, titulo: string, itens: ItemMenu[], subtitulo = '') {
+export function mostrarListaDeBotoes(cena: Phaser.Scene, titulo: string, itens: ItemMenu[], subtitulo = '', aoTocarTitulo?: () => void) {
   const botoes = itens.filter((it) => !it.discreto);
   const discretos = itens.filter((it) => it.discreto);
   // O subtítulo pode quebrar em duas ou três linhas: os botões descem o quanto for preciso.
@@ -26,6 +26,13 @@ export function mostrarListaDeBotoes(cena: Phaser.Scene, titulo: string, itens: 
   const alt = 150 + botoes.length * 90 + folgaSub + discretos.length * 60;
   const { cont, topo } = abrirPainel(cena, alt, 560);
   cont.add(cabecalho(cena, LARGURA / 2, topo + 60, titulo, 40, PALETA.tinta));
+  if (aoTocarTitulo) {
+    const zona = cena.add.zone(LARGURA / 2, topo + 50, 440, 80).setInteractive();
+    zona.on('pointerup', () => {
+      if (!foiArrasto()) aoTocarTitulo();
+    });
+    cont.add(zona);
+  }
   let y = topo + 140;
   if (tSub) {
     cont.add(tSub.setY(topo + 92));
@@ -76,7 +83,14 @@ export function confirmar(cena: Phaser.Scene, pergunta: string, rotuloSim: strin
 const NOME_VELOCIDADE = { lenta: 'lenta', normal: 'normal', rapida: 'rápida' } as const;
 const PROXIMA_VELOCIDADE = { lenta: 'normal', normal: 'rapida', rapida: 'lenta' } as const;
 
-/** Configurações: cada botão alterna uma opção e redesenha o painel. */
+/** Toques seguidos no título "Configurações" que mostram o modo de teste, e a maior pausa entre eles. */
+const TOQUES_DO_TESTE = 7;
+const PAUSA_DOS_TOQUES = 1000;
+
+/**
+ * Configurações: cada botão alterna uma opção e redesenha o painel. O modo de teste não aparece para o
+ * público (decisão do dono): liga com toques seguidos no título e, ligado, ganha o botão de desligar.
+ */
 export function mostrarConfiguracoes(cena: Phaser.Scene, aoFechar: () => void) {
   const simNao = (b: boolean) => (b ? 'sim' : 'não');
   const abrir = () => {
@@ -86,7 +100,17 @@ export function mostrarConfiguracoes(cena: Phaser.Scene, aoFechar: () => void) {
       acertarFundo();
       abrir();
     };
-    mostrarListaDeBotoes(
+    let toques = 0;
+    let ultimo = 0;
+    const tocarTitulo = () => {
+      const agora = Date.now();
+      toques = agora - ultimo > PAUSA_DOS_TOQUES ? 1 : toques + 1;
+      ultimo = agora;
+      if (toques < TOQUES_DO_TESTE || config.ferramentasDeTeste) return;
+      painel.destroy();
+      mudar(() => (config.ferramentasDeTeste = true))();
+    };
+    const painel = mostrarListaDeBotoes(
       cena,
       'Configurações',
       [
@@ -110,13 +134,14 @@ export function mostrarConfiguracoes(cena: Phaser.Scene, aoFechar: () => void) {
         { rotulo: `Força nas cartas: ${simNao(config.mostrarForca)}`, acao: mudar(() => (config.mostrarForca = !config.mostrarForca)) },
         { rotulo: `Confirmar "ir ao baralho": ${simNao(config.confirmarBaralho)}`, acao: mudar(() => (config.confirmarBaralho = !config.confirmarBaralho)) },
         { rotulo: `Trilha toda aberta: ${simNao(!!trilha().tudoAberto)}`, acao: mudar(() => mudarTudoAberto(!trilha().tudoAberto)) },
-        { rotulo: `Modo de teste: ${simNao(config.modoTeste)}`, acao: mudar(() => (config.modoTeste = !config.modoTeste)) },
+        ...(config.ferramentasDeTeste ? [{ rotulo: 'Desligar o modo de teste', acao: mudar(() => (config.ferramentasDeTeste = false)) }] : []),
         ...(telaCheiaDisponivel()
           ? [{ rotulo: `Tela cheia: ${simNao(!!document.fullscreenElement)}`, acao: () => (alternarTelaCheia(), setTimeout(abrir, 300)) }]
           : []),
         { rotulo: 'Pronto', cor: CORES.principal, acao: aoFechar },
       ],
       'Toque numa opção para mudar. Fica salvo neste aparelho. A trilha toda aberta vale a partir da próxima corrida.',
+      tocarTitulo,
     );
   };
   abrir();
