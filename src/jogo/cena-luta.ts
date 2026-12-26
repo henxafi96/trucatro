@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { AnimacaoDaMesa } from './animacao-mesa';
 import type { Bot } from '../ia/bot';
 import { TORRE, botDoLutador } from '../ia/torre';
 import type { MotivoFechada } from '../rede/sala';
@@ -117,6 +118,7 @@ export class CenaLuta extends Phaser.Scene {
   private envidoAberto = false;
   private ultimaJogada: { jogador: Jogador; vaza: number } | null = null;
   private vazasDestacadas = 0;
+  private readonly animacao = new AnimacaoDaMesa(this);
   private posicoes = new Map<Carta, { x: number; y: number; escala: number; dele: boolean }>();
   private refazerFim: (() => void) | null = null;
   /** O outro saiu ou a sala fechou: não há mais com quem jogar. */
@@ -530,7 +532,7 @@ export class CenaLuta extends Phaser.Scene {
     mao.vazas.forEach((vaza, i) => {
       const x = L.xVaza(i);
       const resolvida = vaza.vencedor !== undefined;
-      const nova = resolvida && i >= this.vazasDestacadas;
+      const nova = this.animacao.destacando(vaza, resolvida && i >= this.vazasDestacadas);
       for (const j of [this.ele, this.eu]) {
         const c = vaza.cartas[j];
         if (!c) continue;
@@ -541,7 +543,7 @@ export class CenaLuta extends Phaser.Scene {
           contorno(brilho, 8, CORES.colorado, x - lv / 2 - 4, y - av / 2 - 4, lv + 8, av + 8);
           if (nova) {
             brilho.setAlpha(0);
-            this.tweens.add({ targets: brilho, alpha: 1, delay: 300, duration: 250 });
+            this.animacao.destacar(brilho, { alpha: 1 }, { delay: 300, duration: 250 });
           }
         }
         const carta = add(criarCarta(this, c, x, y, lv, { trucoNormal: true }));
@@ -550,10 +552,9 @@ export class CenaLuta extends Phaser.Scene {
           // Sai de onde estava (na mão ou com o adversário) e desliza até a vaza.
           const dele = j === this.ele;
           const de = this.posicoes.get(c) ?? { x, y: dele ? L.yDele : L.yMinha, escala: dele ? 0.7 : 1.4, dele };
-          carta.setPosition(de.x, de.y).setScale(de.dele ? 0.01 : de.escala, de.escala).setAngle(dele ? -8 : 8);
-          this.tweens.add({ targets: carta, x, y, scaleX: 1, scaleY: 1, angle: 0, duration: 300, ease: 'Cubic.easeOut' });
+          this.animacao.voar(this.ultimaJogada, carta, de, { x, y }, dele ? -8 : 8);
         }
-        if (nova && alfa < 1) this.tweens.add({ targets: carta, alpha: alfa, delay: 350, duration: 300 });
+        if (nova && alfa < 1) this.animacao.destacar(carta, { alpha: alfa }, { delay: 350, duration: 300 });
         else carta.setAlpha(alfa);
       }
       if (!resolvida) return;
@@ -562,7 +563,7 @@ export class CenaLuta extends Phaser.Scene {
       const rotulo = add(texto(this, x, (L.yVazaDele + L.yVazaMinha) / 2, marca, marca.length > 13 ? 16 : 20, cor, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
       if (nova) {
         rotulo.setScale(0);
-        this.tweens.add({ targets: rotulo, scale: 1, delay: 350, duration: 220, ease: 'Back.easeOut' });
+        this.animacao.destacar(rotulo, { scale: 1 }, { delay: 350, duration: 220, ease: 'Back.easeOut' });
       }
     });
     this.vazasDestacadas = mao.vazas.filter((v) => v.vencedor !== undefined).length;

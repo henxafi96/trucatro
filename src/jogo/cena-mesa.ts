@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { AnimacaoDaMesa } from './animacao-mesa';
 import { botDaMesa } from '../ia/bot';
 import {
   type Acao,
@@ -204,6 +205,7 @@ export class CenaMesa extends Phaser.Scene {
   protected posicoes = new Map<Carta, PosicaoCarta>();
   /** Quantas vazas já foram destacadas (as novas ganham animação). */
   protected vazasDestacadas = 0;
+  protected readonly animacao = new AnimacaoDaMesa(this);
   /** O botão "Envido…" foi aberto e mostra os três envidos. */
   protected envidoAberto = false;
   /** Cartas na mesa no último desenho, para recolher no fim da mão. */
@@ -870,7 +872,7 @@ export class CenaMesa extends Phaser.Scene {
         if (!c) continue;
         const y = j === 1 ? L.yVazaDele : L.yVazaMinha;
         const resolvida = vaza.vencedor !== undefined;
-        const nova = resolvida && i >= this.vazasDestacadas;
+        const nova = this.animacao.destacando(vaza, resolvida && i >= this.vazasDestacadas);
         const venceu = resolvida && vaza.vencedor === j;
         if (venceu) {
           // Moldura colorada na carta que levou a vaza.
@@ -878,35 +880,32 @@ export class CenaMesa extends Phaser.Scene {
           contorno(brilho, 8, CORES.colorado, x - lv / 2 - 4, y - av / 2 - 4, lv + 8, av + 8);
           if (nova) {
             brilho.setAlpha(0);
-            this.tweens.add({ targets: brilho, alpha: 1, delay: 300, duration: 250 });
+            this.animacao.destacar(brilho, { alpha: 1 }, { delay: 300, duration: 250 });
           }
         }
         const carta = this.cartaDaVaza(c, x, y, lv);
         this.cartasNaMesa.push(carta);
         const alvoAlfa = resolvida && !venceu ? (vaza.vencedor === null ? 0.85 : 0.5) : 1;
-        const jogadaAgora = this.ultimaJogada && this.ultimaJogada.jogador === j && this.ultimaJogada.vaza === i;
-        if (jogadaAgora) {
+        const jogada = this.ultimaJogada;
+        if (jogada?.jogador === j && jogada.vaza === i) {
           // A carta sai de onde estava (na mão ou com o adversário) e desliza até a vaza.
           const origem = this.posicoes.get(c) ?? { x, y: j === 1 ? L.yDele : L.yMinha, escala: j === 1 ? 0.7 : 1.4, dele: j === 1 };
-          carta.setPosition(origem.x, origem.y).setScale(origem.escala);
-          if (origem.dele) carta.scaleX = 0.01; // vira enquanto vem
-          carta.setAngle(j === 1 ? -8 : 8);
-          this.tweens.add({ targets: carta, x, y, scaleX: 1, scaleY: 1, angle: 0, duration: 300, ease: 'Cubic.easeOut' });
+          this.animacao.voar(jogada, carta, origem, { x, y }, j === 1 ? -8 : 8);
         }
         if (nova && alvoAlfa < 1) {
-          this.tweens.add({ targets: carta, alpha: alvoAlfa, delay: 350, duration: 300 });
+          this.animacao.destacar(carta, { alpha: alvoAlfa }, { delay: 350, duration: 300 });
         } else carta.setAlpha(alvoAlfa);
         if (nova && venceu) {
-          this.tweens.add({ targets: carta, scale: 1.12, delay: 300, duration: 160, yoyo: true, ease: 'Quad.easeOut' });
+          this.animacao.destacar(carta, { scale: 1.12 }, { delay: 300, duration: 160, yoyo: true, ease: 'Quad.easeOut' });
         }
       }
       if (vaza.vencedor !== undefined) {
         const marca = vaza.vencedor === null ? 'parda' : vaza.vencedor === 0 ? this.textos.vazaSua : this.adv.do;
         const cor = vaza.vencedor === 0 ? PALETA.papel : vaza.vencedor === 1 ? PALETA.coloradoClaro : PALETA.cinzaClaro;
         const rotulo = add(texto(this, x, L.yRotuloVaza, marca, 20, cor, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
-        if (i >= this.vazasDestacadas) {
+        if (this.animacao.destacando(vaza, false)) {
           rotulo.setScale(0);
-          this.tweens.add({ targets: rotulo, scale: 1, delay: 350, duration: 220, ease: 'Back.easeOut' });
+          this.animacao.destacar(rotulo, { scale: 1 }, { delay: 350, duration: 220, ease: 'Back.easeOut' });
         }
       }
     });
