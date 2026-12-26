@@ -14,6 +14,7 @@ import {
   MAX_AMULETOS,
   MAX_CAUSOS,
   METAS,
+  METAS_ASSOMBRACAO,
   NOME_MALA,
   PATROES,
   ASSOMBRACOES,
@@ -157,7 +158,7 @@ export const GUIA: TemaGuia[] = [
     titulo: 'A corrida e os pagos',
     paragrafos: [
       '## Pago',
-      `Cada etapa da corrida. São ${TOTAL_PAGOS}, e as metas sobem a cada um: o primeiro pede ${METAS[0]!.join(', ')} de Glória; o último, ${METAS[TOTAL_PAGOS - 1]!.join(', ')}.`,
+      `Cada etapa da corrida. São ${TOTAL_PAGOS}, e as metas sobem a cada um: o primeiro pede ${METAS[0]!.join(', ')} de Glória; o último, ${[...METAS[TOTAL_PAGOS - 1]!.slice(0, 2), METAS_ASSOMBRACAO[TOTAL_PAGOS]].join(', ')}. As Assombrações pedem mais que um Patrão.`,
       '## Peão, Capataz e Patrão',
       'O Peão é honesto e quase não blefa. O Capataz blefa bastante. O Patrão joga bem e é o chefe do pago, com uma regra especial.',
       '## Pila',

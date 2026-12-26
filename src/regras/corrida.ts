@@ -64,6 +64,13 @@ export const METAS: readonly (readonly [number, number, number])[] = [
   [60000, 96000, 160000],
 ];
 export const TOTAL_PAGOS = METAS.length;
+/** Meta da mesa do chefe quando ele é uma Assombração: maior que a de um Patrão no mesmo pago. */
+export const METAS_ASSOMBRACAO: Partial<Record<number, number>> = { 4: 15000, 8: 190000 };
+/** Meta de Glória de uma mesa em 1 contra 1, antes da regra do chefe. */
+export function metaBase(pago: number, indice: number, chefe: IdChefe | null): number {
+  const daAssombracao = indice === 2 && chefe && CHEFES[chefe].assombracao ? METAS_ASSOMBRACAO[pago] : undefined;
+  return daAssombracao ?? METAS[pago - 1]![indice]!;
+}
 /** Em dupla, a meta de cada pago é a de sempre vezes este fator: a Glória dos dois soma. */
 export const FATOR_META_DUPLA: readonly number[] = [2, 2, 2, 2, 2, 2, 2, 2];
 
@@ -379,7 +386,7 @@ export class Corrida {
   infoMesa(indice: number): { tipo: TipoMesa; chefe: IdChefe | null; meta: number; premio: number } {
     const tipo = TIPOS_MESA[indice]!;
     const chefe = tipo === 'patrao' ? (this.chefes[this.pago - 1] ?? null) : null;
-    const base = METAS[this.pago - 1]![indice]! * (this.emDupla ? FATOR_META_DUPLA[this.pago - 1]! : 1);
+    const base = metaBase(this.pago, indice, chefe) * (this.emDupla ? FATOR_META_DUPLA[this.pago - 1]! : 1);
     return {
       tipo,
       chefe,

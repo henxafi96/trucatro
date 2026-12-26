@@ -267,6 +267,24 @@ describe('Assombrações em dupla', () => {
   });
 });
 
+describe('meta das Assombrações', () => {
+  it('é maior que a de um Patrão no mesmo pago, também em dupla', () => {
+    const c = new Corrida(aleatorioComSemente(1));
+    c.pago = 4;
+    c.chefes[3] = 'delegado';
+    expect(c.infoMesa(2).meta).toBe(7000);
+    c.chefes[3] = 'mae_dagua';
+    expect(c.infoMesa(1).meta).toBe(4500);
+    expect(c.infoMesa(2).meta).toBe(15000);
+    c.emDupla = true;
+    expect(c.infoMesa(2).meta).toBe(30000);
+    c.emDupla = false;
+    c.pago = 8;
+    c.chefes[7] = 'boitata';
+    expect(c.infoMesa(2).meta).toBe(190000);
+  });
+});
+
 describe('corridas salvas', () => {
   it('uma corrida antiga, com Patrão no pago 4, continua com os chefes que tinha', () => {
     const dados = new Corrida(aleatorioComSemente(2)).paraDados();
