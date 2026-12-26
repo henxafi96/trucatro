@@ -19,6 +19,8 @@ Roguelike de truco gaudério em TypeScript. O dono do projeto não programa: tod
 
 - Visual (decisão do dono): gravura em linóleo do pampa, quatro tintas. Cores só de `src/jogo/paleta.ts` (`PALETA` para textos, `CORES` de `gravura.ts` para preencher); blocos com `placa`, `recorte`, `contorno` e afins, borda reta e sombra dura. Nada de degradê, desfoque, canto redondo, transparência, itálico ou rótulo todo em maiúsculas. Letra Bitter (600, 800, 900), que não tem ← → ≥ ✓. Chapéu sempre de aba curta com barbicacho; o dono não quer nada que lembre México.
 
+- Som (decisão do dono, dez/2026): mistura de três estilos, feitos por conta em `scripts/sons/` (`MISTURA` em `estilos.ts` diz qual estilo cada momento usa; `npm run sons` gera `public/sons/`, precisa do ffmpeg). Tudo toca por `src/jogo/som.ts`: `tocar`, `somDoEvento` (lances da mão, nos três modos) e `fundoDaMesa`. O navegador do iPhone não deixa o jogo vibrar; `vibrar` só funciona no Android.
+
 ## Comandos
 
 - `npm run dev` abre o jogo no navegador; `npm run build` gera `dist/`; `npm test` roda os testes; `npm run typecheck` checa tipos; `npm run jogar` abre a partida de teste no terminal; `npm run simular -- <experimento> <corridas> <arquivo.json>` simula corridas inteiras com um jogador virtual para equilibrar o jogo (`scripts/balanco/`; `resumir.ts` faz as tabelas; `chefes.ts` compara a força dos chefes na mesma mesa); `npm run medir-torre` mede a dificuldade da torre; `npm run arte` gera de novo toda a arte (cartas, ícones, retratos, fundos e ícone do app: `scripts/{cartas,itens,retratos,fundos}/` → `public/`).

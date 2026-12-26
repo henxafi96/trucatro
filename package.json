@@ -14,6 +14,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
+    "sons": "tsx scripts/sons/gerar.ts",
     "arte": "tsx scripts/cartas/gerar.ts && tsx scripts/itens/gerar.ts && tsx scripts/retratos/gerar.ts && tsx scripts/fundos/gerar.ts"
   },
   "license": "UNLICENSED",

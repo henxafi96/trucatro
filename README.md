@@ -68,6 +68,7 @@ src/versus/   subida da torre e duelo entre dois aparelhos
 scripts/ia/   medir.ts compara o equilíbrio da IA nova com a antiga
 src/jogo/     tela do jogo (Phaser 4); as tintas ficam em paleta.ts e o traço em gravura.ts
 scripts/gravura/, cartas/, retratos/, fundos/   geram a arte (npm run arte)
+scripts/sons/  gera os sons (npm run sons); src/jogo/som.ts toca
 src/cli/      jogo de teste no terminal
 tests/        testes (vitest)
 ```
@@ -75,7 +76,7 @@ tests/        testes (vitest)
 ## Próximos passos
 
 1. Testes com jogadores e equilíbrio de metas, preços e chefes.
-2. Som e efeitos.
+2. Vozes gravadas para os cantos.
 3. Versão standalone para PC (Electron).
 
 ## Publicação

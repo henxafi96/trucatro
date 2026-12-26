@@ -26,7 +26,7 @@ export default defineConfig({
           { src: 'icones/icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,webp,woff2}'], maximumFileSizeToCacheInBytes: 5_000_000 },
+      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,webp,woff2,mp3}'], maximumFileSizeToCacheInBytes: 5_000_000 },
     }),
   ],
 });
