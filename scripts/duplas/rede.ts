@@ -187,7 +187,7 @@ export function atacarRede(semente: number, o: OpcoesRede, conta: Soma): string[
     if (parado > 1200) {
       const d = s[0]!.dupla;
       const quem = s.map((x) => `quer ${x.meuQuer}/${x.querDoParceiro} pronto ${x.estouPronto}/${x.parceiroPronto} segui ${x.jaSegui}/${x.parceiroJaSeguiu} esperaResposta ${x.esperandoResposta} esperaBaralho ${x.esperandoBaralho}`);
-      const motivo = s.some((x) => x.esperandoBaralho) ? 'esperando o sim do baralho' : s.some((x) => x.esperandoResposta) ? 'esperando resposta de um pedido' : d?.mesa ? 'na mesa' : 'fora da mesa';
+      const motivo = s.some((x) => !x.dupla) ? 'com um lado sem corrida' : s.some((x) => x.esperandoBaralho) ? 'esperando o sim do baralho' : s.some((x) => x.esperandoResposta) ? 'esperando resposta de um pedido' : d?.mesa ? 'na mesa' : 'fora da mesa';
       problemas.add(`travou ${motivo}`);
       conta[`ex. travou ${motivo}: ${semente} ${marca()} | ${quem.join(' || ')}`] = 1;
       break;
