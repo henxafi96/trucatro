@@ -720,8 +720,9 @@ export class Corrida {
             if (lastro(c) > lastro(minhas[k]!)) k = i;
           });
           const levada = minhas[k]!;
-          minhas[k] = resto.shift()!;
-          return { aviso: `O Boitatá levou o seu ${nomeCarta(levada)}!` };
+          const entra = resto.shift()!;
+          minhas[k] = entra;
+          return { aviso: `O Boitatá levou o seu ${nomeCarta(levada)}!`, queimada: { sai: levada, entra } };
         };
         break;
       case 'lobisomem':

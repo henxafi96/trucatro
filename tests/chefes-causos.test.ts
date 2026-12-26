@@ -251,6 +251,9 @@ describe('Chefes', () => {
     const m = mesa.novaMao([[carta(1, 'espadas'), C4, carta(5, 'paus')], [O3, C2, E6]]);
     expect(mesa.avisoDaMao).toContain('Espadão');
     expect(m.cartasNaMao(0).some((c) => mesmaCarta(c, carta(1, 'espadas')))).toBe(false);
+    // A tela queima a que saiu no lugar da que entrou.
+    expect(mesa.cartaQueimada!.sai).toEqual(carta(1, 'espadas'));
+    expect(m.cartasNaMao(0)[0]).toBe(mesa.cartaQueimada!.entra);
   });
 
   it('Lobisomem: na terceira mão as cartas fracas vencem', () => {

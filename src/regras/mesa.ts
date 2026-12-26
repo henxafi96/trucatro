@@ -68,6 +68,13 @@ export interface AjusteDaMao {
   aviso?: string;
   /** Posição da carta do jogador que só pode sair na última vaza (Noiva da Serra). */
   presa?: number;
+  /** Carta que saiu da mão antes de a mão começar, e a que ficou no lugar dela (Boitatá). */
+  queimada?: CartaQueimada;
+}
+
+export interface CartaQueimada {
+  sai: Carta;
+  entra: Carta;
 }
 
 export interface ContextoDistribuicao {
@@ -152,6 +159,8 @@ export class Mesa {
   niveis: NiveisBenzedura;
   /** Regra especial que vale só para a mão atual (Assombrações). */
   avisoDaMao: string | null = null;
+  /** A carta que o Boitatá levou nesta mão, para a tela mostrar o fogo. */
+  cartaQueimada: CartaQueimada | null = null;
 
   protected proximoMao: Jogador;
   private readonly aleatorio: Aleatorio;
@@ -245,6 +254,7 @@ export class Mesa {
       resto: this.restoJogador,
     });
     this.avisoDaMao = ajuste?.aviso ?? null;
+    this.cartaQueimada = ajuste?.queimada ?? null;
     const o = this.opcoes;
     const mao = new Mao({
       ...regrasDaMao(o),

@@ -32,7 +32,16 @@ const louca = (s: number, v: number): Som => {
 const murro = (tom: number, s: number, tremor: number): Som =>
   apertar(juntar([[tambor(62 * tom, 0.6, s, 0.1), 0, 1], [madeira(0.72 * tom, 1.6, s + 1), 0, 1.1], [madeira(0.72 * tom, 1.4, s + 2), 0.013, 0.5], [louca(s + 3, tremor), 0.03]]), 1.5);
 
+/** O Boitatá queimando a carta: o fogo pega de um sopro e a carta estala até virar cinza. */
+const cartaQueimando = (): Som => {
+  const r = sorteio(181);
+  const sopro = moldar(filtrar(ruido(1.3, 182), 'faixa', (t) => 380 + 900 * Math.exp(-t * 3), 0.8), (t) => Math.min(1, t / 0.07) * Math.exp(-t * 2.3) * (0.8 + 0.2 * Math.sin(t * 71)));
+  const estalos: [Som, number, number][] = Array.from({ length: 34 }, (_, i) => [moldar(filtrar(ruido(0.03, 190 + i), 'faixa', 1300 + r() * 3600, 1.4), queda(0.002 + 0.003 * r())), 0.06 + r() * 1.1, 0.5 + r() ** 3 * 1.8]);
+  return sala(juntar([[sopro, 0, 1.6], ...estalos]), 0.25);
+};
+
 export const galpao: Estilo = {
+  fogo: () => [cartaQueimando()],
   toque: () => [madeira(2.1, 0.3, 11)],
   dar: () => [21, 22, 23].map((s) => juntar([[papel(s, 0.085), 0, 1], [estaloPapel(s + 40), 0.07, 0.35]])),
   carta: () => [31, 32, 33].map((s, i) => sala(juntar([[papel(s, 0.05), 0, 0.35], [estaloPapel(s + 9), 0.045, 1], [madeira(0.96 + i * 0.05, 1, s), 0.046, 0.9]]))),
@@ -97,6 +106,7 @@ const LA = [45, 52, 57, 61, 64];
 const bombo = (s: number, tom = 1): Som => juntar([[tambor(74 * tom, 0.7, s, 0.2), 0], [corpo([[410, 0.2, 0.012]], 0.1), 0]]);
 
 export const cordas: Estilo = {
+  fogo: galpao.fogo,
   toque: () => [v(69, 0.18, 201, { abafada: true, forca: 0.8 })],
   dar: () => [64, 67, 69].map((n, i) => juntar([[papel(210 + i, 0.08), 0, 0.5], [v(n, 0.2, 215 + i, { abafada: true, forca: 0.6 }), 0.05, 0.8]])),
   carta: () => [45, 48, 52].map((n, i) => palco(juntar([[estaloPapel(220 + i), 0, 0.5], [madeira(1.2, 0.7, 225 + i), 0, 0.45], [v(n, 0.8, 230 + i), 0.004, 0.8]]), 0.15)),
@@ -161,6 +171,7 @@ const surdo = (s: number, tom = 1): Som => tambor(52 * tom, 1.1, s, 0.08);
 const puxada = (seg: number, s: number): Som => moldar(vento(seg, s, (t) => 300 + 900 * (t / seg) ** 2, 2.5), (t) => (t / seg) ** 2.2 * Math.min(1, (seg - t) / 0.02));
 
 export const assombracao: Estilo = {
+  fogo: galpao.fogo,
   toque: () => [osso(76)],
   dar: () => [601, 602, 603].map((s) => campo(papel(s, 0.12, 1200, 3000), 0.35, 0.9)),
   carta: () => [57, 55, 60].map((n, i) => campo(juntar([[estaloPapel(611 + i), 0, 0.6], [osso(n), 0, 0.7], [madeira(0.7, 1, 614 + i), 0, 0.7]]), 0.4, 1.1)),
@@ -193,11 +204,11 @@ export const assombracao: Estilo = {
 export const ESTILOS = { galpao, cordas, assombracao };
 /** Escolha do dono (dez/2026): madeira e papel no que toca toda hora, música nos momentos especiais. */
 export const MISTURA: Record<NomeSom, keyof typeof ESTILOS> = {
-  toque: 'galpao', dar: 'galpao', carta: 'galpao', manilha: 'galpao', truco: 'galpao', vale4: 'galpao', quero: 'galpao', naoquero: 'galpao', vaza: 'galpao', compra: 'galpao', fundo: 'galpao',
+  toque: 'galpao', dar: 'galpao', carta: 'galpao', manilha: 'galpao', truco: 'galpao', vale4: 'galpao', quero: 'galpao', naoquero: 'galpao', vaza: 'galpao', compra: 'galpao', fogo: 'galpao', fundo: 'galpao',
   envido: 'cordas', conta: 'cordas', meta: 'cordas', derrota: 'cordas',
   chefe: 'assombracao',
 };
 /** Momentos com batida grave, que precisam de reforço no alto-falante do celular. */
 export const COM_GRAVE: readonly Momento[] = ['carta', 'manilha', 'envido', 'truco', 'vale4', 'quero', 'meta', 'derrota', 'chefe'];
 /** Volume de cada momento: o truco manda, o toque de botão quase some. */
-export const VOLUME: Record<Momento, number> = { toque: 0.3, dar: 0.35, carta: 0.62, manilha: 0.85, envido: 0.68, truco: 0.95, vale4: 0.98, quero: 0.7, naoquero: 0.6, vaza: 0.5, conta: 0.45, meta: 0.85, derrota: 0.75, compra: 0.55, chefe: 0.85 };
+export const VOLUME: Record<Momento, number> = { toque: 0.3, dar: 0.35, carta: 0.62, manilha: 0.85, envido: 0.68, truco: 0.95, vale4: 0.98, quero: 0.7, naoquero: 0.6, vaza: 0.5, conta: 0.45, meta: 0.85, derrota: 0.75, compra: 0.55, chefe: 0.85, fogo: 0.6 };

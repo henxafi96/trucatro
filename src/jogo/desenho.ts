@@ -10,7 +10,7 @@ export { CORES };
 
 export const FONTE = '"Bitter", Georgia, "Times New Roman", serif';
 /** Nitidez dos textos: tantos pixels de verdade por unidade de desenho (ver `ZOOM`). */
-function res(): number {
+export function res(): number {
   return Math.min(3, Math.max(1, Math.ceil(ZOOM * 2) / 2));
 }
 
