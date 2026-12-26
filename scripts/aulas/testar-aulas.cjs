@@ -112,7 +112,17 @@ const estado = () => {
           const passo = e.passo;
           if (passo.tipo === 'fala') await tocar('Continuar');
           else if (passo.tipo === 'comprar') await tocar(e.botoes.find((b) => b.rotulo.startsWith('Comprar')).rotulo);
-          else if (passo.tipo === 'pergunta') {
+          else if (passo.tipo === 'ver_lista') {
+            await p.touchscreen.tap(e.alvo.x, e.alvo.y);
+            await ate((x) => x.painel, `${id}: lista de cartas aberta`);
+            await dormir(300);
+            await foto(`${id}-${n}-lista`);
+            // Deitada, o "Fechar" fica no fim da lista, que rola.
+            await p.mouse.move(TELA.width / 2, TELA.height / 2);
+            await p.mouse.wheel(0, 3000);
+            await dormir(400);
+            await tocar('Fechar');
+          } else if (passo.tipo === 'pergunta') {
             await tocar(passo.opcoes[(passo.certa + 1) % passo.opcoes.length]);
             await dormir(300);
             await foto(`${id}-${n}-errou`);
