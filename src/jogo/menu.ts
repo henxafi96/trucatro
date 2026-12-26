@@ -4,6 +4,7 @@ import { CORES, LARGURA, abrirPainel, criarBotao, foiArrasto, texto, cabecalho }
 import { GUIA } from './guia';
 import { alternarTelaCheia, telaCheiaDisponivel } from './teclado';
 import { PALETA } from './paleta';
+import { acertarFundo, podeVibrar } from './som';
 
 export interface ItemMenu {
   rotulo: string;
@@ -79,12 +80,16 @@ export function mostrarConfiguracoes(cena: Phaser.Scene, aoFechar: () => void) {
     const mudar = (f: () => void) => () => {
       f();
       salvarConfig();
+      acertarFundo();
       abrir();
     };
     mostrarListaDeBotoes(
       cena,
       'Configurações',
       [
+        { rotulo: `Sons: ${simNao(config.sons)}`, acao: mudar(() => (config.sons = !config.sons)) },
+        { rotulo: `Fogo e grilos ao fundo: ${simNao(config.somDeFundo)}`, acao: mudar(() => (config.somDeFundo = !config.somDeFundo)) },
+        ...(podeVibrar() ? [{ rotulo: `Vibração: ${simNao(config.vibrar)}`, acao: mudar(() => (config.vibrar = !config.vibrar)) }] : []),
         { rotulo: `Adversário joga: ${NOME_VELOCIDADE[config.velocidade]}`, acao: mudar(() => (config.velocidade = PROXIMA_VELOCIDADE[config.velocidade])) },
         { rotulo: `Texto maior: ${simNao(config.textoMaior)}`, acao: mudar(() => (config.textoMaior = !config.textoMaior)) },
         { rotulo: `Força nas cartas: ${simNao(config.mostrarForca)}`, acao: mudar(() => (config.mostrarForca = !config.mostrarForca)) },

@@ -1,12 +1,11 @@
-/** Os três estilos propostos: cada momento do jogo tocado de três jeitos. */
+/** Três estilos: cada momento do jogo tocado de três jeitos. A `MISTURA` diz qual vai para o jogo. */
+import { type NomeSom, VOLTA_FUNDO } from '../../src/jogo/som';
 import { ambiente, aoContrario, apertar, corda, corpo, emVolta, filtrar, gaita, juntar, moldar, nota, queda, rasgueado, ruido, sorteio, type Som, tambor, TAXA, uivo, vazio, vento } from './sintese';
 
-export const MOMENTOS = ['toque', 'dar', 'carta', 'manilha', 'envido', 'truco', 'vale4', 'quero', 'naoquero', 'vaza', 'conta', 'meta', 'derrota', 'compra', 'chefe'] as const;
-export type Momento = (typeof MOMENTOS)[number];
+export type Momento = Exclude<NomeSom, 'fundo'>;
 /** Um momento pode ter variações, para não repetir sempre o mesmo som (na conta, elas vão subindo). */
 export type Estilo = Record<Momento, () => Som[]> & { fundo: () => Som };
-/** Segundos de cada volta do som de fundo. */
-export const VOLTA = 16;
+const VOLTA = VOLTA_FUNDO;
 
 // ---------- Galpão: madeira, papel, moeda e fogo ----------
 
@@ -192,6 +191,12 @@ export const assombracao: Estilo = {
 };
 
 export const ESTILOS = { galpao, cordas, assombracao };
+/** Escolha do dono (dez/2026): madeira e papel no que toca toda hora, música nos momentos especiais. */
+export const MISTURA: Record<NomeSom, keyof typeof ESTILOS> = {
+  toque: 'galpao', dar: 'galpao', carta: 'galpao', manilha: 'galpao', truco: 'galpao', vale4: 'galpao', quero: 'galpao', naoquero: 'galpao', vaza: 'galpao', compra: 'galpao', fundo: 'galpao',
+  envido: 'cordas', conta: 'cordas', meta: 'cordas', derrota: 'cordas',
+  chefe: 'assombracao',
+};
 /** Momentos com batida grave, que precisam de reforço no alto-falante do celular. */
 export const COM_GRAVE: readonly Momento[] = ['carta', 'manilha', 'envido', 'truco', 'vale4', 'quero', 'meta', 'derrota', 'chefe'];
 /** Volume de cada momento: o truco manda, o toque de botão quase some. */
