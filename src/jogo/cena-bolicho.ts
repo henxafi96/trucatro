@@ -18,6 +18,7 @@ import {
   textoDoEstado,
 } from '../regras';
 import { COR_RARIDADE, CORES, LARG_FUNDO, LARGURA, PAISAGEM, TELA_A, TELA_L, aoGirar, abrirPainel, criarBotao, criarFichaAmuleto, criarVagaAmuleto, encaixarRotulo, imagemDoItem, texto, cabecalho } from './desenho';
+import { tocar } from './som';
 import { fundoFixo } from './cenario';
 import { config } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
@@ -401,6 +402,7 @@ export class CenaBolicho extends Phaser.Scene {
       criarBotao(this, LARGURA / 2 - 140, topo + yBotoes, 250, 76, rotulo, pode ? CORES.principal : CORES.apagado, () => {
         if (!c.podeComprar(i)) return;
         c.comprar(i);
+        tocar('compra');
         fechar();
         if (item.tipo === 'mala') this.abrirMala();
       }),
@@ -509,6 +511,7 @@ export class CenaBolicho extends Phaser.Scene {
         criarBotao(this, LARGURA / 2 - 140, topo + yBotoes, 250, 76, rotulo, pode ? CORES.principal : CORES.apagado, () => {
           if (!c.podeComprarBenfeitoria()) return;
           c.comprarBenfeitoria();
+          tocar('compra');
           fechar();
         }),
       );

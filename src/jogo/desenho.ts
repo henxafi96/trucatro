@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { atalho, nomeTecla, registrarPainel, temMouse } from './teclado';
 import { AMULETOS, CAUSOS, type Carta, type Marca, forca } from '../regras';
 import { config } from './configuracoes';
+import { tocar } from './som';
 import { CORES, contorno, corDaLetra, cortes, discoTracejado, moeda, placa, vetores, recorte, tento } from './gravura';
 import { PALETA } from './paleta';
 
@@ -195,9 +196,13 @@ export function criarBotao(
   alt: number,
   rotulo: string,
   cor: number,
-  aoTocar: () => void,
+  acao: () => void,
   teclas: string[] = teclasDoRotulo(rotulo),
 ): Phaser.GameObjects.Container {
+  const aoTocar = () => {
+    tocar('toque');
+    acao();
+  };
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
   const desenhar = (apertado: boolean) => {
@@ -268,9 +273,13 @@ export function criarAtalho(
   rotulo: string,
   desenho: 'cartas' | 'lista' | 'aviso' | 'causo',
   cor: number,
-  aoTocar: () => void,
+  acao: () => void,
   tecla?: string,
 ): Phaser.GameObjects.Container {
+  const aoTocar = () => {
+    tocar('toque');
+    acao();
+  };
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
   const r = 26;
