@@ -34,6 +34,7 @@ import { carregarPerfil, carregarRecorde, salvarRecorde, salvarSubida } from './
 import type { SessaoOnline } from './sessao-online';
 import { fundoDaMesa, somDoEvento, tocar } from './som';
 import { atalho, temMouse } from './teclado';
+import { comToque } from './toque-iphone';
 import { NOME_CANTO, NOME_MOTIVO } from './textos';
 import { contorno, recorte, tento } from './gravura';
 import { PALETA } from './paleta';
@@ -446,7 +447,7 @@ export class CenaLuta extends Phaser.Scene {
       if (!podeJogar.has(chaveAcao(acao))) return;
       const jogar = () => this.aplicar(acao);
       const tecla = String(i + 1);
-      carta.setInteractive({ useHandCursor: true });
+      comToque(carta).setInteractive({ useHandCursor: true });
       carta.on('pointerup', jogar);
       carta.on('pointerover', (p: Phaser.Input.Pointer) => {
         if (!p.wasTouch) carta.y = y - 14;
@@ -594,11 +595,11 @@ export class CenaLuta extends Phaser.Scene {
       if (PAISAGEM) {
         const passo = Math.min(84, 600 / botoes.length);
         const y0 = TELA_A / 2 - ((botoes.length - 1) * passo) / 2;
-        add(criarBotao(this, L.botoes.x, y0 + i * passo, 250, Math.min(72, passo - 10), b.rotulo, b.cor, b.acao, teclas));
+        add(comToque(criarBotao(this, L.botoes.x, y0 + i * passo, 250, Math.min(72, passo - 10), b.rotulo, b.cor, b.acao, teclas)));
       } else {
         const lin = Math.floor(i / 4);
         const naLinha = Math.min(4, botoes.length - lin * 4);
-        add(criarBotao(this, LARGURA / 2 + ((i % 4) - (naLinha - 1) / 2) * 172, 1120 + lin * 96, 160, 78, b.rotulo, b.cor, b.acao, teclas));
+        add(comToque(criarBotao(this, LARGURA / 2 + ((i % 4) - (naLinha - 1) / 2) * 172, 1120 + lin * 96, 160, 78, b.rotulo, b.cor, b.acao, teclas)));
       }
     });
     if (!botoes.length && !mao.terminada && !vezMinha && mao.quemDecide === this.ele) {
