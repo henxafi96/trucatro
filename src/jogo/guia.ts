@@ -290,6 +290,7 @@ export const GUIA: TemaGuia[] = [
       '## 3 contra 3 com testa',
       'Seis celulares, dois trios, até 36 tentos. A luta abre com a testa: três duelos ao mesmo tempo, cada um contra quem está na sua frente, e os tentos dos três somam. Depois vem a mão de seis, com todos juntos, e as duas se alternam até um trio chegar a 18 tentos. Daí em diante é só mão de seis.',
       'Na testa, a falta envido e a contraflor e o resto valem 6, e ir ao baralho entrega só o seu duelo.',
+      'Na mão de seis, a falta envido vale o que falta para quem está na frente chegar a 18. Depois dos 18, vale o que falta para os 36.',
     ],
   },
 ];

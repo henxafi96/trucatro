@@ -66,6 +66,42 @@ describe('luta entre equipes', () => {
     expect(testas).toBeGreaterThan(40);
   });
 
+  it('a falta envido vai até os 18 enquanto há testa, e depois até o fim da luta', () => {
+    const vistas = new Set<string>();
+    for (const n of [4, 6] as const) {
+      for (let s = 1; s <= 150; s++) {
+        const l = new LutaEquipes(s, n);
+        const sorte = aleatorioComSemente(s);
+        while (l.vencedor === null) {
+          if (l.mao.terminada) l.proximaMao();
+          const frente = Math.max(...l.placar);
+          const m = l.mao;
+          const vez = l.decidem[0]!;
+          const falta = l.acoesValidas(vez).find((x) => x.tipo === 'cantar' && x.canto === 'falta_envido');
+          if (m instanceof MaoDupla && falta && sorte() < 0.3) {
+            const antes = l.placarAoVivo;
+            l.aplicar(vez, falta);
+            // Alguém pode ter flor, que mata o envido: só vale conferir quando a falta foi querida.
+            const quem = l.decidem.find((x) => l.acoesValidas(x).some((y) => y.tipo === 'quero'));
+            if (quem === undefined) continue;
+            l.aplicar(quem, { tipo: 'quero' });
+            const depois = l.placarAoVivo;
+            const ate = n === 6 && frente < 18 ? 18 : n === 6 ? 36 : 24;
+            expect(depois[0] + depois[1] - antes[0] - antes[1]).toBe(ate - frente);
+            vistas.add(`${n}-${ate}`);
+            continue;
+          }
+          const a = l.decidem[Math.floor(sorte() * l.decidem.length)]!;
+          const todas = l.acoesValidas(a);
+          const cartas = todas.filter((x) => x.tipo === 'jogar');
+          const opcoes = cartas.length ? cartas : todas;
+          l.aplicar(a, opcoes[Math.floor(sorte() * opcoes.length)]!);
+        }
+      }
+    }
+    expect([...vistas].sort()).toEqual(['4-24', '6-18', '6-36']);
+  });
+
   it('o mão passa para o próximo da roda, e o primeiro sai da semente', () => {
     const l = jogarTudo(6, 4);
     expect((l.historico[0] as MaoDupla).mao).toBe(6 % 4);

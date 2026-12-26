@@ -126,7 +126,18 @@ export class LutaEquipes {
 
   private get vezDaTesta(): boolean {
     const ultima = this.historico[this.historico.length - 1];
-    return this.n === 6 && !(ultima instanceof Testa) && Math.max(...this.placar) < this.alvo / 2;
+    return this.faseDaTesta && !(ultima instanceof Testa);
+  }
+  /** Em trio, enquanto nenhuma equipe chegou à metade do placar. */
+  private get faseDaTesta(): boolean {
+    return this.n === 6 && Math.max(...this.placar) < this.alvo / 2;
+  }
+  /**
+   * A falta fora da testa: o que falta para quem está na frente fechar a luta. Em trio, enquanto
+   * ainda há testa, o que falta para fechar os 18 (decisão do dono).
+   */
+  private get falta(): number {
+    return (this.faseDaTesta ? this.alvo / 2 : this.alvo) - Math.max(...this.placar);
   }
 
   private dar(): MaoDupla | Testa {
@@ -145,7 +156,7 @@ export class LutaEquipes {
     return new MaoDupla({
       cartas,
       mao,
-      valorFalta: () => Math.max(1, this.alvo - Math.max(...this.placar)),
+      valorFalta: () => Math.max(1, this.falta),
       deveEncerrar: (m) => this.chegouAoAlvo(m.pontos),
     });
   }
