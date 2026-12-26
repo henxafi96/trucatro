@@ -551,7 +551,8 @@ export class Jogador {
 
   // ---------- Corrida ----------
 
-  jogar(): CorridaJogada {
+  /** `antesDaMesa` é chamado antes de sentar a cada mesa (o experimento dos chefes ensaia a mesa dali). */
+  jogar(antesDaMesa?: (jogador: Jogador) => void): CorridaJogada {
     const c = this.c;
     const pula = this.o.pula ?? 'nunca';
     while (c.fase !== 'vitoria' && c.fase !== 'derrota') {
@@ -562,7 +563,10 @@ export class Jogador {
           const mala = c.prendas.findIndex((p) => p.tipo === 'mala' && p.mala === 'amuletos');
           c.escolherPrenda(mala >= 0 && c.cabeAmuleto ? mala : 2);
           this.abrirDaMala();
-        } else this.jogarMesa();
+        } else {
+          antesDaMesa?.(this);
+          this.jogarMesa();
+        }
       } else if (c.fase === 'recompensa') c.irAoBolicho();
       else if (c.fase === 'bolicho') {
         this.visitarBolicho();

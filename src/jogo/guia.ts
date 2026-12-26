@@ -5,6 +5,7 @@ import {
   BARALHOS,
   CAUSOS,
   CHEFES,
+  PAGOS_ASSOMBRADOS,
   GANA_POR_CANTO,
   IDS_AMULETOS,
   IDS_BARALHOS,
@@ -13,6 +14,7 @@ import {
   MAX_AMULETOS,
   MAX_CAUSOS,
   METAS,
+  METAS_ASSOMBRACAO,
   NOME_MALA,
   PATROES,
   ASSOMBRACOES,
@@ -39,7 +41,7 @@ export const GUIA: TemaGuia[] = [
   {
     titulo: 'O objetivo',
     paragrafos: [
-      'O Trucatro é truco gaudério de verdade, com uma camada de roguelike por cima. Cada partida contra um adversário se chama mesa.',
+      'O Pago Assombrado é truco gaudério de verdade, com uma camada de roguelike por cima. Cada partida contra um adversário se chama mesa.',
       'Numa mesa, você precisa juntar a Glória da meta antes que o adversário faça 12 tentos. Os tentos dele vão direto para o placar dele; os seus viram Glória.',
       `Uma corrida tem ${TOTAL_PAGOS} pagos. Cada pago tem 3 mesas: Peão, Capataz e Patrão (o chefe). Perdeu uma mesa, a corrida acaba. Venceu as ${TOTAL_PAGOS * 3}, você é campeão do pampa.`,
       'Entre as mesas você passa no Bolicho para comprar amuletos e outras coisas que quebram as regras a seu favor.',
@@ -156,7 +158,7 @@ export const GUIA: TemaGuia[] = [
     titulo: 'A corrida e os pagos',
     paragrafos: [
       '## Pago',
-      `Cada etapa da corrida. São ${TOTAL_PAGOS}, e as metas sobem a cada um: o primeiro pede ${METAS[0]!.join(', ')} de Glória; o último, ${METAS[TOTAL_PAGOS - 1]!.join(', ')}.`,
+      `Cada etapa da corrida. São ${TOTAL_PAGOS}, e as metas sobem a cada um: o primeiro pede ${METAS[0]!.join(', ')} de Glória; o último, ${[...METAS[TOTAL_PAGOS - 1]!.slice(0, 2), METAS_ASSOMBRACAO[TOTAL_PAGOS]].join(', ')}. As Assombrações pedem mais que um Patrão.`,
       '## Peão, Capataz e Patrão',
       'O Peão é honesto e quase não blefa. O Capataz blefa bastante. O Patrão joga bem e é o chefe do pago, com uma regra especial.',
       '## Pila',
@@ -201,7 +203,7 @@ export const GUIA: TemaGuia[] = [
     titulo: 'O caminho e os pulos',
     paragrafos: [
       'Antes de cada mesa aparece o caminho do pago: Peão, Capataz e Patrão em fila, com a meta de Glória e o prêmio de cada um. A regra do chefe já fica à vista, para você se preparar no Bolicho.',
-      'Esqueceu algo? Enquanto não sentar à mesa nem pular, o botão "← Bolicho" leva de volta, com a mesma mercadoria e os mesmos preços.',
+      'Esqueceu algo? Enquanto não sentar à mesa nem pular, o botão "Voltar ao Bolicho" leva de volta, com a mesma mercadoria e os mesmos preços.',
       '## Pular',
       'O Peão e o Capataz podem ser pulados no caminho (o Patrão, nunca). Você não joga contra ele e escolhe uma prenda:',
       '• Uma mala de mascate de graça.\n• Uma benzedura.\n• 10 pila.',
@@ -229,7 +231,7 @@ export const GUIA: TemaGuia[] = [
   {
     titulo: 'Chefes',
     paragrafos: [
-      `Cada pago tem um Patrão sorteado no começo da corrida; o pago ${TOTAL_PAGOS} tem uma Assombração. A regra aparece na abertura da mesa e no botão "Regra". O Bolicho mostra o próximo chefe.`,
+      `Cada pago tem um chefe sorteado no começo da corrida: um Patrão ou, nos pagos ${PAGOS_ASSOMBRADOS.join(' e ')}, uma Assombração. A regra aparece na abertura da mesa e no botão "Regra". O Bolicho mostra o próximo chefe.`,
       '## Patrões',
       ...PATROES.map((id) => `${CHEFES[id].nome}: ${CHEFES[id].regra}`),
       '## Assombrações',

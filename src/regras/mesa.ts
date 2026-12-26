@@ -4,7 +4,7 @@ import { type NiveisBenzedura, type ResumoGloria, calcularGloria } from './glori
 import { type Jogador, type LeituraDaMao, Mao, type OpcoesMao, outro } from './mao';
 
 /**
- * Uma mesa do Trucatro: o jogador (0) precisa juntar `metaGloria` antes que o
+ * Uma mesa do jogo: o jogador (0) precisa juntar `metaGloria` antes que o
  * adversário (1) marque `alvoAdversario` tentos. Os tentos do jogador viram Glória;
  * os do adversário vão direto para o placar dele, sem multiplicador.
  */
@@ -53,12 +53,28 @@ export interface OpcoesMesa {
    * jogador (`minhas`, trocando por cartas de `resto`), mudar a comparação só nesta mão e
    * deixar um aviso para a tela. Usado pelas Assombrações.
    */
-  aoDarCartas?: (ctx: ContextoDistribuicao) => { comparar?: (a: Carta, b: Carta) => number; aviso?: string } | void;
+  aoDarCartas?: (ctx: ContextoDistribuicao) => AjusteDaMao | void;
+  /** A primeira carta do adversário em cada mão fica virada até o jogador jogar a dele (Fantasma Tropeiro). */
+  primeiraVirada?: boolean;
+  /** Cartas do baralho do jogador que não voltam nesta mesa. A lista pode crescer durante a mesa (Mãe-d'Água). */
+  foraDoBaralho?: readonly Carta[];
+  /** Tentos que o adversário ganha quando a mão termina, além dos que venceu nela (Porca dos Sete Leitões). */
+  tentosNoFimDaMao?: (mao: LeituraDaMao, anteriores: readonly LeituraDaMao[]) => number;
+}
+
+/** O que as Assombrações mudam numa mão, ao dar as cartas. */
+export interface AjusteDaMao {
+  comparar?: (a: Carta, b: Carta) => number;
+  aviso?: string;
+  /** Posição da carta do jogador que só pode sair na última vaza (Noiva da Serra). */
+  presa?: number;
 }
 
 export interface ContextoDistribuicao {
   indiceMao: number;
   minhas: Carta[];
+  /** As cartas do adversário (em dupla, do que joga logo depois deste jogador). */
+  dele: Carta[];
   /** O que sobrou do baralho do jogador, na ordem em que ele vai comprar. */
   resto: Carta[];
 }
@@ -73,6 +89,11 @@ export interface ContextoPontuacao {
   tentosAdversario?: number;
   /** Mãos já fechadas nesta mesa, da primeira à última. */
   anteriores?: readonly LeituraDaMao[];
+}
+
+/** O baralho sem as cartas que estão fora nesta mesa. */
+export function baralhoDaMesa(baralho: readonly Carta[], fora: readonly Carta[] = []): Carta[] {
+  return baralho.filter((c) => !fora.includes(c));
 }
 
 export type ResultadoMesa = 'vitoria' | 'derrota' | null;
@@ -107,6 +128,17 @@ export function naipeNaFrente(monte: readonly Carta[], fica: readonly Carta[]): 
   const naipe = [...NAIPES].sort((a, b) => naMao(b) - naMao(a) || noMonte(b) - noMonte(a))[0]!;
   return [...monte.filter((c) => c.naipe === naipe), ...monte.filter((c) => c.naipe !== naipe)];
 }
+
+/** As regras da mesa que valem numa mão de 1 contra 1. */
+export const regrasDaMao = (o: OpcoesMesa) =>
+  ({
+    regrasEnvido: [o.regrasEnvidoJogador ?? {}, {}],
+    semEnvido: o.semEnvido,
+    pardaPara: o.pardaPara,
+    naoSobeTruco: o.adversarioNaoSobe ? 1 : undefined,
+    primeiraVirada: o.primeiraVirada,
+    ...o.extrasMao,
+  }) satisfies Partial<OpcoesMao>;
 
 export class Mesa {
   readonly metaGloria: number;
@@ -158,9 +190,9 @@ export class Mesa {
   }
 
   tentosAdversarioDaMao(mao: LeituraDaMao): number {
-    return this.opcoes.tentosAdversarioDaMao
-      ? this.opcoes.tentosAdversarioDaMao(mao, this.historico.map((h) => h.mao))
-      : mao.pontos[1];
+    const anteriores = this.historico.map((h) => h.mao);
+    const tentos = this.opcoes.tentosAdversarioDaMao ? this.opcoes.tentosAdversarioDaMao(mao, anteriores) : mao.pontos[1];
+    return tentos + (mao.terminada ? (this.opcoes.tentosNoFimDaMao?.(mao, anteriores) ?? 0) : 0);
   }
 
   /** Raiva do adversário nesta mesa, contando a mão em andamento (veja `raivaDoAdversario`). */
@@ -186,7 +218,7 @@ export class Mesa {
     // Uma carta nunca aparece duas vezes na mesa: o adversário não recebe cartas que
     // estão com o jogador, e o jogador não compra (nos mates) cartas que estão com o adversário.
     let distribuicao = cartas;
-    const meu = embaralhar(this.baralhoJogador, this.aleatorio);
+    const meu = embaralhar(baralhoDaMesa(this.baralhoJogador, this.opcoes.foraDoBaralho), this.aleatorio);
     if (!distribuicao) {
       const minhas = meu.slice(0, 3);
       const dele = embaralhar(this.opcoes.baralhoAdversario ?? criarBaralho(), this.aleatorio)
@@ -197,24 +229,23 @@ export class Mesa {
     const naMesa = [...distribuicao[0], ...distribuicao[1]];
     this.restoJogador = meu.filter((c) => !naMesa.some((m) => mesmaCarta(m, c)));
     const minhas = [...distribuicao[0]];
+    const dele = [...distribuicao[1]];
     const ajuste = this.opcoes.aoDarCartas?.({
       indiceMao: this.historico.length,
       minhas,
+      dele,
       resto: this.restoJogador,
     });
     this.avisoDaMao = ajuste?.aviso ?? null;
     const o = this.opcoes;
     const mao = new Mao({
-      cartas: [minhas, distribuicao[1]],
+      ...regrasDaMao(o),
+      cartas: [minhas, dele],
       mao: this.proximoMao,
       valorFalta: () => this.valorFalta(),
       deveEncerrar: (_p, m) => this.tentosAdversario + this.tentosAdversarioDaMao(m) >= this.alvoAdversario,
       comparar: ajuste?.comparar ?? o.comparar,
-      regrasEnvido: [o.regrasEnvidoJogador ?? {}, {}],
-      semEnvido: o.semEnvido,
-      pardaPara: o.pardaPara,
-      naoSobeTruco: o.adversarioNaoSobe ? 1 : undefined,
-      ...o.extrasMao,
+      presa: ajuste?.presa,
     });
     this.trocasGratis = o.trocaGratisPorMao ?? 0;
     this._maoAtual = mao;

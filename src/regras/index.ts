@@ -6,6 +6,7 @@ export * from './gloria';
 export * from './partida';
 export * from './luta';
 export * from './mesa';
+export * from './testa';
 export * from './mesa-dupla';
 export * from './amuletos';
 export * from './chefes';

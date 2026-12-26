@@ -64,7 +64,7 @@ export function nomesDoAdversario(corrida: Corrida): NomesAdversario {
     const n = NOME_ADVERSARIO[corrida.tipoMesa];
     return { o: `O ${n}`, do: `do ${n}`, curto: n };
   }
-  const nome = CHEFES[chefe].nome;
+  const nome = CHEFES[chefe].apelido ?? CHEFES[chefe].nome;
   const feminino = nome.startsWith('A ');
   const curto = nome.slice(2);
   return { o: nome, do: `${feminino ? 'da' : 'do'} ${curto}`, curto };

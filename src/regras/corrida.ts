@@ -35,10 +35,10 @@ import {
   noFundoDoNaipe,
 } from './cartas';
 import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_VISAGENS, MAX_CAUSOS, PRECO_CAUSO } from './causos';
-import { CHEFES, type IdChefe, sortearChefes } from './chefes';
+import { CHEFES, type IdChefe, LEITOES, LEITOES_NO_COMECO, TENTOS_DA_MAE_DAGUA, TENTOS_DA_PORCA, TENTOS_DO_FANTASMA, leitoesSoltos, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
 import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, florVencida } from './gloria';
-import type { Jogador, LeituraDaMao } from './mao';
+import { type Jogador, type LeituraDaMao, cartaQueVenceuAMao, vazaQueVenceuAMao } from './mao';
 import { type Assento, type EventoDupla, VistaDaDupla } from './mao-dupla';
 import { Mesa, type OpcoesMesa } from './mesa';
 import { estatisticasBaralho } from './baralho';
@@ -64,8 +64,22 @@ export const METAS: readonly (readonly [number, number, number])[] = [
   [60000, 96000, 160000],
 ];
 export const TOTAL_PAGOS = METAS.length;
+/** Meta da mesa do chefe quando ele é uma Assombração: maior que a de um Patrão no mesmo pago. */
+export const METAS_ASSOMBRACAO: Partial<Record<number, number>> = { 4: 15000, 8: 190000 };
+/** Meta de Glória de uma mesa em 1 contra 1, antes da regra do chefe. */
+export function metaBase(pago: number, indice: number, chefe: IdChefe | null): number {
+  const daAssombracao = indice === 2 && chefe && CHEFES[chefe].assombracao ? METAS_ASSOMBRACAO[pago] : undefined;
+  return daAssombracao ?? METAS[pago - 1]![indice]!;
+}
 /** Em dupla, a meta de cada pago é a de sempre vezes este fator: a Glória dos dois soma. */
 export const FATOR_META_DUPLA: readonly number[] = [2, 2, 2, 2, 2, 2, 2, 2];
+/** O mesmo no trio. Ainda sem simulação: três pessoas, três vezes a meta. */
+export const FATOR_META_TRIO: readonly number[] = [3, 3, 3, 3, 3, 3, 3, 3];
+/** Quantas pessoas jogam a corrida juntas. */
+export type Pessoas = 1 | 2 | 3;
+/** Quantas vezes a meta de um jogador sozinho a mesa pede no pago `pago`. */
+export const fatorDaMeta = (pessoas: Pessoas, pago: number): number =>
+  pessoas === 1 ? 1 : (pessoas === 2 ? FATOR_META_DUPLA : FATOR_META_TRIO)[pago - 1]!;
 
 export type TipoMesa = 'peao' | 'capataz' | 'patrao';
 export const TIPOS_MESA: readonly TipoMesa[] = ['peao', 'capataz', 'patrao'];
@@ -250,6 +264,8 @@ export interface DadosCorrida {
   ultimasConquistas?: Benzivel[];
   matesPerdidos?: number;
   baralhoDeSaida?: IdBaralho;
+  pessoas?: Pessoas;
+  /** Saves de antes do trio. */
   emDupla?: boolean;
 }
 
@@ -306,7 +322,7 @@ export class Corrida {
   ultimaRecompensa: Recompensa | null = null;
   gloriaTotal = 0;
   mesasVencidas = 0;
-  /** Chefe de cada pago: Patrões nos pagos 1 a 7, Assombração no 8. */
+  /** Chefe de cada pago: Patrões e, nos pagos 4 e 8, Assombrações. */
   chefes: IdChefe[];
   causos: IdCauso[] = [];
   /** Mala de mascate aberta, esperando o jogador escolher. */
@@ -328,7 +344,11 @@ export class Corrida {
   /** Mates por mesa perdidos para a Pisadeira. */
   matesPerdidos = 0;
   /** Corrida jogada com um parceiro (veja `CorridaDupla`): as metas são as da dupla. */
-  emDupla = false;
+  pessoas: Pessoas = 1;
+  /** Corrida jogada com parceiros, em dupla ou em trio. */
+  get emDupla(): boolean {
+    return this.pessoas > 1;
+  }
   /** Causos da Carreira e da Romaria usados na mão em andamento. */
   private efeitosDaMao: { mao: LeituraDaMao; carreira: number; romaria: number } | null = null;
   /** Carta do adversário espiada (Causo do Bombeiro). */
@@ -379,7 +399,7 @@ export class Corrida {
   infoMesa(indice: number): { tipo: TipoMesa; chefe: IdChefe | null; meta: number; premio: number } {
     const tipo = TIPOS_MESA[indice]!;
     const chefe = tipo === 'patrao' ? (this.chefes[this.pago - 1] ?? null) : null;
-    const base = METAS[this.pago - 1]![indice]! * (this.emDupla ? FATOR_META_DUPLA[this.pago - 1]! : 1);
+    const base = metaBase(this.pago, indice, chefe) * fatorDaMeta(this.pessoas, this.pago);
     return {
       tipo,
       chefe,
@@ -506,6 +526,8 @@ export class Corrida {
       niveis = Object.fromEntries(BENZIVEIS.map((b) => [b, maior]));
     }
     const trocaBaralhos = tem('trocaBaralhos');
+    /** Mãe-d'Água: cartas que afundaram nesta mesa. */
+    const afundadas: Carta[] = [];
     const opcoes: OpcoesMesa = {
       metaGloria: this.meta,
       niveis,
@@ -601,6 +623,13 @@ export class Corrida {
             aviso('chefe', 'O Bolicheiro', `−${recusas * MULTA_BOLICHEIRO} pila`);
           }
         }
+        if (chefe === 'mae_dagua') {
+          const c = cartaQueVenceuAMao(ctx.mao);
+          if (c) {
+            afundadas.push(c);
+            aviso('chefe', "A Mãe-d'Água", `${nomeCarta(c)} afundou`);
+          }
+        }
         for (const c of resumo.conquistas) this.vitoriasPorCanto[c] = (this.vitoriasPorCanto[c] ?? 0) + 1;
         this.ultimasConquistas = [...new Set(resumo.conquistas)];
         this.registrarMao(ctx.mao, ctx.indiceMao, ctx.matesRestantes, resumo);
@@ -640,6 +669,42 @@ export class Corrida {
             comparar: (a, b) => compararCartas(a, b, (c) => 15 - forcaDe(c)),
             aviso: 'Lua cheia! Nesta mão as cartas fracas vencem as fortes.',
           };
+        };
+        break;
+      case 'noiva_da_serra':
+        opcoes.aoDarCartas = ({ minhas }) => {
+          let presa = 0;
+          minhas.forEach((c, i) => {
+            if (forcaDe(c) > forcaDe(minhas[presa]!)) presa = i;
+          });
+          return { presa, aviso: `A Noiva pegou carona no seu ${nomeCarta(minhas[presa]!)}: só sai na última vaza.` };
+        };
+        break;
+      case 'fantasma_tropeiro':
+        opcoes.primeiraVirada = true;
+        opcoes.tentosIniciaisAdversario = TENTOS_DO_FANTASMA;
+        break;
+      case 'baile_dos_enforcados':
+        opcoes.aoDarCartas = ({ indiceMao, minhas, dele }) => {
+          if ((indiceMao + 1) % 2 !== 0) return;
+          const i = Math.floor(this.aleatorio() * minhas.length);
+          const k = Math.floor(this.aleatorio() * dele.length);
+          const [dada, recebida] = [minhas[i]!, dele[k]!];
+          minhas[i] = recebida;
+          dele[k] = dada;
+          return { aviso: `Troca de pares! Você deu ${nomeCarta(dada)} e recebeu ${nomeCarta(recebida)}.` };
+        };
+        break;
+      case 'mae_dagua':
+        opcoes.foraDoBaralho = afundadas;
+        // Em dupla afunda uma carta só, a de quem levou a vaza: o tento também é um só.
+        opcoes.tentosNoFimDaMao = (mao) => (vazaQueVenceuAMao(mao) ? TENTOS_DA_MAE_DAGUA : 0);
+        break;
+      case 'porca_dos_sete_leitoes':
+        opcoes.tentosNoFimDaMao = (mao, anteriores) => {
+          const antes = LEITOES_NO_COMECO + leitoesSoltos(anteriores);
+          const ninhadas = Math.floor((antes + leitoesSoltos([mao])) / LEITOES) - Math.floor(antes / LEITOES);
+          return ninhadas * TENTOS_DA_PORCA;
         };
         break;
     }
@@ -1378,7 +1443,7 @@ export class Corrida {
 
   /** Carta do adversário espiada pelo Causo do Bombeiro nesta mão. */
   cartaEspiada(mao: LeituraDaMao): Carta | undefined {
-    return this.espiada?.mao === mao && mao.cartasNaMao(1).includes(this.espiada.carta) ? this.espiada.carta : undefined;
+    return this.espiada?.mao === mao ? this.espiada.carta : undefined;
   }
 
   /** O canto ou jogada que o jogador mais venceu na corrida (truco, se ainda não venceu nenhum). */
@@ -1499,7 +1564,7 @@ export class Corrida {
       ultimasConquistas: this.ultimasConquistas,
       matesPerdidos: this.matesPerdidos,
       baralhoDeSaida: this.baralhoDeSaida,
-      emDupla: this.emDupla,
+      pessoas: this.pessoas,
     });
   }
 
@@ -1535,7 +1600,7 @@ export class Corrida {
     c.ultimoCauso = dados.ultimoCauso && dados.ultimoCauso in CAUSOS ? dados.ultimoCauso : null;
     c.ultimasConquistas = dados.ultimasConquistas ?? [];
     c.matesPerdidos = dados.matesPerdidos ?? 0;
-    c.emDupla = dados.emDupla ?? false;
+    c.pessoas = dados.pessoas ?? (dados.emDupla ? 2 : 1);
     c.benfeitoriaAVenda = dados.benfeitoriaAVenda && dados.benfeitoriaAVenda.id in BENFEITORIAS ? dados.benfeitoriaAVenda : null;
     // Save de antes das benfeitorias, parado no Bolicho: oferece uma agora.
     if (dados.benfeitoriaAVenda === undefined && c.fase === 'bolicho') {

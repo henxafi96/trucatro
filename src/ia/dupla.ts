@@ -4,7 +4,7 @@ import type { IdChefe } from '../regras/chefes';
 import type { TipoMesa } from '../regras/corrida';
 import { pontosEnvido, pontosFlor, temFlor } from '../regras/envido';
 import { type Acao, type Canto, type Jogador, chaveAcao, outro, vencedorPorVazas } from '../regras/mao';
-import { ASSENTOS, type Assento, type AssentoJogador, type MaoDupla, equipeDe, parceiroDe, proximoAssento, rodaDesde } from '../regras/mao-dupla';
+import { type Assento, type AssentoJogador, type MaoDupla, type PorAssento, equipeDe, parceirosDe, proximoAssento, rodaDesde } from '../regras/mao-dupla';
 import { type ContextoBot, type PerfilBot, RAIVA_POR_NIVEL, perfilDaMesa } from './bot';
 
 /**
@@ -14,8 +14,8 @@ import { type ContextoBot, type PerfilBot, RAIVA_POR_NIVEL, perfilDaMesa } from 
 
 /** Uma distribuição possível das cartas que ainda estão nas mãos. */
 interface MundoDupla {
-  maos: [Carta[], Carta[], Carta[], Carta[]];
-  iniciais: [Carta[], Carta[], Carta[], Carta[]];
+  maos: PorAssento<Carta[]>;
+  iniciais: PorAssento<Carta[]>;
   peso: number;
 }
 
@@ -65,17 +65,19 @@ function sinaisDa(mao: MaoDupla, e: Jogador) {
 }
 
 function imaginar(mao: MaoDupla, eu: Assento, conhece: readonly Assento[], quantas: number, desconfianca: number, rnd: Aleatorio): MundoDupla[] {
-  const jogadas = ASSENTOS.map((a) => jogadasDe(mao, a));
+  const { assentos } = mao;
+  const porLugar = (f: () => Carta[]) => assentos.map(f) as PorAssento<Carta[]>;
+  const jogadas = assentos.map((a) => jogadasDe(mao, a));
   const vistas = [...conhece.flatMap((a) => mao.cartasIniciais[a]), ...jogadas.flat()];
   const pool = BARALHO.filter((c) => !vistas.some((v) => mesmaCarta(v, c)));
-  const ocultos = ASSENTOS.filter((a) => !conhece.includes(a));
+  const ocultos = assentos.filter((a) => !conhece.includes(a));
   const rivais = outro(equipeDe(eu));
   const s = sinaisDa(mao, rivais);
-  const lugaresRivais = ASSENTOS.filter((a) => equipeDe(a) === rivais);
+  const lugaresRivais = assentos.filter((a) => equipeDe(a) === rivais);
   const d = desconfianca;
 
   const montar = (): MundoDupla => {
-    const m: MundoDupla = { maos: [[], [], [], []], iniciais: [[], [], [], []], peso: 1 };
+    const m: MundoDupla = { maos: porLugar(() => []), iniciais: porLugar(() => []), peso: 1 };
     for (const a of conhece) {
       m.maos[a] = [...mao.cartasNaMao(a)];
       m.iniciais[a] = [...mao.cartasIniciais[a]];
@@ -93,10 +95,10 @@ function imaginar(mao: MaoDupla, eu: Assento, conhece: readonly Assento[], quant
   };
   const pesar = (m: MundoDupla): number => {
     if (s.flor !== null && !temFlor(m.iniciais[s.flor], mao.regrasEnvido[s.flor])) return 0;
-    const pontos = ASSENTOS.map((a) => pontosEnvido(m.iniciais[a], mao.regrasEnvido[a]));
+    const pontos = assentos.map((a) => pontosEnvido(m.iniciais[a], mao.regrasEnvido[a]));
     const maior = Math.max(...lugaresRivais.map((a) => pontos[a]!));
     if (s.venceuEnvido !== null) {
-      const deles = Math.max(...ASSENTOS.filter((a) => equipeDe(a) !== rivais).map((a) => pontos[a]!));
+      const deles = Math.max(...assentos.filter((a) => equipeDe(a) !== rivais).map((a) => pontos[a]!));
       if (maior !== deles && maior > deles !== (s.venceuEnvido === rivais)) return 0;
     }
     let peso = 1;
@@ -129,25 +131,27 @@ export function resolverMaoDupla(mao: MaoDupla, maos: readonly (readonly Carta[]
   const naMao = maos.map((m) => m.map(guardar));
   const mesaInicial = mao.vazaAtual.cartas.map((c) => (c ? guardar(c) : -1));
   const n = cartas.length;
-  const duelo = new Int8Array(n * n * 2);
+  const lugares = mao.n;
+  const duelo = new Int8Array(n * n * 3);
   const mede = (a: AssentoJogador, c: number, x: number) => {
-    const k = (c * n + x) * 2 + (a === 0 ? 0 : 1);
+    const k = (c * n + x) * 3 + a / 2;
     if (!duelo[k]) duelo[k] = Math.sign(mao.comparar(a, cartas[c]!, cartas[x]!)) + 2;
     return duelo[k]! - 2;
   };
   /** Lugar que vence a vaza completa, ou -1 na parda. */
   const quemVence = (m: readonly number[], primeiro: Assento): number => {
     let ganhou = -1;
-    for (let i = 0; i < 4; i++) {
-      const a = ((primeiro + i) % 4) as Assento;
-      const vence =
-        a % 2 === 0
-          ? mede(a as AssentoJogador, m[a]!, m[1]!) > 0 && mede(a as AssentoJogador, m[a]!, m[3]!) > 0
-          : mede(0, m[0]!, m[a]!) < 0 && mede(2, m[2]!, m[a]!) < 0;
+    for (let i = 0; i < lugares; i++) {
+      const a = ((primeiro + i) % lugares) as Assento;
+      let vence = true;
+      for (let b = 1 - (a % 2); b < lugares && vence; b += 2) {
+        vence = a % 2 === 0 ? mede(a as AssentoJogador, m[a]!, m[b]!) > 0 : mede(b as AssentoJogador, m[b]!, m[a]!) < 0;
+      }
       if (vence && (ganhou < 0 || compararCartas(cartas[m[a]!]!, cartas[m[ganhou]!]!) > 0)) ganhou = a;
     }
     return ganhou;
   };
+  const vazia = () => new Array<number>(lugares).fill(-1);
   const equipeMao = equipeDe(mao.mao);
   const jogar = (resultados: (Jogador | null)[], primeiro: Assento, mesa: number[], quem: Assento, forcada: number): number => {
     const minha = naMao[quem]!;
@@ -158,7 +162,7 @@ export function resolverMaoDupla(mao: MaoDupla, maos: readonly (readonly Carta[]
       if (forcada >= 0 && c !== forcada) continue;
       minha.splice(i, 1);
       mesa[quem] = c;
-      const prox = proximoAssento(quem);
+      const prox = proximoAssento(quem, mao.n);
       let v: number;
       if (mesa[prox]! < 0) v = jogar(resultados, primeiro, mesa, prox, -1);
       else {
@@ -169,7 +173,7 @@ export function resolverMaoDupla(mao: MaoDupla, maos: readonly (readonly Carta[]
         if (fim !== undefined) v = fim === 0 ? 1 : 0;
         else {
           const abre = mao.abreDepois(primeiro, vencedor, g < 0 ? null : (g as Assento));
-          v = jogar(res, abre, [-1, -1, -1, -1], abre, -1);
+          v = jogar(res, abre, vazia(), abre, -1);
         }
       }
       mesa[quem] = -1;
@@ -197,7 +201,7 @@ function media(mundos: readonly MundoDupla[], f: (m: MundoDupla) => number): num
 
 /** Chance de a equipe `e` ter o maior envido (ou flor) da roda. */
 function chanceDePontos(mao: MaoDupla, e: Jogador, mundos: readonly MundoDupla[], flor: boolean): number {
-  const roda = rodaDesde(mao.mao);
+  const roda = rodaDesde(mao.mao, mao.n);
   return media(mundos, (m) => {
     let melhor = -1;
     let dono: Jogador = 0;
@@ -228,10 +232,10 @@ export function criarBotDupla(perfil: PerfilBot, opcoes: OpcoesBotDupla = {}): B
     if (tem('flor')) return cantar('flor');
 
     if (!entendidos.has(mao)) entendidos.set(mao, rnd() < (opcoes.entrosamento ?? 1));
-    const conhece: Assento[] = entendidos.get(mao) ? [eu, parceiroDe(eu)] : [eu];
+    const conhece: Assento[] = entendidos.get(mao) ? [eu, ...parceirosDe(eu, mao.n)] : [eu];
     const verdade: MundoDupla = {
-      maos: ASSENTOS.map((a) => [...mao.cartasNaMao(a)]) as MundoDupla['maos'],
-      iniciais: ASSENTOS.map((a) => [...mao.cartasIniciais[a]]) as MundoDupla['iniciais'],
+      maos: mao.assentos.map((a) => [...mao.cartasNaMao(a)]) as MundoDupla['maos'],
+      iniciais: mao.assentos.map((a) => [...mao.cartasIniciais[a]]) as MundoDupla['iniciais'],
       peso: 0,
     };
     const sonhar = (n: number) => {
@@ -302,9 +306,10 @@ export function criarBotDupla(perfil: PerfilBot, opcoes: OpcoesBotDupla = {}): B
 
     // Carta: a que dá mais chance; no empate, a mais fraca.
     const minhas = [...mao.cartasNaMao(eu)];
-    if (minhas.length === 1) return { tipo: 'jogar', carta: minhas[0]! };
+    const soltas = minhas.filter((c) => c !== mao.presaDe(eu));
+    if (soltas.length === 1) return { tipo: 'jogar', carta: soltas[0]! };
     if (rnd() < perfil.distracao) return { tipo: 'jogar', carta: cartaNoAutomatico(mao, eu) };
-    const notas = minhas.map((c) => ({ c, v: daEquipe(media(noTruco(), (m) => resolverMaoDupla(mao, m.maos.map((x, a) => (a === eu ? minhas : x)), c))) }));
+    const notas = soltas.map((c) => ({ c, v: daEquipe(media(noTruco(), (m) => resolverMaoDupla(mao, m.maos.map((x, a) => (a === eu ? minhas : x)), c))) }));
     const melhor = Math.max(...notas.map((x) => x.v));
     const boas = notas.filter((x) => x.v >= melhor - 0.02).map((x) => x.c);
     return { tipo: 'jogar', carta: boas.sort((a, b) => compararDoLugar(mao, eu, a, b))[0]! };
@@ -312,7 +317,7 @@ export function criarBotDupla(perfil: PerfilBot, opcoes: OpcoesBotDupla = {}): B
 }
 
 /** Compara duas cartas do mesmo lugar, com os amuletos do jogador (os adversários usam os do jogador 0). */
-const compararDoLugar = (mao: MaoDupla, a: Assento, x: Carta, y: Carta) => mao.comparar(a === 2 ? 2 : 0, x, y) || compararCartas(x, y);
+const compararDoLugar = (mao: MaoDupla, a: Assento, x: Carta, y: Carta) => mao.comparar(equipeDe(a) === 0 ? (a as AssentoJogador) : 0, x, y) || compararCartas(x, y);
 
 /** O bot trucaria duas vezes mais em dupla, porque são dois a blefar: por isso o blefe vale metade para cada um. */
 function horaDeBlefar(mao: MaoDupla, e: Jogador): number {
@@ -322,8 +327,8 @@ function horaDeBlefar(mao: MaoDupla, e: Jogador): number {
 
 /** Sem pensar: se o parceiro já está levando, joga a menor; senão mata com a menor que vence. */
 function cartaNoAutomatico(mao: MaoDupla, eu: Assento): Carta {
-  const minhas = [...mao.cartasNaMao(eu)].sort((a, b) => compararDoLugar(mao, eu, a, b));
-  const mesa = ASSENTOS.map((a) => ({ a, c: mao.vazaAtual.cartas[a] })).filter((x): x is { a: Assento; c: Carta } => !!x.c);
+  const minhas = mao.cartasNaMao(eu).filter((c) => c !== mao.presaDe(eu)).sort((a, b) => compararDoLugar(mao, eu, a, b));
+  const mesa = mao.assentos.map((a) => ({ a, c: mao.vazaAtual.cartas[a] })).filter((x): x is { a: Assento; c: Carta } => !!x.c);
   if (!mesa.length) return mao.vazas.length === 1 && minhas.length === 3 ? minhas[1]! : minhas[minhas.length - 1]!;
   const maior = mesa.sort((x, y) => compararDoLugar(mao, eu, y.c, x.c))[0]!;
   if (equipeDe(maior.a) === equipeDe(eu)) return minhas[0]!;

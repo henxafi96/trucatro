@@ -3,6 +3,8 @@ import { AMULETOS, BARALHOS, CHEFES, type Corrida, type DiarioCorrida, type IdBa
 import { CORES, LARGURA, abrirPainel, criarBotao, texto, cabecalho } from './desenho';
 import { avisar } from './paineis';
 import { carregarCorrida } from './salvar';
+import { recorte } from './gravura';
+import { PALETA } from './paleta';
 
 /** Uma corrida terminada, guardada no aparelho para o jogador (e os testers) acompanharem. */
 export interface CorridaRegistrada {
@@ -17,6 +19,8 @@ export interface CorridaRegistrada {
   baralho?: IdBaralho;
   /** Corrida em dupla: os números de Glória são da mesa, dos dois juntos. */
   dupla?: boolean;
+  /** Corrida em trio: idem, dos três. */
+  trio?: boolean;
   diario: DiarioCorrida;
 }
 
@@ -47,7 +51,8 @@ export function registrarCorrida(c: Corrida, resultado: CorridaRegistrada['resul
       mesasVencidas: c.mesasVencidas,
       amuletos: c.amuletos.map((a) => AMULETOS[a.id].nome),
       baralho: c.baralhoDeSaida,
-      dupla: c.emDupla || undefined,
+      dupla: c.pessoas === 2 || undefined,
+      trio: c.pessoas === 3 || undefined,
       diario: structuredClone(c.diario),
     });
     const guardar = lista.slice(0, MAXIMO).map((r, i) =>
@@ -77,12 +82,12 @@ const comBaralho = (id?: IdBaralho) => (id && id !== 'normal' ? ` · ${BARALHOS[
 function linhaCorrida(r: CorridaRegistrada): string {
   const ultima = r.diario.mesas.at(-1);
   const onde = ultima ? `pago ${r.pago}, ${nomeMesa(ultima)}` : `pago ${r.pago}`;
-  return `${data(r.quando)} · ${NOME_RESULTADO[r.resultado]} · ${onde} · ${r.mesasVencidas} mesas · Glória ${r.gloriaTotal}${comBaralho(r.baralho)}${r.dupla ? ' · em dupla' : ''}`;
+  return `${data(r.quando)} · ${NOME_RESULTADO[r.resultado]} · ${onde} · ${r.mesasVencidas} mesas · Glória ${r.gloriaTotal}${comBaralho(r.baralho)}${r.dupla ? ' · em dupla' : r.trio ? ' · em trio' : ''}`;
 }
 
 /** Texto completo para o jogador copiar e mandar. */
 export function textoDoRegistro(lista: CorridaRegistrada[]): string {
-  const partes = [`Trucatro · registro de ${lista.length} corrida${lista.length === 1 ? '' : 's'}`];
+  const partes = [`Pago Assombrado · registro de ${lista.length} corrida${lista.length === 1 ? '' : 's'}`];
   lista.forEach((r, i) => {
     partes.push('', `#${i + 1} ${linhaCorrida(r)}`);
     for (const m of r.diario.mesas) {
@@ -138,7 +143,7 @@ function relatorioDaCorrida(titulo: string, r: Pick<CorridaRegistrada, 'amuletos
 
 /** Relatório completo: a corrida em andamento (se houver) e as terminadas, das mais novas às mais velhas. */
 export function relatorioCompleto(lista: CorridaRegistrada[], atual: Corrida | null): string {
-  const partes = [`Trucatro · relatório completo · ${data(new Date().toISOString())}`, ''];
+  const partes = [`Pago Assombrado · relatório completo · ${data(new Date().toISOString())}`, ''];
   if (atual) {
     partes.push(
       ...relatorioDaCorrida(`=== Corrida em andamento · pago ${atual.pago} · ${atual.pila} pila · Glória ${atual.gloriaTotal}${comBaralho(atual.baralhoDeSaida)} ===`, {
@@ -155,12 +160,12 @@ export function relatorioCompleto(lista: CorridaRegistrada[], atual: Corrida | n
 /** Salva o relatório num arquivo: no celular abre o "Compartilhar" com o arquivo; no computador, baixa. */
 async function baixarRelatorio(cena: Phaser.Scene, conteudo: string) {
   const hoje = new Date();
-  const nome = `trucatro-relatorio-${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}.txt`;
+  const nome = `pago-assombrado-relatorio-${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}.txt`;
   const arquivo = new File([conteudo], nome, { type: 'text/plain' });
   const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean; share?: (d: { files?: File[]; title?: string }) => Promise<void> };
   try {
     if (nav.canShare?.({ files: [arquivo] }) && nav.share) {
-      await nav.share({ files: [arquivo], title: 'Relatório do Trucatro' });
+      await nav.share({ files: [arquivo], title: 'Relatório do Pago Assombrado' });
       return;
     }
   } catch (e) {
@@ -182,7 +187,7 @@ async function compartilhar(cena: Phaser.Scene, conteudo: string) {
   const nav = navigator as Navigator & { share?: (d: { title?: string; text?: string }) => Promise<void> };
   try {
     if (nav.share) {
-      await nav.share({ title: 'Registro do Trucatro', text: conteudo });
+      await nav.share({ title: 'Registro do Pago Assombrado', text: conteudo });
       return;
     }
     await navigator.clipboard.writeText(conteudo);
@@ -203,9 +208,9 @@ async function compartilhar(cena: Phaser.Scene, conteudo: string) {
 export function mostrarMinhasCorridas(cena: Phaser.Scene, aoFechar: () => void) {
   const lista = carregarRegistro();
   const { cont, topo } = abrirPainel(cena, 1200);
-  cont.add(cabecalho(cena, LARGURA / 2, topo + 56, 'Minhas corridas', 40, CORES.tinta));
+  cont.add(cabecalho(cena, LARGURA / 2, topo + 56, 'Minhas corridas', 40, PALETA.tinta));
   if (lista.length === 0) {
-    cont.add(texto(cena, LARGURA / 2, topo + 300, 'Nenhuma corrida terminada ainda.\nQuando uma corrida acabar, ela aparece aqui.', 24, CORES.tinta, { align: 'center' }));
+    cont.add(texto(cena, LARGURA / 2, topo + 300, 'Nenhuma corrida terminada ainda.\nQuando uma corrida acabar, ela aparece aqui.', 24, PALETA.tinta, { align: 'center' }));
   } else {
     const campeoes = lista.filter((r) => r.resultado === 'vitoria').length;
     const melhorPago = Math.max(...lista.map((r) => r.pago));
@@ -223,18 +228,18 @@ export function mostrarMinhasCorridas(cena: Phaser.Scene, aoFechar: () => void) 
     ]
       .filter(Boolean)
       .join('\n');
-    cont.add(texto(cena, LARGURA / 2, topo + 150, resumo, 23, '#7a5a2a', { align: 'center', lineSpacing: 6 }));
-    cont.add(texto(cena, 60, topo + 240, 'Últimas corridas', 26, CORES.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    cont.add(texto(cena, LARGURA / 2, topo + 150, resumo, 23, PALETA.cinza, { align: 'center', lineSpacing: 6 }));
+    cont.add(texto(cena, 72, topo + 240, 'Últimas corridas', 26, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5));
     lista.slice(0, 9).forEach((r, i) => {
       const y = topo + 290 + i * 84;
       const g = cena.add.graphics();
-      g.fillStyle(i % 2 ? CORES.papel : CORES.papelSombra, 0.7).fillRoundedRect(44, y - 36, LARGURA - 88, 76, 12);
+      recorte(g, i % 2 ? CORES.papel : CORES.papelSombra, 60, y - 36, LARGURA - 120, 76);
       cont.add(g);
-      const cor = r.resultado === 'vitoria' ? '#3f7a3a' : r.resultado === 'derrota' ? '#9b2a2a' : '#7a5a2a';
-      cont.add(texto(cena, 60, y, linhaCorrida(r), 20, cor, { wordWrap: { width: LARGURA - 130 } }).setOrigin(0, 0.5));
+      const cor = r.resultado === 'vitoria' ? PALETA.tinta : r.resultado === 'derrota' ? PALETA.coloradoEscuro : PALETA.cinza;
+      cont.add(texto(cena, 74, y, linhaCorrida(r), 20, cor, { wordWrap: { width: LARGURA - 150 } }).setOrigin(0, 0.5));
     });
     cont.add(
-      criarBotao(cena, LARGURA / 2 - 225, topo + 1120, 200, 76, 'Copiar resumo', CORES.bronze, () => {
+      criarBotao(cena, LARGURA / 2 - 206, topo + 1120, 186, 76, 'Copiar resumo', CORES.apoio, () => {
         void compartilhar(cena, textoDoRegistro(lista));
       }),
     );
@@ -242,13 +247,13 @@ export function mostrarMinhasCorridas(cena: Phaser.Scene, aoFechar: () => void) 
   const atual = carregarCorrida();
   if (lista.length || atual) {
     cont.add(
-      criarBotao(cena, lista.length ? LARGURA / 2 : LARGURA / 2 - 130, topo + 1120, 230, 76, 'Baixar relatório', CORES.erva, () => {
+      criarBotao(cena, lista.length ? LARGURA / 2 : LARGURA / 2 - 130, topo + 1120, 210, 76, 'Baixar relatório', CORES.principal, () => {
         void baixarRelatorio(cena, relatorioCompleto(lista, carregarCorrida()));
       }),
     );
   }
   cont.add(
-    criarBotao(cena, lista.length ? LARGURA / 2 + 225 : atual ? LARGURA / 2 + 130 : LARGURA / 2, topo + 1120, lista.length ? 200 : 230, 76, 'Fechar', CORES.couroClaro, () => {
+    criarBotao(cena, lista.length ? LARGURA / 2 + 206 : atual ? LARGURA / 2 + 130 : LARGURA / 2, topo + 1120, lista.length ? 186 : 210, 76, 'Fechar', CORES.neutro, () => {
       cont.destroy();
       aoFechar();
     }),
