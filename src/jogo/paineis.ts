@@ -85,9 +85,9 @@ const LEQUE_DO_BARALHO: Record<IdBaralho, readonly [Carta, Carta, Carta]> = {
 
 /**
  * Escolha do baralho de saída, antes de começar a corrida. Em pé, um baralho embaixo do outro;
- * deitada, os três lado a lado. `aviso` aparece embaixo do título.
+ * deitada, os três lado a lado. `aviso` aparece embaixo do título; `trancados` diz como abrir os que faltam.
  */
-export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEscolher: (id: IdBaralho) => void, aoVoltar: () => void = () => {}) {
+export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEscolher: (id: IdBaralho) => void, aoVoltar: () => void = () => {}, trancados: Partial<Record<IdBaralho, string>> = {}) {
   const deitada = PAISAGEM;
   const { cont, topo, esquerda } = deitada ? abrirPainel(cena, 684, 1200) : abrirPainel(cena, 1200, LARGURA - 24);
   const meio = LARGURA / 2;
@@ -127,6 +127,11 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
     const e = estatisticasBaralho(d.cartas());
     const flor = `Flor em ${Math.round(e.chanceFlor * 100)}% das mãos · ${e.manilhas} manilhas`;
     cont.add(texto(cena, deitada ? x + larg / 2 : lx, y + alt - (deitada ? 92 : 78), deitada ? flor : flor.replace(' · ', '\n'), 17, PALETA.cinza, { align: 'center' }));
+    const comoAbrir = trancados[id];
+    if (comoAbrir) {
+      cont.add(texto(cena, deitada ? x + larg / 2 : tx + tl / 2, y + alt - 42, comoAbrir, 20, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: tl } }));
+      return;
+    }
     cont.add(
       criarBotao(
         cena, deitada ? x + larg / 2 : tx + tl / 2, y + alt - 42, deitada ? larg - 60 : tl, 60, 'Jogar com este', CORES.principal,

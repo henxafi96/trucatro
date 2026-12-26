@@ -10,6 +10,7 @@ import { CenaMesaDupla } from './cena-mesa-dupla';
 import { CenaSalaDupla } from './cena-sala-dupla';
 import { CenaLuta } from './cena-luta';
 import { CenaSala, CenaTorre, CenaVersus } from './cena-versus';
+import { prepararSom } from './som';
 import { ligarTeclado } from './teclado';
 import { definirTela, encaixarCamera, janelaDeitada, LARG_FUNDO, PAISAGEM, TELA_A, ZOOM } from './desenho';
 import { PALETA } from './paleta';
@@ -30,6 +31,8 @@ void carregarLetras().then(() => {
     type: Phaser.AUTO,
     parent: 'jogo',
     backgroundColor: PALETA.tinta,
+    // O som é do `som.ts`: o Phaser não abre um segundo canal de áudio.
+    audio: { noAudio: true },
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
@@ -66,6 +69,7 @@ void carregarLetras().then(() => {
   window.addEventListener('orientationchange', conferir);
 
   ligarTeclado();
+  prepararSom();
 
   // Acesso para testes automáticos no navegador.
   (window as unknown as { trucatro: Phaser.Game }).trucatro = jogo;

@@ -10,10 +10,12 @@
 //   ajustes    curvas de meta em teste, com jogador bom e casual
 //   baralhos   cada baralho de saída, com o estilo dele e com o estilo livre
 //   enxuto     regras de preço para tirar cartas, com quem persegue o baralho pequeno e com o estilo livre
+//   geadas     cada Geada, com jogador bom e casual
+//   trilha     quem está começando (tudo trancado) e quem abriu tudo
 //   metas      metas de Glória maiores (ex.: ×1,25 em tudo ou só no fim)
 
 import { writeFileSync } from 'node:fs';
-import { IDS_AMULETOS } from '../../src/regras';
+import { IDS_AMULETOS, MAIOR_GEADA, amuletosTrancados, progressoNovo } from '../../src/regras';
 import { type CorridaJogada, ESTILOS_DE_JOGO, type OpcoesJogador, type PrecoTirar } from './jogador';
 import { media, porcento, rodar, vencidas } from './rodar';
 
@@ -63,6 +65,14 @@ const EXPERIMENTOS: Record<string, () => Grupos> = {
       for (const [preco, tirar] of Object.entries(PRECOS_TIRAR)) grupos[`${estilo} ${preco}`] = { estilo, tirar, vontadeDeTirar: 0.05 };
     }
     return grupos;
+  },
+  geadas: () =>
+    Object.fromEntries(
+      Array.from({ length: MAIOR_GEADA + 1 }, (_, geada) => [false, true].map((casual) => [`${casual ? 'casual' : 'bom'} geada ${geada}`, { casual, corrida: { geada } }])).flat(),
+    ),
+  trilha: () => {
+    const trancados = amuletosTrancados(progressoNovo());
+    return Object.fromEntries([false, true].flatMap((casual) => [[`${casual ? 'casual' : 'bom'} trancado`, { casual, corrida: { trancados } }], [`${casual ? 'casual' : 'bom'} aberto`, { casual }]]));
   },
   metas: () => ({
     hoje: {},

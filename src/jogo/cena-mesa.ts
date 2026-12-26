@@ -8,8 +8,8 @@ import {
   type Evento,
   type Jogador,
   type LeituraDaMao,
-  type Mao,
   type Mesa,
+  MesaSolo,
   type MotivoPontos,
   type ResumoGloria,
   CHEFES,
@@ -54,8 +54,11 @@ import { fundoFixo } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, criarFichaCauso, mostrarOrdemDasCartas } from './paineis';
-import { apagarCorrida, salvarCorrida } from './salvar';
+import { SONS, fundoDaMesa, somDoEvento, tocar, vibrar } from './som';
+import { apagarCorrida, salvarCorrida, salvarMesa } from './salvar';
 import { registrarCorrida } from './registro';
+import { conferirNaTrilha } from './salvar-trilha';
+import { mostrarAbertos } from './trilha';
 import { type LinhaFim, mostrarTelaFim } from './fim';
 import { NOME_BENZIVEL, NOME_CANTO, NOME_MOTIVO, type NomesAdversario, descricaoAmuleto, nomesDoAdversario, rotuloAmuleto } from './textos';
 import { contorno, corDaLetra, marcaDeFogo, moeda, recorte, tento, vetores } from './gravura';
@@ -174,8 +177,8 @@ export class CenaMesa extends Phaser.Scene {
   protected mesa!: Mesa;
   /** A mão pelos olhos deste jogador: é por ela que a tela lê tudo. */
   protected mao!: LeituraDaMao;
-  /** A mão que o jogador e o bot jogam (a dupla joga por outro caminho). */
-  private emJogo!: Mao;
+  /** A mesa que o jogador e o bot jogam, salva a cada lance (a dupla joga por outro caminho). */
+  private solo: MesaSolo | null = null;
   protected eventosLidos = 0;
   protected ocupado = false;
   protected camada!: Phaser.GameObjects.Container;
@@ -222,8 +225,9 @@ export class CenaMesa extends Phaser.Scene {
     return layoutMesa(PAISAGEM);
   }
 
-  init(dados: { corrida: Corrida }) {
+  init(dados: { corrida: Corrida; retomar?: MesaSolo }) {
     this.corrida = dados.corrida;
+    this.solo = dados.retomar ?? null;
     this.fundo = null;
     this.refazerFim = null;
     this.L = this.layout();
@@ -245,15 +249,46 @@ export class CenaMesa extends Phaser.Scene {
       return;
     }
     this.adv = nomesDoAdversario(this.corrida);
+    fundoDaMesa(this);
     this.comecar();
   }
 
   /** Senta à mesa e mostra quem é o adversário. */
   protected comecar() {
-    this.mesa = this.corrida.iniciarMesa();
+    const retomada = !!this.solo;
+    this.solo ??= new MesaSolo(this.corrida, Math.floor(Math.random() * 0x100000000));
+    this.mesa = this.solo.mesa;
     this.bot = botDaMesa(this.corrida.tipoMesa, this.corrida.chefeAtual, this.corrida.adversarioMedroso);
-    salvarCorrida(this.corrida);
-    this.mostrarAbertura();
+    salvarMesa(this.solo);
+    if (retomada) this.retomar();
+    else this.mostrarAbertura();
+  }
+
+  /** O jogo foi fechado no meio desta mesa: volta ao ponto em que ela estava. */
+  private retomar() {
+    const { mesa } = this;
+    const ultima = mesa.historico.at(-1);
+    if (!mesa.maoAtual && !ultima) return this.mostrarAbertura();
+    this.mao = mesa.maoAtual ?? ultima!.mao;
+    this.eventosLidos = this.mao.eventos.length;
+    this.ganaAnterior = calcularGloria(this.mao, 0, mesa.niveis).gana;
+    this.vazasDestacadas = this.mao.vazas.filter((v) => v.vencedor !== undefined).length;
+    this.ultimaJogada = null;
+    this.envidoAberto = false;
+    this.gloriaExibida = null;
+    this.posicoes.clear();
+    this.viradasNaTela.clear();
+    this.cartasNaMesa = [];
+    if (!mesa.maoAtual) {
+      // Fechou depois de contar a mão: mostra o resumo dela de novo e segue dali.
+      this.ocupado = true;
+      this.desenhar();
+      this.mostrarResumo(ultima!.gloria);
+    } else if (this.mao.terminada) {
+      this.ocupado = true;
+      this.desenhar();
+      this.time.delayedCall(600 * fatorEspera(), () => this.fecharMao());
+    } else this.depoisDeDar();
   }
 
   /** Textura do retrato do adversário desta mesa (chefe ou tipo de mesa). */
@@ -302,7 +337,8 @@ export class CenaMesa extends Phaser.Scene {
   }
 
   protected darCartas() {
-    this.mao = this.emJogo = this.mesa.novaMao();
+    this.mao = this.solo!.darCartas();
+    salvarMesa(this.solo!);
     this.mostrarMaoNova(6);
   }
 
@@ -348,7 +384,8 @@ export class CenaMesa extends Phaser.Scene {
     this.envidoAberto = false;
     this.selecaoTroca = null;
     this.selecaoCauso = null;
-    this.emJogo.aplicar(acao);
+    this.solo!.aplicar(acao);
+    salvarMesa(this.solo!);
     this.processarEventos();
   }
 
@@ -356,7 +393,10 @@ export class CenaMesa extends Phaser.Scene {
     const novos = this.mao.eventos.slice(this.eventosLidos);
     this.eventosLidos = this.mao.eventos.length;
     this.ultimaJogada = null;
-    for (const e of novos) this.reagir(e);
+    for (const e of novos) {
+      this.reagir(e);
+      somDoEvento(e, this.foiMeu(e));
+    }
     const ganhou = this.cantoQueSubiuAGana();
     if (this.mao.terminada) {
       this.ocupado = true;
@@ -369,9 +409,16 @@ export class CenaMesa extends Phaser.Scene {
     if (ganhou) this.comemorarGana(ganhou.texto, ganhou.gana);
   }
 
+  /** Foi este jogador quem fez o lance (ou o lado dele, na vaza)? */
+  protected foiMeu(e: Evento): boolean {
+    return e.tipo === 'vaza' ? e.vencedor === 0 : 'jogador' in e && e.jogador === 0;
+  }
+
   /** Mão terminada: conta a Glória. */
   protected fecharMao() {
-    void this.animarPontuacao(this.mesa.encerrarMao());
+    const resumo = this.solo!.encerrarMao();
+    salvarMesa(this.solo!);
+    void this.animarPontuacao(resumo);
   }
 
   /** Se a Gana da mão subiu desde o último desenho (canto vencido), devolve o que comemorar. */
@@ -413,7 +460,7 @@ export class CenaMesa extends Phaser.Scene {
       this.ocupado = false;
       const mesa = this.mesa;
       this.aplicar(
-        this.bot(this.emJogo, Math.random, {
+        this.bot(this.solo!.mao, this.solo!.sorteioDoBot(), {
           tentosFaltando: mesa.alvoAdversario - mesa.tentosAdversarioAoVivo,
           progressoDoJogador: mesa.gloria / mesa.metaGloria,
           raiva: mesa.raiva,
@@ -1007,8 +1054,8 @@ export class CenaMesa extends Phaser.Scene {
 
   protected usarCauso(i: number, indices: number[]) {
     const def = CAUSOS[this.corrida.causos[i]!];
-    const resultado = this.corrida.usarCauso(i, indices);
-    salvarCorrida(this.corrida);
+    const resultado = this.solo!.usarCauso(i, indices);
+    salvarMesa(this.solo!);
     avisar(this, `${def.nome}: ${resultado}`);
     this.desenhar();
   }
@@ -1036,7 +1083,8 @@ export class CenaMesa extends Phaser.Scene {
     const sel = this.selecaoTroca;
     if (!sel || sel.length === 0) return;
     const gratis = sel.length === 1 && this.mesa.trocasGratis > 0;
-    this.mesa.trocarCartas(sel);
+    this.solo!.trocarCartas(sel);
+    salvarMesa(this.solo!);
     this.selecaoTroca = null;
     this.balao(0, gratis ? 'A vela do Negrinho trouxe carta nova!' : 'Um mate e cartas novas!');
     this.desenhar();
@@ -1046,6 +1094,7 @@ export class CenaMesa extends Phaser.Scene {
 
   /** Carta que sai do monte e vai para o lugar dela, girando. */
   protected voarDoMonte(carta: Phaser.GameObjects.Container, x: number, y: number, atraso: number) {
+    tocar('dar', { atraso: atraso * fatorEspera() });
     const escala = carta.scale;
     carta.setPosition(this.L.monte.x, this.L.monte.y).setScale(0.45).setAngle(-30).setAlpha(0);
     this.tweens.add({
@@ -1163,6 +1212,7 @@ export class CenaMesa extends Phaser.Scene {
   protected mostrarAbertura() {
     const { corrida, mesa } = this;
     const chefe = corrida.chefeAtual;
+    if (chefe) tocar('chefe');
     // Textos que mudam de tamanho (regra do chefe, "Texto maior") medidos antes de montar o painel.
     const tRegra = chefe ? texto(this, LARGURA / 2, 0, CHEFES[chefe].regra, 24, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: LARGURA - 180 } }) : null;
     const tRaiva = texto(this, LARGURA / 2, 0, 'Cada vez que corre do seu canto, fica mais brabo e passa a querer com jogo pior. Quando quer, desabafa.', 20, PALETA.cinza, {
@@ -1270,8 +1320,8 @@ export class CenaMesa extends Phaser.Scene {
         {
           rotulo: '+20 pila',
           acao: () => {
-            c.pila += 20;
-            salvarCorrida(c);
+            this.solo!.ganharPila(20);
+            salvarMesa(this.solo!);
             this.abrirMenuDepois();
           },
         },
@@ -1563,6 +1613,10 @@ export class CenaMesa extends Phaser.Scene {
     if (grande) this.cameras.main.shake(260, 0.008);
     const fecha = this.mesa.gloria >= this.mesa.metaGloria;
     if (fecha) {
+      tocar('meta');
+      vibrar([40, 60, 40, 60, 120]);
+    }
+    if (fecha) {
       const meta = cabecalho(this, cx, cy - 120, 'Meta batida!', 52, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 8 }).setDepth(89).setScale(0);
       this.tweens.add({ targets: meta, scale: 1, duration: 300, ease: 'Back.easeOut' });
       this.tweens.add({ targets: meta, alpha: 0, delay: 900 * f, duration: 300, onComplete: () => meta.destroy() });
@@ -1654,7 +1708,9 @@ export class CenaMesa extends Phaser.Scene {
     const fmtGana = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
 
     let antes = { lastro: 0, gana: 1, tentos: 0 };
-    for (const p of passos) {
+    for (const [i, p] of passos.entries()) {
+      // Cada passo sobe uma nota; os últimos ficam na mais alta.
+      tocar('conta', { qual: Math.min(i, SONS.conta - 1) });
       // De onde veio o ponto.
       const L = this.L;
       let origem = { x: L.centro, y: L.ySubir + 20 };
@@ -1803,14 +1859,29 @@ export class CenaMesa extends Phaser.Scene {
   protected mostrarFimDaMesa() {
     const corrida = this.corrida;
     this.desenhar();
+    const abertos = corrida.emDupla ? [] : conferirNaTrilha(corrida);
     if (corrida.fase === 'recompensa') {
       salvarCorrida(corrida);
       this.mostrarRecompensa();
     } else {
       registrarCorrida(corrida, corrida.fase === 'vitoria' ? 'vitoria' : 'derrota');
       if (!corrida.emDupla) apagarCorrida();
+      tocar(corrida.fase === 'vitoria' ? 'meta' : 'derrota');
       this.mostrarFimDaCorrida();
     }
+    if (!abertos.length) return;
+    // O que a trilha abriu aparece por cima do fim da mesa, e continua lá se a tela girar.
+    const semAviso = this.refazerFim!;
+    let aviso: Phaser.GameObjects.Container;
+    const avisar = () => (aviso = mostrarAbertos(this, abertos, () => (this.refazerFim = semAviso)));
+    avisar();
+    this.refazerFim = () => {
+      const refazer = this.refazerFim;
+      aviso.destroy();
+      semAviso();
+      this.refazerFim = refazer;
+      avisar();
+    };
   }
 
   protected mostrarRecompensa() {

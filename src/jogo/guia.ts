@@ -5,6 +5,7 @@ import {
   BARALHOS,
   CAUSOS,
   CHEFES,
+  GEADAS,
   PAGOS_ASSOMBRADOS,
   GANA_POR_CANTO,
   IDS_AMULETOS,
@@ -208,6 +209,19 @@ export const GUIA: TemaGuia[] = [
       'O Peão e o Capataz podem ser pulados no caminho (o Patrão, nunca). Você não joga contra ele e escolhe uma prenda:',
       '• Uma mala de mascate de graça.\n• Uma benzedura.\n• 10 pila.',
       'Depois vai direto para a mesa seguinte, sem passar no Bolicho e sem ganhar o prêmio da mesa pulada. Dá para pular os dois e ir direto ao Patrão.',
+    ],
+  },
+  {
+    titulo: 'A trilha e as Geadas',
+    paragrafos: [
+      'Jogando sozinho, você abre coisas novas de uma corrida para outra. Nada disso deixa você mais forte no começo da corrida: são mais opções. O botão "A trilha", na tela inicial, mostra o que falta.',
+      '## O que se abre',
+      'No começo há só o Baralho Normal e os amuletos comuns, incomuns e raros. Os outros baralhos se abrem com façanhas, os amuletos épicos ao chegar mais longe, e os lendários ao vencer cada Geada. Conta até a corrida que você perde.',
+      'Um épico recém-aberto aparece com certeza no Bolicho da corrida seguinte, e um lendário, na primeira Mala de Amuletos do pago 4 em diante.',
+      '## Geadas',
+      'São níveis de dificuldade. Vencer uma corrida abre a Geada 1, e vencer cada Geada abre a próxima. Cada uma soma a regra das anteriores:',
+      GEADAS.map((g, i) => `• Geada ${i + 1}: ${g[0]!.toLowerCase()}${g.slice(1)}`).join('\n'),
+      'Não quer a trilha? Em Ajustes dá para jogar com tudo aberto.',
     ],
   },
   {
