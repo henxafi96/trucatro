@@ -6,7 +6,7 @@
 import type { Voz } from '../../src/jogo/som';
 import { TAXA } from './sintese';
 
-export type Gravada = '1' | '2' | '3' | '5';
+export type Gravada = '1' | '2' | '3' | '4' | '5';
 type Criada = Exclude<Voz, Gravada>;
 
 /** Muda o tom como fita em outra velocidade, sem mudar a duração: criança acima de 1, homem perto de 0.72, bicho abaixo. */

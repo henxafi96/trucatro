@@ -16,18 +16,18 @@ const VOLUME_FUNDO = 0.32;
 
 /** Assombrações: cada uma fala com a sua voz, uma gravação com filtros (`scripts/sons/filtros.ts`). */
 export const VOZES_ASSOMBRADAS = ['boitata', 'teiniagua', 'lobisomem', 'mula_sem_cabeca', 'noiva_da_serra', 'fantasma_tropeiro', 'baile_dos_enforcados', 'mae_dagua', 'porca_dos_sete_leitoes'] as const;
-/** Todas as vozes (`npm run vozes`): as gravadas (1, 2 e 3 de mulher, 5 de homem); a dos adversários homens, feita com filtro até chegar uma gravada; e as assombradas. */
-export const VOZES = ['1', '2', '3', '5', 'homem', ...VOZES_ASSOMBRADAS] as const;
+/** Todas as vozes (`npm run vozes`): as gravadas (1 a 4 de mulher, 5 de homem); a dos adversários homens, feita com filtro até chegar uma gravada; e as assombradas. */
+export const VOZES = ['1', '2', '3', '4', '5', 'homem', ...VOZES_ASSOMBRADAS] as const;
 export type Voz = (typeof VOZES)[number];
 /** As duas vozes do jogador, que escolhe em Configurações. Ninguém mais fala com elas. */
 export const VOZ_DO_JOGADOR = { feminina: '2', masculina: '5' } as const satisfies Record<string, Voz>;
 export const GRITOS = ['truco', 'retruco', 'vale_quatro', 'quis', 'nao_quis', 'envido', 'real_envido', 'falta_envido', 'flor', 'contraflor', 'contraflor_resto', 'baralho'] as const;
 export type NomeVoz = (typeof GRITOS)[number];
 /** Cada voz tem uma gravação de cada grito, menos nestes casos. Sem nenhuma, toca só o som. */
-const FORA_DA_CONTA: Partial<Record<`${Voz}-${NomeVoz}`, number>> = { '1-flor': 2, '1-baralho': 0 };
+const FORA_DA_CONTA: Partial<Record<`${Voz}-${NomeVoz}`, number>> = { '1-flor': 2, '1-baralho': 0, '4-baralho': 2 };
 const quantas = (voz: Voz, grito: NomeVoz) => FORA_DA_CONTA[`${voz}-${grito}`] ?? 1;
-/** Quem fala com voz gravada, pelo retrato: as mais velhas com a 1, as mais moças com a 3. Os outros têm a voz de homem. */
-const MULHERES: Record<string, Voz> = { benzedeira: '1', comadre: '1', lavadeira: '1', campeira: '3', prenda: '3', professora: '3', tropeira: '3' };
+/** Quem fala com voz gravada, pelo retrato: as mais velhas com a 1, as mais moças com a 3 e a 4. Os outros têm a voz de homem. */
+const MULHERES: Record<string, Voz> = { benzedeira: '1', comadre: '1', lavadeira: '1', prenda: '3', professora: '3', campeira: '4', tropeira: '4' };
 /** Com a voz por cima, a batida ou a gaita do canto recua. */
 const VOLUME_SOB_A_VOZ = 0.45;
 

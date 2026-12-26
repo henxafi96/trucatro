@@ -24,11 +24,12 @@ describe('vozes', () => {
   it('cada personagem fala com a voz do seu retrato, nunca com a do jogador', () => {
     expect(vozDoRetrato('comadre')).toBe('1');
     expect(vozDoRetrato('retrato-prenda')).toBe('3');
+    expect(vozDoRetrato('campeira')).toBe('4');
     expect(vozDoRetrato('retrato-teiniagua')).toBe('teiniagua');
     expect(vozDoRetrato('peao')).toBe('homem');
     expect(vozDoRetrato(null)).toBe('homem');
     const doJogador: string[] = Object.values(VOZ_DO_JOGADOR);
-    for (const r of ['comadre', 'prenda', 'peao', 'lobisomem']) expect(doJogador).not.toContain(vozDoRetrato(r));
+    for (const r of ['comadre', 'prenda', 'campeira', 'peao', 'lobisomem']) expect(doJogador).not.toContain(vozDoRetrato(r));
   });
 
   it('toda assombração tem a sua voz', () => {
