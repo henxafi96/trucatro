@@ -88,7 +88,7 @@ const LEQUE_DO_BARALHO: Record<IdBaralho, readonly [Carta, Carta, Carta]> = {
  * Escolha do baralho de saída, antes de começar a corrida. Em pé, um baralho embaixo do outro;
  * deitada, os três lado a lado. `aviso` aparece embaixo do título.
  */
-export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEscolher: (id: IdBaralho) => void) {
+export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEscolher: (id: IdBaralho) => void, aoVoltar: () => void = () => {}) {
   const deitada = PAISAGEM;
   const { cont, topo, esquerda } = deitada ? abrirPainel(cena, 684, 1200) : abrirPainel(cena, 1200, LARGURA - 24);
   const meio = LARGURA / 2;
@@ -139,7 +139,7 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
       ),
     );
   });
-  cont.add(criarBotao(cena, meio, topo + (deitada ? 634 : 1138), 240, deitada ? 60 : 70, 'Voltar', CORES.couroClaro, () => cont.destroy()));
+  cont.add(criarBotao(cena, meio, topo + (deitada ? 634 : 1138), 240, deitada ? 60 : 70, 'Voltar', CORES.couroClaro, () => (cont.destroy(), aoVoltar())));
 }
 
 /** Painel da mala de mascate aberta: escolha 1 de 3, ou nenhuma. */

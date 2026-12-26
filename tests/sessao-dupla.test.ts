@@ -103,6 +103,17 @@ function jogarMesa(p: Par, rnd: () => number, aCada = () => {}) {
   }
 }
 
+/** Os dois sentados, com a primeira mão dada. */
+function naMao(semente: number) {
+  const p = doisAparelhos(semente);
+  comecar(p);
+  sentar(p);
+  p.s.forEach((x) => x.seguir());
+  p.entregar();
+  p.mostrar();
+  return p;
+}
+
 describe('sessão da dupla', () => {
   it('começa quando os dois escolhem o baralho, cada um com o seu', () => {
     const p = doisAparelhos();
@@ -261,6 +272,56 @@ describe('sessão da dupla', () => {
       expect(p.s[0].esperandoBaralho).toBe(false);
       iguais(p);
     }
+  });
+
+  it('toque duplo do anfitrião gasta um mate só', () => {
+    const p = naMao(5);
+    const mates = p.s[0].dupla!.mesa!.lugares[0].mates;
+    p.s[0].pedir({ tipo: 'mate', lugar: 0, cartas: [0] });
+    p.s[0].pedir({ tipo: 'mate', lugar: 0, cartas: [0] });
+    p.mostrar();
+    expect(p.s[0].dupla!.mesa!.lugares[0].mates).toBe(mates - 1);
+    p.s[0].pedir({ tipo: 'mate', lugar: 0, cartas: [0] });
+    p.mostrar();
+    expect(p.s[0].dupla!.mesa!.lugares[0].mates).toBe(mates - 2);
+  });
+
+  it('o pedido de baralho perdido na queda não trava a mesa', () => {
+    const p = naMao(5);
+    p.s.forEach((x) => x.ficarPronto());
+    p.entregar();
+    p.s[0].pedirBaralho();
+    p.cair();
+    p.voltar();
+    expect(p.s[0].esperandoBaralho).toBe(false);
+    expect(p.s[1].parceiroQuerBaralho).toBe(false);
+  });
+
+  it('o pedido de baralho espera a tela do parceiro chegar ao mesmo lance', () => {
+    const p = naMao(5);
+    p.s.forEach((x) => x.ficarPronto());
+    p.entregar();
+    // O anfitrião já viu o próprio mate; o convidado ainda não mostrou esse lance.
+    p.s[0].pedir({ tipo: 'mate', lugar: 0, cartas: [0] });
+    p.s[0].proximo();
+    p.s[0].pedirBaralho();
+    p.entregar();
+    expect(p.s[1].parceiroQuerBaralho).toBe(false);
+    p.mostrar();
+    expect(p.s[1].parceiroQuerBaralho).toBe(true);
+    expect(p.avisos).toContain('baralho?');
+  });
+
+  it('o preparo acaba no primeiro lance, mesmo para quem reabriu o jogo', () => {
+    const p = naMao(5);
+    p.s.forEach((x) => x.ficarPronto());
+    p.entregar();
+    p.s[0].pedir({ tipo: 'jogar', lugar: 0, k: 0 });
+    p.mostrar();
+    const q = doisAparelhos();
+    q.s[0].retomar(p.salvos[0]!);
+    q.voltar();
+    expect(q.s.map((x) => x.preparando)).toEqual([false, false]);
   });
 
   it('save cujos lances não valem mais volta para antes da mesa', () => {

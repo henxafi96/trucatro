@@ -8,6 +8,7 @@ import {
   IDS_CAUSOS,
   TOTAL_PAGOS,
   type ItemBolicho,
+  FATOR_META_DUPLA,
   METAS,
   NOME_ADVERSARIO,
   NOME_ACABAMENTO,
@@ -21,6 +22,7 @@ import { desenharCouro, desenharMadeira, fundoFixo } from './cenario';
 import { config } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, criarFichaCauso, mostrarBaralho, mostrarMala, mostrarOrdemDasCartas } from './paineis';
+import { acompanharDupla, itemSairDaDupla, situacaoDoParceiro } from './dupla';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import { registrarCorrida } from './registro';
 import { NOME_BENZIVEL, descricaoAmuleto, ondeUsarCauso, rotuloAmuleto } from './textos';
@@ -58,7 +60,17 @@ export class CenaBolicho extends Phaser.Scene {
     });
     this.camada = this.add.container(0, 0);
     this.desenhar();
+    if (this.corrida.emDupla) this.mostrarParceiro();
     if (this.corrida.malaAberta) this.abrirMala();
+  }
+
+  /** Em dupla: um aviso no cabeçalho com o que o parceiro está fazendo. */
+  private mostrarParceiro() {
+    const aviso = texto(this, PAISAGEM ? TELA_L - 30 : 345, PAISAGEM ? 84 : 38, '', 18, '#ffd76a', { fontStyle: 'italic', align: PAISAGEM ? 'right' : 'center', wordWrap: { width: PAISAGEM ? 420 : 230 } })
+      .setOrigin(PAISAGEM ? 1 : 0.5, 0.5)
+      .setDepth(20);
+    const sessao = acompanharDupla(this, () => aviso.setText(situacaoDoParceiro(sessao!)));
+    if (sessao) aviso.setText(situacaoDoParceiro(sessao));
   }
 
   /** Título de seção com linha fina e a dica bem discreta à direita. */
@@ -243,7 +255,7 @@ export class CenaBolicho extends Phaser.Scene {
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
     ];
-    if (config.modoTeste) {
+    if (config.modoTeste && !c.emDupla) {
       itens.push(
         {
           rotulo: 'Teste: +20 pila',
@@ -271,7 +283,7 @@ export class CenaBolicho extends Phaser.Scene {
         },
       );
     }
-    itens.push({
+    itens.push(c.emDupla ? itemSairDaDupla(this) : {
       rotulo: 'Abandonar corrida',
       discreto: true,
       acao: () =>
@@ -292,7 +304,7 @@ export class CenaBolicho extends Phaser.Scene {
       indice = 0;
       pago++;
     }
-    return { pago, nome: NOME_ADVERSARIO[TIPOS_MESA[indice]!], meta: METAS[pago - 1]?.[indice] ?? 0 };
+    return { pago, nome: NOME_ADVERSARIO[TIPOS_MESA[indice]!], meta: Math.round((METAS[pago - 1]?.[indice] ?? 0) * (c.emDupla ? FATOR_META_DUPLA[pago - 1]! : 1)) };
   }
 
   /** Dados de um item à venda, para a ficha e para o painel de detalhes. */

@@ -8,6 +8,8 @@ import { CenaBolicho } from './cena-bolicho';
 import { CenaCaminho } from './cena-caminho';
 import { CenaInicio } from './cena-inicio';
 import { CenaMesa } from './cena-mesa';
+import { CenaMesaDupla } from './cena-mesa-dupla';
+import { CenaSalaDupla } from './cena-sala-dupla';
 import { ligarTeclado } from './teclado';
 import { definirTela, encaixarCamera, janelaDeitada, LARG_FUNDO, PAISAGEM, TELA_A, ZOOM } from './desenho';
 
@@ -33,7 +35,7 @@ void carregarLetras().then(() => {
       width: LARG_FUNDO * ZOOM,
       height: TELA_A * ZOOM,
     },
-    scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho],
+    scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho, CenaMesaDupla, CenaSalaDupla],
   });
 
   // Cada cena começa com a câmera centralizada no desenho de 1280 (ou 720).
