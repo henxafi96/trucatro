@@ -4,7 +4,7 @@ import { CORES, LARGURA, PAISAGEM, aoGirar, carregarArteDasCartas, carregarIcone
 import { criarLogo, desenharPampa, fundoFixo } from './cenario';
 import { carregarCorrida, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
-import { mostrarOrdemDasCartas } from './paineis';
+import { mostrarEscolhaDoBaralho, mostrarOrdemDasCartas } from './paineis';
 import { nomesDoAdversario } from './textos';
 import { mostrarMinhasCorridas, registrarCorrida } from './registro';
 
@@ -70,11 +70,13 @@ export class CenaInicio extends Phaser.Scene {
       y += 140;
     }
     criarBotao(this, cx, y, 420, 96, 'Nova corrida', salva ? CORES.couroClaro : CORES.erva, () => {
-      // Começar outra por cima da salva conta como abandonar a antiga.
-      if (salva) registrarCorrida(salva, 'abandonada');
-      const c = new Corrida();
-      salvarCorrida(c);
-      this.scene.start('caminho', { corrida: c });
+      mostrarEscolhaDoBaralho(this, salva ? 'Começar outra abandona a corrida salva.' : '', (baralho) => {
+        // Começar outra por cima da salva conta como abandonar a antiga.
+        if (salva) registrarCorrida(salva, 'abandonada');
+        const c = new Corrida(Math.random, baralho);
+        salvarCorrida(c);
+        this.scene.start('caminho', { corrida: c });
+      });
     });
     criarBotao(this, cx, y + 106, 420, 64, 'Minhas corridas', CORES.couro, () => mostrarMinhasCorridas(this, () => {}));
     // Ajuda e configurações também na tela inicial.

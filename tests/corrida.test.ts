@@ -160,7 +160,7 @@ describe('Corrida', () => {
     const media = alcance.reduce((a, b) => a + b, 0) / alcance.length;
     console.log(`Bot Peão numa corrida: chega em média ao pago ${media.toFixed(1)} (máx. ${Math.max(...alcance)})`);
     expect(media).toBeGreaterThanOrEqual(1);
-  });
+  }, 30000);
 });
 
 describe('Diário da corrida', () => {

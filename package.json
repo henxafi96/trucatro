@@ -9,6 +9,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "jogar": "tsx src/cli/jogar.ts",
+    "simular": "tsx scripts/balanco/simular.ts",
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",

@@ -67,7 +67,7 @@ describe('amuletos', () => {
   });
 
   it('Faca de Ponta só vale na primeira mão da mesa', () => {
-    expect(pontuar(maoDoExemplo(), [{ id: 'faca_de_ponta' }], { indiceMao: 0 }).gana).toBe(10);
+    expect(pontuar(maoDoExemplo(), [{ id: 'faca_de_ponta' }], { indiceMao: 0 }).gana).toBe(7.5);
     expect(pontuar(maoDoExemplo(), [{ id: 'faca_de_ponta' }], { indiceMao: 2 }).gana).toBe(5);
   });
 
@@ -77,7 +77,7 @@ describe('amuletos', () => {
     expect(r.gloria).toBe(Math.floor(164 * 7.5));
   });
 
-  it('Galo de Briga guarda Gana a cada vale quatro vencido', () => {
+  it('Galo de Briga guarda Gana a cada retruco ou vale quatro vencido', () => {
     const galo: AmuletoNaCorrida = { id: 'galo_de_briga' };
     const m = new Mao({ cartas: [[...MAO_FORTE[0]], [...MAO_FORTE[1]]], mao: 0 });
     m.aplicar({ tipo: 'cantar', canto: 'truco' });
@@ -89,8 +89,9 @@ describe('amuletos', () => {
     }
     pontuar(m, [galo]);
     expect(galo.estado).toBe(1);
-    // Numa mão sem vale quatro, ainda soma o que guardou.
-    expect(pontuar(maoDoExemplo(), [galo]).gana).toBe(6);
+    // A mão do exemplo tem retruco vencido: guarda mais 1 e soma tudo.
+    expect(pontuar(maoDoExemplo(), [galo]).gana).toBe(7);
+    expect(galo.estado).toBe(2);
   });
 
   it('truco corrido conta como truco vencido; Chapéu de Aba Larga dá +1 Gana', () => {

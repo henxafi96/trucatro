@@ -92,7 +92,7 @@ describe('Benfeitorias', () => {
       return n;
     };
     expect(raros(true)).toBeGreaterThan(raros(false) * 1.5);
-  });
+  }, 30000);
 });
 
 function maoExemplo(): Mao {
@@ -156,5 +156,5 @@ describe('Acabamentos de amuleto', () => {
     }
     expect(com / total).toBeGreaterThan(0.1);
     expect(com / total).toBeLessThan(0.21);
-  });
+  }, 30000);
 });

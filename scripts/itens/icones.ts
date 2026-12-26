@@ -221,6 +221,27 @@ export const ICONES: Record<string, string> = {
       <path d="M-14,-8 C-4,0 4,0 14,-8 M-14,10 C-4,4 4,4 14,10" fill="none" stroke="#b9a983" stroke-width="2.4"/>
       <circle cx="0" cy="1" r="3" fill="#b9a983"/>
     </g>`,
+  // Uma muda brotando num punhado de terra, com a flor já aberta.
+  muda_de_flor: `
+    <path d="M-30,24 C-26,10 26,10 30,24 C28,36 -28,36 -30,24 Z" fill="${COURO}" ${C}/>
+    <path d="M0,18 C-2,6 2,0 0,-10" fill="none" stroke="${T}" stroke-width="7" stroke-linecap="round"/>
+    <path d="M0,18 C-2,6 2,0 0,-10" fill="none" stroke="${VERDE}" stroke-width="4" stroke-linecap="round"/>
+    <path d="M0,8 C-8,-6 -22,-6 -28,0 C-22,10 -8,12 0,8 Z" fill="${VERDE}" ${C}/>
+    <path d="M0,4 C8,-8 22,-8 28,-2 C22,8 8,10 0,4 Z" fill="${VERDE}" ${C}/>
+    ${Array.from({ length: 5 }, (_, i) => `<ellipse cx="0" cy="-31" rx="6" ry="8" transform="rotate(${i * 72} 0 -22)" fill="${VERMELHO}" ${C}/>`).join('')}
+    <circle cx="0" cy="-22" r="5" fill="${OURO}" ${C}/>`,
+  // Três peões de chapéu, juntos.
+  peonada: `
+    ${[[-19, 2, AZUL], [19, 2, VERDE], [0, 10, VERMELHO]]
+      .map(
+        ([x, y, cor]) => `<g transform="translate(${x} ${y})">
+      <path d="M-15,26 C-15,8 15,8 15,26 Z" fill="${cor}" ${C}/>
+      <circle cx="0" cy="0" r="9" fill="#e0b080" ${C}/>
+      <path d="M-8,-7 C-8,-20 8,-20 8,-7 Z" fill="${COURO}" ${C}/>
+      <path d="M-16,-6 C-8,-10 8,-10 16,-6 C8,-3 -8,-3 -16,-6 Z" fill="${COURO_CLARO}" ${C}/>
+    </g>`,
+      )
+      .join('')}`,
   chiripa: `
     <path d="M-34,-24 L34,-24 L30,30 C14,22 -14,22 -30,30 Z" fill="${AZUL}" ${C}/>
     ${[-14, -2, 10, 22].map((y) => `<path d="M-32,${y} C-12,${y + 4} 12,${y + 4} 32,${y}" fill="none" stroke="#e9c46a" stroke-width="2.4"/>`).join('')}

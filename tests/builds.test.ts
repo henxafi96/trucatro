@@ -173,12 +173,13 @@ describe('Blefador (truco)', () => {
 });
 
 describe('Miudeza (4, 5 e 6)', () => {
-  it('Taba: 4, 5 e 6 que vencem vaza valem 30 de Lastro', () => {
+  it('Taba: 4, 5 e 6 que vencem vaza valem 30 de Lastro e +1 Gana', () => {
     const m = new Mao({ cartas: [[carta(6, 'ouros'), carta(5, 'paus'), ESPADAO], [P4, carta(4, 'copas'), C5]], mao: 0 });
     jogarAte(m, [carta(6, 'ouros'), carta(5, 'paus'), ESPADAO], [P4, carta(4, 'copas'), C5]);
     const base = calcularGloria(m, 0);
     expect(base.lastro).toBe(11);
     expect(pontuar(m, [{ id: 'taba' }]).lastro).toBe(60);
+    expect(pontuar(m, [{ id: 'taba' }]).gana).toBe(base.gana + 2);
   });
 
   it('Chiripá: perder a primeira vaza com 4, 5 ou 6 dá +2 Gana', () => {

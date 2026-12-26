@@ -41,6 +41,7 @@ import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, f
 import type { Jogador, Mao } from './mao';
 import { Mesa, type OpcoesMesa } from './mesa';
 import { estatisticasBaralho } from './baralho';
+import { BARALHOS, type IdBaralho } from './baralhos';
 
 /**
  * Metas de Glória por pago (linhas) e mesa (Peão, Capataz, Patrão).
@@ -245,6 +246,7 @@ export interface DadosCorrida {
   ultimoCauso?: IdCauso | null;
   ultimasConquistas?: Benzivel[];
   matesPerdidos?: number;
+  baralhoDeSaida?: IdBaralho;
 }
 
 /** A benfeitoria oferecida nesta visita ao Bolicho. */
@@ -293,7 +295,7 @@ export class Corrida {
   pila = PILA_INICIAL;
   amuletos: AmuletoNaCorrida[] = [];
   niveis: NiveisBenzedura = {};
-  baralho: Carta[] = criarBaralho();
+  baralho: Carta[];
   fase: FaseCorrida = 'mesa';
   oferta: ItemBolicho[] = [];
   trocasNoBolicho = 0;
@@ -334,7 +336,14 @@ export class Corrida {
   private pilaDeMarcas = 0;
   private multas = 0;
 
-  constructor(private readonly aleatorio: Aleatorio = Math.random) {
+  constructor(
+    private readonly aleatorio: Aleatorio = Math.random,
+    /** Baralho de saída escolhido no começo da corrida. */
+    readonly baralhoDeSaida: IdBaralho = 'normal',
+  ) {
+    const saida = BARALHOS[baralhoDeSaida];
+    this.baralho = saida.cartas();
+    this.amuletos = (saida.amuletos ?? []).map((a) => ({ ...a }));
     this.chefes = sortearChefes(TOTAL_PAGOS, aleatorio);
   }
 
@@ -487,6 +496,7 @@ export class Corrida {
       baralhoAdversario: trocaBaralhos ? this.baralho : undefined,
       trocaGratisPorMao: tem('trocaGratis') ? 1 : 0,
       cartasPorTroca: Math.max(2, ...amuletos.map((a) => definicao(a.id).cartasPorTroca ?? 2)),
+      mateDoNaipe: tem('mateDoNaipe'),
       pardaPara: tem('pardaSua') ? 0 : undefined,
       extrasMao: {
         semEnvidoPara: tem('adversarioSemEnvido') ? 1 : undefined,
@@ -1463,12 +1473,13 @@ export class Corrida {
       ultimoCauso: this.ultimoCauso,
       ultimasConquistas: this.ultimasConquistas,
       matesPerdidos: this.matesPerdidos,
+      baralhoDeSaida: this.baralhoDeSaida,
     });
   }
 
   static deDados(d: DadosCorrida, aleatorio: Aleatorio = Math.random): Corrida {
     if (d.versao !== 1) throw new Error('Versão de save desconhecida.');
-    const c = new Corrida(aleatorio);
+    const c = new Corrida(aleatorio, d.baralhoDeSaida && d.baralhoDeSaida in BARALHOS ? d.baralhoDeSaida : 'normal');
     const dados = structuredClone(d);
     c.pago = dados.pago;
     c.mesaIndice = dados.mesaIndice;

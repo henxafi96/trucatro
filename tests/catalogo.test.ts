@@ -150,7 +150,9 @@ describe('Regras novas na mão', () => {
     const lobo = comparadorComAmuletos([{ id: 'lobisomem_manso' }]);
     expect(lobo(carta(4, 'copas'), ESPADAO)).toBeGreaterThan(0);
     expect(lobo(ESPADAO, carta(4, 'copas'))).toBeGreaterThan(0);
-    expect(lobo(carta(4, 'copas'), carta(3, 'copas'))).toBeLessThan(0);
+    expect(lobo(carta(4, 'copas'), carta(3, 'copas'))).toBeGreaterThan(0);
+    expect(lobo(carta(4, 'copas'), carta(2, 'copas'))).toBeGreaterThan(0);
+    expect(lobo(carta(4, 'copas'), carta(12, 'copas'))).toBeLessThan(0);
     const corte = comparadorComAmuletos([{ id: 'corte_real' }]);
     expect(corte(carta(10, 'ouros'), carta(3, 'espadas'))).toBeGreaterThan(0);
     expect(corte(carta(3, 'espadas'), carta(10, 'ouros'))).toBeGreaterThan(0);
@@ -158,13 +160,40 @@ describe('Regras novas na mão', () => {
 });
 
 describe('Amuletos na pontuação', () => {
-  it('Payada de Contraponto multiplica a Gana pelos pontos de envido ÷ 10', () => {
+  it('Payada de Contraponto multiplica a Gana pelos pontos de envido ÷ 15', () => {
     const m = new Mao({ cartas: [[carta(7, 'copas'), carta(6, 'copas'), carta(4, 'paus')], [ESPADAO, PAUZAO, carta(5, 'ouros')]], mao: 0 });
     m.aplicar({ tipo: 'cantar', canto: 'envido' });
     m.aplicar({ tipo: 'quero' });
     jogarAte(m, [carta(4, 'paus'), carta(6, 'copas'), carta(7, 'copas')], [ESPADAO, PAUZAO, carta(5, 'ouros')]);
     const base = calcularGloria(m, 0).gana;
-    expect(pontuar(m, [{ id: 'payada_de_contraponto' }]).gana).toBeCloseTo(base * 3.3);
+    expect(pontuar(m, [{ id: 'payada_de_contraponto' }]).gana).toBeCloseTo(base * 2.2);
+  });
+
+  it('Flor do Pampa: Gana ×3 só quando você vence a flor', () => {
+    const comFlor: [Carta[], Carta[]] = [[carta(7, 'copas'), carta(6, 'copas'), carta(5, 'copas')], [PAUZAO, ESPADAO, carta(5, 'paus')]];
+    const m = new Mao({ cartas: comFlor, mao: 0 });
+    m.aplicar({ tipo: 'cantar', canto: 'flor' });
+    jogarAte(m, comFlor[0], comFlor[1]);
+    const base = calcularGloria(m, 0).gana;
+    expect(pontuar(m, [{ id: 'flor_do_pampa' }]).gana).toBe(base * 3);
+  });
+
+  it('Chapéu Tapeado: Gana ×2 quando o adversário corre do truco', () => {
+    const m = new Mao({ cartas: [[ESPADAO, carta(6, 'copas'), carta(4, 'paus')], [PAUZAO, carta(5, 'copas'), carta(5, 'ouros')]], mao: 0 });
+    m.aplicar({ tipo: 'cantar', canto: 'truco' });
+    m.aplicar({ tipo: 'nao_quero' });
+    expect(pontuar(m, [{ id: 'chapeu_tapeado' }]).gana).toBe(calcularGloria(m, 0).gana * 2);
+  });
+
+  it('Último Trago e Último Fôlego ligam com 4 tentos do adversário', () => {
+    const m = new Mao({ cartas: [[ESPADAO, carta(6, 'copas'), carta(4, 'paus')], [PAUZAO, carta(5, 'copas'), carta(5, 'ouros')]], mao: 0 });
+    m.aplicar({ tipo: 'cantar', canto: 'truco' });
+    m.aplicar({ tipo: 'nao_quero' });
+    const base = calcularGloria(m, 0);
+    expect(pontuar(m, [{ id: 'ultimo_trago' }], { tentosAdversario: 3 }).lastro).toBe(base.lastro);
+    expect(pontuar(m, [{ id: 'ultimo_trago' }], { tentosAdversario: 4 }).lastro).toBe(base.lastro + 25);
+    expect(pontuar(m, [{ id: 'ultimo_folego' }], { tentosAdversario: 3 }).gana).toBe(base.gana);
+    expect(pontuar(m, [{ id: 'ultimo_folego' }], { tentosAdversario: 4 }).gana).toBe(base.gana * 2);
   });
 
   it('Salamanca do Jarau cresce a cada mão', () => {
