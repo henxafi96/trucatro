@@ -243,6 +243,7 @@ export const AULAS: readonly Aula[] = [
       { tipo: 'dele', lance: 'nao_quero' },
       { tipo: 'fala', texto: 'Ele correu. Não faz mal: quando ele corre, o canto conta como vencido e as cartas da sua mão dão Lastro mesmo sem jogar.' },
       { tipo: 'conta', gloria: 159 },
+      { tipo: 'fala', texto: 'E se ele corre tendo jogo para ganhar de você, é blefe: +1 de Gana.' },
       { tipo: 'fala', texto: 'Meta batida de novo! E guarde uma coisa: cada mate que sobra no fim da mesa vira 1 pila, o dinheiro do jogo.' },
     ],
   },

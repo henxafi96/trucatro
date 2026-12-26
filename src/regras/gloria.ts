@@ -1,8 +1,9 @@
+import { blefesDe } from './blefe';
 import { type Carta, lastro as lastroDaCarta, nomeCarta } from './cartas';
 import type { Canto, Jogador, LeituraDaMao } from './mao';
 
 /** Jogadas sem canto que também podem ser benzidas (ganhar nível). */
-export type JogadaEspecial = 'vaza_seca' | 'parda_vencida';
+export type JogadaEspecial = 'vaza_seca' | 'parda_vencida' | 'blefe';
 export type Benzivel = Canto | JogadaEspecial;
 
 export const BENZIVEIS: Benzivel[] = [
@@ -16,6 +17,7 @@ export const BENZIVEIS: Benzivel[] = [
   'vale_quatro',
   'vaza_seca',
   'parda_vencida',
+  'blefe',
 ];
 
 /** Quanto cada canto vencido soma ao multiplicador (Gana). */
@@ -53,6 +55,8 @@ export const LASTRO_POR_NIVEL = 15;
 export const GLORIA_POR_TENTO = 20;
 /** Gana extra por vencer a mão. */
 export const GANA_MAO_VENCIDA = 1;
+/** Gana extra por blefe que deu certo: o outro correu, mas ganharia se pagasse para ver. */
+export const GANA_BLEFE = 1;
 /** Marcas nas cartas, ao vencer uma vaza. */
 export const LASTRO_FERRO = 20;
 export const GANA_BENTA = 2;
@@ -123,10 +127,11 @@ const NOME_MARCA_PASSO = { ferro: 'Marca de Ferro', benta: 'Marca Benta', vidro:
 
 /**
  * Glória que `jogador` marcou numa mão terminada:
- * Glória = (Lastro + 20 × Tentos) × Gana. Vencer a mão dá +1 de Gana.
+ * Glória = (Lastro + 20 × Tentos) × Gana. Vencer a mão dá +1 de Gana,
+ * e cada blefe que deu certo também.
  * Envido e flor vencidos somam os pontos feitos ao Lastro.
  * Também devolve os passos, na ordem: cartas (e suas marcas), tentos, cantos (e as marcas das
- * cartas do envido ou da flor vencidos), benzeduras e vidros.
+ * cartas do envido ou da flor vencidos), blefes, benzeduras e vidros.
  */
 /** Cartas que ficaram na mão de quem venceu por "não quero" ou porque o outro foi ao baralho. */
 export function cartasGuardadas(mao: LeituraDaMao, jogador: Jogador): readonly Carta[] {
@@ -248,6 +253,13 @@ export function calcularGloria(
       conquistas.push('parda_vencida');
       passo({ origem: 'canto', canto: 'parda_vencida', texto: 'Parda vencida' });
     }
+  }
+
+  // O outro correu com jogo para ganhar. No envido e no truco da mesma mão, conta duas vezes.
+  for (const _ of blefesDe(mao, jogador)) {
+    gana += GANA_BLEFE;
+    conquistas.push('blefe');
+    passo({ origem: 'canto', canto: 'blefe', texto: `+${GANA_BLEFE} Gana` });
   }
 
   for (const c of conquistas) {

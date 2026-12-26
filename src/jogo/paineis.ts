@@ -62,7 +62,7 @@ export function descreverEscolha(corrida: Corrida, e: EscolhaMala): { titulo: st
     case 'benzedura':
       return {
         titulo: `Benzedura: ${NOME_BENZIVEL[e.alvo]}`,
-        descricao: `Sobe para o nível ${(corrida.niveis[e.alvo] ?? 1) + 1}: +15 de Lastro e +1 de Gana por nível ao vencer.`,
+        descricao: `Sobe para o nível ${(corrida.niveis[e.alvo] ?? 1) + 1}: +15 de Lastro e +1 de Gana por nível ${e.alvo === 'blefe' ? 'quando o adversário correr com jogo para ganhar' : 'ao vencer'}.`,
       };
     case 'carta':
       return {

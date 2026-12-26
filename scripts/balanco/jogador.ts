@@ -238,7 +238,11 @@ export class Jogador {
   perfil(): PerfilBot {
     const p = { ...(this.o.casual ? PERFIS.peao : PERFIL_JOGADOR), ...this.o.perfil };
     const tem = (id: IdAmuleto) => this.c.amuletosAtivos.some((a) => a.id === id);
-    // Amuletos que pagam quando o outro corre pedem mais truco no blefe.
+    // Blefe benzido e amuletos que pagam quando o outro corre pedem mais truco no blefe.
+    if ((this.c.niveis.blefe ?? 1) > 1) {
+      p.blefe = Math.max(p.blefe, 0.5);
+      p.blefeEnvido = Math.max(p.blefeEnvido, 0.4);
+    }
     if (tem('chapeu_tapeado') || tem('cara_de_pau') || tem('chapeu_de_aba_larga')) {
       p.blefe = Math.max(p.blefe, 0.5);
       p.truco -= 0.1;

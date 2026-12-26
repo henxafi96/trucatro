@@ -12,6 +12,7 @@
 //   enxuto     regras de preço para tirar cartas, com quem persegue o baralho pequeno e com o estilo livre
 //   geadas     cada Geada, com jogador bom e casual
 //   trilha     quem está começando (tudo trancado) e quem abriu tudo
+//   blefe      quem joga normal e quem truca quase toda mão, para ver se blefar sempre não vira a melhor jogada
 //   metas      metas de Glória maiores (ex.: ×1,25 em tudo ou só no fim)
 
 import { writeFileSync } from 'node:fs';
@@ -74,6 +75,13 @@ const EXPERIMENTOS: Record<string, () => Grupos> = {
     const trancados = amuletosTrancados(progressoNovo());
     return Object.fromEntries([false, true].flatMap((casual) => [[`${casual ? 'casual' : 'bom'} trancado`, { casual, corrida: { trancados } }], [`${casual ? 'casual' : 'bom'} aberto`, { casual }]]));
   },
+  blefe: () =>
+    Object.fromEntries(
+      [false, true].flatMap((casual) => {
+        const nome = casual ? 'casual' : 'bom';
+        return [[`${nome} normal`, { casual }], [`${nome} truca sempre`, { casual, perfil: { blefe: 1, blefeEnvido: 0.5 } }]];
+      }),
+    ),
   metas: () => ({
     hoje: {},
     'x1,25 em tudo': { metas: [1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25] },
