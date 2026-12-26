@@ -69,7 +69,7 @@ src/versus/   subida da torre e duelo entre dois aparelhos
 scripts/ia/   medir.ts compara o equilíbrio da IA nova com a antiga
 src/jogo/     tela do jogo (Phaser 4); as tintas ficam em paleta.ts e o traço em gravura.ts
 scripts/gravura/, cartas/, retratos/, fundos/   geram a arte (npm run arte)
-scripts/sons/  gera os sons (npm run sons); src/jogo/som.ts toca
+scripts/sons/  gera os sons (npm run sons) e corta as vozes gravadas (npm run vozes); src/jogo/som.ts toca
 src/cli/      jogo de teste no terminal
 tests/        testes (vitest)
 ```

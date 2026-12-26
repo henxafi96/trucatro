@@ -14,8 +14,25 @@ export type NomeSom = keyof typeof SONS;
 export const VOLTA_FUNDO = 16;
 const VOLUME_FUNDO = 0.32;
 
+/** Assombrações: cada uma fala com a sua voz, uma gravação com filtros (`scripts/sons/filtros.ts`). */
+export const VOZES_ASSOMBRADAS = ['boitata', 'teiniagua', 'lobisomem', 'mula_sem_cabeca', 'noiva_da_serra', 'fantasma_tropeiro', 'baile_dos_enforcados', 'mae_dagua', 'porca_dos_sete_leitoes'] as const;
+/** Todas as vozes (`npm run vozes`): as gravadas (1 a 4 de mulher, 5 de homem); a dos adversários homens, feita com filtro até chegar uma gravada; e as assombradas. */
+export const VOZES = ['1', '2', '3', '4', '5', 'homem', ...VOZES_ASSOMBRADAS] as const;
+export type Voz = (typeof VOZES)[number];
+/** As duas vozes do jogador, que escolhe em Configurações. Ninguém mais fala com elas. */
+export const VOZ_DO_JOGADOR = { feminina: '2', masculina: '5' } as const satisfies Record<string, Voz>;
+export const GRITOS = ['truco', 'retruco', 'vale_quatro', 'quis', 'nao_quis', 'envido', 'real_envido', 'falta_envido', 'flor', 'contraflor', 'contraflor_resto', 'baralho'] as const;
+export type NomeVoz = (typeof GRITOS)[number];
+/** Cada voz tem uma gravação de cada grito, menos nestes casos. Sem nenhuma, toca só o som. */
+const FORA_DA_CONTA: Partial<Record<`${Voz}-${NomeVoz}`, number>> = { '1-flor': 2, '1-baralho': 0, '4-baralho': 2 };
+const quantas = (voz: Voz, grito: NomeVoz) => FORA_DA_CONTA[`${voz}-${grito}`] ?? 1;
+/** Quem fala com voz gravada, pelo retrato: as mais velhas com a 1, as mais moças com a 3 e a 4. Os outros têm a voz de homem. */
+const MULHERES: Record<string, Voz> = { benzedeira: '1', comadre: '1', lavadeira: '1', prenda: '3', professora: '3', campeira: '4', tropeira: '4' };
+/** Com a voz por cima, a batida ou a gaita do canto recua. */
+const VOLUME_SOB_A_VOZ = 0.45;
+
 const arquivos = new Map<string, AudioBuffer>();
-const vez = new Map<NomeSom, number>();
+const vez = new Map<string, number>();
 let ctx: AudioContext | null = null;
 let saida: AudioNode;
 let querFundo = false;
@@ -33,13 +50,22 @@ export function prepararSom() {
   });
 }
 
+/** Todos os arquivos, sem o `.mp3`: primeiro os sons, depois as vozes. */
+export function arquivosDeSom(): string[] {
+  const varios = (nome: string, n: number) => Array.from({ length: n }, (_, i) => `${nome}-${i}`);
+  return [
+    ...Object.entries(SONS).flatMap(([nome, n]) => varios(`sons/${nome}`, n)),
+    ...VOZES.flatMap((voz) => GRITOS.flatMap((g) => varios(`vozes/${voz}-${g}`, quantas(voz, g)))),
+  ];
+}
+
 async function baixar() {
   const decodificador = new OfflineAudioContext(1, 1, 44100);
-  const fila = Object.entries(SONS).flatMap(([nome, n]) => Array.from({ length: n }, (_, i) => `${nome}-${i}`));
+  const fila = arquivosDeSom();
   const buscar = async () => {
     for (let nome = fila.shift(); nome; nome = fila.shift()) {
       try {
-        const r = await fetch(`sons/${nome}.mp3`);
+        const r = await fetch(`${nome}.mp3`);
         if (r.ok) arquivos.set(nome, await decodificador.decodeAudioData(await r.arrayBuffer()));
       } catch {
         // sem este som, o jogo segue mudo neste momento
@@ -71,16 +97,45 @@ function acordar() {
 }
 
 /** Toca um som, `atraso` milissegundos depois. Sem `qual`, as variações se revezam. */
-export function tocar(nome: Exclude<NomeSom, 'fundo'>, { atraso = 0, qual }: { atraso?: number; qual?: number } = {}) {
-  if (!config.sons || ctx?.state !== 'running') return;
-  const i = qual ?? (vez.get(nome) ?? 0) % SONS[nome];
+export function tocar(nome: Exclude<NomeSom, 'fundo'>, { atraso = 0, qual, volume = 1 }: { atraso?: number; qual?: number; volume?: number } = {}) {
+  soltarSom(`sons/${nome}`, SONS[nome], { atraso, qual, volume });
+}
+
+/** Solta uma das `n` variações de um arquivo. Devolve se tocou. */
+function soltarSom(nome: string, n: number, { atraso = 0, qual, volume = 1 }: { atraso?: number; qual?: number; volume?: number }): boolean {
+  if (!config.sons || ctx?.state !== 'running') return false;
+  const i = qual ?? (vez.get(nome) ?? 0) % n;
   if (qual === undefined) vez.set(nome, i + 1);
   const som = arquivos.get(`${nome}-${i}`);
-  if (!som) return;
+  if (!som) return false;
   const fonte = ctx.createBufferSource();
   fonte.buffer = som;
-  fonte.connect(saida);
+  if (volume === 1) fonte.connect(saida);
+  else {
+    const g = ctx.createGain();
+    g.gain.value = volume;
+    fonte.connect(g).connect(saida);
+  }
   fonte.start(ctx.currentTime + atraso / 1000);
+  return true;
+}
+
+/** A voz de um personagem, pelo retrato (`comadre` ou `retrato-comadre`). */
+export function vozDoRetrato(retrato: string | null): Voz {
+  const id = (retrato ?? '').replace('retrato-', '');
+  return VOZES_ASSOMBRADAS.find((v) => v === id) ?? MULHERES[id] ?? 'homem';
+}
+
+/** O grito gravado por cima do som do canto. Com as vozes desligadas, só o som, cheio. */
+function gritar(grito: NomeVoz, som: Exclude<NomeSom, 'fundo'>, voz: Voz) {
+  const n = quantas(voz, grito);
+  const falou = config.vozes && n > 0 && soltarSom(`vozes/${voz}-${grito}`, n, {});
+  tocar(som, { volume: falou ? VOLUME_SOB_A_VOZ : 1 });
+}
+
+/** Amostra da voz escolhida em Configurações. */
+export function ouvirMinhaVoz() {
+  gritar('truco', 'truco', VOZ_DO_JOGADOR[config.minhaVoz]);
 }
 
 /** Liga o som de fundo enquanto a cena da mesa estiver aberta. */
@@ -96,7 +151,7 @@ export function fundoDaMesa(cena: { events: { once(ev: string, f: () => void): u
 /** Deixa o fundo como as configurações e a tela pedem. */
 export function acertarFundo() {
   if (!ctx) return;
-  const som = arquivos.get('fundo-0');
+  const som = arquivos.get('sons/fundo-0');
   const ligar = querFundo && config.sons && config.somDeFundo && !!som;
   if (ligar && !fundo) {
     const fonte = ctx.createBufferSource();
@@ -140,30 +195,33 @@ const CHEGADA = 130;
 
 /**
  * O som (e a vibração) do que acabou de acontecer na mão. `meu`: foi este jogador quem fez.
+ * `retrato`: o de quem fez, quando não é este jogador; dá a voz do personagem.
  * Um erro aqui nunca pode parar a mesa: o lance já valeu e a tela ainda vai ser redesenhada.
  */
-export function somDoEvento(e: Evento, meu: boolean) {
+export function somDoEvento(e: Evento, meu: boolean, retrato: string | null = null) {
   try {
-    tocarEvento(e, meu);
+    tocarEvento(e, meu, meu ? VOZ_DO_JOGADOR[config.minhaVoz] : vozDoRetrato(retrato));
   } catch (erro) {
     console.error(erro);
   }
 }
 
-function tocarEvento(e: Evento, meu: boolean) {
+function tocarEvento(e: Evento, meu: boolean, voz: Voz) {
   switch (e.tipo) {
     case 'cantou': {
       const som = somDoCanto(e.canto);
-      tocar(som);
+      gritar(e.canto, som, voz);
       if (!meu) vibrar(som === 'envido' ? 40 : [60, 40, 120]);
       break;
     }
     case 'quis':
-      tocar('quero');
+      gritar('quis', 'quero', voz);
       break;
     case 'nao_quis':
+      gritar('nao_quis', 'naoquero', voz);
+      break;
     case 'foi_ao_baralho':
-      tocar('naoquero');
+      gritar('baralho', 'naoquero', voz);
       break;
     case 'jogou':
       somDaCarta(e.carta);

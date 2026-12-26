@@ -5,7 +5,7 @@ import { GUIA } from './guia';
 import { alternarTelaCheia, telaCheiaDisponivel } from './teclado';
 import { PALETA } from './paleta';
 import { mudarTudoAberto, trilha } from './salvar-trilha';
-import { acertarFundo, podeVibrar } from './som';
+import { acertarFundo, ouvirMinhaVoz, podeVibrar } from './som';
 import { temToqueDoIphone } from './toque-iphone';
 
 export interface ItemMenu {
@@ -91,6 +91,18 @@ export function mostrarConfiguracoes(cena: Phaser.Scene, aoFechar: () => void) {
       'Configurações',
       [
         { rotulo: `Sons: ${simNao(config.sons)}`, acao: mudar(() => (config.sons = !config.sons)) },
+        { rotulo: `Vozes nos cantos: ${simNao(config.vozes)}`, acao: mudar(() => (config.vozes = !config.vozes)) },
+        ...(config.vozes
+          ? [
+              {
+                rotulo: `Sua voz: ${config.minhaVoz}`,
+                acao: mudar(() => {
+                  config.minhaVoz = config.minhaVoz === 'masculina' ? 'feminina' : 'masculina';
+                  ouvirMinhaVoz();
+                }),
+              },
+            ]
+          : []),
         { rotulo: `Fogo e grilos ao fundo: ${simNao(config.somDeFundo)}`, acao: mudar(() => (config.somDeFundo = !config.somDeFundo)) },
         ...(podeVibrar() || temToqueDoIphone() ? [{ rotulo: `Vibração: ${simNao(config.vibrar)}`, acao: mudar(() => (config.vibrar = !config.vibrar)) }] : []),
         { rotulo: `Adversário joga: ${NOME_VELOCIDADE[config.velocidade]}`, acao: mudar(() => (config.velocidade = PROXIMA_VELOCIDADE[config.velocidade])) },

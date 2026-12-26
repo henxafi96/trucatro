@@ -367,7 +367,7 @@ export class CenaLuta extends Phaser.Scene {
     this.ultimaJogada = null;
     for (const e of novos) {
       this.reagir(e);
-      somDoEvento(e, e.tipo === 'vaza' ? e.vencedor === this.eu : 'jogador' in e && e.jogador === this.eu);
+      somDoEvento(e, e.tipo === 'vaza' ? e.vencedor === this.eu : 'jogador' in e && e.jogador === this.eu, this.retratoDe('ele'));
     }
     if (this.mao.terminada) this.fimDaMao();
     else {

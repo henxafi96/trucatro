@@ -404,7 +404,7 @@ export class CenaMesa extends Phaser.Scene {
     this.ultimaJogada = null;
     for (const e of novos) {
       this.reagir(e);
-      somDoEvento(e, this.foiMeu(e));
+      somDoEvento(e, this.foiMeu(e), this.chaveRetrato());
     }
     const ganhou = this.cantoQueSubiuAGana();
     if (this.mao.terminada) {
