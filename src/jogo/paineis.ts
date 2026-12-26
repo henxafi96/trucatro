@@ -11,6 +11,7 @@ import {
   NAIPES,
   MARCAS,
   NOME_MALA,
+  PRECO_TIRAR_CARTA,
   carta,
   estatisticasBaralho,
   forca,
@@ -265,7 +266,7 @@ export function mostrarBaralho(
   };
   if (!selecao) atualizarResumo();
   const dicaInicial = servicos
-    ? `Toque numa carta para tirá-la (${corrida.precoTirarCarta} pila) ou gravar uma marca na Ferraria (${corrida.precoFerraria} pila).`
+    ? `Toque numa carta: tirar custa ${corrida.precoTirarCarta} pila (volta a ${PRECO_TIRAR_CARTA} ao vencer o Patrão) e gravar uma marca custa ${corrida.precoFerraria}.`
     : 'Toque numa carta com marca para ver o que ela faz.';
   const info = texto(cena, LARGURA / 2, topo + 1050, dicaInicial, 20, PALETA.cinza, {
     align: 'center',
