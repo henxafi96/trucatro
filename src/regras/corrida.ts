@@ -16,6 +16,7 @@ import {
   comparadorComAmuletos,
   definicao,
   forcaComAmuletos,
+  miuda,
   regrasEnvidoDosAmuletos,
 } from './amuletos';
 import {
@@ -45,6 +46,7 @@ import { Mesa, type OpcoesMesa } from './mesa';
 import type { DadosMesaSolo } from './mesa-solo';
 import { estatisticasBaralho } from './baralho';
 import { BARALHOS, type IdBaralho } from './baralhos';
+import { MAIOR_GEADA, type RegrasDaGeada, regrasDaGeada } from './geadas';
 
 /**
  * Metas de Glória por pago (linhas) e mesa (Peão, Capataz, Patrão).
@@ -270,10 +272,25 @@ export interface DadosCorrida {
   matesPerdidos?: number;
   baralhoDeSaida?: IdBaralho;
   pessoas?: Pessoas;
+  geada?: number;
+  trancados?: IdAmuleto[];
+  estreias?: IdAmuleto[];
+  estreados?: IdAmuleto[];
+  vazasMiudas?: number;
   /** Saves de antes do trio. */
   emDupla?: boolean;
   /** Mesa em andamento; o resto do save é a corrida como estava ao sentar (veja `MesaSolo`). */
   mesa?: DadosMesaSolo;
+}
+
+/** O que muda na corrida conforme o que o jogador já abriu na trilha (veja `progresso.ts`). */
+export interface OpcoesCorrida {
+  /** Nível de dificuldade, de 0 (sem Geada) a 8. */
+  geada?: number;
+  /** Amuletos que ainda não podem aparecer. */
+  trancados?: readonly IdAmuleto[];
+  /** Amuletos recém-abertos, com lugar garantido na mercadoria. */
+  estreias?: readonly IdAmuleto[];
 }
 
 /** A benfeitoria oferecida nesta visita ao Bolicho. */
@@ -356,6 +373,17 @@ export class Corrida {
   get emDupla(): boolean {
     return this.pessoas > 1;
   }
+  /** Nível de dificuldade: cada Geada soma a regra das anteriores. */
+  readonly geada: number;
+  private readonly regraGeada: RegrasDaGeada;
+  /** Amuletos que o jogador ainda não abriu na trilha: não aparecem nesta corrida. */
+  readonly trancados: readonly IdAmuleto[];
+  /** Amuletos recém-abertos que ainda têm lugar garantido na mercadoria. */
+  estreias: IdAmuleto[];
+  /** Estreias que já apareceram nesta corrida. */
+  estreados: IdAmuleto[] = [];
+  /** Vazas vencidas com 4, 5 ou 6 na corrida (abre o Baralho Miúdo). */
+  vazasMiudas = 0;
   /** Causos da Carreira e da Romaria usados na mão em andamento. */
   private efeitosDaMao: { mao: LeituraDaMao; carreira: number; romaria: number } | null = null;
   /** Carta do adversário espiada (Causo do Bombeiro). */
@@ -375,7 +403,12 @@ export class Corrida {
     private aleatorio: Aleatorio = Math.random,
     /** Baralho de saída escolhido no começo da corrida. */
     readonly baralhoDeSaida: IdBaralho = 'normal',
+    { geada = 0, trancados = [], estreias = [] }: OpcoesCorrida = {},
   ) {
+    this.geada = Math.max(0, Math.min(MAIOR_GEADA, Math.floor(geada)));
+    this.regraGeada = regrasDaGeada(this.geada);
+    this.trancados = [...trancados];
+    this.estreias = [...estreias];
     const saida = BARALHOS[baralhoDeSaida];
     this.baralho = saida.cartas();
     this.amuletos = (saida.amuletos ?? []).map((a) => ({ ...a }));
@@ -408,13 +441,17 @@ export class Corrida {
   infoMesa(indice: number): { tipo: TipoMesa; chefe: IdChefe | null; meta: number; premio: number } {
     const tipo = TIPOS_MESA[indice]!;
     const chefe = tipo === 'patrao' ? (this.chefes[this.pago - 1] ?? null) : null;
-    const base = metaBase(this.pago, indice, chefe) * fatorDaMeta(this.pessoas, this.pago);
+    const base = metaBase(this.pago, indice, chefe) * fatorDaMeta(this.pessoas, this.pago) * this.regraGeada.fatorMeta;
     return {
       tipo,
       chefe,
       meta: Math.round(chefe === 'agiota' ? base * 1.25 : base),
-      premio: PREMIO_MESA[tipo] * (chefe === 'agiota' ? 2 : 1),
+      premio: this.premioDaMesa(tipo, chefe),
     };
+  }
+  private premioDaMesa(tipo: TipoMesa, chefe: IdChefe | null): number {
+    const base = PREMIO_MESA[tipo] - (tipo === 'peao' ? this.regraGeada.menosPremioPeao : 0);
+    return base * (chefe === 'agiota' ? 2 : 1);
   }
   /** Como terminou uma mesa já passada deste pago. */
   resultadoNoPago(indice: number): 'vitoria' | 'pulada' | null {
@@ -433,7 +470,7 @@ export class Corrida {
   get matesPorMesa(): number {
     if (this.chefeAtual === 'posteiro') return 1;
     const benf = (this.tem('acude') ? 2 : this.tem('poco_dagua') ? 1 : 0) - this.matesPerdidos;
-    return Math.max(0, 3 + benf) + this.amuletosAtivos.reduce((s, a) => s + (definicao(a.id).matesExtras ?? 0), 0);
+    return Math.max(0, 3 + benf - this.regraGeada.menosMates) + this.amuletosAtivos.reduce((s, a) => s + (definicao(a.id).matesExtras ?? 0), 0);
   }
   /** Rebenque: o adversário aceita menos os trucos do jogador. */
   get adversarioMedroso(): boolean {
@@ -448,7 +485,7 @@ export class Corrida {
   }
   get custoTroca(): number {
     if (this.tem('compadre_mascate') && this.trocasNoBolicho === 0) return 0;
-    return Math.max(0, CUSTO_TROCA_BASE + this.trocasNoBolicho - (this.tem('mascate_amigo') ? 2 : 0));
+    return Math.max(0, CUSTO_TROCA_BASE + this.regraGeada.maisCustoTroca + this.trocasNoBolicho - (this.tem('mascate_amigo') ? 2 : 0));
   }
   /** O jogador já tem esta benfeitoria? */
   tem(b: IdBenfeitoria): boolean {
@@ -499,7 +536,7 @@ export class Corrida {
   /** Teto dos juros (Bolsa de Couro). */
   get tetoJuros(): number {
     const benf = this.tem('cofre_de_ferro') ? 10 : this.tem('livro_caixa') ? 7 : 5;
-    return Math.max(benf, ...this.amuletosAtivos.map((a) => definicao(a.id).tetoJuros ?? 5));
+    return Math.max(benf, ...this.amuletosAtivos.map((a) => definicao(a.id).tetoJuros ?? 5)) - this.regraGeada.menosTetoJuros;
   }
 
   // ---------- Mesa ----------
@@ -576,6 +613,7 @@ export class Corrida {
       pontuar: (base, ctx) => {
         for (const a of amuletos) this.pilaDeAmuletos += definicao(a.id).pilaPorMao?.(ctx.mao) ?? 0;
         const venceu = ctx.mao.vazas.filter((v) => v.vencedor === 0 && v.cartas[0]).map((v) => v.cartas[0]!);
+        this.vazasMiudas += venceu.filter(miuda).length;
         let ajustada = base;
         const causos = this.efeitosDaMao?.mao === ctx.mao ? this.efeitosDaMao : null;
         if (causos) {
@@ -731,6 +769,7 @@ export class Corrida {
         };
         break;
     }
+    if (this.regraGeada.menosTentos) opcoes.alvoAdversario = (opcoes.alvoAdversario ?? 12) - this.regraGeada.menosTentos;
     const alvoExtra = amuletos.reduce((s, a) => s + (definicao(a.id).alvoExtra ?? 0), 0);
     if (alvoExtra) {
       opcoes.alvoAdversario = (opcoes.alvoAdversario ?? 12) + alvoExtra;
@@ -838,7 +877,7 @@ export class Corrida {
       return;
     }
     this.mesasVencidas++;
-    const premio = PREMIO_MESA[this.tipoMesa] * (this.chefeAtual === 'agiota' ? 2 : 1);
+    const premio = this.premioDaMesa(this.tipoMesa, this.chefeAtual);
     const ativos = this.amuletosAtivos;
     const info = { tentosAdversario: mesa.tentosAdversario, matesSobrando: mesa.mates, matesPorMesa: mesa.matesPorMesa };
     for (const a of ativos) {
@@ -874,6 +913,7 @@ export class Corrida {
   /** Dá para pular a mesa do Peão ou do Capataz antes de jogar a primeira mão. */
   get podePular(): boolean {
     if (this.fase !== 'mesa' || this.tipoMesa === 'patrao') return false;
+    if (this.tipoMesa === 'capataz' && this.regraGeada.semPularCapataz) return false;
     const m = this._mesa;
     return !m || (m.historico.length === 0 && (!m.maoAtual || m.maoAtual.eventos.length === 0));
   }
@@ -1036,11 +1076,11 @@ export class Corrida {
   ): IdAmuleto | null {
     if (!raridade) raridade = this.sortearRaridade();
     // Lendários: só na mala de amuletos, a partir do pago PAGO_DOS_LENDARIOS, e um por corrida.
-    const lendarioLiberado =
-      podeLendario && this.pago >= PAGO_DOS_LENDARIOS && !this.amuletos.some((a) => AMULETOS[a.id].raridade === 'lendario');
-    if (raridade === 'lendario' && !lendarioLiberado) raridade = 'epico';
+    const lendarioLiberado = podeLendario && this.lendarioLiberado;
+    if (raridade === 'lendario' && (!lendarioLiberado || this.tudoTrancado('lendario'))) raridade = 'epico';
+    if (raridade === 'epico' && this.tudoTrancado('epico')) raridade = 'raro';
     let livres = IDS_AMULETOS.filter(
-      (id) => !excluir.has(id) && (AMULETOS[id].raridade !== 'lendario' || lendarioLiberado),
+      (id) => !excluir.has(id) && !this.trancados.includes(id) && (AMULETOS[id].raridade !== 'lendario' || lendarioLiberado),
     );
     if (doEstilo) {
       const meus = this.estilos;
@@ -1050,6 +1090,24 @@ export class Corrida {
     if (livres.length === 0) return null;
     const daRaridade = livres.filter((id) => AMULETOS[id].raridade === raridade);
     return this.sortear(daRaridade.length ? daRaridade : livres);
+  }
+
+  private get lendarioLiberado(): boolean {
+    return this.pago >= PAGO_DOS_LENDARIOS && !this.amuletos.some((a) => AMULETOS[a.id].raridade === 'lendario');
+  }
+
+  /** O jogador ainda não abriu nenhum amuleto desta raridade. */
+  private tudoTrancado(raridade: Raridade): boolean {
+    return this.trancados.length > 0 && IDS_AMULETOS.every((id) => AMULETOS[id].raridade !== raridade || this.trancados.includes(id));
+  }
+
+  /** Estreia: um amuleto recém-aberto que ainda não apareceu entra na mercadoria com certeza. */
+  private estrear(lendario: boolean, excluir: ReadonlySet<IdAmuleto>): IdAmuleto | null {
+    const id = this.estreias.find((e) => (AMULETOS[e].raridade === 'lendario') === lendario && !excluir.has(e));
+    if (!id) return null;
+    this.estreias = this.estreias.filter((e) => e !== id);
+    this.estreados.push(id);
+    return id;
   }
 
   /** Sorteia a raridade de um amuleto (Sesmaria e Sesmaria Grande dobram raros e épicos). */
@@ -1108,7 +1166,9 @@ export class Corrida {
     const oferta: ItemBolicho[] = [];
     for (let i = 0; i < this.amuletosNoBolicho; i++) {
       // As vagas pares (2ª e 4ª) costumam puxar para o estilo dos amuletos que você tem.
-      const id = this.sortearAmuleto(excluir, undefined, i % 2 === 1 && this.aleatorio() < CHANCE_DO_ESTILO);
+      // Uma estreia por visita, na primeira vaga.
+      const estreia = i === 0 && this.trocasNoBolicho === 0 ? this.estrear(false, excluir) : null;
+      const id = estreia ?? this.sortearAmuleto(excluir, undefined, i % 2 === 1 && this.aleatorio() < CHANCE_DO_ESTILO);
       if (!id) break;
       excluir.add(id);
       const acabamento = this.sortearAcabamento();
@@ -1214,8 +1274,9 @@ export class Corrida {
         break;
       case 'amuletos': {
         const excluir = new Set<IdAmuleto>(this.amuletos.map((a) => a.id));
+        const podeLendario = this.lendarioLiberado;
         for (let i = 0; i < 3; i++) {
-          const id = this.sortearAmuleto(excluir, undefined, i === 0 && this.aleatorio() < CHANCE_DO_ESTILO, true);
+          const id = (i === 0 && podeLendario ? this.estrear(true, excluir) : null) ?? this.sortearAmuleto(excluir, undefined, i === 0 && this.aleatorio() < CHANCE_DO_ESTILO, true);
           if (!id) break;
           excluir.add(id);
           opcoes.push({ tipo: 'amuleto', id });
@@ -1590,13 +1651,22 @@ export class Corrida {
       matesPerdidos: this.matesPerdidos,
       baralhoDeSaida: this.baralhoDeSaida,
       pessoas: this.pessoas,
+      geada: this.geada,
+      trancados: [...this.trancados],
+      estreias: this.estreias,
+      estreados: this.estreados,
+      vazasMiudas: this.vazasMiudas,
     });
   }
 
   static deDados(d: DadosCorrida, aleatorio: Aleatorio = Math.random): Corrida {
     if (d.versao !== 1) throw new Error('Versão de save desconhecida.');
     // Montar a corrida sorteia os chefes, que o save substitui: não gasta o sorteio de quem continua.
-    const c = new Corrida(Math.random, d.baralhoDeSaida && d.baralhoDeSaida in BARALHOS ? d.baralhoDeSaida : 'normal');
+    const c = new Corrida(Math.random, d.baralhoDeSaida && d.baralhoDeSaida in BARALHOS ? d.baralhoDeSaida : 'normal', {
+      geada: d.geada,
+      trancados: d.trancados?.filter((id) => id in AMULETOS),
+      estreias: d.estreias?.filter((id) => id in AMULETOS),
+    });
     c.aleatorio = aleatorio;
     const dados = structuredClone(d);
     c.pago = dados.pago;
@@ -1619,6 +1689,8 @@ export class Corrida {
     } else c.malaAberta = null;
     c.prendas = dados.prendas ?? [];
     c.vitoriasPorCanto = dados.vitoriasPorCanto ?? {};
+    c.estreados = dados.estreados ?? [];
+    c.vazasMiudas = dados.vazasMiudas ?? 0;
     c.diario = dados.diario ?? { mesas: [], acoes: [] };
     c.carneacoes = dados.carneacoes ?? 0;
     c.benfeitorias = (dados.benfeitorias ?? []).filter((id) => id in BENFEITORIAS);

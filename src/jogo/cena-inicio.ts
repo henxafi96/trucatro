@@ -4,12 +4,14 @@ import { CORES, LARGURA, PAISAGEM, aoGirar, carregarArteDasCartas, carregarIcone
 import { carregarFundos, fundoFixo } from './cenario';
 import { carregarCorrida, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
-import { mostrarEscolhaDoBaralho, mostrarOrdemDasCartas } from './paineis';
+import { mostrarOrdemDasCartas } from './paineis';
 import { temConvite } from './cena-sala-dupla';
 import { codigoDoConvite } from './sessao-online';
 import { nomesDoAdversario } from './textos';
 import { mostrarMinhasCorridas, registrarCorrida } from './registro';
 import { PALETA } from './paleta';
+import { abrirTrilha, opcoesDaTrilha } from './salvar-trilha';
+import { escolherSaida, mostrarTrilha } from './trilha';
 
 export class CenaInicio extends Phaser.Scene {
   constructor() {
@@ -40,6 +42,7 @@ export class CenaInicio extends Phaser.Scene {
     fundoFixo(this, 'capa');
     const save = carregarCorrida();
     const salva = save?.corrida ?? null;
+    abrirTrilha(salva);
     const cx = PAISAGEM ? 950 : LARGURA / 2;
     let y = PAISAGEM ? (salva ? 110 : 170) : salva ? 812 : 866;
     if (PAISAGEM || !salva) texto(this, cx, y, 'Truco gaudério em oito pagos', PAISAGEM ? 28 : 26, PALETA.papel);
@@ -64,6 +67,7 @@ export class CenaInicio extends Phaser.Scene {
         ['Em trio', () => this.scene.start('sala-dupla', { pessoas: 3 }), ['t']],
       ],
       [
+        ['A trilha', () => mostrarTrilha(this)],
         ['Minhas corridas', () => mostrarMinhasCorridas(this, () => {})],
         ['Lista de cartas', () => mostrarOrdemDasCartas(this, [], [], () => {})],
       ],
@@ -85,10 +89,10 @@ export class CenaInicio extends Phaser.Scene {
   }
 
   private novaCorrida(salva: Corrida | null) {
-    mostrarEscolhaDoBaralho(this, salva ? 'Começar outra abandona a corrida salva.' : '', (baralho) => {
+    escolherSaida(this, salva ? 'Começar outra abandona a corrida salva.' : '', (baralho, geada) => {
       // Começar outra por cima da salva conta como abandonar a antiga.
       if (salva) registrarCorrida(salva, 'abandonada');
-      const c = new Corrida(Math.random, baralho);
+      const c = new Corrida(Math.random, baralho, opcoesDaTrilha(geada));
       salvarCorrida(c);
       this.scene.start('caminho', { corrida: c });
     });
