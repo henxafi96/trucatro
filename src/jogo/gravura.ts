@@ -113,7 +113,7 @@ export function cortes(g: Grafico, cor: number, x: number, y: number, larg: numb
   return g;
 }
 
-/** Pila: a moeda do naipe de ouros. */
+/** Pila: a moeda do jogo, cheia de colorado para aparecer pequena (não é a do naipe de ouros). */
 export function moeda(g: Grafico, x: number, y: number, r: number): Grafico {
   g.fillStyle(CORES.papel).fillCircle(x, y, r * 1.12);
   g.fillStyle(CORES.tinta).fillCircle(x, y, r);

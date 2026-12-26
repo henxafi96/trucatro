@@ -22,6 +22,8 @@ Roguelike de truco gaudério em TypeScript. O dono do projeto não programa: tod
 
 - Visual (decisão do dono): gravura em linóleo do pampa, quatro tintas. Cores só de `src/jogo/paleta.ts` (`PALETA` para textos, `CORES` de `gravura.ts` para preencher); blocos com `placa`, `recorte`, `contorno` e afins, borda reta e sombra dura. Nada de degradê, desfoque, canto redondo, transparência, itálico ou rótulo todo em maiúsculas. Letra Bitter (600, 800, 900), que não tem ← → ≥ ✓. Chapéu sempre de aba curta com barbicacho; o dono não quer nada que lembre México.
 
+- Naipes e manilhas (decisão do dono, dez/2026): espadas e paus (escuros) e copas e ouros (colorados) se separam pela forma, por acessibilidade: não troque um desenho sem conferir o par na carta de 43 de largura. As quatro manilhas têm arte própria em bloco cheio (`scripts/cartas/manilhas.ts`); a carta escondida da Teiniaguá usa a arte de número 0.
+
 - Som (decisão do dono, dez/2026): mistura de três estilos, feitos por conta em `scripts/sons/` (`MISTURA` em `estilos.ts` diz qual estilo cada momento usa; `npm run sons` gera `public/sons/`, precisa do ffmpeg). Tudo toca por `src/jogo/som.ts`: `tocar`, `somDoEvento` (lances da mão, nos três modos) e `fundoDaMesa`. O navegador do iPhone não deixa o jogo vibrar; `vibrar` só funciona no Android.
 
 ## Comandos

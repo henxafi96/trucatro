@@ -9,7 +9,8 @@ import type { Naipe } from './naipes';
 
 const destino = pasta('cartas');
 const NAIPES: Naipe[] = ['espadas', 'paus', 'copas', 'ouros'];
-const NUMEROS = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12];
+/** O 0 é a carta com o número escondido (Teiniaguá). */
+const NUMEROS = [0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12];
 const TAMANHOS = { g: 400, m: 200, p: 100 };
 
 const artes: [string, string][] = [['verso', svgVerso()]];

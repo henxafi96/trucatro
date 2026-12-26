@@ -92,8 +92,8 @@ export function criarCarta(
   const alt = larg * 1.45;
   const cont = cena.add.container(x, y);
   if (opcoes.escondida) {
-    // O ás do naipe, sem número: só dá para saber o naipe.
-    arteDaCarta(cena, cont, chaveArte({ numero: 1, naipe: c.naipe }, larg), larg);
+    // O naipe sozinho (arte 0), e não o ás: a arte do espadão e a do pauzão são só deles.
+    arteDaCarta(cena, cont, chaveArte({ numero: 0, naipe: c.naipe }, larg), larg);
     cont.add(texto(cena, -larg / 2 + larg * 0.15, -alt / 2 + larg * 0.16, '?', Math.round(larg * 0.2), PALETA.tinta, { fontStyle: 'bold' }));
     cont.add(texto(cena, larg / 2 - larg * 0.15, alt / 2 - larg * 0.16, '?', Math.round(larg * 0.2), PALETA.tinta, { fontStyle: 'bold' }));
     return cont;
@@ -120,10 +120,10 @@ export const TAMANHOS_ARTE = ['g', 'm', 'p'] as const;
 export const NUMEROS_CARTA = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12] as const;
 export const NAIPES_CARTA = ['espadas', 'paus', 'copas', 'ouros'] as const;
 
-/** Manda o carregador buscar a arte das 40 cartas (chamado no preload da primeira cena). */
+/** Manda o carregador buscar a arte das 40 cartas e a do naipe sozinho, número 0 (chamado no preload da primeira cena). */
 export function carregarArteDasCartas(cena: Phaser.Scene) {
   for (const n of NAIPES_CARTA) {
-    for (const num of NUMEROS_CARTA) {
+    for (const num of [0, ...NUMEROS_CARTA]) {
       for (const t of TAMANHOS_ARTE) cena.load.image(`carta-${n}-${num}-${t}`, `cartas/${n}-${num}-${t}.webp`);
     }
   }
@@ -155,7 +155,7 @@ export function imagemDoItem(cena: Phaser.Scene, id: string, x: number, y: numbe
 
 /** Arte mais perto do tamanho em que a carta aparece. */
 const tamanhoArte = (larg: number) => (larg >= 110 ? 'g' : larg >= 56 ? 'm' : 'p');
-const chaveArte = (c: Pick<Carta, 'numero' | 'naipe'>, larg: number) => `carta-${c.naipe}-${c.numero}-${tamanhoArte(larg)}`;
+const chaveArte = (c: { numero: number; naipe: Carta['naipe'] }, larg: number) => `carta-${c.naipe}-${c.numero}-${tamanhoArte(larg)}`;
 
 /** Verso da carta. */
 export function criarVerso(cena: Phaser.Scene, x: number, y: number, larg: number): Phaser.GameObjects.Container {
