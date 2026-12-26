@@ -19,3 +19,4 @@ export * from './baralhos';
 export * from './benfeitorias';
 export * from './geadas';
 export * from './progresso';
+export * from './aulas';

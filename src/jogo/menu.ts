@@ -151,6 +151,9 @@ function paginar(cena: Phaser.Scene): PaginaGuia[] {
 }
 
 /** "Como jogar": índice dos temas. */
+/** Os primeiros temas do guia são do truco; os outros, da corrida. */
+const TEMAS_DO_TRUCO = 7;
+
 export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void) {
   const paginas = paginar(cena);
   // Uma linha por tema; o painel tem a altura da lista, com o "Fechar" embaixo dela.
@@ -160,8 +163,8 @@ export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void) {
   cont.add(cabecalho(cena, LARGURA / 2, topo + 56, 'Como jogar', 42, PALETA.tinta));
   // Índice em lista: duas seções, um tema por linha.
   const secoes: [string, number, number, number][] = [
-    ['O truco', 0, 8, CORES.tinta],
-    ['O Pago Assombrado', 8, GUIA.length, CORES.colorado],
+    ['O truco', 0, TEMAS_DO_TRUCO, CORES.tinta],
+    ['O Pago Assombrado', TEMAS_DO_TRUCO, GUIA.length, CORES.colorado],
   ];
   const g = cena.add.graphics();
   cont.add(g);

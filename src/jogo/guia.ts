@@ -274,7 +274,7 @@ export const GUIA: TemaGuia[] = [
     ],
   },
   {
-    titulo: 'O modo versus',
+    titulo: 'O truco normal',
     paragrafos: [
       'É truco normal, sem Glória, amuletos nem Bolicho: quem fizer 12 tentos primeiro vence a luta.',
       '## Contra a máquina',

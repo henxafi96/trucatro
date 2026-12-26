@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { Corrida, type MesaSolo } from '../regras';
-import { CORES, LARGURA, PAISAGEM, aoGirar, carregarArteDasCartas, carregarIconesDosItens, carregarRetratos, criarBotao, texto } from './desenho';
+import { TORRE } from '../ia/torre';
+import { CORES, FONTE, PAISAGEM, aoGirar, cabecalho, carregarArteDasCartas, carregarIconesDosItens, carregarRetratos, criarBotao, desenharFolha, encaixarRotulo, texto } from './desenho';
 import { carregarFundos, fundoFixo } from './cenario';
-import { carregarCorrida, salvarCorrida } from './salvar';
+import { carregarCorrida, carregarDupla, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
 import { mostrarOrdemDasCartas } from './paineis';
 import { temConvite } from './cena-sala-dupla';
@@ -10,8 +11,23 @@ import { codigoDoConvite } from './sessao-online';
 import { nomesDoAdversario } from './textos';
 import { mostrarMinhasCorridas, registrarCorrida } from './registro';
 import { PALETA } from './paleta';
+import { corDaLetra } from './gravura';
+import { criarRetrato, mostrarPerfil } from './cena-versus';
+import { carregarPerfil, carregarSala, carregarSubida } from './salvar-versus';
+import { atalho } from './teclado';
 import { abrirTrilha, opcoesDaTrilha } from './salvar-trilha';
 import { escolherSaida, mostrarTrilha } from './trilha';
+
+/** "Pago 3, no Bolicho · 12 pila". */
+function ondeParou(c: Corrida, mesa: MesaSolo | null): string {
+  const onde =
+    c.fase === 'bolicho' || c.fase === 'recompensa'
+      ? 'no Bolicho'
+      : c.fase === 'prenda'
+        ? 'escolhendo a prenda'
+        : `${mesa ? 'no meio da mesa' : 'mesa'} ${nomesDoAdversario(c).do}`;
+  return `Pago ${c.pago}, ${onde} · ${c.pila} pila`;
+}
 
 export class CenaInicio extends Phaser.Scene {
   constructor() {
@@ -37,55 +53,97 @@ export class CenaInicio extends Phaser.Scene {
       return;
     }
     aoGirar(this, () => this.scene.restart());
-    // A capa já traz o nome do jogo e as assombrações: em pé, os botões ficam no escuro de baixo;
+    // A capa já traz o nome do jogo e as assombrações: em pé, as folhas ficam embaixo;
     // deitada, à direita da gravura.
     fundoFixo(this, 'capa');
     const save = carregarCorrida();
     const salva = save?.corrida ?? null;
     abrirTrilha(salva);
-    const cx = PAISAGEM ? 950 : LARGURA / 2;
-    let y = PAISAGEM ? (salva ? 110 : 170) : salva ? 812 : 866;
-    if (PAISAGEM || !salva) texto(this, cx, y, 'Truco gaudério em oito pagos', PAISAGEM ? 28 : 26, PALETA.papel);
+    this.desenharFolhas(salva, save?.mesa ?? null);
+  }
 
-    y += PAISAGEM ? 90 : salva ? 78 : 72;
-    if (salva) {
-      const onde =
-        salva.fase === 'bolicho' || salva.fase === 'recompensa'
-          ? 'no Bolicho'
-          : salva.fase === 'prenda'
-            ? 'escolhendo a prenda'
-            : `${save?.mesa ? 'no meio da mesa' : 'mesa'} ${nomesDoAdversario(salva).do}`;
-      criarBotao(this, cx, y, 540, 84, 'Continuar corrida', CORES.principal, () => this.continuar(salva, save!.mesa));
-      texto(this, cx, y + 60, `Pago ${salva.pago}, ${onde} · ${salva.pila} pila`, 21, PALETA.cinzaClaro);
-    } else criarBotao(this, cx, y, 540, 84, 'Nova corrida', CORES.principal, () => this.novaCorrida(null));
+  /** Uma folha para cada jogo, a corrida e o truco normal, e as ajudas numa barra embaixo. */
+  private desenharFolhas(salva: Corrida | null, mesa: MesaSolo | null) {
+    const D = PAISAGEM;
+    const x = D ? 664 : 36;
+    const larg = D ? 590 : 648;
+    // Deitada sobra altura: tudo cresce um pouco para baixo.
+    const f = D ? 1.18 : 1;
+    const dentro = larg - 32;
+    const metade = dentro / 2 - 5;
+    const direita = x + 16 + metade + 10;
 
-    // Os outros modos e as ajudas, dois por linha.
-    const linhas: [string, () => void, string[]?][][] = [
-      [
-        ['Versus', () => this.scene.start('versus'), ['v']],
-        ['Em dupla', () => this.scene.start('sala-dupla', { pessoas: 2 }), ['d']],
-        ['Em trio', () => this.scene.start('sala-dupla', { pessoas: 3 }), ['t']],
-      ],
-      [
-        ['A trilha', () => mostrarTrilha(this)],
-        ['Minhas corridas', () => mostrarMinhasCorridas(this, () => {})],
-        ['Lista de cartas', () => mostrarOrdemDasCartas(this, [], [], () => {})],
-      ],
-      [
-        ['Como jogar', () => mostrarComoJogar(this, () => {})],
-        ['Ajustes', () => mostrarConfiguracoes(this, () => {})],
-      ],
-    ];
-    y += salva ? 108 : 92;
+    let y = D ? 54 : 792;
+    this.folha(x, y, larg, 236 * f, f, 'Corrida assombrada', 'Oito pagos, com amuletos e chefes', () => this.scene.start('aulas', { curso: 'corrida' }));
+    criarRetrato(this, 'lobisomem', x + 49, y + 46 * f, 28);
+    const y1 = y + 88 * f;
+    const a1 = 70 * f;
     if (salva) {
-      criarBotao(this, cx, y, 540, 58, 'Nova corrida', CORES.neutro, () => this.novaCorrida(salva));
-      y += 68;
+      this.botaoExplicado(x + 16, y1, dentro * 0.68, a1, 'Continuar sozinho', ondeParou(salva, mesa), CORES.principal, () => this.continuar(salva, mesa), ['enter']);
+      const xn = x + 26 + dentro * 0.7;
+      criarBotao(this, (xn + x + 16 + dentro) / 2, y1 + a1 / 2, x + 16 + dentro - xn, a1, 'Nova', CORES.neutro, () => this.novaCorrida(salva), ['n']);
+    } else this.botaoExplicado(x + 16, y1, dentro, a1, 'Sozinho', 'Você contra a máquina', CORES.principal, () => this.novaCorrida(null), ['enter']);
+    for (const [pessoas, nome, frase, tecla, xb] of [
+      [2, 'Em dupla', 'Você e 1 amigo, juntos', 'd', x + 16],
+      [3, 'Em trio', 'Você e 2 amigos, juntos', 't', direita],
+    ] as const) {
+      const guardada = carregarDupla(pessoas);
+      const estado = guardada ? `Continuar no pago ${guardada.dados.jogadores[0].corrida.pago}` : frase;
+      this.botaoExplicado(xb, y1 + a1 + 11, metade, 56 * f, nome, estado, CORES.apoio, () => this.scene.start('sala-dupla', { pessoas }), [tecla]);
     }
-    linhas.forEach((linha, i) => {
-      linha.forEach(([rotulo, aoTocar, teclas], k) => {
-        criarBotao(this, cx + (k - (linha.length - 1) / 2) * (552 / linha.length), y + i * (salva ? 68 : 74), 552 / linha.length - 12, 58, rotulo, i === 0 ? CORES.apoio : CORES.neutro, aoTocar, teclas);
-      });
+
+    y += 236 * f + 18;
+    this.folha(x, y, larg, 158 * f, f, 'Truco normal', 'Até 12 tentos, sem amuletos', () => this.scene.start('aulas', { curso: 'truco' }));
+    this.retratoDoJogador(x + 49, y + 46 * f);
+    const subida = carregarSubida();
+    const torre = subida.campeao ? 'Torre vencida!' : subida.andar || subida.luta || subida.totalQuedas ? `Torre: andar ${subida.andar + 1} de ${TORRE.length}` : `Torre de ${TORRE.length} adversários`;
+    const sala = carregarSala();
+    this.botaoExplicado(x + 16, y + 86 * f, metade, 58 * f, 'Contra a máquina', torre, CORES.apoio, () => this.scene.start('torre'), ['m']);
+    this.botaoExplicado(direita, y + 86 * f, metade, 58 * f, 'Contra amigos', sala ? `Sala ${sala.codigo} em aberto` : 'Um contra o outro, online', CORES.apoio, () => this.scene.start('sala'), ['a']);
+
+    y += 158 * f + 20;
+    const ajudas: [string, () => void][] = [
+      ['A trilha', () => mostrarTrilha(this)],
+      ['Minhas\ncorridas', () => mostrarMinhasCorridas(this, () => {})],
+      ['Lista de\ncartas', () => mostrarOrdemDasCartas(this, [], [], () => {})],
+      ['Como\njogar', () => mostrarComoJogar(this, () => {})],
+      ['Ajustes', () => mostrarConfiguracoes(this, () => {})],
+    ];
+    const passo = (larg + 10) / ajudas.length;
+    const alt = D ? 60 : 50;
+    ajudas.forEach(([rotulo, aoTocar], i) => {
+      const b = criarBotao(this, x + passo * i + (passo - 10) / 2, y + alt / 2, passo - 10, alt, '', CORES.tintaClara, aoTocar);
+      b.add(texto(this, 0, 0, rotulo, 19, PALETA.papel, { align: 'center', lineSpacing: -4 }));
     });
+  }
+
+  /** Folha de um dos jogos: nome, o que ele é e o botão de aprender. */
+  private folha(x: number, y: number, larg: number, alt: number, f: number, nome: string, frase: string, aprender: () => void) {
+    desenharFolha(this.add.graphics(), x, y, larg, alt);
+    cabecalho(this, x + 92, y + 32 * f, nome, 36, PALETA.tinta).setOrigin(0, 0.5);
+    const t = texto(this, x + 92, y + 63 * f, frase, 21, PALETA.cinza).setOrigin(0, 0.5);
+    encaixarRotulo(t, larg - 250, 40);
+    criarBotao(this, x + larg - 85, y + 44 * f, 130, 50, 'Aprender', CORES.neutro, aprender);
+  }
+
+  /** Botão com o nome do modo e, embaixo, uma linha que explica ou diz onde você parou. */
+  private botaoExplicado(x: number, y: number, larg: number, alt: number, nome: string, frase: string, cor: number, aoTocar: () => void, teclas: string[]) {
+    const b = criarBotao(this, x + larg / 2, y + alt / 2, larg, alt, '', cor, aoTocar, teclas);
+    const letra = corDaLetra(cor);
+    const n = texto(this, 0, -alt * 0.18, nome, cor === CORES.principal ? 26 : 22, letra, { fontStyle: 'bold' });
+    const t = texto(this, 0, alt * 0.21, frase, 18, letra);
+    for (const linha of [n, t]) encaixarRotulo(linha, larg - 24, alt * 0.55);
+    b.add([n, t]);
+  }
+
+  /** O retrato com que você joga o truco normal: tocar nele troca nome e imagem. */
+  private retratoDoJogador(x: number, y: number) {
+    const r = criarRetrato(this, carregarPerfil().retrato, x, y, 28);
+    r.add([this.add.rectangle(0, 21, 60, 20, CORES.tinta), this.add.text(0, 21, 'Trocar', { fontFamily: FONTE, fontStyle: '800', fontSize: '15px', color: PALETA.papel, resolution: 3 }).setOrigin(0.5)]);
+    r.setSize(72, 72).setInteractive({ useHandCursor: true });
+    const trocar = () => mostrarPerfil(this, () => this.scene.restart());
+    r.on('pointerup', trocar);
+    atalho(r, ['p'], trocar);
   }
 
   private novaCorrida(salva: Corrida | null) {
