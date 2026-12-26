@@ -9,6 +9,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "jogar": "tsx src/cli/jogar.ts",
+    "medir-torre": "tsx scripts/versus/medir-torre.ts",
     "simular": "tsx scripts/balanco/simular.ts",
     "dev": "vite --host",
     "build": "vite build",
@@ -18,6 +19,7 @@
   "license": "UNLICENSED",
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "peer": "^1.0.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
@@ -27,6 +29,7 @@
   "dependencies": {
     "@fontsource/lora": "^5.3.1",
     "@fontsource/rye": "^5.3.1",
+    "peerjs": "^1.5.5",
     "phaser": "^4.3.0"
   }
 }

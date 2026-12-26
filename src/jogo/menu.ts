@@ -153,12 +153,14 @@ export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void) {
   let y = topo + 118;
   const esq = 70;
   const dir = LARGURA - 70;
+  // Altura de cada tema: o índice inteiro precisa caber acima do botão Fechar.
+  const LINHA = Math.min(58, Math.floor(880 / GUIA.length));
   for (const [nome, de, ate, cor] of secoes) {
     cont.add(texto(cena, esq, y, nome.toUpperCase(), 17, '#7a5a2a', { fontStyle: 'bold', letterSpacing: 3 }).setOrigin(0, 0.5));
     y += 30;
     for (let t = de; t < ate; t++) {
-      const yl = y + 29;
-      const zona = cena.add.rectangle(LARGURA / 2, yl, dir - esq, 58, 0x000000, 0).setInteractive({ useHandCursor: true });
+      const yl = y + LINHA / 2;
+      const zona = cena.add.rectangle(LARGURA / 2, yl, dir - esq, LINHA, 0x000000, 0).setInteractive({ useHandCursor: true });
       zona.on('pointerdown', () => zona.setFillStyle(0x8a5a2a, 0.12));
       zona.on('pointerout', () => zona.setFillStyle(0x000000, 0));
       zona.on('pointerup', () => {
@@ -171,8 +173,8 @@ export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void) {
       cont.add(texto(cena, esq + 20, yl, String(t + 1), 17, '#f4ead2', { fontStyle: 'bold' }));
       cont.add(texto(cena, esq + 52, yl, GUIA[t]!.titulo, 25, CORES.tinta).setOrigin(0, 0.5));
       cont.add(texto(cena, dir - 8, yl, '›', 34, '#8a5a2a').setOrigin(1, 0.55));
-      g.lineStyle(1, 0x8a5a2a, 0.25).lineBetween(esq, y + 58, dir, y + 58);
-      y += 58;
+      g.lineStyle(1, 0x8a5a2a, 0.25).lineBetween(esq, y + LINHA, dir, y + LINHA);
+      y += LINHA;
     }
     y += 26;
   }

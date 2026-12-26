@@ -5,6 +5,7 @@ import { criarLogo, desenharPampa, fundoFixo } from './cenario';
 import { carregarCorrida, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
 import { mostrarEscolhaDoBaralho, mostrarOrdemDasCartas } from './paineis';
+import { codigoDoConvite } from './sessao-online';
 import { nomesDoAdversario } from './textos';
 import { mostrarMinhasCorridas, registrarCorrida } from './registro';
 
@@ -20,6 +21,12 @@ export class CenaInicio extends Phaser.Scene {
   }
 
   create() {
+    // Chegou pelo link de um convite: vai direto para a sala.
+    const convite = codigoDoConvite();
+    if (convite) {
+      this.scene.start('sala', { convite });
+      return;
+    }
     aoGirar(this, () => this.scene.restart());
     const deitada = PAISAGEM;
     fundoFixo(this, 'fundo-pampa', (g) => desenharPampa(g, deitada ? 430 : 600));
@@ -78,7 +85,8 @@ export class CenaInicio extends Phaser.Scene {
         this.scene.start('caminho', { corrida: c });
       });
     });
-    criarBotao(this, cx, y + 106, 420, 64, 'Minhas corridas', CORES.couro, () => mostrarMinhasCorridas(this, () => {}));
+    criarBotao(this, cx - 107, y + 106, 206, 68, 'Versus', CORES.vermelho, () => this.scene.start('versus'), ['v']);
+    criarBotao(this, cx + 107, y + 106, 206, 68, 'Minhas corridas', CORES.couro, () => mostrarMinhasCorridas(this, () => {}));
     // Ajuda e configurações também na tela inicial.
     const yb = p.y + p.a - 70;
     const lb = deitada ? 180 : 196;

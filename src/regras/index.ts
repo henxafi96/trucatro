@@ -3,6 +3,7 @@ export * from './envido';
 export * from './mao';
 export * from './gloria';
 export * from './partida';
+export * from './luta';
 export * from './mesa';
 export * from './amuletos';
 export * from './chefes';
