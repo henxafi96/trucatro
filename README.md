@@ -26,7 +26,7 @@ Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida com
 - Menu na mesa e no Bolicho: "Como jogar", configurações (velocidade do adversário, texto maior, força nas cartas, confirmar "ir ao baralho") e um modo de teste com atalhos (pila, vencer ou perder a mesa, trocar o chefe, avançar pago).
 - Histórico da mão e prévia da Glória da mão em andamento.
 - Pontuação animada: no fim de cada mão, a Glória é montada passo a passo (cartas, marcas, tentos, cantos, benzeduras, chefe e amuletos). Tocar na tela acelera.
-- A corrida fica salva no aparelho e pode ser continuada depois.
+- A corrida fica salva no aparelho a cada jogada e continua de onde parou, mesmo no meio de uma mesa.
 - Modo em dupla ("Em dupla"): duas pessoas, cada uma no seu celular, contra dois da máquina. Um cria a sala e passa o código de 4 números; cada um tem baralho, amuletos, pila e Bolicho próprios, e a Glória dos dois soma. Se a ligação cair, a mesa espera e continua de onde parou.
 - Modo em trio com testa ("Em trio"): três pessoas, cada uma no seu celular, contra três da máquina, com um código só. A mesa abre com a testa (cada um num 1 contra 1 com quem está na sua frente) e alterna com a mão de seis até os adversários chegarem a 6 dos 12 tentos.
 - Modo versus, truco normal até 12 tentos: uma torre de dez adversários cada vez mais difíceis, ou jogador contra jogador em dois aparelhos ligados por um código de sala (navegador com navegador, via PeerJS).
