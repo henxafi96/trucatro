@@ -102,6 +102,7 @@ export class LugarNaDupla extends Mesa {
     this._maoAtual = vista;
     this.avisoDaMao = ajuste.aviso ?? null;
     this.cartaQueimada = ajuste.queimada ?? null;
+    this.permuta = ajuste.permuta ?? null;
     this.trocasGratis = this.opcoes.trocaGratisPorMao ?? 0;
   }
   pontuarMao(base: ResumoGloria): ResumoGloria {

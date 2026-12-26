@@ -126,6 +126,9 @@ describe('Baile dos Enforcados', () => {
     mesa.encerrarMao();
     const segunda = mesa.novaMao([FRACAS, DELE]);
     expect(mesa.avisoDaMao).toContain('Troca de pares');
+    // A tela faz o par dançar: a dada tem de estar com ele e a recebida comigo.
+    expect(mesa.maoAtual!.cartasNaMao(0)).toContain(mesa.permuta!.recebida);
+    expect(mesa.maoAtual!.cartasNaMao(1)).toContain(mesa.permuta!.dada);
     expect(segunda.cartasNaMao(0).filter((c) => DELE.includes(c))).toHaveLength(1);
     expect(segunda.cartasNaMao(1).filter((c) => FRACAS.includes(c))).toHaveLength(1);
     // O envido já conta com a carta trocada.

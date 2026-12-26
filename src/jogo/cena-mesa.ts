@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { AnimacaoDaMesa } from './animacao-mesa';
 import { CartaEmChamas } from './carta-em-chamas';
+import { Visagens, desenharVeu } from './visagens';
 import { botDaMesa } from '../ia/bot';
 import {
   type Acao,
@@ -24,6 +25,7 @@ import {
   definicao,
   CAUSOS,
   leitoesSoltos,
+  type Permuta,
   nomeCarta,
   textoDoEstado,
   RAIVA_MAXIMA,
@@ -105,6 +107,9 @@ export function layoutMesa(deitada: boolean) {
       yGanaSubir: 470,
       yAvisoMao: 640,
       total: { x: 360, y: 560 },
+      /** Assombrações: onde a lua nasce e por onde os bichos correm. */
+      lua: { x: LARGURA / 2, y: 500, raio: 230, horizonte: 990 },
+      corredor: { y: 800, de: -140, ate: LARGURA + 140, alt: 120 },
       gloriaHud: { x: LARGURA - 110, y: 76 },
       barraHud: { x: LARGURA / 2, y: 99, l: LARGURA - 50 },
       // Os amuletos vão da esquerda até perto dos atalhos; com muitos, ficam mais juntos.
@@ -143,6 +148,8 @@ export function layoutMesa(deitada: boolean) {
     yGanaSubir: 300,
     yAvisoMao: 360,
     total: { x: 648, y: 330 },
+    lua: { x: 648, y: 290, raio: 190, horizonte: 610 },
+    corredor: { y: 510, de: -200, ate: 1480, alt: 110 },
     gloriaHud: { x: 220, y: 136 },
     barraHud: { x: 150, y: 156, l: 280 },
     // Coluna da esquerda: até cinco amuletos numa linha; com mais, menores e até sete por linha.
@@ -205,6 +212,16 @@ export class CenaMesa extends Phaser.Scene {
   protected distribuindo = false;
   /** O Boitatá levou uma carta desta mão: até o fogo passar, a tela mostra a carta que saiu. */
   protected queima: { sai: Carta; entra: Carta; chamas: CartaEmChamas | null } | null = null;
+  protected readonly visagens = new Visagens(this);
+  /** O Baile trocou cartas nesta mão: até a dança acabar, a tela mostra a que você deu. */
+  protected permuta: (Permuta & { dancando: boolean }) | null = null;
+  /** Véu da Noiva: quanto já caiu (1 = posto), a carta que está com ele e o desenho atual. */
+  private veu: { p: number; carta: Carta | null; g: Phaser.GameObjects.Graphics | null; faixa: Phaser.GameObjects.Container | null } = { p: 1, carta: null, g: null, faixa: null };
+  /** Cartas das vazas como estão na tela, e a que a Mãe-d'Água levou. */
+  protected cartasDasVazas = new Map<Carta, Phaser.GameObjects.Container>();
+  private afundada: Carta | null = null;
+  /** Teiniaguá: a carta que está virando no caminho até a vaza. */
+  private revelando: Carta | null = null;
   /** Onde cada carta na mão estava no último desenho, para a jogada sair dali. */
   protected posicoes = new Map<Carta, PosicaoCarta>();
   /** Quantas vazas já foram destacadas (as novas ganham animação). */
@@ -241,6 +258,11 @@ export class CenaMesa extends Phaser.Scene {
     this.painel = null;
     this.ocupado = false;
     this.queima = null;
+    this.permuta = null;
+    this.revelando = null;
+    this.afundada = null;
+    this.veu = { p: 1, carta: null, g: null, faixa: null };
+    this.visagens.esquecer();
     this.selecaoTroca = null;
     this.selecaoCauso = null;
     this.baloes.clear();
@@ -316,6 +338,7 @@ export class CenaMesa extends Phaser.Scene {
 
   /** A tela girou: refaz o fundo e a mesa nas posições novas, sem perder a partida. */
   protected girar() {
+    this.visagens.encerrar();
     this.L = this.layout();
     this.desenharFundo();
     if (this.mesa && this.mao) this.desenhar();
@@ -361,6 +384,9 @@ export class CenaMesa extends Phaser.Scene {
     this.posicoes.clear();
     this.viradasNaTela.clear();
     this.queima = this.mesa.cartaQueimada && { ...this.mesa.cartaQueimada, chamas: null };
+    this.permuta = this.mesa.permuta && { ...this.mesa.permuta, dancando: false };
+    this.afundada = null;
+    this.veu = { p: this.mao.cartaPresa ? 0 : 1, carta: null, g: null, faixa: null };
     this.ocupado = true;
     this.distribuindo = true;
     this.desenhar();
@@ -375,9 +401,18 @@ export class CenaMesa extends Phaser.Scene {
     this.desenhar();
     if (this.mesa.avisoDaMao) {
       // Assombração mexeu nesta mão: avisa antes de o bot jogar.
-      avisar(this, this.mesa.avisoDaMao, this.L.yAvisoMao, 2600);
+      const avisoDaMao = this.mesa.avisoDaMao;
+      const aviso = () => avisar(this, avisoDaMao, this.L.yAvisoMao, 2600);
       this.ocupado = true;
+      // O par do Baile dança no meio da mesa: o aviso espera ele acabar.
+      // Com o Lobisomem, ele espera a lua subir, para não tapar o bicho.
+      const lobisomem = this.corrida.chefeAtual === 'lobisomem';
+      if (this.permuta) this.dancarPar(aviso);
+      else if (lobisomem) this.time.delayedCall(700 * fatorEspera(), aviso);
+      else aviso();
       this.queimarCarta();
+      if (lobisomem) this.visagens.luaCheia(this.L.lua, 1550 * fatorEspera());
+      if (this.mao.cartaPresa) this.cairVeu();
       this.desenhar();
       this.time.delayedCall(1600 * fatorEspera(), () => {
         this.ocupado = false;
@@ -400,6 +435,51 @@ export class CenaMesa extends Phaser.Scene {
     });
     tocar('fogo');
     vibrar([30, 60, 30]);
+  }
+
+  /** Baile: a carta que você deu e a que recebeu dançam e trocam de lugar. */
+  private dancarPar(fim: () => void) {
+    const par = this.permuta!;
+    const [meu, dele] = [this.posicoes.get(par.recebida), this.posicoes.get(par.dada)];
+    const acabar = () => {
+      this.permuta = null;
+      this.desenhar();
+      fim();
+    };
+    if (!meu || !dele) return acabar();
+    par.dancando = true;
+    this.visagens.dancar(par.dada, par.recebida, meu, dele, 1500 * fatorEspera(), acabar);
+  }
+
+  /** Noiva: o véu cai sobre a carta presa e se abre, ficando a grinalda. */
+  private cairVeu() {
+    const { veu } = this;
+    const mostrar = (p: number) => {
+      veu.p = p;
+      if (veu.g?.active) desenharVeu(veu.g, this.L.largMinha, p);
+      if (veu.faixa?.active) veu.faixa.setVisible(p > 0.75);
+    };
+    this.visagens.correr(1350 * fatorEspera(), [], mostrar, () => mostrar(1));
+  }
+
+  /** Um leitão corre pela mesa a cada vaza perdida e, no sétimo, passa a Porca com a ninhada. */
+  private soltarLeitao() {
+    const soltos = LEITOES_NO_COMECO + leitoesSoltos(this.mesa.maosDoChefe);
+    const { y, de, ate, alt } = this.L.corredor;
+    const t = 950 * fatorEspera();
+    const leitao = (atraso: number, pulos: number) => this.visagens.atravessar(['leitao'], { y, de: ate, ate: de, alt: alt * 0.62, pulos }, t, atraso);
+    if (soltos % LEITOES !== 0) return leitao(0, 7);
+    this.visagens.atravessar(['porca'], { y, de: ate, ate: de, alt: alt * 1.7, pulos: 5 }, t * 1.15);
+    for (const i of [1, 2, 3]) leitao(i * 0.17 + 0.05, 7 + i);
+  }
+  private passarMula() {
+    const { y, de, ate, alt } = this.L.corredor;
+    this.visagens.atravessar(['mula_0', 'mula_1'], { y, de, ate, alt: alt * 1.55, pulos: 4 }, 1000 * fatorEspera());
+    tocar('fogo');
+  }
+  /** Onde está o retrato do chefe agora. */
+  protected lugarDoChefe(): { x: number; y: number } {
+    return this.L.retrato;
   }
 
   /** Lance que veio de um toque: só vale na minha vez, senão ele seria feito em nome do adversário. */
@@ -425,6 +505,9 @@ export class CenaMesa extends Phaser.Scene {
       this.reagir(e);
       somDoEvento(e, this.foiMeu(e), this.chaveRetrato());
     }
+    const { chefeAtual } = this.corrida;
+    if (chefeAtual === 'porca_dos_sete_leitoes' && novos.some((e) => e.tipo === 'vaza' && e.vencedor === 1)) this.soltarLeitao();
+    if (chefeAtual === 'mula_sem_cabeca' && novos.some((e) => e.tipo === 'pontos' && e.jogador === 1)) this.passarMula();
     const ganhou = this.cantoQueSubiuAGana();
     if (this.mao.terminada) {
       this.ocupado = true;
@@ -582,6 +665,7 @@ export class CenaMesa extends Phaser.Scene {
     }
 
     this.cartasNaMesa = [];
+    this.cartasDasVazas.clear();
     const novasPosicoes = new Map<Carta, PosicaoCarta>();
     this.desenharAdversario(novasPosicoes);
     this.desenharVazas();
@@ -604,10 +688,16 @@ export class CenaMesa extends Phaser.Scene {
       const lm = L.largMinha;
       const queima = this.queima?.entra === c ? this.queima : null;
       queima?.chamas?.por(x, y, lm);
-      const carta = add(criarCarta(this, queima && !queima.chamas ? queima.sai : c, x, y, lm, { escondida, trucoNormal: this.trucoNormal }));
+      const permuta = this.permuta?.recebida === c ? this.permuta : null;
+      const carta = add(criarCarta(this, queima && !queima.chamas ? queima.sai : (permuta?.dada ?? c), x, y, lm, { escondida, trucoNormal: this.trucoNormal }));
       novasPosicoes.set(c, { x, y, escala: lm / 120, dele: false });
       if (this.distribuindo) this.voarDoMonte(carta, x, y, (mao.mao === 0 ? 2 * i : 2 * i + 1) * TEMPO_DAR);
-      if (c === mao.cartaPresa) carta.add(this.faixaDaCarona(lm));
+      if (permuta?.dancando) carta.setVisible(false);
+      if (c === mao.cartaPresa) this.porVeu(c, carta, lm);
+      else if (c === this.veu.carta && !mao.terminada) {
+        this.veu.carta = null;
+        this.visagens.puxarVeu({ x, y }, lm, 520 * fatorEspera());
+      }
       if (marcada) {
         const borda = add(this.add.graphics());
         contorno(borda, 7, CORES.colorado, x - lm / 2 - 4, y - lm * 0.725 - 4, lm + 8, lm * 1.45 + 8);
@@ -814,13 +904,16 @@ export class CenaMesa extends Phaser.Scene {
     for (let k = 0; k < 3; k++) add(criarVerso(this, L.monte.x - k * 2, L.monte.y - k * 3, 62).setAngle(k * 3 - 3));
     dele.forEach((c, i) => {
       const x = L.centro + (i - (dele.length - 1) / 2) * L.passoDele;
-      const carta = add(c === revelada || c === espiada ? criarCarta(this, c, x, L.yDele, L.largDele, { trucoNormal: this.trucoNormal }) : criarVerso(this, x, L.yDele, L.largDele));
+      const naDanca = c === this.permuta?.dada;
+      const carta = add(!naDanca && (c === revelada || c === espiada) ? criarCarta(this, c, x, L.yDele, L.largDele, { trucoNormal: this.trucoNormal }) : criarVerso(this, x, L.yDele, L.largDele));
       novasPosicoes.set(c, { x, y: L.yDele, escala: L.largDele / 120, dele: true });
+      if (naDanca && this.permuta!.dancando) carta.setVisible(false);
       if (this.distribuindo) this.voarDoMonte(carta, x, L.yDele, (mao.mao === 1 ? 2 * i : 2 * i + 1) * TEMPO_DAR);
     });
     const retrato = this.chaveRetrato();
     if (retrato) add(this.add.image(L.retrato.x, L.retrato.y, retrato).setDisplaySize(100, 100));
-    add(texto(this, L.retrato.x, L.retrato.y + 64, this.nomeAdv, 19, PALETA.papel, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
+    const nome = add(texto(this, L.retrato.x, L.retrato.y + 64, this.nomeAdv, 19, PALETA.papel, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
+    if (!PAISAGEM) nome.x = Math.max(nome.x, nome.width / 2 + 8); // a Mula sem Cabeça não cabe centralizada
     if (mao.mao === 1) add(texto(this, L.retrato.x - (PAISAGEM ? 14 : 0), L.retrato.y + 88, 'é mão', 16, PALETA.papel));
     this.desenharRaiva(L.retrato.x + 92, L.retrato.y);
   }
@@ -849,6 +942,15 @@ export class CenaMesa extends Phaser.Scene {
     return this.add.container(0, larg * 0.3, [g, texto(this, 0, 0, 'carona', Math.round(alt * 0.72), PALETA.tinta, { fontStyle: 'bold' })]);
   }
 
+  private porVeu(c: Carta, carta: Phaser.GameObjects.Container, larg: number) {
+    const { veu } = this;
+    veu.carta = c;
+    veu.g = this.add.graphics();
+    veu.faixa = this.faixaDaCarona(larg).setVisible(veu.p > 0.75);
+    desenharVeu(veu.g, larg, veu.p);
+    carta.add([veu.g, veu.faixa]);
+  }
+
   /** Cartas do adversário que estão viradas na mesa (Fantasma Tropeiro), menos as que um amuleto ou causo já mostrou. */
   protected cartasViradas(): readonly Carta[] {
     const { mao, corrida } = this;
@@ -860,14 +962,16 @@ export class CenaMesa extends Phaser.Scene {
   /** Desenha uma carta de vaza: de costas se está virada, e virando se acabou de ser revelada. */
   protected cartaDaVaza(c: Carta, x: number, y: number, larg: number): Phaser.GameObjects.Container {
     if (this.cartasViradas().includes(c)) {
+      if (!this.viradasNaTela.has(c)) this.visagens.neblina({ x, y }, larg, 1000 * fatorEspera());
       this.viradasNaTela.add(c);
       return this.por(criarVerso(this, x, y, larg));
     }
     const carta = this.por(criarCarta(this, c, x, y, larg, { trucoNormal: this.trucoNormal }));
-    if (this.viradasNaTela.delete(c)) {
-      carta.scaleX = 0.01;
-      this.tweens.add({ targets: carta, scaleX: 1, duration: 260, ease: 'Cubic.easeOut' });
-    }
+    this.cartasDasVazas.set(c, carta);
+    if (c === this.afundada || c === this.revelando) carta.setVisible(false);
+    const revelou = this.viradasNaTela.delete(c);
+    if (revelou) this.visagens.neblina({ x, y }, larg, 700 * fatorEspera());
+    this.animacao.desvirar(c, carta, revelou);
     return carta;
   }
   private viradasNaTela = new Set<Carta>();
@@ -912,7 +1016,7 @@ export class CenaMesa extends Phaser.Scene {
         if (jogada?.jogador === j && jogada.vaza === i) {
           // A carta sai de onde estava (na mão ou com o adversário) e desliza até a vaza.
           const origem = this.posicoes.get(c) ?? { x, y: j === 1 ? L.yDele : L.yMinha, escala: j === 1 ? 0.7 : 1.4, dele: j === 1 };
-          this.animacao.voar(jogada, carta, origem, { x, y }, j === 1 ? -8 : 8);
+          this.voarParaVaza(jogada, c, carta, origem, { x, y }, j === 0, j === 1 ? -8 : 8);
         }
         if (nova && alvoAlfa < 1) {
           this.animacao.destacar(carta, { alpha: alvoAlfa }, { delay: 350, duration: 300 });
@@ -933,6 +1037,21 @@ export class CenaMesa extends Phaser.Scene {
     });
   }
 
+  /** A carta jogada desliza até a vaza: a do Fantasma flutua, e a que a Teiniaguá escondia se revela no caminho. */
+  protected voarParaVaza(jogada: object, c: Carta, carta: Phaser.GameObjects.Container, origem: PosicaoCarta, ate: { x: number; y: number }, minha: boolean, angulo = 0) {
+    const revela = minha && this.corrida.escondeCartas;
+    const saiu = this.animacao.voar(jogada, carta, origem, ate, angulo, this.viradasNaTela.has(c));
+    if (!saiu || !revela) return;
+    this.revelando = c;
+    carta.setVisible(false);
+    this.visagens.revelar(c, origem, ate, this.L.largVaza, 640, () => {
+      this.revelando = null;
+      this.cartasDasVazas.get(c)?.setVisible(true);
+    });
+    this.visagens.pedra(this.lugarDoChefe(), 46, 620);
+    this.visagens.pedra(ate, this.L.largVaza * 0.62, 1050, 0.4);
+  }
+
   /** Deitada, uma segunda linha de amuletos empurra os atalhos e o envido para baixo. */
   protected get desceAmuletos(): number {
     const n = this.corrida.amuletos.length;
@@ -946,7 +1065,7 @@ export class CenaMesa extends Phaser.Scene {
 
   /** Os pontos de envido ou flor do jogador e o aviso desta mão. */
   protected desenharInfo() {
-    if (this.queima) return; // os pontos já são os da mão com a carta nova
+    if (this.queima || this.permuta) return; // os pontos já são os da mão com a carta nova
     const { L, mao, corrida } = this;
     const D = PAISAGEM;
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => this.por(o);
@@ -1840,6 +1959,7 @@ export class CenaMesa extends Phaser.Scene {
       } else {
         this.subir(L.centro, L.ySubir, `${p.nome ?? ''}: ${p.texto}`, p.origem === 'chefe' ? PALETA.coloradoClaro : PALETA.papel, 28);
       }
+      if (p.afundou) this.afundarCarta(p.afundou);
       // Fichas voam até a caixa e o número rola quando elas chegam.
       let chegada = 0;
       if (p.lastro !== antes.lastro) {
@@ -1858,7 +1978,7 @@ export class CenaMesa extends Phaser.Scene {
         rolar(vGana, antes.gana, p.gana, chegada, fmtGana);
       }
       antes = p;
-      await this.esperar(Math.max(650, chegada / Math.max(0.5, fatorEspera()) + 300));
+      await this.esperar(Math.max(p.afundou ? 1250 : 650, chegada / Math.max(0.5, fatorEspera()) + 300));
     }
 
     // O total: número grande no meio da mesa, subindo, com raios atrás.
@@ -1873,6 +1993,12 @@ export class CenaMesa extends Phaser.Scene {
     placar.destroy();
     pegaToque.destroy();
     this.mostrarResumo(resumo);
+  }
+
+  private afundarCarta(c: Carta) {
+    const agora = () => this.cartasDasVazas.get(c);
+    const carta = agora();
+    if (carta) this.visagens.afundar({ x: carta.x, y: carta.y }, this.L.largVaza, 1500 * (this.acelerar ? 0.4 : fatorEspera()), agora, () => (this.afundada = c));
   }
 
   /** Linha a mais embaixo da Glória, no resumo da mão. */
