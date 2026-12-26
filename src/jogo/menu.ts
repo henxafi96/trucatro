@@ -153,13 +153,6 @@ function paginar(cena: Phaser.Scene): PaginaGuia[] {
 /** Os primeiros temas do guia são do truco; os outros, da corrida. */
 const TEMAS_DO_TRUCO = 7;
 
-/** Abre o guia direto no truco ou na corrida, que começa pelo objetivo do jogo. */
-export function mostrarGuia(cena: Phaser.Scene, parte: 'truco' | 'corrida', aoFechar: () => void) {
-  const paginas = paginar(cena);
-  const tema = parte === 'truco' ? 1 : 0;
-  mostrarPaginaGuia(cena, paginas, paginas.findIndex((p) => p.tema === tema), aoFechar);
-}
-
 export function mostrarComoJogar(cena: Phaser.Scene, aoFechar: () => void) {
   const paginas = paginar(cena);
   // Uma linha por tema; o painel tem a altura da lista, com o "Fechar" embaixo dela.

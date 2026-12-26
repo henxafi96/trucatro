@@ -2,6 +2,7 @@ import '@fontsource/bitter/latin-600.css';
 import '@fontsource/bitter/latin-800.css';
 import '@fontsource/bitter/latin-900.css';
 import Phaser from 'phaser';
+import { CenaAula, CenaAulaBolicho, CenaAulas } from './cena-aula';
 import { CenaBolicho } from './cena-bolicho';
 import { CenaCaminho } from './cena-caminho';
 import { CenaInicio } from './cena-inicio';
@@ -39,7 +40,7 @@ void carregarLetras().then(() => {
       width: LARG_FUNDO * ZOOM,
       height: TELA_A * ZOOM,
     },
-    scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho, CenaMesaDupla, CenaSalaDupla, CenaTorre, CenaSala, CenaLuta],
+    scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho, CenaMesaDupla, CenaSalaDupla, CenaTorre, CenaSala, CenaLuta, CenaAulas, CenaAula, CenaAulaBolicho],
   });
 
   // Cada cena começa com a câmera centralizada no desenho de 1280 (ou 720).
