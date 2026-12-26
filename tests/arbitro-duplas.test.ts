@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Lance, type Registro, conferir } from '../scripts/duplas/arbitro';
+import { atacarRede } from '../scripts/duplas/rede';
 import { atacar, contagemVazia } from '../scripts/duplas/sincronia';
 import { botAleatorio } from '../src/ia/bot';
 import { type Assento, type Carta, Mao, MaoDupla, aleatorioComSemente, carta, criarBaralho, embaralhar } from '../src/regras';
@@ -130,9 +131,7 @@ describe('motor em duplas', () => {
         const acoes = cartasSo.length && rnd() < 0.5 ? cartasSo : todas;
         m.aplicar(lugar, acoes[Math.floor(rnd() * acoes.length)]!);
       }
-      // Quem sobe para contraflor sem ter flor (o parceiro tem) está em discussão: ver o roteiro de testes.
-      const erros = conferir(registroDaMao(m, 7)).filter((e) => !/: contraflor(_resto)? sem flor$/.test(e));
-      expect(erros).toEqual([]);
+      expect(conferir(registroDaMao(m, 7))).toEqual([]);
     }
   });
 
@@ -141,5 +140,12 @@ describe('motor em duplas', () => {
     for (let s = 1; s <= 25; s++) expect(atacar(s, conta)).toBeNull();
     expect(conta.invalidos).toBeGreaterThan(50);
     expect(conta.retomadas).toBeGreaterThan(20);
+  }, 30000);
+});
+
+describe('sessão entre dois aparelhos', () => {
+  it('com telas em ritmos diferentes, a dupla chega ao fim e fica igual', () => {
+    const conta = {};
+    for (let s = 1; s <= 8; s++) expect(atacarRede(s, { quedas: false, toqueDuplo: false }, conta)).toEqual([]);
   }, 30000);
 });
