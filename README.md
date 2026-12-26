@@ -30,7 +30,7 @@ Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida com
 - A corrida fica salva no aparelho a cada jogada e continua de onde parou, mesmo no meio de uma mesa.
 - Modo em dupla ("Em dupla"): duas pessoas, cada uma no seu celular, contra dois da máquina. Um cria a sala e passa o código de 4 números; cada um tem baralho, amuletos, pila e Bolicho próprios, e a Glória dos dois soma. Se a ligação cair, a mesa espera e continua de onde parou.
 - Modo em trio com testa ("Em trio"): três pessoas, cada uma no seu celular, contra três da máquina, com um código só. A mesa abre com a testa (cada um num 1 contra 1 com quem está na sua frente) e alterna com a mão de seis até os adversários chegarem a 6 dos 12 tentos.
-- Modo versus, truco normal até 12 tentos: uma torre de dez adversários cada vez mais difíceis (3 fichas; sem fichas, a derrota volta ao primeiro), ou jogador contra jogador em dois aparelhos ligados por um código de sala (navegador com navegador, via PeerJS).
+- Modo versus, truco normal até 12 tentos: uma torre de dez adversários cada vez mais difíceis (3 fichas; sem fichas, a derrota volta ao primeiro), ou jogador contra jogador em dois aparelhos ligados por um código de sala (navegador com navegador, via PeerJS). Também entre equipes de pessoas: 2x2 (quatro celulares, até 24 tentos) e 3x3 com testa (seis celulares, até 36, com testa até os 18).
 - PWA: no iPhone, abra no Safari e use "Compartilhar > Adicionar à Tela de Início".
 
 ## Como rodar
