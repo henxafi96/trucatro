@@ -341,6 +341,37 @@ describe('Causos', () => {
     expect(c.causos).toEqual(['ferreiro']);
   });
 
+  it('no Bolicho o causo se vende: 1 pila, ou 2 pela visagem, e a vaga abre', () => {
+    const c = new Corrida(aleatorioComSemente(5));
+    c.causos = ['ferreiro', 'anhanga'];
+    expect(c.podeVenderCauso(0)).toBe(false);
+    expect(() => c.venderCauso(0)).toThrow();
+    c.fase = 'bolicho';
+    const antes = c.pila;
+    expect(c.podeDescartarCauso(0)).toBe(false);
+    c.venderCauso(1);
+    expect(c.pila).toBe(antes + 2);
+    expect(c.causos).toEqual(['ferreiro']);
+    c.venderCauso(0);
+    expect(c.pila).toBe(antes + 3);
+    expect(c.causos).toEqual([]);
+    expect(() => c.venderCauso(0)).toThrow();
+    expect(c.ultimoCauso).toBeNull();
+  });
+
+  it('na mesa o causo se descarta a qualquer hora da mão, sem ganhar nada nem contar como usado', () => {
+    const { c, mao, mm } = naMesa(['ferreiro', 'romaria'], [carta(6, 'copas'), carta(2, 'paus'), carta(12, 'ouros')]);
+    const antes = c.pila;
+    if (mao.quemDecide === 0) mao.aplicar({ tipo: 'jogar', carta: mm[0]! });
+    expect(c.podeVenderCauso(0)).toBe(false);
+    c.descartarCauso(0);
+    expect(c.causos).toEqual(['romaria']);
+    expect(c.pila).toBe(antes);
+    expect(c.ultimoCauso).toBeNull();
+    expect(c.podeDescartarCauso(1)).toBe(false);
+    expect(() => c.descartarCauso(1)).toThrow();
+  });
+
   it('causos de mão só antes de jogar e de cantar, e nunca no Bolicho', () => {
     const { c, mao, mm } = naMesa(['ferreiro', 'ferreiro'], [carta(6, 'copas'), carta(2, 'paus'), carta(12, 'ouros')]);
     expect(c.podeCausoDeMao).toBe(true);

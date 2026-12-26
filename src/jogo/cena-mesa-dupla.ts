@@ -289,6 +289,11 @@ export class CenaMesaDupla extends CenaMesa {
         if (lance.lugar === this.eu) this.falar(this.eu, 'Um mate e cartas novas!');
         else this.falar(lance.lugar, `${this.naTesta ? `${this.nomeDe(lance.lugar)}: ` : ''}Tomei um mate (${lance.cartas.length})`);
         return this.andar();
+      case 'descartar':
+        // O número do causo que eu estava usando pode ter mudado.
+        if (lance.lugar === this.eu) this.selecaoCauso = null;
+        avisar(this, `${lance.lugar === this.eu ? '' : `${this.nomeDe(lance.lugar)}: `}${resposta.texto ?? ''}`);
+        return this.andar();
       case 'causo':
         avisar(this, `${lance.lugar === this.eu ? '' : `${this.nomeDe(lance.lugar)}: `}${resposta.texto ?? ''}`);
         return this.andar();
@@ -355,6 +360,11 @@ export class CenaMesaDupla extends CenaMesa {
   }
   protected override usarCauso(i: number, indices: number[]) {
     this.sessao.pedir({ tipo: 'causo', lugar: this.eu, i, cartas: indices });
+    if (!this.ocupado) this.andar();
+  }
+
+  protected override descartarCauso(i: number) {
+    this.sessao.pedir({ tipo: 'descartar', lugar: this.eu, i });
     if (!this.ocupado) this.andar();
   }
 

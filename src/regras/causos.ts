@@ -135,5 +135,10 @@ export const IDS_VISAGENS = TODOS_OS_CAUSOS.filter((id) => CAUSOS[id].visagem);
 export const CHANCE_VISAGEM = 0.2;
 export const MAX_CAUSOS = 2;
 export const PRECO_CAUSO = 3;
+
+/** Quanto o Bolicho paga por um causo guardado: 1 pila, ou 2 por uma visagem. */
+export function precoVendaCauso(id: IdCauso): number {
+  return CAUSOS[id].visagem ? 2 : Math.floor(PRECO_CAUSO / 2);
+}
 /** O baralho não fica menor que isso (serviço de tirar carta, visagens). */
 export const BARALHO_MINIMO = 20;

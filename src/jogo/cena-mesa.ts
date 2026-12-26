@@ -989,7 +989,7 @@ export class CenaMesa extends Phaser.Scene {
     return cartas.map((c) => naMao.indexOf(c));
   }
 
-  /** Lista dos causos do jogador, com o botão de usar cada um. */
+  /** Lista dos causos do jogador, com os botões de usar e de descartar cada um. */
   protected mostrarCausos() {
     const c = this.corrida;
     const n = c.causos.length;
@@ -1027,7 +1027,7 @@ export class CenaMesa extends Phaser.Scene {
         rotulo = pode ? 'Usar' : 'Agora não dá';
       }
       cont.add(
-        criarBotao(this, LARGURA / 2 + 60, y + altBloco - 40, 300, 56, rotulo, pode ? CORES.principal : CORES.apagado, () => {
+        criarBotao(this, 235, y + altBloco - 40, 310, 56, rotulo, pode ? CORES.principal : CORES.apagado, () => {
           if (!pode) return;
           this.fecharPainel();
           if (def.uso === 'mao') {
@@ -1037,6 +1037,12 @@ export class CenaMesa extends Phaser.Scene {
             return;
           }
           this.usarCauso(i, []);
+        }),
+      );
+      const podeDescartar = c.podeDescartarCauso(i) && !this.ocupado;
+      cont.add(
+        criarBotao(this, 530, y + altBloco - 40, 220, 56, 'Descartar', podeDescartar ? CORES.neutro : CORES.apagado, () => {
+          if (podeDescartar) this.perguntarDescarte(i);
         }),
       );
     });
@@ -1077,6 +1083,33 @@ export class CenaMesa extends Phaser.Scene {
     const resultado = this.solo!.usarCauso(i, indices);
     salvarMesa(this.solo!);
     avisar(this, `${def.nome}: ${resultado}`);
+    this.desenhar();
+  }
+
+  private perguntarDescarte(i: number) {
+    this.fecharPainel();
+    this.painel = confirmar(
+      this,
+      `Descartar ${CAUSOS[this.corrida.causos[i]!].nome}? Você não ganha nada em troca.`,
+      'Descartar',
+      () => {
+        this.fecharPainel();
+        this.selecaoCauso = null;
+        // A mão pode ter acabado enquanto a pergunta estava aberta.
+        if (this.corrida.podeDescartarCauso(i) && !this.ocupado) this.descartarCauso(i);
+        else {
+          avisar(this, 'Agora não dá para descartar.');
+          this.desenhar();
+        }
+      },
+      () => this.mostrarCausos(),
+    );
+  }
+
+  protected descartarCauso(i: number) {
+    const resultado = this.solo!.descartarCauso(i);
+    salvarMesa(this.solo!);
+    avisar(this, resultado);
     this.desenhar();
   }
 
