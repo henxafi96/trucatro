@@ -132,10 +132,15 @@ const SITUACOES = {
     }`,
     async jogar({ a, b, foto, tocarEm, espera }) {
       const pular = posicao === 'deitada' ? 'Pular · ganha prenda' : 'Pular';
-      await tocarEm(a, pular);
+      const pedirPular = async (p) => {
+        await tocarEm(p, pular);
+        await dormir(500);
+        await tocarEm(p, 'Pular'); // a confirmação
+      };
+      await pedirPular(a);
       await espera(b, (s) => s.querDoParceiro === 'pular');
       await foto('1-um-quer-pular');
-      await tocarEm(b, pular);
+      await pedirPular(b);
       for (const p of [a, b]) await espera(p, (s) => s.corrida.fase === 'prenda');
       await dormir(700);
       await foto('2-prendas');
@@ -309,7 +314,7 @@ const SITUACOES = {
         await m.tocar(a, levar);
         await dormir(600);
       }
-      await tocarEm(b, '← Bolicho');
+      await tocarEm(b, 'Voltar ao Bolicho');
       await espera(a, (s) => s.corridaDoParceiro.fase === 'bolicho' && s.querDoParceiro === null);
       await dormir(500);
       await foto('3-voltou-ao-bolicho');
@@ -368,7 +373,7 @@ Object.assign(SITUACOES, {
       await tocarEm(b, 'Sentar à mesa');
       await dormir(600);
       await foto('3-dois-querem-sentar');
-      await tocarEm(c, '← Bolicho');
+      await tocarEm(c, 'Voltar ao Bolicho');
       await dormir(600);
       await foto('4-um-voltou-ao-bolicho');
       await tocarEm(c, 'Seguir viagem');
@@ -384,7 +389,7 @@ Object.assign(SITUACOES, {
   /** Vitória da corrida inteira a três e "Outra corrida em trio" com um tocando antes. */
   vitoria3: {
     pessoas: 3,
-    salvo: pagoOitoTrio('boitata', `(c) => { for (const k of ['envido', 'flor', 'truco', 'vaza', 'mao']) c.niveis[k] = 90; }`),
+    salvo: pagoOitoTrio('boitata', `(c) => { for (const k of ['envido', 'flor', 'truco', 'vaza', 'mao']) c.niveis[k] = 100000; }`),
     async jogar(m) {
       const { a, b, c, todos, foto, tocarEm } = m;
       await sentar(m);
@@ -469,7 +474,8 @@ Object.assign(SITUACOES, {
       for (const p of todos) await maoPronta(m, p);
       await girar(a, OUTRA_TELA);
       await foto('1-girou-no-preparo');
-      await tocarEm(a, 'Pronto');
+      // Quem é mão não tem o botão "Pronto": joga direto.
+      await seguirAdiante(m, a);
       await b.evaluate(() => window.cena().mostrarCausos());
       await dormir(400);
       await girar(b, OUTRA_TELA);
@@ -504,7 +510,7 @@ Object.assign(SITUACOES, {
 
 async function sentar({ a, todos, tocarEm, estado }) {
   await dormir(400);
-  const rotulo = (await estado(a)).chefe ? 'Enfrentar o Patrão' : 'Sentar à mesa';
+  const rotulo = (await estado(a)).chefe ? 'Enfrentar o chefe' : 'Sentar à mesa';
   for (const p of todos) await tocarEm(p, rotulo);
   for (const p of todos) {
     for (let i = 0; i < 100 && (await estado(p)).tela !== 'mesa-dupla'; i++) await dormir(100);
