@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { type Lance, type Registro, conferir } from '../scripts/duplas/arbitro';
+import { atacar, contagemVazia } from '../scripts/duplas/sincronia';
 import { botAleatorio } from '../src/ia/bot';
-import { type Carta, Mao, aleatorioComSemente, carta, criarBaralho, embaralhar } from '../src/regras';
+import { type Assento, type Carta, Mao, MaoDupla, aleatorioComSemente, carta, criarBaralho, embaralhar } from '../src/regras';
 
-/** Traduz uma mão do motor 1 contra 1 para o árbitro. */
-function registroDaMao(m: Mao, valorFalta: number): Registro {
-  const lances = m.eventos.flatMap((e): Lance[] => {
+/** Traduz uma mão do motor (1 contra 1 ou em dupla) para o árbitro. */
+function registroDaMao(m: Mao | MaoDupla, valorFalta: number): Registro {
+  const lances = (m.eventos as MaoDupla['eventos']).flatMap((e): Lance[] => {
     switch (e.tipo) {
-      case 'jogou': return [{ tipo: 'jogou', lugar: e.jogador, carta: e.carta }];
-      case 'cantou': return [{ tipo: 'cantou', lugar: e.jogador, canto: e.canto }];
+      case 'jogou': return [{ tipo: 'jogou', lugar: e.assento ?? e.jogador, carta: e.carta }];
+      case 'cantou': return [{ tipo: 'cantou', lugar: e.assento ?? e.jogador, canto: e.canto }];
       case 'quis':
       case 'nao_quis':
-      case 'foi_ao_baralho': return [{ tipo: e.tipo, lugar: e.jogador }];
+      case 'foi_ao_baralho': return [{ tipo: e.tipo, lugar: e.assento ?? e.jogador }];
       case 'pontos': return [{ tipo: 'pontos', equipe: e.jogador, pontos: e.pontos }];
       case 'vaza': return [{ tipo: 'vaza', vencedora: e.vencedor }];
       case 'fim': return [{ tipo: 'fim', vencedora: e.vencedor, porAlvo: e.motivo === 'alvo' }];
@@ -107,4 +108,38 @@ describe('árbitro em duplas', () => {
     expect(jogo(3, 1, 2)).not.toEqual([]);
     expect(jogo(0, 0, 2).join()).toContain('próprio canto');
   });
+});
+
+describe('motor em duplas', () => {
+  it('o árbitro concorda em 8000 mãos ao acaso, um terço delas com muita flor', () => {
+    const rnd = aleatorioComSemente(99);
+    for (let i = 0; i < 8000; i++) {
+      const b = embaralhar(criarBaralho(), rnd);
+      const cartas: [Carta[], Carta[], Carta[], Carta[]] = [[], [], [], []];
+      if (i % 3 === 0) {
+        for (const [l, naipe] of [[0, 'copas'], [1 + (i % 2) * 2, 'ouros'], [2, 'espadas']] as const) {
+          if (rnd() < 0.7) for (const c of b.filter((x) => x.naipe === naipe).slice(0, 3)) cartas[l]!.push(b.splice(b.indexOf(c), 1)[0]!);
+        }
+      }
+      for (const cs of cartas) while (cs.length < 3) cs.push(b.pop()!);
+      const m = new MaoDupla({ cartas, mao: (i % 4) as Assento, valorFalta: () => 7 });
+      while (!m.terminada) {
+        const lugar = m.decidem[Math.floor(rnd() * m.decidem.length)]!;
+        const todas = m.acoesValidas(lugar);
+        const cartasSo = todas.filter((a) => a.tipo === 'jogar');
+        const acoes = cartasSo.length && rnd() < 0.5 ? cartasSo : todas;
+        m.aplicar(lugar, acoes[Math.floor(rnd() * acoes.length)]!);
+      }
+      // Quem sobe para contraflor sem ter flor (o parceiro tem) está em discussão: ver o roteiro de testes.
+      const erros = conferir(registroDaMao(m, 7)).filter((e) => !/: contraflor(_resto)? sem flor$/.test(e));
+      expect(erros).toEqual([]);
+    }
+  });
+
+  it('anfitrião, convidado e quem caiu e voltou ficam iguais, e lance recusado não muda nada', () => {
+    const conta = contagemVazia();
+    for (let s = 1; s <= 25; s++) expect(atacar(s, conta)).toBeNull();
+    expect(conta.invalidos).toBeGreaterThan(50);
+    expect(conta.retomadas).toBeGreaterThan(20);
+  }, 30000);
 });
