@@ -1,13 +1,14 @@
 // Joga o versus entre equipes (2x2 ou 3x3 com testa) com um navegador por pessoa, tocando na tela, com um
 // servidor de salas local. Confere se os aparelhos ficam iguais, inclusive depois de uma queda, da
 // volta do anfitrião e da revanche.
-// Rode com: node scripts/rede/testar-equipes.cjs [pasta dos prints] [em-pe|deitada] [4|6 pessoas]
+// Rode com: node scripts/rede/testar-equipes.cjs [pasta dos prints] [em-pe|deitada] [4|6 pessoas] [falas]
+// Com "falas", para depois de conferir as falas prontas (na testa e na mão de todos).
 const { spawn } = require('node:child_process');
 const { mkdirSync } = require('node:fs');
 const { chromium } = require('playwright');
 const { PeerServer } = require('peer');
 
-const [pasta = '/tmp/prints-equipes', posicao = 'em-pe', quantos = '4'] = process.argv.slice(2);
+const [pasta = '/tmp/prints-equipes', posicao = 'em-pe', quantos = '4', parte = ''] = process.argv.slice(2);
 const N = Number(quantos);
 const PORTA_SALAS = 9143;
 const PORTA_JOGO = 5208;
@@ -47,9 +48,11 @@ const AJUDANTES = () => {
   window.botao = (rotulo) => {
     const b = botoes().find((x) => x.o.text === rotulo);
     if (!b) return null;
-    const m = b.o.getWorldTransformMatrix();
+    const m = b.o.parentContainer.getWorldTransformMatrix();
     return naTela(cena(), m.tx, m.ty);
   };
+  /** O texto do balão de fala que está na tela. */
+  window.fala = () => cena().children.list.filter((o) => o.depth === 105 && o.list).at(-1)?.list.find((o) => o.type === 'Text')?.text ?? null;
   window.ponto = (x, y) => naTela(cena(), x, y);
   window.tela = () => cena()?.sys.settings.key;
   window.carta = (qual) => {
@@ -177,6 +180,26 @@ const AJUDANTES = () => {
     let toques = 0;
     let caiu = false;
     let voltou = false;
+    /** Cada um manda uma fala, e quem a vê na tela é quem deve. Depois, um recado só para os parceiros. */
+    const conferirFalas = async (tipo) => {
+      const FALAS = ['Bem jogado!', 'Te conheço, tchê!', 'Quá quá quá!', 'Que sorte, hein?', 'Mas bah!', 'Escapei por pouco'];
+      const lugares = await Promise.all(paginas.map((p) => p.evaluate(() => window.trucatro.scene.getScene('luta-equipes').eu)));
+      for (const [i, p] of paginas.entries()) {
+        await botao(p, 'Falar');
+        if (i < 2) await dormir(300), await foto(p, `17-${tipo}-gaveta-${i}`);
+        await botao(p, FALAS[i]);
+        await ate('a minha fala na tela', () => p.evaluate((f) => window.fala() === f, FALAS[i]));
+        await dormir(500);
+        const viram = await Promise.all(paginas.map((q) => q.evaluate(() => window.fala())));
+        if (i < 3) await Promise.all([0, 1].map((k) => foto(paginas[k], `18-${tipo}-fala-de-${i}-vista-por-${k}`)));
+        viram.forEach((v, k) => {
+          const deve = tipo === 'mao' || (lugares[k] - lugares[i] + N) % 2 === 0 || (lugares[k] - lugares[i] + N) % N === N / 2;
+          if ((v === FALAS[i]) !== deve) throw new Error(`Fala de ${lugares[i]} vista por ${lugares[k]}: ${v}`);
+        });
+        await dormir(2700);
+      }
+      console.log('ok  falas prontas,', tipo);
+    };
     const jogarAteOFim = async (limite) => {
       for (const fim = Date.now() + limite; ; ) {
         if (Date.now() > fim) throw new Error('A luta não acabou a tempo: ' + JSON.stringify(await Promise.all(paginas.map((p) => p.evaluate(() => window.resumo())))));
@@ -184,6 +207,11 @@ const AJUDANTES = () => {
         if (estados.every((e) => e.fim)) return;
         const e0 = estados[0];
         const tipo = e0.testa ? 'testa' : 'mao';
+        if (!fotos.has('falas-' + tipo) && e0.vazas >= 1 && estados.every((e) => !e.fim && e.testa === e0.testa && e.naTela === e.lances) && !(await casa.evaluate(() => window.trucatro.scene.getScene('luta-equipes').ocupado))) {
+          fotos.add('falas-' + tipo);
+          await conferirFalas(tipo);
+          if (parte === 'falas' && tipo === 'mao') return;
+        }
         for (const v of [1, 2]) {
           if (e0.vazas >= v && e0.naTela === e0.lances && !fotos.has(tipo + v)) {
             fotos.add(tipo + v);
@@ -253,6 +281,12 @@ const AJUDANTES = () => {
       }
     };
     await jogarAteOFim(N === 6 ? 1500000 : 900000);
+    if (parte === 'falas') {
+      if (erros.length) throw new Error('Erros nas páginas:\n' + erros.join('\n'));
+      await navegador.close();
+      vite.kill();
+      process.exit(0);
+    }
     await iguais('no fim da luta');
     await dormir(1500);
     await foto(casa, '20-fim');

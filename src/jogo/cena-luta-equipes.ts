@@ -22,6 +22,7 @@ import {
   testaDe,
 } from '../regras';
 import { rotuloDaAcao } from './cena-luta';
+import { Conversa, abaDeFalas, abaDeRecados } from './falas';
 import { type LugarNaMesa, RECADOS, disposicao } from './cena-mesa-dupla';
 import { FORMATO } from './cena-sala-equipes';
 import { criarRetrato } from './cena-versus';
@@ -120,6 +121,8 @@ export class CenaLutaEquipes extends Phaser.Scene {
   /** A pergunta do parceiro sobre ir ao baralho, enquanto está aberta. */
   private pergunta: { momento: string; cont: Phaser.GameObjects.Container } | null = null;
 
+  private conversa = new Conversa(this);
+
   constructor() {
     super('luta-equipes');
   }
@@ -131,6 +134,7 @@ export class CenaLutaEquipes extends Phaser.Scene {
     this.refazerFim = null;
     this.acabouSala = null;
     this.pergunta = null;
+    this.conversa = new Conversa(this);
   }
 
   create() {
@@ -144,6 +148,7 @@ export class CenaLutaEquipes extends Phaser.Scene {
       aoLance: () => this.andar(),
       aoMudar: () => this.mudou(),
       aoRecado: (de, i) => RECADOS[i] && !this.refazerFim && this.balao(de, RECADOS[i]),
+      aoFala: (de, i) => this.ouvirFala(de, i),
       aoRecusarBaralho: (de) => !this.refazerFim && this.balao(de, 'Não, vamos jogar!'),
       aoEstado: (estado, motivo) => {
         if (estado === 'fechada') {
@@ -407,22 +412,31 @@ export class CenaLutaEquipes extends Phaser.Scene {
     this.pergunta = null;
   }
 
-  private escolherRecado() {
-    mostrarListaDeBotoes(
-      this,
-      this.trio ? 'Falar com os parceiros' : 'Falar com o parceiro',
-      [
-        ...RECADOS.map((r, i) => ({
-          rotulo: r,
-          acao: () => {
-            this.equipes.mandarRecado(i);
-            this.balao(this.eu, r);
-          },
-        })),
-        { rotulo: 'Voltar', cor: CORES.neutro, acao: () => {} },
-      ],
-      'Os adversários não ouvem.',
-    );
+  private escolherFala() {
+    const paraTodos = abaDeFalas(this.testa ? 'Falar' : 'Para todos', (i) => {
+      this.equipes.falar(i);
+      this.mostrarFala(this.eu, i);
+    });
+    const combinar = abaDeRecados(this.trio ? 'Só parceiros' : 'Só parceiro', RECADOS, (i) => {
+      this.equipes.mandarRecado(i);
+      this.balao(this.eu, RECADOS[i]!);
+    });
+    // Na testa não se combina nada: cada um joga o seu duelo.
+    this.conversa.abrir(this.testa ? [paraTodos] : [paraTodos, combinar]);
+  }
+  private ouvirFala(de: Assento, i: number) {
+    // Na testa só aparecem na tela quem está na minha frente e os meus parceiros.
+    const naTela = !this.testa || de === this.frente || equipeDe(de) === this.minha;
+    if (!this.refazerFim && naTela && this.conversa.aceita(de, i)) this.mostrarFala(de, i);
+  }
+  private mostrarFala(a: Assento, i: number) {
+    const dele = this.ladoDe(equipeDe(a)) === 'eles';
+    let onde = this.lugarDoBalao(a);
+    if (this.testa && !dele && a !== this.eu) {
+      const q = this.quadroDoDuelo(a);
+      onde = { x: q.x + 38, y: q.y - 54 };
+    }
+    this.conversa.mostrar(a, i, onde, dele ? -1 : 1);
   }
 
   // ---------- Desenho ----------
@@ -554,14 +568,18 @@ export class CenaLutaEquipes extends Phaser.Scene {
     t.x = Phaser.Math.Clamp(x, min + t.width / 2, max - t.width / 2);
   }
 
+  /** Na testa, onde fica o quadro do duelo de um parceiro. */
+  private quadroDoDuelo(a: Assento) {
+    const direita = this.coluna(a) === 1;
+    if (PAISAGEM) return { x: direita ? 758 : 326, y: 428, larg: 216, alt: 84 };
+    return { x: direita ? LARGURA - 270 : 14, y: 704, larg: 256, alt: 92 };
+  }
+
   /** Como vai o duelo de um parceiro na testa: contra quem, as vazas e os tentos. */
   private desenharDuelo(por: Por, testa: Testa, a: Assento) {
     const D = PAISAGEM;
     const d = testa.dueloDe(a);
-    const direita = this.coluna(a) === 1;
-    const [larg, alt] = D ? [216, 84] : [256, 92];
-    const x = D ? (direita ? 974 - larg : 326) : direita ? LARGURA - 14 - larg : 14;
-    const y = D ? 428 : 704;
+    const { x, y, larg, alt } = this.quadroDoDuelo(a);
     const g = por(this.add.graphics());
     recorte(g, CORES.papel, x, y, larg, alt);
     por(criarRetrato(this, this.equipes.perfilDe(a)?.retrato ?? 'peao', x + 38, y + 38, 26));
@@ -732,8 +750,7 @@ export class CenaLutaEquipes extends Phaser.Scene {
     const atalhos = [
       { rotulo: 'Cartas', desenho: 'cartas' as const, cor: CORES.neutro, tecla: 'z', acao: () => this.mostrarForca() },
       { rotulo: 'Histórico', desenho: 'lista' as const, cor: CORES.neutro, tecla: 'x', acao: () => this.mostrarHistorico() },
-      // Na testa não se combina nada: cada um joga o seu duelo.
-      ...(this.testa ? [] : [{ rotulo: 'Falar', desenho: 'causo' as const, cor: CORES.principal, tecla: 'c', acao: () => this.escolherRecado() }]),
+      { rotulo: 'Falar', desenho: 'causo' as const, cor: CORES.principal, tecla: 'c', acao: () => this.escolherFala() },
     ];
     // Em pé, a coluna fica em cima do campo claro: um fundo escuro para os nomes aparecerem.
     if (!PAISAGEM) recorte(por(this.add.graphics()), CORES.tinta, 600, 816, 104, atalhos.length * 86 + 8);
@@ -773,12 +790,16 @@ export class CenaLutaEquipes extends Phaser.Scene {
     this.tweens.add({ targets: carta, x, y, scale: escala, angle: 0, alpha: 1, delay: atraso * fatorEspera(), duration: 260 * fatorEspera(), ease: 'Cubic.easeOut' });
   }
 
-  private balao(a: Assento, fala: string, canto?: Canto) {
-    const dele = this.ladoDe(equipeDe(a)) === 'eles';
-    const d = disposicao(PAISAGEM, this.trio);
+  private lugarDoBalao(a: Assento): { x: number; y: number } {
     const { frente, centro, yBalao } = this.L;
     // Na testa, um recado de parceiro não existe: fala quem está no meu duelo.
-    const onde = a === this.eu ? (this.testa ? { x: centro, y: yBalao } : d.meuBalao) : this.testa ? { x: centro, y: frente.y + 96 } : this.lugarDe(a).balao;
+    if (this.testa) return { x: centro, y: a === this.eu ? yBalao : frente.y + 96 };
+    return a === this.eu ? disposicao(PAISAGEM, this.trio).meuBalao : this.lugarDe(a).balao;
+  }
+
+  private balao(a: Assento, fala: string, canto?: Canto) {
+    const dele = this.ladoDe(equipeDe(a)) === 'eles';
+    const onde = this.lugarDoBalao(a);
     const t = texto(this, 0, 0, fala, canto ? 38 : 28, PALETA.tinta, { fontStyle: 'bold' });
     const larg = t.width + 44;
     const alt = t.height + 22;
@@ -962,6 +983,7 @@ export class CenaLutaEquipes extends Phaser.Scene {
       { rotulo: 'Continuar', cor: CORES.principal, acao: voltar },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, voltar) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, voltar) },
+      this.conversa.itemDoMenu(voltar),
       { rotulo: 'Sair da sala', discreto: true, acao: () => confirmar(this, 'Sair da sala? A luta acaba para todos.', 'Sair', () => this.sairDaSala(), voltar) },
     ];
     mostrarListaDeBotoes(this, 'Menu', itens, 'A mesa continua enquanto você olha o menu.');

@@ -1475,10 +1475,14 @@ export class CenaMesa extends Phaser.Scene {
       itemReportarBug(this, () => this.abrirMenuDepois()),
     ];
     if (config.ferramentasDeTeste && !this.corrida.emDupla) itens.push({ rotulo: 'Ferramentas de teste', acao: () => this.mostrarFerramentas() });
-    itens.push(this.itemDeSair());
+    itens.push(...this.itensDoMenu(voltar), this.itemDeSair());
     mostrarListaDeBotoes(this, 'Menu', itens);
   }
 
+  /** O que só um modo de jogo tem no menu. */
+  protected itensDoMenu(_voltar: () => void): ItemMenu[] {
+    return [];
+  }
   protected itemDeSair(): ItemMenu {
     return {
       rotulo: 'Abandonar corrida',

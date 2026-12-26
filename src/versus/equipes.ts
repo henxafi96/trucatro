@@ -36,6 +36,8 @@ export type MensagemEquipes =
   | { t: 'estado'; estado: EstadoEquipes }
   /** `luta` é a semente: um lance atrasado da luta anterior não entra na nova. */
   | { t: 'lance'; luta: number; i: number; lugar: Assento; acao: Acao }
+  /** Uma das `FALAS`, para todos; não fica guardada. */
+  | { t: 'fala'; i: number }
   /** Entre parceiros; não ficam guardadas. */
   | { t: 'recado'; i: number }
   | { t: 'baralho?'; momento: string }
@@ -50,6 +52,8 @@ export interface OuvinteEquipes {
   aoMudar(): void;
   /** Um parceiro mandou o recado `i`. */
   aoRecado(de: Assento, i: number): void;
+  /** Alguém mandou a fala `i` para todos, ainda sem conferir. */
+  aoFala(de: Assento, i: number): void;
   /** Um parceiro não topou ir ao baralho. */
   aoRecusarBaralho(de: Assento): void;
 }
@@ -195,6 +199,9 @@ export class Equipes {
     this.pedidoDeBaralho = null;
     if (p) this.enviar({ t: 'baralho!', momento: p.momento, sim }, this.estado.mesa[p.de]);
   }
+  falar(i: number): void {
+    this.enviar({ t: 'fala', i });
+  }
   mandarRecado(i: number): void {
     this.aosParceiros({ t: 'recado', i });
   }
@@ -208,6 +215,10 @@ export class Equipes {
   // ---------- Mensagens ----------
 
   receber(m: MensagemEquipes, de: Pessoa): void {
+    if (m?.t === 'fala') {
+      if (this.luta && de !== this.eu) this.ouvinte.aoFala(this.lugarDe(de), m.i);
+      return;
+    }
     if (this.anfitriao) this.receberPedido(m, de);
     else if (de === 0) this.receberDoAnfitriao(m);
     this.receberDeParceiro(m, this.lugarDe(de));
