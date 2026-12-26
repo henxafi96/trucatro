@@ -82,7 +82,7 @@ function disposicao(deitada: boolean, trio: boolean): Disposicao {
       raiva: { x: 928, y: 150 },
       meuBalao: { x: 650, y: 440 },
       passoVaza: 58,
-      info: { x: 650, y: 486, larg: 330 },
+      info: { x: 650, y: 486, larg: 290 },
     };
   }
   if (trio) {
