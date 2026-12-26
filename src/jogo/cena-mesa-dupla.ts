@@ -521,10 +521,13 @@ export class CenaMesaDupla extends CenaMesa {
     if (corrida.revelaEnvido && !m.semEnvido) info += `\nEles: ${m.equipeTemFlor(1) ? `flor ${m.melhorDaEquipe(1, 'flor').pontos}` : `envido ${m.melhorDaEquipe(1, 'envido').pontos}`}`;
     const minhaVez = !m.terminada && this.vista.minhaVez && !this.sessao.preparando;
     const [x, yInfo] = PAISAGEM ? [740, 486] : [470, 756];
-    this.por(texto(this, x, yInfo, info, 21, minhaVez ? PALETA.papel : PALETA.cinzaClaro, { align: 'center', fontStyle: minhaVez ? 'bold' : 'normal' }));
     const aviso = this.avisoDoChefe();
+    const linhaInfo = this.por(texto(this, x, yInfo, info, 21, minhaVez ? PALETA.papel : PALETA.cinzaClaro, { align: 'center', fontStyle: minhaVez ? 'bold' : 'normal' }));
     if (aviso) {
-      this.por(texto(this, x, yInfo - 30, aviso, 16, PALETA.coloradoClaro, { fontStyle: 'bold', align: 'center', wordWrap: { width: 440 } }));
+      // O aviso toma o lugar da linha, que sobe: embaixo dela ele ficaria atrás das cartas da mão.
+      linhaInfo.setY(yInfo - 12 - linhaInfo.height / 2);
+      const linha = this.por(texto(this, x, yInfo + 4, aviso, 17, PALETA.coloradoClaro, { fontStyle: 'bold' }));
+      linha.setScale(Math.min(1, 460 / linha.width));
     }
   }
 
