@@ -664,7 +664,7 @@ export class CenaMesaDupla extends CenaMesa {
     const av = lv * 1.45;
     this.dupla.vazas.forEach((vaza, i) => {
       const resolvida = vaza.vencedor !== undefined;
-      const nova = resolvida && i >= this.vazasDestacadas;
+      const nova = this.animacao.destacando(vaza, resolvida && i >= this.vazasDestacadas);
       for (let k = 0; k < n; k++) {
         // Na ordem em que foram jogadas, para a última ficar por cima.
         const a = ((vaza.primeiro + k) % n) as Assento;
@@ -681,17 +681,15 @@ export class CenaMesaDupla extends CenaMesa {
           contorno(brilho, 7, CORES.colorado, x - lv / 2 - 3, y - av / 2 - 3, lv + 6, av + 6);
           if (nova) {
             brilho.setAlpha(0);
-            this.tweens.add({ targets: brilho, alpha: 1, delay: 300, duration: 250 });
+            this.animacao.destacar(brilho, { alpha: 1 }, { delay: 300, duration: 250 });
           }
         }
         const alfa = !resolvida || matou ? 1 : vaza.vencedor === equipeDe(a) || vaza.vencedor === null ? 0.85 : 0.5;
         if (this.jogadaDaVez?.assento === a && this.jogadaDaVez.vaza === i) {
           const origem = this.posicoes.get(c) ?? { x, y: L.yMinha, escala: 1, dele: a !== this.eu };
-          carta.setPosition(origem.x, origem.y).setScale(origem.escala);
-          if (origem.dele) carta.scaleX = 0.01; // vira enquanto vem
-          this.tweens.add({ targets: carta, x, y, scaleX: 1, scaleY: 1, duration: 300, ease: 'Cubic.easeOut' });
+          this.animacao.voar(this.jogadaDaVez, carta, origem, { x, y });
         }
-        if (nova && alfa < 1) this.tweens.add({ targets: carta, alpha: alfa, delay: 350, duration: 300 });
+        if (nova && alfa < 1) this.animacao.destacar(carta, { alpha: alfa }, { delay: 350, duration: 300 });
         else carta.setAlpha(alfa);
       }
       if (!resolvida) return;
@@ -700,7 +698,7 @@ export class CenaMesaDupla extends CenaMesa {
       const rotulo = this.por(texto(this, L.xVaza(i), L.yRotuloVaza, marca, 19, cor, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
       if (nova) {
         rotulo.setScale(0);
-        this.tweens.add({ targets: rotulo, scale: 1, delay: 350, duration: 220, ease: 'Back.easeOut' });
+        this.animacao.destacar(rotulo, { scale: 1 }, { delay: 350, duration: 220, ease: 'Back.easeOut' });
       }
     });
   }
