@@ -32,7 +32,7 @@ export interface OuvinteDuelo {
   aoMudar(): void;
 }
 
-function perfilLimpo(p: unknown): Perfil {
+export function perfilLimpo(p: unknown): Perfil {
   const q = (p ?? {}) as Partial<Perfil>;
   const nome = String(q.nome ?? '').replace(/\s+/g, ' ').trim().slice(0, 14);
   return { nome: nome || 'Visitante', retrato: String(q.retrato ?? 'peao') };

@@ -8,6 +8,7 @@ export * from './luta';
 export * from './mesa';
 export * from './testa';
 export * from './mesa-dupla';
+export * from './luta-equipes';
 export * from './amuletos';
 export * from './chefes';
 export * from './causos';

@@ -1,4 +1,7 @@
+import type { AparelhosDaRoda } from '../rede/sala-roda';
+import type { Roda } from '../regras';
 import type { EstadoDuelo, Perfil } from '../versus/duelo';
+import type { EstadoEquipes, Pessoa } from '../versus/equipes';
 import { type DadosSubida, Subida } from '../versus/torneio';
 
 /** O que o modo versus guarda no aparelho: quem é você, a subida da torre e a última sala. */
@@ -7,6 +10,7 @@ const CHAVE_PERFIL = 'trucatro.versus.perfil.v1';
 const CHAVE_TORRE = 'trucatro.versus.torre.v1';
 const CHAVE_RECORDE = 'trucatro.versus.recorde.v1';
 const CHAVE_SALA = 'trucatro.versus.sala.v1';
+const CHAVE_EQUIPES = 'trucatro.versus.equipes.v1';
 
 function ler<T>(chave: string): T | null {
   try {
@@ -55,3 +59,17 @@ export interface SalaSalva {
 }
 export const carregarSala = () => ler<SalaSalva>(CHAVE_SALA);
 export const salvarSala = (s: SalaSalva | null) => gravar(CHAVE_SALA, s);
+
+/** A última partida de 2x2 ou de 3x3 com testa. */
+export interface EquipesSalvas {
+  n: Roda;
+  codigo: string;
+  anfitriao: boolean;
+  /** O meu lugar na sala. */
+  eu: Pessoa;
+  /** Só no anfitrião: de que aparelho é cada lugar, e a partida. */
+  aparelhos?: AparelhosDaRoda<Pessoa>;
+  estado: EstadoEquipes | null;
+}
+export const carregarEquipes = () => ler<EquipesSalvas>(CHAVE_EQUIPES);
+export const salvarEquipes = (s: EquipesSalvas | null) => gravar(CHAVE_EQUIPES, s);
