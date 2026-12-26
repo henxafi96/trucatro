@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { TORRE } from '../ia/torre';
 import { DIGITOS_DO_CODIGO, type EstadoSala, type MotivoFechada } from '../rede/sala';
-import type { Subida } from '../versus/torneio';
+import { ANDARES_COM_FICHA, type Subida } from '../versus/torneio';
 import { cabecalhoDaTela, fundoFixo } from './cenario';
 import {
   CORES,
@@ -21,11 +21,10 @@ import {
   foiArrasto,
   texto,
 } from './desenho';
-import { confirmar } from './menu';
 import { avisar } from './paineis';
 import { carregarPerfil, carregarRecorde, carregarSala, carregarSubida, salvarPerfil, salvarSala, salvarSubida } from './salvar-versus';
 import { SessaoOnline, linkDaSala } from './sessao-online';
-import { recorte } from './gravura';
+import { recorte, moeda } from './gravura';
 import { PALETA } from './paleta';
 
 /** Retrato quadrado com moldura; `raio` é a metade do lado. */
@@ -40,7 +39,7 @@ export function criarRetrato(cena: Phaser.Scene, id: string, x: number, y: numbe
   return cont.setSize(raio * 2, raio * 2);
 }
 
-function fundoVersus(cena: Phaser.Scene, titulo: string, aoVoltar: () => void) {
+export function fundoVersus(cena: Phaser.Scene, titulo: string, aoVoltar: () => void) {
   fundoFixo(cena, 'campo');
   cabecalhoDaTela(cena.add.graphics(), -SOBRA_X, LARG_FUNDO, 80);
   cabecalho(cena, TELA_L / 2, 40, titulo, 40, PALETA.papel);
@@ -70,7 +69,7 @@ export class CenaVersus extends Phaser.Scene {
     const larg = D ? 560 : 640;
     const alt = D ? 400 : 390;
     const pos = D ? [{ x: 60, y: 146 }, { x: 660, y: 146 }] : [{ x: 40, y: 170 }, { x: 40, y: 590 }];
-    this.cartao(pos[0]!, larg, alt, 'Contra a máquina', ['peao', 'comadre', 'boitata'], 'Vença um para enfrentar o próximo, mais difícil.', progresso + (recorde !== null ? `  ·  recorde: ${recorde} derrota${recorde === 1 ? '' : 's'}` : ''), 'Subir a torre', CORES.colorado, ['m'], () =>
+    this.cartao(pos[0]!, larg, alt, 'Contra a máquina', ['peao', 'comadre', 'boitata'], 'Sem fichas, quem perde volta ao início.', progresso + (recorde !== null ? `  ·  recorde: ${recorde} derrota${recorde === 1 ? '' : 's'}` : subida.melhor > subida.andar ? `  ·  melhor: andar ${subida.melhor + 1}` : ''), 'Subir a torre', CORES.colorado, ['m'], () =>
       this.scene.start('torre'),
     );
     const salva = carregarSala();
@@ -103,7 +102,10 @@ export class CenaVersus extends Phaser.Scene {
 }
 
 /** Campo de texto do navegador por cima do jogo: o teclado do celular só abre com um campo de verdade. */
-function pedirNome(atual: string, aoSalvar: (nome: string) => void) {
+function pedirNome(cena: Phaser.Scene, atual: string, aoSalvar: (nome: string) => void) {
+  if (document.getElementById('nome-do-jogador')) return;
+  // O Phaser ouve a janela inteira: sem isto, o toque em "Pronto" também vale para o que está embaixo.
+  cena.input.enabled = false;
   const fundo = document.createElement('form');
   fundo.style.cssText = `position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:14px;padding-top:16vh;background:${PALETA.tinta}e6;font-family:Bitter,Georgia,serif;touch-action:auto`;
   const rotulo = document.createElement('label');
@@ -125,6 +127,7 @@ function pedirNome(atual: string, aoSalvar: (nome: string) => void) {
   fundo.addEventListener('submit', (e) => {
     e.preventDefault();
     fundo.remove();
+    cena.input.enabled = true;
     aoSalvar(campo.value.replace(/\s+/g, ' ').trim());
   });
   document.body.append(fundo);
@@ -132,21 +135,31 @@ function pedirNome(atual: string, aoSalvar: (nome: string) => void) {
   campo.select();
 }
 
-/** Escolha do nome e do retrato. */
-function mostrarPerfil(cena: Phaser.Scene, aoFechar: () => void) {
+/** Escolha do nome e do retrato. `aoMudar` redesenha a tela a cada troca; sem ele, só o painel é refeito. */
+export function mostrarPerfil(cena: Phaser.Scene, aoFechar: () => void, botao = 'Pronto', aoMudar?: () => void) {
   const perfil = carregarPerfil();
-  const alt = 900;
+  const alt = 850;
   const { cont, topo } = abrirPainel(cena, alt);
-  cont.add(cabecalho(cena, LARGURA / 2, topo + 56, 'Escolha seu gaúcho', 38, PALETA.tinta));
+  cont.add(cabecalho(cena, LARGURA / 2, topo + 56, 'Quem é você?', 38, PALETA.tinta));
   const mudar = (p: Partial<typeof perfil>) => {
     salvarPerfil({ ...perfil, ...p });
+    if (aoMudar) return aoMudar();
     cont.destroy();
-    mostrarPerfil(cena, aoFechar);
+    mostrarPerfil(cena, aoFechar, botao);
   };
-  cont.add(texto(cena, 90, topo + 128, perfil.nome || 'Sem nome', 30, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-  cont.add(criarBotao(cena, LARGURA - 180, topo + 128, 200, 60, 'Mudar nome', CORES.neutro, () => pedirNome(perfil.nome, (nome) => mudar({ nome }))));
+  // Nome e confirmação ficam no alto: deitado, o fim do painel só aparece rolando.
+  const campo = cena.add.graphics();
+  desenharQuadro(campo, 66, topo + 96, 320, 72);
+  cont.add(campo);
+  cont.add(texto(cena, 226, topo + 132, perfil.nome || 'Escreva seu nome', perfil.nome ? 30 : 26, perfil.nome ? PALETA.tinta : PALETA.coloradoEscuro, { fontStyle: 'bold' }));
+  const toque = cena.add.zone(226, topo + 132, 320, 72).setInteractive({ useHandCursor: true });
+  toque.on('pointerup', () => {
+    if (!foiArrasto()) pedirNome(cena, perfil.nome, (nome) => mudar({ nome }));
+  });
+  cont.add(toque);
+  cont.add(criarBotao(cena, 528, topo + 132, 240, 72, botao, CORES.principal, () => (cont.destroy(), aoFechar())));
   IDS_RETRATO.forEach((id, i) => {
-    const r = criarRetrato(cena, id, LARGURA / 2 + ((i % 5) - 2) * 122, topo + 232 + Math.floor(i / 5) * 122, 48, id === perfil.retrato ? CORES.colorado : CORES.tinta);
+    const r = criarRetrato(cena, id, LARGURA / 2 + ((i % 6) - 2.5) * 102, topo + 232 + Math.floor(i / 6) * 104, 42, id === perfil.retrato ? CORES.colorado : CORES.tinta);
     if (id === perfil.retrato) r.setScale(1.14);
     r.setInteractive({ useHandCursor: true });
     r.on('pointerup', () => {
@@ -154,25 +167,31 @@ function mostrarPerfil(cena: Phaser.Scene, aoFechar: () => void) {
     });
     cont.add(r);
   });
-  cont.add(criarBotao(cena, LARGURA / 2, topo + alt - 66, 260, 76, 'Pronto', CORES.principal, () => (cont.destroy(), aoFechar())));
 }
 
 /** A torre: os dez adversários empilhados, o de baixo mais fácil. */
 export class CenaTorre extends Phaser.Scene {
   private subiu = false;
+  /** Andar de onde acabou de cair, para mostrar a descida. */
+  private caiuDe = 0;
 
   constructor() {
     super('torre');
   }
 
-  init(dados: { subiu?: boolean }) {
+  init(dados: { subiu?: boolean; caiuDe?: number }) {
     this.subiu = !!dados?.subiu;
+    this.caiuDe = dados?.caiuDe ?? 0;
   }
 
   create() {
     aoGirar(this, () => this.scene.restart({}));
     const s = carregarSubida();
     fundoVersus(this, 'A torre', () => this.scene.start('versus'));
+    if (!s.campeao) {
+      moeda(this.add.graphics(), TELA_L - 146, 40, 17);
+      texto(this, TELA_L - 118, 40, `${s.fichas} ficha${s.fichas === 1 ? '' : 's'}`, 24, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    }
     this.desenharTorre(s);
     this.desenharFicha(s);
   }
@@ -196,16 +215,21 @@ export class CenaTorre extends Phaser.Scene {
       criarRetrato(this, l.id, x + 96, y, passo * 0.36, atual ? CORES.papel : CORES.tinta);
       texto(this, x + 146, y, l.nome, D ? 24 : 27, cor, { fontStyle: 'bold' }).setOrigin(0, 0.5);
       const quedas = s.quedas[i]!;
-      const nota = vencido ? (quedas ? `vencido após ${quedas} derrota${quedas > 1 ? 's' : ''}` : 'vencido de primeira') : quedas ? `${quedas} derrota${quedas > 1 ? 's' : ''}` : '';
+      const derrotas = quedas ? `${quedas} derrota${quedas > 1 ? 's' : ''}` : vencido ? 'vencido' : '';
+      const nota = [derrotas, !vencido && ANDARES_COM_FICHA.includes(i) ? 'vale 1 ficha' : ''].filter(Boolean).join('  ·  ');
       if (nota) texto(this, x + larg - 18, y, nota, 18, cor).setOrigin(1, 0.5);
     });
-    // Seu retrato na beirada do andar atual; depois de vencer, sobe do andar de baixo.
+    // Seu retrato na beirada do andar atual; depois de vencer, sobe do andar de baixo; depois de perder, cai até o primeiro.
     const yDe = (andar: number) => base - (Math.min(andar, n - 1) + 0.5) * passo;
     const eu = criarRetrato(this, carregarPerfil().retrato, x + larg + 50, yDe(s.andar), D ? 30 : 34, CORES.colorado).setDepth(5);
     if (this.subiu && s.andar > 0) {
       this.subiu = false;
       eu.y = yDe(s.andar - 1);
       this.tweens.add({ targets: eu, y: yDe(s.andar), delay: 350, duration: 700, ease: 'Back.easeInOut' });
+    } else if (this.caiuDe > 0) {
+      eu.y = yDe(this.caiuDe);
+      this.caiuDe = 0;
+      this.tweens.add({ targets: eu, y: yDe(s.andar), delay: 350, duration: 900, ease: 'Bounce.easeOut' });
     }
   }
 
@@ -222,28 +246,23 @@ export class CenaTorre extends Phaser.Scene {
       cabecalho(this, xt, D ? p.y + 270 : p.y + 60, 'Campeão da torre!', D ? 40 : 36, PALETA.tinta);
       const t = s.totalQuedas;
       texto(this, xt, D ? p.y + 340 : p.y + 140, t ? `Você venceu os ${TORRE.length}, com ${t} derrota${t > 1 ? 's' : ''} no caminho. Dá para fazer com menos?` : `Você venceu os ${TORRE.length} sem perder nenhuma!`, 23, PALETA.tinta, { align: 'center', wordWrap: { width: 400 } });
-      criarBotao(this, cx, yBotao, 340, 84, 'Subir de novo', CORES.principal, () => this.recomecar(), ['enter']);
+      criarBotao(this, cx, yBotao, 340, 84, 'Subir de novo', CORES.principal, () => this.subirDeNovo(), ['enter']);
       return;
     }
     criarRetrato(this, l.id, D ? cx : p.x + 124, D ? p.y + 124 : p.y + 126, D ? 90 : 82);
-    texto(this, xt, D ? p.y + 240 : p.y + 38, `Andar ${s.andar + 1} de ${TORRE.length}`, 18, PALETA.cinza, { fontStyle: 'bold' });
+    texto(this, xt, D ? p.y + 240 : p.y + 38, `Andar ${s.andar + 1} de ${TORRE.length}${s.melhor > s.andar && s.melhor < TORRE.length ? `  ·  melhor: andar ${s.melhor + 1}` : ''}`, 18, PALETA.cinza, { fontStyle: 'bold' });
     cabecalho(this, xt, D ? p.y + 282 : p.y + 80, l.nome, 42, PALETA.tinta);
     texto(this, xt, D ? p.y + 350 : p.y + 146, l.estilo, 23, PALETA.cinza, { align: 'center', wordWrap: { width: 390 } });
     const placar = s.luta?.placar;
-    if (placar && (placar[0] || placar[1])) texto(this, xt, D ? p.y + 412 : p.y + 196, `Luta em andamento: você ${placar[0]} × ${placar[1]}`, 20, PALETA.coloradoEscuro, { fontStyle: 'bold' });
-    const rotulo = s.luta ? 'Continuar a luta' : s.quedas[s.andar] ? 'Tentar de novo' : 'Lutar';
+    const aviso = placar && (placar[0] || placar[1]) ? `Luta em andamento: você ${placar[0]} × ${placar[1]}` : s.andar && !s.fichas ? 'Sem fichas: se perder, volta ao início.' : '';
+    if (aviso) texto(this, xt, D ? p.y + 412 : p.y + 196, aviso, 20, PALETA.coloradoEscuro, { fontStyle: 'bold' });
+    const rotulo = s.luta ? 'Continuar a luta' : 'Lutar';
     criarBotao(this, cx, yBotao, 340, 84, rotulo, CORES.principal, () => this.scene.start('luta', { subida: s }), ['enter']);
-    if (s.andar || s.totalQuedas) {
-      const recomecar = texto(this, D ? cx : TELA_L - 82, D ? yBotao - 66 : 40, D ? 'Recomeçar a torre' : 'Recomeçar', D ? 20 : 21, D ? PALETA.coloradoEscuro : PALETA.coloradoClaro, { fontStyle: 'bold' }).setInteractive({ useHandCursor: true });
-      recomecar.on('pointerup', () => confirmar(this, 'Voltar para o primeiro andar? O que você já subiu se perde.', 'Recomeçar', () => this.recomecar()));
-    }
   }
 
-  private recomecar() {
+  private subirDeNovo() {
     const s = carregarSubida();
-    s.andar = 0;
-    s.quedas = s.quedas.map(() => 0);
-    s.luta = null;
+    s.subirDeNovo();
     salvarSubida(s);
     this.scene.restart({});
   }
@@ -259,7 +278,9 @@ const TEXTO_MOTIVO: Record<MotivoFechada, string> = {
 /** Sala de espera: criar e passar o código, ou digitar o código recebido. */
 export class CenaSala extends Phaser.Scene {
   private sessao: SessaoOnline | null = null;
-  private tela: 'escolha' | 'codigo' | 'espera' = 'escolha';
+  private tela: 'perfil' | 'escolha' | 'codigo' | 'espera' = 'escolha';
+  /** Sala que espera o jogador dizer quem é. */
+  private pedido: { anfitriao: boolean; codigo?: string } = { anfitriao: true };
   private digitado = '';
   private recado = '';
   private pronta = false;
@@ -274,13 +295,20 @@ export class CenaSala extends Phaser.Scene {
     this.digitado = '';
     this.recado = '';
     this.pronta = false;
-    if (dados?.convite) this.abrir({ anfitriao: false, codigo: dados.convite });
+    if (dados?.convite) this.apresentar({ anfitriao: false, codigo: dados.convite });
   }
 
   create() {
     aoGirar(this, () => this.desenhar());
     this.pronta = true;
     this.desenhar();
+  }
+
+  /** Quem ainda não tem nome escolhe nome e retrato antes de entrar; assim o amigo não vê só "Visitante". */
+  private apresentar(o: { anfitriao: boolean; codigo?: string }) {
+    if (carregarPerfil().nome) return this.abrir(o);
+    this.pedido = o;
+    this.tela = 'perfil';
   }
 
   private abrir(o: ConstructorParameters<typeof SessaoOnline>[0]) {
@@ -326,6 +354,14 @@ export class CenaSala extends Phaser.Scene {
     if (!this.pronta) return;
     this.children.removeAll(true);
     fundoVersus(this, 'Contra um amigo', () => this.voltar());
+    if (this.tela === 'perfil') {
+      const entrar = () => {
+        this.abrir(this.pedido);
+        this.desenhar();
+      };
+      mostrarPerfil(this, entrar, this.pedido.anfitriao ? 'Criar sala' : 'Entrar na sala', () => this.desenhar());
+      return;
+    }
     const cx = TELA_L / 2;
     const alt = this.tela === 'codigo' ? 600 : 560;
     const topo = PAISAGEM ? 100 : 260;
@@ -350,7 +386,7 @@ export class CenaSala extends Phaser.Scene {
       y += 130;
     }
     criarBotao(this, cx, y, 440, 84, 'Criar sala', salva ? CORES.neutro : CORES.principal, () => {
-      this.abrir({ anfitriao: true });
+      this.apresentar({ anfitriao: true });
       this.desenhar();
     }, ['c']);
     criarBotao(this, cx, y + 110, 440, 84, 'Entrar com código', CORES.neutro, () => {
@@ -374,7 +410,7 @@ export class CenaSala extends Phaser.Scene {
     this.desenharCodigo(cx, topo + 126, this.digitado);
     const digitar = (d: string) => {
       this.digitado = d === '' ? this.digitado.slice(0, -1) : (this.digitado + d).slice(0, DIGITOS_DO_CODIGO);
-      if (this.digitado.length === DIGITOS_DO_CODIGO) this.abrir({ anfitriao: false, codigo: this.digitado });
+      if (this.digitado.length === DIGITOS_DO_CODIGO) this.apresentar({ anfitriao: false, codigo: this.digitado });
       this.desenhar();
     };
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'apagar'].forEach((d, i) => {
