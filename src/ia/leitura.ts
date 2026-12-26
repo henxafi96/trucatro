@@ -195,6 +195,16 @@ function imaginar(mao: Mao, eu: Jogador, aleatorio: Aleatorio, opcoes: OpcoesLei
   };
 
   const mundos: Mundo[] = [];
+  // Falta só uma carta do outro: dá para pensar em todas, sem sortear.
+  if (faltam === 1) {
+    for (const c of pool) {
+      const iniciais = [...jogadas, c];
+      if (iniciais.length === 3 && !possivel(iniciais)) continue;
+      const peso = iniciais.length === 3 ? pesar(iniciais) : 1;
+      if (peso > 0) mundos.push(mundo([c], peso));
+    }
+    return mundos.length ? mundos : pool.map((c) => mundo([c], 1));
+  }
   const limite = opcoes.quantas * 40;
   const p = [...pool];
   for (let t = 0; t < limite && mundos.length < opcoes.quantas; t++) {
@@ -290,7 +300,8 @@ function media(mundos: readonly Mundo[], f: (m: Mundo) => number): number {
 
 /** Chance (0 a 1) de `eu` vencer a mão no truco, pelo que imagina. */
 export function chanceNoTruco(mao: Mao, eu: Jogador, mundos: readonly Mundo[]): number {
-  if (mao.cartasNaMao(eu).length === 0) return 0;
+  // Sem cartas na mão, a minha última já está na mesa: ainda falta ver a do outro.
+  if (mao.cartasNaMao(eu).length === 0 && mao.vazaAtual.cartas[eu] === null) return 0;
   return media(mundos, (m) => resolverMao(mao, eu, m.dele, undefined, m.virada));
 }
 
