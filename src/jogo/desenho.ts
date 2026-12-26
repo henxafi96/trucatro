@@ -80,6 +80,7 @@ function arteDaCarta(cena: Phaser.Scene, cont: Phaser.GameObjects.Container, cha
 /**
  * Cria uma carta (frente) como container centrado em (x, y).
  * `escondida`: mostra só o naipe (Teiniaguá).
+ * `trucoNormal`: carta do versus e das aulas de truco, sem número nenhum além do dela.
  */
 export function criarCarta(
   cena: Phaser.Scene,
@@ -87,7 +88,7 @@ export function criarCarta(
   x: number,
   y: number,
   larg: number,
-  opcoes: { escondida?: boolean } = {},
+  opcoes: { escondida?: boolean; trucoNormal?: boolean } = {},
 ): Phaser.GameObjects.Container {
   const alt = larg * 1.45;
   const cont = cena.add.container(x, y);
@@ -104,7 +105,7 @@ export function criarCarta(
   const dy = alt / 2 - larg * 0.145;
   const numero = (px: number, py: number) => cena.add.text(px, py, ROTULO[c.numero]!, { fontFamily: FONTE, fontStyle: '900', fontSize: tam, color: COR_NUMERO(c), resolution: res() }).setOrigin(0.5);
   cont.add([numero(-dx, -dy), numero(dx, dy).setAngle(180)]);
-  if (config.mostrarForca && larg >= 100) {
+  if (config.mostrarForca && !opcoes.trucoNormal && larg >= 100) {
     // Força no truco, de 1 (o 4) a 14 (o espadão).
     const l = larg * 0.26;
     const a = larg * 0.18;

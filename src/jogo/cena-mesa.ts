@@ -575,7 +575,7 @@ export class CenaMesa extends Phaser.Scene {
       const marcada = trocando?.includes(c) ?? false;
       const y = marcada ? L.yMinha - 18 : L.yMinha;
       const lm = L.largMinha;
-      const carta = add(criarCarta(this, c, x, y, lm, { escondida }));
+      const carta = add(criarCarta(this, c, x, y, lm, { escondida, trucoNormal: this.trucoNormal }));
       novasPosicoes.set(c, { x, y, escala: lm / 120, dele: false });
       if (this.distribuindo) this.voarDoMonte(carta, x, y, (mao.mao === 0 ? 2 * i : 2 * i + 1) * TEMPO_DAR);
       if (c === mao.cartaPresa) carta.add(this.faixaDaCarona(lm));
@@ -785,7 +785,7 @@ export class CenaMesa extends Phaser.Scene {
     for (let k = 0; k < 3; k++) add(criarVerso(this, L.monte.x - k * 2, L.monte.y - k * 3, 62).setAngle(k * 3 - 3));
     dele.forEach((c, i) => {
       const x = L.centro + (i - (dele.length - 1) / 2) * L.passoDele;
-      const carta = add(c === revelada || c === espiada ? criarCarta(this, c, x, L.yDele, L.largDele) : criarVerso(this, x, L.yDele, L.largDele));
+      const carta = add(c === revelada || c === espiada ? criarCarta(this, c, x, L.yDele, L.largDele, { trucoNormal: this.trucoNormal }) : criarVerso(this, x, L.yDele, L.largDele));
       novasPosicoes.set(c, { x, y: L.yDele, escala: L.largDele / 120, dele: true });
       if (this.distribuindo) this.voarDoMonte(carta, x, L.yDele, (mao.mao === 1 ? 2 * i : 2 * i + 1) * TEMPO_DAR);
     });
@@ -834,7 +834,7 @@ export class CenaMesa extends Phaser.Scene {
       this.viradasNaTela.add(c);
       return this.por(criarVerso(this, x, y, larg));
     }
-    const carta = this.por(criarCarta(this, c, x, y, larg));
+    const carta = this.por(criarCarta(this, c, x, y, larg, { trucoNormal: this.trucoNormal }));
     if (this.viradasNaTela.delete(c)) {
       carta.scaleX = 0.01;
       this.tweens.add({ targets: carta, scaleX: 1, duration: 260, ease: 'Cubic.easeOut' });
@@ -1386,6 +1386,11 @@ export class CenaMesa extends Phaser.Scene {
     );
   }
 
+  /** Nas aulas de truco, as cartas e a lista não mostram os números da corrida. */
+  protected get trucoNormal(): boolean {
+    return false;
+  }
+
   /** Tabela de força, com a mão do jogador destacada e avisos do que muda nesta mesa. */
   protected mostrarForcaDasCartas() {
     this.pausar(true);
@@ -1400,7 +1405,7 @@ export class CenaMesa extends Phaser.Scene {
       this.painel = null;
       this.pausar(false);
       this.desenhar();
-    });
+    }, this.trucoNormal);
   }
 
   protected quemFoi(e: Evento & { jogador: Jogador }): string {

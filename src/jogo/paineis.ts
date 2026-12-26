@@ -406,11 +406,12 @@ const NOME_NIVEL: Record<number, string> = {
 /**
  * Tabela de consulta: todas as cartas em ordem de força, da mais forte para a mais fraca.
  * As cartas de `destaque` (a sua mão) ganham borda colorada. `notas` explica regras da mesa que mudam a ordem.
+ * `trucoNormal` é a lista do versus e das aulas de truco: a colocação de cada carta no lugar da força, e sem Lastro.
  */
-export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Carta[], notas: string[], aoFechar: () => void) {
+export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Carta[], notas: string[], aoFechar: () => void, trucoNormal = false) {
   const { cont, topo } = abrirPainel(cena, 1270, LARGURA - 24);
   cont.add(cabecalho(cena, LARGURA / 2, topo + 40, 'Lista de cartas', 36, PALETA.tinta));
-  cont.add(texto(cena, LARGURA / 2, topo + 76, 'Da mais forte (em cima) para a mais fraca · número à direita = lastro', 18, PALETA.cinza));
+  cont.add(texto(cena, LARGURA / 2, topo + 76, `Da mais forte (em cima) para a mais fraca${trucoNormal ? '' : ' · número à direita = lastro'}`, 18, PALETA.cinza));
   const porNivel = new Map<number, Carta[]>();
   for (const naipe of NAIPES) {
     for (const numero of [1, 2, 3, 4, 5, 6, 7, 10, 11, 12] as const) {
@@ -426,7 +427,7 @@ export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Car
     const g = cena.add.graphics();
     if (f % 2 === 0) g.fillStyle(CORES.papelSombra).fillRect(30, y - linhaAlt / 2, LARGURA - 60, linhaAlt);
     cont.add(g);
-    cont.add(texto(cena, 62, y, String(f), 30, PALETA.tinta, { fontStyle: 'bold' }));
+    cont.add(texto(cena, 62, y, trucoNormal ? `${15 - f}º` : String(f), 30, PALETA.tinta, { fontStyle: 'bold' }));
     cartas.forEach((c, i) => {
       const x = 130 + i * 52;
       const carta = criarCarta(cena, c, x, y, 43);
@@ -438,8 +439,8 @@ export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Car
       }
     });
     cont.add(texto(cena, 350, y, NOME_NIVEL[f]!, 23, PALETA.tinta, { fontStyle: f >= 11 ? 'bold' : 'normal' }).setOrigin(0, 0.5));
-    if (f >= 11) cont.add(texto(cena, LARGURA - 110, y, 'manilha', 17, PALETA.tinta).setOrigin(1, 0.5));
-    cont.add(texto(cena, LARGURA - 60, y, String(lastro(cartas[0]!)), 22, PALETA.cinza).setOrigin(1, 0.5));
+    if (f >= 11) cont.add(texto(cena, LARGURA - (trucoNormal ? 50 : 110), y, 'manilha', 17, PALETA.tinta).setOrigin(1, 0.5));
+    if (!trucoNormal) cont.add(texto(cena, LARGURA - 60, y, String(lastro(cartas[0]!)), 22, PALETA.cinza).setOrigin(1, 0.5));
   }
   const rodape = [destaque.length ? 'Borda vermelha: cartas na sua mão.' : '', 'Mesma força = parda (empate).', ...notas].filter(Boolean).join('  ');
   cont.add(texto(cena, LARGURA / 2, topo + 1128, rodape, 19, PALETA.coloradoEscuro, { align: 'center', wordWrap: { width: 640 } }));
