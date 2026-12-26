@@ -48,7 +48,7 @@ export function mostrarListaDeBotoes(cena: Phaser.Scene, titulo: string, itens: 
 }
 
 /** Pergunta sim/não. */
-export function confirmar(cena: Phaser.Scene, pergunta: string, rotuloSim: string, aoSim: () => void, aoNao: () => void = () => {}) {
+export function confirmar(cena: Phaser.Scene, pergunta: string, rotuloSim: string, aoSim: () => void, aoNao: () => void = () => {}, rotuloNao = 'Voltar') {
   const { cont, topo } = abrirPainel(cena, 360);
   cont.add(texto(cena, LARGURA / 2, topo + 110, pergunta, 30, CORES.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: 560 } }));
   cont.add(
@@ -58,7 +58,7 @@ export function confirmar(cena: Phaser.Scene, pergunta: string, rotuloSim: strin
     }),
   );
   cont.add(
-    criarBotao(cena, LARGURA / 2 + 150, topo + 270, 270, 84, 'Voltar', CORES.couroClaro, () => {
+    criarBotao(cena, LARGURA / 2 + 150, topo + 270, 270, 84, rotuloNao, CORES.couroClaro, () => {
       cont.destroy();
       aoNao();
     }),

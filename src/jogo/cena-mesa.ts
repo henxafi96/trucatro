@@ -527,8 +527,9 @@ export class CenaMesa extends Phaser.Scene {
     }
     atalhos.push(...this.atalhosExtras());
     atalhos.forEach((a, i) => {
-      const x = D ? 46 + i * 80 : LARGURA - 50 - (atalhos.length - 1 - i) * 70;
-      add(criarAtalho(this, x, D ? 400 : 206, a.rotulo, a.desenho, a.cor, () => {
+      // Deitada cabem quatro na coluna do placar; os outros vão para a linha de baixo.
+      const x = D ? 46 + (i % 4) * 80 : LARGURA - 50 - (atalhos.length - 1 - i) * 70;
+      add(criarAtalho(this, x, D ? 400 + Math.floor(i / 4) * 84 : 206, a.rotulo, a.desenho, a.cor, () => {
         if (!this.painel) a.acao();
       }, ['z', 'x', 'c', 'v', 'g'][i]));
     });
@@ -1002,7 +1003,7 @@ export class CenaMesa extends Phaser.Scene {
     return null;
   }
 
-  protected readonly textos = { maoSua: 'Mão sua!', vazaSua: 'sua', campeao: 'Você venceu' };
+  protected readonly textos = { maoSua: 'Mão sua!', vazaSua: 'sua', campeao: 'Você venceu', perde: 'tentos e você perde' };
 
   /** Como o placar chama cada lado. */
   protected get nos(): string {
@@ -1088,7 +1089,7 @@ export class CenaMesa extends Phaser.Scene {
     // Meta e limite em dois selos, no lugar da frase comprida.
     const ys = topo + 280;
     cont.add(criarSelo(this, LARGURA / 2 - 148, ys, 280, 'gloria', String(mesa.metaGloria), 'Glória para vencer', '#8a6408'));
-    cont.add(criarSelo(this, LARGURA / 2 + 148, ys, 280, 'tentos', String(mesa.alvoAdversario), 'tentos e você perde', '#9b2a2a'));
+    cont.add(criarSelo(this, LARGURA / 2 + 148, ys, 280, 'tentos', String(mesa.alvoAdversario), this.textos.perde, '#9b2a2a'));
     if (chefe) {
       const yr = topo + 400;
       const g = this.add.graphics();

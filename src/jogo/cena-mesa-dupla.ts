@@ -44,7 +44,7 @@ function lugares(deitada: boolean): { esquerda: Lugar; direita: Lugar; parceiro:
     return {
       esquerda: { x: 362, y: 62, cartas: { x: 440, y: 66, passo: 40, larg: 50 }, balao: { x: 480, y: 170 } },
       direita: { x: 936, y: 62, cartas: { x: 858, y: 66, passo: -40, larg: 50 }, balao: { x: 820, y: 170 } },
-      parceiro: { x: 362, y: 470, cartas: { x: 432, y: 474, passo: 26, larg: 36 }, balao: { x: 470, y: 400 } },
+      parceiro: { x: 362, y: 456, cartas: { x: 432, y: 462, passo: 26, larg: 36 }, balao: { x: 470, y: 400 } },
       raiva: { x: 590, y: 66 },
       meuBalao: { x: 700, y: 440 },
       passoPar: 38,
@@ -71,7 +71,7 @@ export class CenaMesaDupla extends CenaMesa {
   private vista!: VistaDaDupla;
   private jogadaDaVez: { assento: Assento; vaza: number } | null = null;
   private relogioDoAdversario: Phaser.Time.TimerEvent | null = null;
-  protected override readonly textos = { maoSua: 'Mão da dupla!', vazaSua: 'nossa', campeao: 'Vocês venceram' };
+  protected override readonly textos = { maoSua: 'Mão da dupla!', vazaSua: 'nossa', campeao: 'Vocês venceram', perde: 'tentos e vocês perdem' };
 
   constructor() {
     super('mesa-dupla');
@@ -258,6 +258,7 @@ export class CenaMesaDupla extends CenaMesa {
       'Topo',
       () => this.sessao.responderBaralho(true),
       () => this.sessao.responderBaralho(false),
+      'Não, vamos jogar',
     );
   }
 
@@ -519,7 +520,7 @@ export class CenaMesaDupla extends CenaMesa {
     const x = PAISAGEM ? 740 : 470;
     this.por(texto(this, x, L.yInfo, info, 21, minhaVez ? '#ffd76a' : '#e8dcb5', { align: 'center', fontStyle: minhaVez ? 'bold' : 'normal' }));
     if (mesa.avisoDaMao && mesa.maoAtual === this.mao) {
-      this.por(texto(this, x, L.yInfo + 30, mesa.avisoDaMao, 16, '#f0a0a0', { fontStyle: 'bold', align: 'center', wordWrap: { width: 440 } }));
+      this.por(texto(this, x, L.yInfo - 32, mesa.avisoDaMao, 16, '#f0a0a0', { fontStyle: 'bold', align: 'center', wordWrap: { width: 440 } }));
     }
   }
 

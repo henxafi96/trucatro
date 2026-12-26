@@ -27,6 +27,7 @@ import type { EstadoSala } from './sala';
 export type Quer = 'sentar' | 'pular' | null;
 
 export type MsgDupla =
+  /** O baralho que escolhi para a próxima corrida. `null` = ainda não escolhi, e quem já escolheu repete a sua. */
   | { t: 'baralho'; id: IdBaralho | null }
   /** Do anfitrião: a corrida inteira. */
   | { t: 'estado'; d: DadosDupla }
@@ -84,6 +85,7 @@ export class SessaoDupla {
   meuQuer: Quer = null;
   querDoParceiro: Quer = null;
   meuBaralho: IdBaralho | null = null;
+  /** O baralho que o parceiro escolheu para a próxima corrida. */
   baralhoDoParceiro: IdBaralho | null = null;
   /** Fiz um pedido que ainda não saiu em `proximo()`: até lá não faço outro (toque duplo). */
   esperandoResposta = false;
@@ -158,6 +160,10 @@ export class SessaoDupla {
     return this.baralhoDeleEm === this.ponto;
   }
 
+  private mandarBaralho(): void {
+    this.canal?.enviar({ t: 'baralho', id: this.dupla ? null : this.meuBaralho });
+  }
+
   // ---------- Ligação ----------
 
   /** A tela da sala avisa aqui cada mudança da ligação. */
@@ -167,7 +173,7 @@ export class SessaoDupla {
     this.meuBaralhoEm = -1;
     this.baralhoDeleEm = -1;
     if (this.ligada) {
-      this.canal!.enviar({ t: 'baralho', id: this.meuBaralho });
+      this.mandarBaralho();
       if (this.anfitriao) this.mandarEstado();
       else this.mandarEu();
       if (this.dupla?.mesa) {
@@ -182,6 +188,7 @@ export class SessaoDupla {
     switch (m.t) {
       case 'baralho':
         this.baralhoDoParceiro = m.id;
+        if (!m.id && !this.dupla && this.meuBaralho) this.mandarBaralho();
         this.comecarSePronta();
         return this.aoAvisar({ t: 'parceiro' });
       case 'estado':
@@ -281,7 +288,7 @@ export class SessaoDupla {
 
   escolherBaralho(id: IdBaralho): void {
     this.meuBaralho = id;
-    this.canal?.enviar({ t: 'baralho', id });
+    this.mandarBaralho();
     this.comecarSePronta();
     this.aoAvisar({ t: 'parceiro' });
   }
@@ -309,7 +316,9 @@ export class SessaoDupla {
     this.dupla = null;
     this.fila = [];
     this.meuBaralho = null;
-    this.canal?.enviar({ t: 'baralho', id: null });
+    // A escolha guardada pode ser a da corrida velha. Se ele já escolheu a nova, repete ao saber da minha.
+    this.baralhoDoParceiro = null;
+    this.mandarBaralho();
   }
 
   // ---------- Fora da mesa ----------
