@@ -298,13 +298,10 @@ export class CenaBolicho extends Phaser.Scene {
 
   private proximaMesa() {
     const c = this.corrida;
-    let pago = c.pago;
-    let indice = c.mesaIndice + 1;
-    if (indice >= TIPOS_MESA.length) {
-      indice = 0;
-      pago++;
-    }
-    return { pago, nome: NOME_ADVERSARIO[TIPOS_MESA[indice]!], meta: Math.round((METAS[pago - 1]?.[indice] ?? 0) * (c.emDupla ? FATOR_META_DUPLA[pago - 1]! : 1)) };
+    const indice = c.mesaIndice + 1;
+    if (indice < TIPOS_MESA.length) return { pago: c.pago, nome: NOME_ADVERSARIO[TIPOS_MESA[indice]!], meta: c.infoMesa(indice).meta };
+    const pago = c.pago + 1;
+    return { pago, nome: NOME_ADVERSARIO[TIPOS_MESA[0]!], meta: Math.round((METAS[pago - 1]?.[0] ?? 0) * (c.emDupla ? FATOR_META_DUPLA[pago - 1]! : 1)) };
   }
 
   /** Dados de um item à venda, para a ficha e para o painel de detalhes. */
