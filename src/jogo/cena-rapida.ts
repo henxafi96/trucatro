@@ -7,7 +7,7 @@ import { type Espera, esperaAtual, esperar } from './espera';
 import { abrirFormulario } from './formulario';
 import { avisar } from './paineis';
 import { PALETA } from './paleta';
-import { carregarPerfil, salvarPerfil } from './salvar-versus';
+import { carregarPerfil, guardarRetrato, salvarPerfil } from './salvar-versus';
 import { chaveDaConta, codigoBonito, minhaFicha, naConta, pedir, recuperarConta, verPartida } from './servidor';
 import { SessaoRank } from './sessao-rank';
 import { tocar } from './som';
@@ -330,6 +330,7 @@ export class CenaRapida extends Phaser.Scene {
       async ({ chave = '' }) => {
         try {
           const f = await recuperarConta(chave);
+          guardarRetrato(f.retrato);
           salvarPerfil({ nome: f.nome, retrato: f.retrato });
           trocou = true;
         } catch (e) {

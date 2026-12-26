@@ -1,3 +1,4 @@
+import { criarRetrato } from './cena-versus';
 import Phaser from 'phaser';
 import { FOGO_FESTA, fundoFixo } from './cenario';
 import { fatorEspera } from './configuracoes';
@@ -33,6 +34,8 @@ export interface OpcoesFim {
   /** Pila: total ganho e o que fica no bolso. */
   pila?: { ganho: number; antes: number; depois: number };
   frase?: string;
+  /** Retratos de perfil que a vitória abriu. */
+  retratosNovos?: readonly string[];
   botao: { rotulo: string; cor: number; aoTocar: () => void };
   /** Já foi mostrada e só mudou um detalhe: aparece inteira, sem a contagem. */
   semAnimacao?: boolean;
@@ -45,6 +48,7 @@ interface Passo {
 }
 
 const TOPO_PAINEL = 650;
+const ALT_RETRATOS = 104;
 
 function criarMoeda(cena: Phaser.Scene, x: number, y: number, raio: number): Phaser.GameObjects.Graphics {
   const g = cena.add.graphics({ x, y });
@@ -119,7 +123,8 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
   const larg = PAISAGEM ? 580 : LARGURA - 80;
   const meio = esq + larg / 2;
   const passo = o.linhas.length > 5 ? (PAISAGEM ? 40 : 44) : PAISAGEM ? 46 : 50;
-  const conteudo = 104 + o.linhas.length * passo + (o.pila ? 130 : 0) + (o.frase ? 80 : 0);
+  const novos = o.retratosNovos ?? [];
+  const conteudo = 104 + o.linhas.length * passo + (o.pila ? 130 : 0) + (o.frase ? 80 : 0) + (novos.length ? ALT_RETRATOS : 0);
   const alt = conteudo + 150;
   // Painel alto sobe um pouco por cima da cena, sem passar do retrato.
   const topo = PAISAGEM ? Math.max(16, (TELA_A - alt) / 2) : Math.max(450, Math.min(TOPO_PAINEL, TELA_A - 40 - alt));
@@ -208,6 +213,23 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
         entrar([rot, val], rapido);
         contar(val, pila.antes, pila.depois, (v) => `${Math.round(v)} pila`, rapido, 700);
         if (!rapido) entrada({ targets: m, scale: { from: 1.5, to: 1 }, duration: 400 * f, delay: 650 * f, ease: 'Back.easeOut' }, () => m.setScale(1));
+      },
+    });
+  }
+  if (novos.length) {
+    const yr = yFim + 32;
+    yFim += ALT_RETRATOS;
+    passos.push({
+      espera: 500,
+      mostrar: (rapido) => {
+        const rot = add(texto(cena, esq + 52, yr, novos.length > 1 ? 'Retratos novos para o seu perfil!' : 'Retrato novo para o seu perfil!', 24, PALETA.coloradoEscuro, { fontStyle: 'bold', wordWrap: { width: 270 } }).setOrigin(0, 0.5));
+        entrar([rot], rapido);
+        novos.forEach((id, k) => {
+          const r = add(criarRetrato(cena, id, esq + larg - 92 - (novos.length - 1 - k) * 100, yr, 40, CORES.colorado));
+          if (rapido) return;
+          r.setScale(0);
+          entrada({ targets: r, scale: 1, duration: 320 * f, delay: k * 160 * f, ease: 'Back.easeOut' }, () => r.setScale(1));
+        });
       },
     });
   }

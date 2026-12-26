@@ -3,6 +3,7 @@ import { botAleatorio } from '../src/ia/bot';
 import { TORRE, botDoLutador } from '../src/ia/torre';
 import { type DadosLuta, type Jogador, Luta, aleatorioComSemente } from '../src/regras';
 import { Duelo, type EstadoDuelo, type MensagemDuelo } from '../src/versus/duelo';
+import { RETRATOS_DA_TORRE, andarDoRetrato, retratoAberto } from '../src/versus/retratos';
 import { FICHAS_INICIAIS, Subida } from '../src/versus/torneio';
 
 function jogarAteOFim(l: Luta, semente = 1) {
@@ -289,5 +290,35 @@ describe('Duelo entre dois aparelhos', () => {
     expect(s.d[outroLado].luta!.paraDados()).toEqual(antes);
     expect(s.d[quem].luta!.lances).toHaveLength(0);
     expect(() => s.d[outroLado].jogar({ tipo: 'ir_ao_baralho' })).toThrow();
+  });
+});
+
+describe('Retratos da torre', () => {
+  it('cada andar dá o retrato do adversário e, do 4 em diante, uma assombração; nenhum se repete', () => {
+    expect(RETRATOS_DA_TORRE.map((r) => r[0])).toEqual(TORRE.map((l) => l.id));
+    expect(RETRATOS_DA_TORRE.map((r) => r.length)).toEqual([1, 1, 1, 2, 2, 2, 2, 2, 2, 2]);
+    expect(new Set(RETRATOS_DA_TORRE.flat()).size).toBe(17);
+  });
+
+  it('abre quando o andar é vencido e continua aberto depois de cair', () => {
+    const s = new Subida();
+    expect(retratoAberto('peao', s.melhor)).toBe(false);
+    s.lutar(1).partida.placar[0] = 12;
+    s.concluir();
+    expect(retratoAberto('peao', s.melhor)).toBe(true);
+    expect(retratoAberto('posteiro', s.melhor)).toBe(false);
+    for (let i = 0; i <= FICHAS_INICIAIS; i++) {
+      s.lutar(1).partida.placar[1] = 12;
+      s.concluir();
+    }
+    expect(s.andar).toBe(0);
+    expect(retratoAberto('peao', Subida.deDados(s.paraDados()).melhor)).toBe(true);
+  });
+
+  it('os de fora da torre são livres, e ninguém perde o que já usava', () => {
+    expect(andarDoRetrato('capivara')).toBeNull();
+    expect(retratoAberto('capivara', 0)).toBe(true);
+    expect(retratoAberto('teiniagua', 9)).toBe(false);
+    expect(retratoAberto('teiniagua', 0, ['teiniagua'])).toBe(true);
   });
 });
