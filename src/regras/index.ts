@@ -4,6 +4,7 @@ export * from './mao';
 export * from './mao-dupla';
 export * from './gloria';
 export * from './partida';
+export * from './luta';
 export * from './mesa';
 export * from './mesa-dupla';
 export * from './amuletos';
