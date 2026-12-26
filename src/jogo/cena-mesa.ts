@@ -1417,18 +1417,25 @@ export class CenaMesa extends Phaser.Scene {
     return e.jogador === 0 ? 'Você' : this.adv.curto;
   }
 
-  /** O que aconteceu nesta mão, em ordem. */
-  protected mostrarHistorico() {
-    const mao = this.mao;
+  /** Linhas do histórico de uma mão, em ordem. `atual` diz se é a mão em jogo (cartas viradas ficam escondidas). */
+  protected linhasDaMao(mao: LeituraDaMao, atual: boolean): string[] {
     const quem = (e: Evento & { jogador: Jogador }) => this.quemFoi(e);
     const linhas: string[] = [];
     const poncho = this.corrida.amuletosAtivos.some((a) => a.id === 'poncho_velho');
+    const viradas = atual ? this.cartasViradas() : [];
+    // Mão que já acabou: mostra o que cada um tinha, para conferir as jogadas do adversário.
+    if (mao.terminada) {
+      linhas.push(`Você tinha: ${mao.cartasIniciais[0].map(nomeCarta).join(', ')}`);
+      linhas.push(`${this.adv.curto} tinha: ${mao.cartasIniciais[1].map(nomeCarta).join(', ')}`);
+      linhas.push(`${mao.mao === 0 ? 'Você era' : `${this.adv.curto} era`} mão.`);
+      linhas.push('');
+    }
     for (const e of mao.eventos) {
       if (e.tipo === 'cantou') linhas.push(`${quem(e)}: ${NOME_CANTO[e.canto]}!`);
       else if (e.tipo === 'quis') linhas.push(`${quem(e)}: Quero.`);
       else if (e.tipo === 'nao_quis') linhas.push(`${quem(e)}: Não quero.`);
       else if (e.tipo === 'foi_ao_baralho') linhas.push(`${quem(e)} foi ao baralho.`);
-      else if (e.tipo === 'jogou') linhas.push(`${quem(e)} jogou ${this.cartasViradas().includes(e.carta) ? 'uma carta virada' : nomeCarta(e.carta)}.`);
+      else if (e.tipo === 'jogou') linhas.push(`${quem(e)} jogou ${viradas.includes(e.carta) ? 'uma carta virada' : nomeCarta(e.carta)}.`);
       else if (e.tipo === 'saci') linhas.push(`  O Saci trocou ${nomeCarta(e.sai)} por ${nomeCarta(e.entra)}.`);
       else if (e.tipo === 'vaza') linhas.push(`  ${e.indice + 1}ª vaza: ${e.vencedor === null ? 'parda' : e.vencedor === 0 ? this.textos.vazaSua : this.adv.do}`);
       else if (e.tipo === 'pontos') {
@@ -1438,20 +1445,34 @@ export class CenaMesa extends Phaser.Scene {
           const leva = e.pontos - Math.ceil(e.pontos / 2);
           linhas.push(`  ${quem(e)} +${leva} (${NOME_MOTIVO[e.motivo]}: eram ${e.pontos}, o Poncho Velho cortou pela metade)`);
         } else {
-          const d = this.disputa(e.motivo);
+          const d = atual ? this.disputa(e.motivo) : null;
           const placar = d ? `, ${this.nos} ${d[0]} × ${d[1]} ${this.eles}` : '';
           linhas.push(`  ${quem(e)} +${e.pontos} (${NOME_MOTIVO[e.motivo]}${placar})`);
         }
       }
     }
+    return linhas;
+  }
+
+  /** O que aconteceu nas mãos desta mesa, em ordem. Abre na mão atual; as setas voltam às anteriores. */
+  protected mostrarHistorico(indice?: number) {
+    const maos: LeituraDaMao[] = this.mesa.historico.map((h) => h.mao);
+    if (this.mao && !maos.includes(this.mao)) maos.push(this.mao);
+    const i = Math.max(0, Math.min(maos.length - 1, indice ?? maos.length - 1));
+    const mao = maos[i];
+    const linhas = mao ? this.linhasDaMao(mao, mao === this.mao) : [];
     const { cont, topo } = this.abrir(1000);
-    cont.add(cabecalho(this, LARGURA / 2, topo + 60, 'Histórico da mão', 40, PALETA.tinta));
-    const ultimas = linhas.slice(-22);
+    const titulo = maos.length > 1 ? `Histórico · mão ${i + 1} de ${maos.length}` : 'Histórico da mão';
+    cont.add(cabecalho(this, LARGURA / 2, topo + 60, titulo, maos.length > 1 ? 34 : 40, PALETA.tinta));
+    const ultimas = linhas.slice(-24);
     cont.add(
       texto(this, 70, topo + 120, ultimas.join('\n') || 'Nada ainda.', 22, PALETA.tinta, { lineSpacing: 4, wordWrap: { width: LARGURA - 140 } }).setOrigin(0, 0),
     );
+    const y = topo + 920;
+    if (i > 0) cont.add(criarBotao(this, 130, y, 190, 76, '◀ Anterior', CORES.neutro, () => this.mostrarHistorico(i - 1)));
+    if (i < maos.length - 1) cont.add(criarBotao(this, LARGURA - 130, y, 190, 76, 'Próxima ▶', CORES.neutro, () => this.mostrarHistorico(i + 1)));
     cont.add(
-      criarBotao(this, LARGURA / 2, topo + 920, 240, 76, 'Fechar', CORES.neutro, () => {
+      criarBotao(this, LARGURA / 2, y, 200, 76, 'Fechar', CORES.neutro, () => {
         this.fecharPainel();
         this.desenhar();
       }),

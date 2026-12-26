@@ -46,7 +46,7 @@ export interface PerfilBot {
   truco: number;
   retruco: number;
   valeQuatro: number;
-  /** Chance mínima de vencer para aceitar um truco; cada nível acima pede um pouco mais. */
+  /** Chance mínima de vencer para aceitar um truco; cada nível acima pede um pouco menos (correr custa mais). */
   aceita: number;
   /** Chance de blefar o truco quando a hora é boa e o jogo é fraco. */
   blefe: number;
@@ -248,7 +248,8 @@ export function criarBot(perfil: PerfilBot, opcoes: OpcoesBot = {}): Bot {
       if (perfil.sempreTruca && p.nivel === 2 && tem('retruco')) return cantar('retruco');
       const limite = p.nivel === 2 ? perfil.retruco : perfil.valeQuatro;
       if (chance >= limite && tem(proximo)) return cantar(proximo);
-      const exige = perfil.aceita + 0.06 * (p.nivel - 2) - (apertado ? 0.1 : 0) - raiva;
+      // Quanto mais alto o canto, mais vale pagar para ver: correr do retruco já entrega 2 tentos.
+      const exige = perfil.aceita - 0.05 * (p.nivel - 2) - (apertado ? 0.1 : 0) - raiva;
       return chance >= exige ? quero : naoQuero;
     }
 

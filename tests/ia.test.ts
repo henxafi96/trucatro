@@ -151,6 +151,23 @@ describe('Decisões do bot', () => {
     m.aplicar(cantar('truco'));
     expect(bot(m, () => 0.99)).toEqual(cantar('retruco'));
   });
+  it('com a última carta já na mesa, não corre do retruco tendo um 7 de ouros', () => {
+    // Caso do Henrique: Bolicheiro é mão, uma vaza para cada lado, e o 7 de ouros dele já está na mesa.
+    for (const ultima of [carta(3, 'espadas'), ESPADAO]) {
+      const m = new Mao({ cartas: [[carta(7, 'copas'), carta(11, 'espadas'), ultima], [carta(5, 'ouros'), carta(2, 'ouros'), SETE_OUROS]], mao: 1, naoSobeTruco: 1 });
+      m.aplicar(jogar(carta(5, 'ouros')));
+      m.aplicar(jogar(carta(7, 'copas')));
+      m.aplicar(jogar(carta(11, 'espadas')));
+      m.aplicar(cantar('truco'));
+      m.aplicar({ tipo: 'quero' });
+      m.aplicar(jogar(carta(2, 'ouros')));
+      m.aplicar(jogar(SETE_OUROS));
+      m.aplicar(cantar('retruco'));
+      const mundos = imaginarMaos(m, 1, aleatorioComSemente(1), { quantas: 12, desconfianca: 0.4 });
+      expect(chanceNoTruco(m, 1, mundos)).toBeGreaterThan(0.7);
+      for (let s = 0; s < 20; s++) expect(botDaMesa('patrao', 'bolicheiro')(m, aleatorioComSemente(s))).toEqual({ tipo: 'quero' });
+    }
+  });
 });
 
 describe('Bots em jogo', () => {
