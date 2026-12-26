@@ -6,7 +6,7 @@
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import type { EstadoSala, MotivoFechada, OpcoesSala } from '../../src/rede/sala';
-import { type AbrirSala, SalaTrio } from '../../src/rede/sala-trio';
+import { type AbrirSala, type AparelhosDoTrio, SalaTrio } from '../../src/rede/sala-trio';
 import { type MsgDupla, SessaoDupla } from '../../src/rede/sessao-dupla';
 import { type AssentoJogador, type DadosDupla, type LanceDupla, Testa, aleatorioComSemente } from '../../src/regras';
 
@@ -19,8 +19,19 @@ class Ponta {
   estado: EstadoSala = 'abrindo';
   fio: Fio | null = null;
   /** Do anfitrião: o aparelho que ocupa a vaga. */
-  dono: number | null = null;
+  dono: string | null = null;
   constructor(readonly o: OpcoesSala<unknown>, readonly codigo: string, readonly aparelho: number) {}
+  get eu(): string {
+    return `aparelho-${this.aparelho}`;
+  }
+  get aparelhoDoConvidado(): string | null {
+    return this.dono;
+  }
+  /** As mesmas regras de `Sala.aceita`. */
+  aceita(quem: string): boolean {
+    const { dono, outros = [] } = this.o.reserva ?? {};
+    return quem === dono || (!outros.includes(quem) && (this.dono === null || this.dono === quem));
+  }
   get lado(): 0 | 1 {
     return this.o.anfitriao ? 0 : 1;
   }
@@ -48,6 +59,10 @@ export function atacarTrio(semente: number, o: { quedas: boolean; toqueDuplo: bo
   const mais = (k: string) => (conta[k] = (conta[k] ?? 0) + 1);
   const problemas = new Set<string>();
   const salvos: (DadosDupla | null)[] = [null, null, null];
+  /** O lugar vai junto no save: quem volta pelo código ainda não sabe o dele. */
+  const lugares: AssentoJogador[] = [0, 2, 2];
+  /** Os aparelhos que o save do anfitrião guarda junto com a corrida. */
+  let aparelhos: AparelhosDoTrio | undefined;
   let pontas: Ponta[] = [];
   const s: SessaoDupla[] = [];
   const salas: SalaTrio<MsgDupla>[] = [];
@@ -56,7 +71,11 @@ export function atacarTrio(semente: number, o: { quedas: boolean; toqueDuplo: bo
   const vistos = new Set<string>();
 
   const abrir = (i: number, dados: DadosDupla | null, lugar: AssentoJogador | null) => {
-    const x = new SessaoDupla(lugar ?? 2, (d) => (salvos[i] = d && (JSON.parse(JSON.stringify(d)) as DadosDupla)), () => semente, 3);
+    const x = new SessaoDupla(lugar ?? 2, (d) => {
+      salvos[i] = d && (JSON.parse(JSON.stringify(d)) as DadosDupla);
+      if (d) lugares[i] = x.lugar;
+      if (i === 0) aparelhos = d ? salas[0]?.aparelhos : undefined;
+    }, () => semente, 3);
     if (dados) x.retomar(JSON.parse(JSON.stringify(dados)) as DadosDupla);
     x.aoAvisar = (a) => a.t === 'versao' && problemas.add('avisou versões diferentes sem ser');
     s[i] = x;
@@ -66,7 +85,7 @@ export function atacarTrio(semente: number, o: { quedas: boolean; toqueDuplo: bo
       return p;
     }) as unknown as AbrirSala;
     const sala: SalaTrio<MsgDupla> = new SalaTrio<MsgDupla>({
-      lugar, codigo: i === 0 && !dados ? undefined : CODIGO, voltando: !!dados, abrir: fabrica,
+      lugar, codigo: i === 0 && !dados ? undefined : CODIGO, voltando: !!dados, aparelhos: dados && i === 0 ? aparelhos : undefined, abrir: fabrica,
       aoSentar: (l) => { if (!x.dupla) x.sentarEm(l); },
       aoReceber: (m, de) => x.receber(m, de),
       aoMudar: (e) => {
@@ -90,10 +109,18 @@ export function atacarTrio(semente: number, o: { quedas: boolean; toqueDuplo: bo
     if (p.o.anfitriao) return p.mudar(p.dono === null ? 'esperando' : 'caiu');
     const dona = pontas.find((d) => d.o.anfitriao && d.nome === p.nome && d.estado !== 'fechada');
     if (!dona || dona.estado === 'abrindo') return p.o.voltando || p.dono !== null ? p.mudar('caiu') : undefined;
-    if (dona.dono !== null && dona.dono !== p.aparelho) return p.mudar('fechada', 'cheia');
-    dona.dono = p.aparelho;
-    p.dono = p.aparelho;
-    if (dona.fio) for (const q of pontas) if (q !== dona && q.fio === dona.fio) q.fio = null;
+    if (!dona.aceita(p.eu)) {
+      // Como na de verdade: a ligação abre só para dizer que está cheia.
+      p.mudar('ligada');
+      return p.mudar('fechada', 'cheia');
+    }
+    const antiga = dona.fio && pontas.find((q) => q !== dona && q.fio === dona.fio);
+    if (antiga) {
+      antiga.fio = null;
+      if (dona.dono !== p.eu) antiga.mudar('fechada', 'cheia');
+    }
+    dona.dono = p.eu;
+    p.dono = p.eu;
     const fio: Fio = { para: [[], []] };
     dona.fio = fio;
     p.fio = fio;
@@ -112,12 +139,15 @@ export function atacarTrio(semente: number, o: { quedas: boolean; toqueDuplo: bo
     for (const f of dois ? fios : [fios[n(fios.length)]!]) cortar(f);
   };
   const reabrir = (i: number) => {
-    const d = salvos[i];
+    // Às vezes o convidado digita o código em vez de tocar em "Continuar".
+    const pelaSala = i > 0 && !!salvos[i] && !n(5);
+    if (pelaSala) mais('convidado voltou pelo código, com a corrida salva');
+    const d = pelaSala ? null : salvos[i];
     // Sem corrida não há save: o convidado entra de novo com o código. O anfitrião teria de abrir outra sala.
-    if (!d && (i === 0 || s[i]!.dupla)) return;
-    if (!d) mais('convidado fechou o jogo antes de a corrida começar');
-    else mais(i === 0 ? 'anfitrião fechou e reabriu' : 'convidado fechou e reabriu');
-    const lugar = d ? s[i]!.lugar : null;
+    if (!d && !pelaSala && (i === 0 || s[i]!.dupla)) return;
+    if (!d && !pelaSala) mais('convidado fechou o jogo antes de a corrida começar');
+    else if (d) mais(i === 0 ? 'anfitrião fechou e reabriu' : 'convidado fechou e reabriu');
+    const lugar = d ? lugares[i]! : null;
     for (const p of pontas) if (p.aparelho === i) {
       if (p.fio) cortar(p.fio);
       p.estado = 'fechada';

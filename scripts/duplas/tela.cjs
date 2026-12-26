@@ -68,8 +68,8 @@ const AJUDANTES = () => {
   };
   window.possoJogar = () => {
     const c = window.cena();
-    if (c?.sys.settings.key !== 'mesa-dupla' || !c.mao || c.ocupado || c.painel || c.gloriaExibida !== null) return false;
-    return c.acoesAgora().some((a) => a.tipo === 'jogar') && !c.sessao.esperandoResposta && !c.mao.terminada;
+    if (!['mesa', 'mesa-dupla'].includes(c?.sys.settings.key) || !c.mao || c.ocupado || c.painel || c.gloriaExibida !== null) return false;
+    return c.acoesAgora().some((a) => a.tipo === 'jogar') && !c.sessao?.esperandoResposta && !c.mao.terminada;
   };
   window.sessaoDupla = () => import('/src/jogo/dupla.ts').then((m) => m.duplaAberta()?.sessao ?? null);
 };
@@ -352,6 +352,41 @@ Object.assign(SITUACOES, {
   baile3: chefeATres('baile_dos_enforcados', 3),
   lobisomem3: chefeATres('lobisomem', 3),
 
+  /** Jogo de uma pessoa: o aviso de cada chefe durante uma mão (a mesa em dupla herda essa tela). */
+  avisos1: {
+    pessoas: 1,
+    salvo: null,
+    async jogar(m) {
+      const { a, foto, tocarEm } = m;
+      for (let i = 0; i < 100 && !(await a.evaluate(() => window.trucatro && !!window.achar('Nova corrida'))); i++) await dormir(200);
+      for (const chefe of ['porca_dos_sete_leitoes', 'noiva_da_serra', 'lobisomem', 'boitata', 'baile_dos_enforcados']) {
+        await a.evaluate(async (qual) => {
+          const { Corrida, aleatorioComSemente } = await import('/src/regras/index.ts');
+          const c = new Corrida(aleatorioComSemente(7));
+          Object.assign(c, { pago: 8, mesaIndice: 2, pila: 30 });
+          c.chefes[7] = qual;
+          window.cena().scene.start('caminho', { corrida: c });
+        }, chefe);
+        await tocarEm(a, 'Enfrentar o chefe');
+        await tocarEm(a, 'Sentar à mesa');
+        const vistas = new Set();
+        for (const fim = Date.now() + 60000; Date.now() < fim; await dormir(120)) {
+          const e = await a.evaluate(() => { const c = window.cena(); return c.mao && !c.ocupado && !c.painel ? { maos: c.mesa.historico.length, vazas: c.mao.vazas.length } : null; });
+          if (e && (e.maos >= 1 || e.vazas >= 3)) {
+            await foto(`${chefe}-ultima`);
+            break;
+          }
+          if (e && !vistas.has(e.vazas)) {
+            vistas.add(e.vazas);
+            await dormir(500);
+            await foto(`${chefe}-vaza${e.vazas}`);
+          }
+          if (!(await jogarCarta(m, a))) await seguirAdiante(m, a);
+        }
+      }
+    },
+  },
+
   /** Antes de a corrida existir: um convidado fecha o jogo na escolha do baralho e volta; depois o anfitrião fecha. */
   escolha3: {
     pessoas: 3,
@@ -398,8 +433,7 @@ Object.assign(SITUACOES, {
       await foto('3-anfitriao-caiu-na-escolha');
       codigo = await criar();
       for (const p of [b, c]) {
-        // Quem ainda não escolheu o baralho vê "Cancelar"; quem escolheu, "Sair da sala".
-        await tocarEm(p, (await p.evaluate(() => !!window.achar('Cancelar'))) ? 'Cancelar' : 'Sair da sala');
+        await tocarEm(p, 'Sair da sala');
         await tocarEm(p, 'Entrar com código');
         await dormir(400);
         for (const d of codigo) await tocarEm(p, d);
@@ -751,7 +785,10 @@ async function outraCorrida(m, primeiro, segundo) {
         const codigo = String(7001 + i);
         const trio = pessoas === 3;
         for (const [k, p] of (dados ? todos : []).entries()) {
-          const guardada = { codigo, anfitriao: k === 0, lugar: k * 2, dados };
+          // No trio, o save do anfitrião diz de que aparelho é cada lugar.
+          const aparelhos = trio && k === 0 ? { 2: 'aparelho-b', 4: 'aparelho-c' } : undefined;
+          await p.evaluate((id) => localStorage.setItem('trucatro.aparelho.v1', id), `aparelho-${'abc'[k]}`);
+          const guardada = { codigo, anfitriao: k === 0, lugar: k * 2, aparelhos, dados };
           await p.evaluate(([chave, d]) => localStorage.setItem(chave, JSON.stringify(d)), [trio ? 'trucatro.trio.v1' : 'trucatro.dupla.v1', guardada]);
           if (entrar) continue;
           await m.tocarEm(p, trio ? 'Em trio' : 'Em dupla');
