@@ -90,8 +90,8 @@ export function acompanharDupla(cena: Phaser.Scene, aoAvisar: (a: AvisoDupla) =>
       saiu = true;
       const texto =
         minha.motivo === 'saiu'
-          ? 'Seu parceiro saiu da sala. A corrida ficou salva: para seguir, os dois tocam em "Jogar em dupla" e depois em "Continuar".'
-          : 'A ligação com a sala se perdeu. A corrida ficou salva: para seguir, os dois tocam em "Jogar em dupla" e depois em "Continuar".';
+          ? 'Seu parceiro saiu da sala. A corrida ficou salva: para seguir, os dois tocam em "Em dupla" e depois em "Continuar".'
+          : 'A ligação com a sala se perdeu. A corrida ficou salva: para seguir, os dois tocam em "Em dupla" e depois em "Continuar".';
       return mostrarSaida(cena, 'Sala fechada', texto);
     }
     aoAvisar(a);
