@@ -12,6 +12,12 @@ const PROPRIO = import.meta.env?.VITE_SERVIDOR_JOGO as string | undefined;
 const ENDERECO = PROPRIO ?? 'https://plqoyxoxonzbacatwncd.supabase.co';
 const CHAVE_PUBLICA = 'sb_publishable_6fjFfkfG4QD5oyQYiGMAuQ_65MDLHrO';
 
+/**
+ * O banco fica em São Paulo e cada lance o consulta várias vezes: a função roda ao lado dele, e não
+ * perto de quem joga, para a volta longa acontecer uma vez só.
+ */
+const REGIAO = PROPRIO ? '' : '?forceFunctionRegion=sa-east-1';
+
 const CHAVE_CONTA = 'trucatro.conta.v1';
 
 export class ErroDoServidor extends Error {
@@ -25,7 +31,7 @@ export async function pedir<T>(op: string, dados: Record<string, unknown> = {}):
   let r: Response;
   let corpo: unknown;
   try {
-    r = await fetch(`${ENDERECO}/functions/v1/jogo`, {
+    r = await fetch(`${ENDERECO}/functions/v1/jogo${REGIAO}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: CHAVE_PUBLICA },
       body: JSON.stringify({ ...dados, op }),

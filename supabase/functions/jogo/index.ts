@@ -41,13 +41,19 @@ const CABECALHOS = {
 };
 const responder = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: CABECALHOS });
 
+/**
+ * Quem escreve o `cf-connecting-ip` é a Cloudflare, não quem pede. No IPv6 vale só a metade da rede:
+ * a outra cada aparelho troca quando quer.
+ */
+const rede = (ip: string) => (ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip);
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CABECALHOS });
   if (req.method !== 'POST') return responder({ erro: 'pedido', mensagem: 'Só POST.' }, 405);
   try {
     const corpo = await req.text();
     if (corpo.length > 100_000) return responder({ erro: 'pedido', mensagem: 'Pedido grande demais.' }, 413);
-    const origem = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'desconhecida';
+    const origem = rede(req.headers.get('cf-connecting-ip') ?? 'desconhecida');
     return responder(await servidor.atender(JSON.parse(corpo), `${origem}|${segredo.slice(-12)}`));
   } catch (e) {
     if (e instanceof Recusa) return responder({ erro: e.codigo, mensagem: e.message }, 400);

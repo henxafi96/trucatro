@@ -226,7 +226,7 @@ describe('rankeado', () => {
 
   it('limita contas, recados e palpites de código', async () => {
     const m = mesa();
-    for (let i = 0; i < 10; i++) await m.pedir('criar_conta', { nome: 'x' });
+    for (let i = 0; i < 20; i++) await m.pedir('criar_conta', { nome: 'x' });
     await expect(m.pedir('criar_conta', { nome: 'x' })).rejects.toThrow('Muitos pedidos');
     for (let i = 0; i < 10; i++) await m.pedir('recado', { tipo: 'bug', texto: 'travou aqui' });
     await expect(m.pedir('recado', { tipo: 'bug', texto: 'travou aqui' })).rejects.toThrow('Muitos pedidos');

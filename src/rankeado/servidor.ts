@@ -196,7 +196,8 @@ export class Servidor {
   }
 
   private async criarConta(p: Pedido, origem: string) {
-    await this.limitar('conta', origem, 10);
+    // Muita gente no 4G divide o mesmo endereço.
+    await this.limitar('conta', origem, 20);
     let chave = '';
     while (chave.length < TAMANHO_CHAVE) chave += LETRAS[Math.floor(this.a.sortear() * LETRAS.length)];
     const j: JogadorGuardado = { id: this.a.novoId(), nome: limparNome(p.nome), retrato: limparRetrato(p.retrato), elo: ELO_INICIAL, jogos: 0, vitorias: 0, canal: `j-${this.a.novoId()}` };
