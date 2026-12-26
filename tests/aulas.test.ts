@@ -83,10 +83,17 @@ describe('aulas', () => {
     expect([(bolicho.lastro + 20 * bolicho.tentos) * (bolicho.gana - 1), bolicho.gloria]).toEqual([98, 147]);
   });
 
+  it('a lista de cartas é apresentada logo depois da força das cartas, antes do primeiro lance', () => {
+    const passos = AULAS[0]!.passos;
+    const lista = passos.findIndex((p) => p.tipo === 'ver_lista');
+    expect(passos[lista - 1]).toMatchObject({ tipo: 'fala', texto: expect.stringContaining('A ordem é própria do truco') });
+    expect(lista).toBeLessThan(passos.findIndex((p) => p.tipo === 'vez'));
+  });
+
   it('só aceita o lance que a aula pede', () => {
     const a = new AulaEmAndamento(AULAS[0]!);
     a.darCartas();
-    while (a.passo!.tipo === 'fala') a.avancar();
+    while (a.passo!.tipo !== 'vez') a.avancar();
     expect(a.ehOLance({ tipo: 'cantar', canto: 'truco' })).toBe(false);
     expect(a.ehOLance({ tipo: 'jogar', carta: cartaDaAula('5p') })).toBe(false);
     expect(a.ehOLance({ tipo: 'jogar', carta: cartaDaAula('3c') })).toBe(true);

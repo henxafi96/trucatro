@@ -41,6 +41,8 @@ export type PassoDaAula =
   /** O aluno gasta um mate e troca estas cartas. */
   | { tipo: 'mate'; texto: string; sai: SiglaDeAula[]; entra: SiglaDeAula[] }
   | { tipo: 'pergunta'; texto: string; opcoes: string[]; certa: number; seErrar: string; semInfo?: boolean }
+  /** O aluno abre a lista de cartas pelo botão "Cartas" e fecha. */
+  | { tipo: 'ver_lista'; texto: string }
   /** Fecha a mão e conta a Glória (só no modo roguelike). `gloria` é o que tem que dar. */
   | { tipo: 'conta'; gloria: number }
   /** No Bolicho: abrir um item à venda, comprar e seguir viagem. */
@@ -73,6 +75,7 @@ export const AULAS: readonly Aula[] = [
       { tipo: 'cartas', minhas: ['3c', '12o', '5p'], dele: ['2e', '11p', '6c'], mao: 0 },
       { tipo: 'fala', texto: 'Buenas! No truco, cada um recebe três cartas. Carta contra carta é uma vaza, e quem vence duas vazas leva a mão.' },
       { tipo: 'fala', alvo: 'minhas', texto: 'Estas são as suas. A ordem é própria do truco: o 3 é dos mais fortes, depois vem o 2, os ases, o rei, o cavalo e a sota. O 4 é o mais fraco.' },
+      { tipo: 'ver_lista', texto: 'Não precisa decorar: a lista completa fica no botão "Cartas". Toque nele para ver. As suas aparecem com borda vermelha.' },
       { tipo: 'vez', lance: '3c', texto: 'Você começa. Abra com a mais forte: toque no 3 de copas.' },
       { tipo: 'dele', lance: '2e' },
       { tipo: 'fala', alvo: 'vazas', texto: 'O 3 ganha do 2, e a primeira vaza é sua. Quem vence a vaza abre a seguinte.' },
