@@ -31,7 +31,12 @@ export function rodar(pedidos: readonly OpcoesJogador[]): Promise<CorridaJogada[
 
 if (process.argv.includes('--trabalhador')) {
   process.on('message', ({ i, pedido }: { i: number; pedido: OpcoesJogador }) => {
-    process.send!({ i, corrida: jogarCorrida(pedido) });
+    try {
+      process.send!({ i, corrida: jogarCorrida(pedido) });
+    } catch (e) {
+      console.error('FALHOU', JSON.stringify(pedido), (e as Error).message);
+      throw e;
+    }
   });
 }
 
