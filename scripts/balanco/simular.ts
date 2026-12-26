@@ -64,20 +64,14 @@ const EXPERIMENTOS: Record<string, () => Grupos> = {
     const saidas: Grupos = {
       normal: {},
       miudo: { baralho: 'miudo' },
-      puro: { baralho: 'florido', deSaida: [] },
-      laco: { baralho: 'florido', deSaida: [{ id: 'laco_trancado' }] },
-      muda: { baralho: 'florido', deSaida: [{ id: 'muda_de_flor' }] },
-      'laco sem manilhas': { baralho: 'florido', deSaida: [{ id: 'laco_trancado' }], semCartas: ['1-paus', '7-ouros'] },
-      'laco sem pila': { baralho: 'florido', deSaida: [{ id: 'laco_trancado' }], pilaDeSaida: -4 },
-      'muda sem manilhas': { baralho: 'florido', deSaida: [{ id: 'muda_de_flor' }], semCartas: ['1-paus', '7-ouros'] },
-      'muda sem manilhas e 3': { baralho: 'florido', deSaida: [{ id: 'muda_de_flor' }], semCartas: ['1-paus', '7-ouros', '3-paus', '3-ouros', '3-copas', '3-copas'] },
+      florido: { baralho: 'florido' },
+      'florido sem amuleto': { baralho: 'florido', deSaida: [] },
+      'florido muda': { baralho: 'florido', deSaida: [{ id: 'muda_de_flor' }] },
+      'florido sem pila': { baralho: 'florido', pilaDeSaida: -4 },
+      'florido sem 3': { baralho: 'florido', semCartas: ['3-paus', '3-ouros', '3-copas', '3-copas'] },
     };
-    const estilos = { bom: {}, casual: { casual: true } };
-    return Object.fromEntries(
-      Object.entries(saidas).flatMap(([nome, g]) =>
-        Object.entries(estilos).map(([jeito, e]) => [`${nome} ${jeito}`, { ...g, ...e }] as const),
-      ),
-    );
+    const jeitos = { bom: {}, casual: { casual: true } };
+    return Object.fromEntries(Object.entries(saidas).flatMap(([nome, g]) => Object.entries(jeitos).map(([jeito, e]) => [`${nome} ${jeito}`, { ...g, ...e }] as const)));
   },
   enxuto: () => {
     const grupos: Grupos = {};
