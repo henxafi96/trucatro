@@ -1094,7 +1094,7 @@ export class CenaMesa extends Phaser.Scene {
   protected mostrarDisputa(motivo: MotivoPontos, [meu, dele]: [number, number], vencedor: Jogador) {
     const ehFlor = motivo !== 'envido';
     const cor = ehFlor ? COR_FLOR : CORES.tinta;
-    const titulo = ehFlor ? 'FLOR' : 'ENVIDO';
+    const titulo = ehFlor ? 'Flor' : 'Envido';
     const empate = meu === dele ? this.textoDoEmpate(vencedor) : '';
     const yP = empate ? 0 : 14;
     const tTitulo = texto(this, 0, yP - 44, titulo, 18, PALETA.cinza, { fontStyle: 'bold' });

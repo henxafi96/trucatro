@@ -685,7 +685,7 @@ export class CenaLuta extends Phaser.Scene {
       const y = D ? cy - 40 : cy - s * 310;
       const r = criarRetrato(this, this.retratoDe(l), 0, 0, raio, l === 'eu' ? CORES.papel : CORES.colorado);
       const nome = l === 'eu' ? carregarPerfil().nome || 'Você' : this.nomes.o;
-      const n = cabecalho(this, 0, raio + 46, nome, 44, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 8 });
+      const n = cabecalho(this, 0, raio + 42, nome, 44, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 12 });
       const c = this.add.container(x + s * TELA_L, y, [r, n]);
       cont.add(c);
       this.tweens.add({ targets: c, x, duration: 420, ease: 'Cubic.easeOut' });
@@ -696,8 +696,8 @@ export class CenaLuta extends Phaser.Scene {
     cont.add(vs);
     this.tweens.add({ targets: vs, scale: 1, alpha: 1, delay: 420, duration: 260, ease: 'Cubic.easeIn', onComplete: () => this.cameras.main.shake(200, 0.01) });
     const linha = this.sessao ? `Sala ${this.sessao.sala.codigo}` : `Andar ${this.andar + 1} de ${TORRE.length}`;
-    cont.add(texto(this, cx, D ? 60 : 90, linha, 30, PALETA.papel, { fontStyle: 'bold' }));
-    if (!this.sessao) cont.add(texto(this, cx, TELA_A - (D ? 60 : 100), this.lutador.estilo, 26, PALETA.cinzaClaro, { align: 'center', wordWrap: { width: TELA_L - 100 } }));
+    cont.add(texto(this, cx, D ? 60 : 90, linha, 30, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 8, fontStyle: 'bold' }));
+    if (!this.sessao) cont.add(texto(this, cx, TELA_A - (D ? 60 : 84), this.lutador.estilo, 26, PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: TELA_L - 100 } }));
     let acabou = false;
     const fim = () => {
       if (acabou || !cont.active) return;

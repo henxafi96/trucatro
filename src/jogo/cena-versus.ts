@@ -57,7 +57,7 @@ export class CenaVersus extends Phaser.Scene {
     aoGirar(this, () => this.scene.restart());
     fundoVersus(this, 'Versus', () => this.scene.start('inicio'));
     const D = PAISAGEM;
-    texto(this, TELA_L / 2, D ? 112 : 124, 'Truco normal até 12 tentos: sem Glória, sem amuletos.', D ? 23 : 25, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 4 });
+    texto(this, TELA_L / 2, D ? 112 : 124, 'Truco normal até 12 tentos: sem Glória, sem amuletos.', D ? 23 : 25, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 9 });
 
     const subida = carregarSubida();
     const recorde = carregarRecorde();
@@ -146,7 +146,7 @@ function mostrarPerfil(cena: Phaser.Scene, aoFechar: () => void) {
   cont.add(texto(cena, 90, topo + 128, perfil.nome || 'Sem nome', 30, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5));
   cont.add(criarBotao(cena, LARGURA - 180, topo + 128, 200, 60, 'Mudar nome', CORES.neutro, () => pedirNome(perfil.nome, (nome) => mudar({ nome }))));
   IDS_RETRATO.forEach((id, i) => {
-    const r = criarRetrato(cena, id, 132 + (i % 4) * 152, topo + 246 + Math.floor(i / 4) * 144, 58, id === perfil.retrato ? CORES.colorado : CORES.tinta);
+    const r = criarRetrato(cena, id, LARGURA / 2 + ((i % 5) - 2) * 122, topo + 232 + Math.floor(i / 5) * 122, 48, id === perfil.retrato ? CORES.colorado : CORES.tinta);
     if (id === perfil.retrato) r.setScale(1.14);
     r.setInteractive({ useHandCursor: true });
     r.on('pointerup', () => {

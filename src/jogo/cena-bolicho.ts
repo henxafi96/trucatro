@@ -114,8 +114,7 @@ export class CenaBolicho extends Phaser.Scene {
     if (chefe) {
       const def = CHEFES[chefe.id];
       add(
-        texto(this, 30, D ? 88 : 120, `Chefe do pago ${chefe.pago}: ${def.nome}. ${def.regra}`, 18, PALETA.coloradoClaro, {
-          
+        texto(this, 30, D ? 71 : 114, `Chefe do pago ${chefe.pago}: ${def.nome}. ${def.regra}`, 18, PALETA.coloradoClaro, {
           wordWrap: { width: TELA_L - 60 },
         }).setOrigin(0, 0.5),
       );
@@ -349,11 +348,11 @@ export class CenaBolicho extends Phaser.Scene {
     if (item.tipo === 'amuleto' && info.cor !== CORES.papel) g.fillStyle(info.cor).fillRect(x + 4, y + 4, larg - 8, 8);
     const cx = x + larg / 2;
     const tam = Math.min(56, alt * 0.4);
-    add(this.iconeDoItem(item, cx, y + 10 + tam / 2, tam));
+    add(this.iconeDoItem(item, cx, y + (item.tipo === 'amuleto' ? 16 : 10) + tam / 2, item.tipo === 'amuleto' && item.acabamento ? tam * 0.8 : tam));
     if (item.tipo === 'amuleto' && item.acabamento) {
-      add(texto(this, cx, y + 6 + tam, NOME_ACABAMENTO[item.acabamento], 14, PALETA.coloradoEscuro, { fontStyle: 'bold' }));
+      add(texto(this, cx, y + 24 + tam, NOME_ACABAMENTO[item.acabamento], 14, PALETA.coloradoEscuro, { fontStyle: 'bold' }));
     }
-    const yNome = (item.tipo === 'amuleto' && item.acabamento ? 20 : 16) + tam;
+    const yNome = (item.tipo === 'amuleto' && item.acabamento ? 34 : item.tipo === 'amuleto' ? 24 : 16) + tam;
     const nome = add(texto(this, cx, y + yNome, info.curto, fonte, PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 12 } }).setOrigin(0.5, 0));
     // O nome não pode descer até o preço, no pé da ficha.
     encaixarRotulo(nome, larg - 12, alt - yNome - 30);

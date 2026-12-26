@@ -98,25 +98,27 @@ const ASSOMBRACOES: Record<string, () => string> = {
     busto({ olho: 'brasa', lenco: 'pano', faixa: T }).replaceAll(B, V).replaceAll('pano', V).replaceAll('brasa', K) +
     vento(-10, 158, 220, 44, 20, T, 6, 90, 6) +
     vento(-10, 150, 220, 50, 12, V, 9, 90, 3),
-  // O tocador do baile: caveira de chapéu, com a corda no lugar do lenço.
+  // O tocador do baile: morto pálido de cabeça tombada, com a corda no lugar do lenço. (Caveira de chapéu lembra México.)
   baile_dos_enforcados: () =>
     noite(41, [160, 46, 24]) +
     P('M-4,206 C8,164 58,152 84,146 L116,146 C142,152 192,164 204,206Z', T, `stroke="${B}" stroke-width="3"`) +
     vezes(5, (i) => goiva(44 - i * 9, 166 + i * 5, 36, 100 + i * 3, 2, B) + goiva(156 + i * 9, 166 + i * 5, 36, 80 - i * 3, 2, B)) +
-    P('M100,54 C130,54 138,72 137,92 C136,106 130,112 124,116 L122,138 C112,148 88,148 78,138 L76,116 C70,112 64,106 63,92 C62,72 70,54 100,54Z', B, `stroke="${T}" stroke-width="4"`) +
-    P('M73,88 C78,80 92,82 94,92 C94,102 84,108 77,104 C71,100 70,94 73,88Z M127,88 C122,80 108,82 106,92 C106,102 116,108 123,104 C129,100 130,94 127,88Z', T) +
-    C(84, 94, 3.4, K) + C(116, 94, 3.4, K) +
-    P('M100,102 L107,116 L100,113 L93,116Z', T) +
-    L('M80,126 Q100,132 120,126', T, 3) + vezes(7, (i) => L(`M${85 + i * 5},${122 + (i % 6 ? 1 : 0)} v14`, T, 2.6)) +
-    vezes(4, (i) => goiva(130, 96 + i * 5, -10, 14, 1.8, T)) +
+    G('rotate(13 100 140)',
+      // Cabelo escorrido, rosto encovado e bigode caído.
+      P('M100,26 C136,24 148,52 145,84 C144,104 150,118 146,134 L130,122 L70,122 L54,134 C50,118 56,104 55,84 C52,52 64,28 100,26Z', T, `stroke="${B}" stroke-width="3"`) +
+      P('M84,118 h32 l4,38 h-40Z', V, `stroke="${T}" stroke-width="3"`) +
+      P('M100,42 C126,42 133,62 131,84 C130,110 114,134 100,135 C86,134 70,110 69,84 C67,62 74,42 100,42Z', B, `stroke="${T}" stroke-width="3.5"`) +
+      P('M69,62 C72,42 88,34 104,36 C96,46 86,52 80,68 C77,78 74,86 70,92Z M131,62 C130,46 118,36 104,36 C108,46 118,50 122,66 C125,76 127,84 130,90Z', T) +
+      P('M75,78 C79,69 92,71 94,80 C93,91 80,93 75,78Z M125,78 C121,69 108,71 106,80 C107,91 120,93 125,78Z', T) +
+      C(85, 81, 3.2, K) + C(115, 81, 3.2, K) +
+      L('M80,94 l-2,12 M120,94 l2,12', V, 3) +
+      L('M101,84 L97,102 L105,103', T, 3) +
+      P('M100,107 C92,105 84,109 78,124 C88,118 94,115 100,114 C106,115 112,118 122,124 C116,109 108,105 100,107Z', T) +
+      L('M92,122 Q100,118 108,122', T, 2.6) +
+      vezes(4, (i) => goiva(130, 88 + i * 7, -14, 14, 2, T))) +
     // Corda do pescoço, com o nó e a ponta cortada.
     L('M70,152 Q100,172 130,152', T, 15) + L('M70,152 Q100,172 130,152', B, 9) + vezes(9, (i) => L(`M${72 + i * 7},${151 + 9 * Math.sin((i / 8) * Math.PI)} l5,8`, T, 2)) +
-    P('M90,160 h20 l-2,28 h-16Z', B, `stroke="${T}" stroke-width="3"`) + vezes(4, (i) => L(`M91,${168 + i * 6} l18,-3`, T, 2.4)) + L('M96,188 L92,206 M102,188 L103,206 M106,188 L112,204', B, 3) +
-    // Chapéu de aba curta.
-    P('M64,56 C62,34 68,20 82,18 C92,18 96,24 101,24 C108,23 114,16 124,20 C136,26 138,40 136,56Z', T, `stroke="${B}" stroke-width="3"`) +
-    P('M63,46 Q100,53 136,46 L137,57 L63,57Z', K, `stroke="${T}" stroke-width="2.5"`) +
-    P('M34,62 C42,50 66,52 100,54 C134,52 156,46 168,54 C168,66 130,74 98,72 C62,72 36,70 34,62Z', T, `stroke="${B}" stroke-width="3"`) +
-    goiva(46, 62, 50, 1, 2, B) + goiva(98, 62, 54, -5, 2, B),
+    P('M90,160 h20 l-2,28 h-16Z', B, `stroke="${T}" stroke-width="3"`) + vezes(4, (i) => L(`M91,${168 + i * 6} l18,-3`, T, 2.4)) + L('M96,188 L92,206 M102,188 L103,206 M106,188 L112,204', B, 3),
   // Sai da lagoa até os ombros, com o cabelo virando água.
   mae_dagua: () => {
     const agua = (y: number, cor: string, corte: string) =>

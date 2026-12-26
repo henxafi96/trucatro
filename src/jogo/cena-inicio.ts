@@ -40,10 +40,10 @@ export class CenaInicio extends Phaser.Scene {
     fundoFixo(this, 'capa');
     const salva = carregarCorrida();
     const cx = PAISAGEM ? 950 : LARGURA / 2;
-    let y = PAISAGEM ? (salva ? 110 : 170) : 866;
-    texto(this, cx, y, 'Truco gaudério em oito pagos', PAISAGEM ? 28 : 26, PALETA.papel);
+    let y = PAISAGEM ? (salva ? 110 : 170) : salva ? 812 : 866;
+    if (PAISAGEM || !salva) texto(this, cx, y, 'Truco gaudério em oito pagos', PAISAGEM ? 28 : 26, PALETA.papel);
 
-    y += PAISAGEM ? 90 : 72;
+    y += PAISAGEM ? 90 : salva ? 78 : 72;
     if (salva) {
       const onde =
         salva.fase === 'bolicho' || salva.fase === 'recompensa'
@@ -70,14 +70,14 @@ export class CenaInicio extends Phaser.Scene {
         ['Ajustes', () => mostrarConfiguracoes(this, () => {})],
       ],
     ];
-    y += salva ? 116 : 92;
+    y += salva ? 108 : 92;
     if (salva) {
-      criarBotao(this, cx, y, 540, 62, 'Nova corrida', CORES.neutro, () => this.novaCorrida(salva));
-      y += 74;
+      criarBotao(this, cx, y, 540, 58, 'Nova corrida', CORES.neutro, () => this.novaCorrida(salva));
+      y += 68;
     }
     linhas.forEach((linha, i) => {
       linha.forEach(([rotulo, aoTocar, teclas], k) => {
-        criarBotao(this, cx + (k ? 138 : -138), y + i * 74, 264, 60, rotulo, i === 0 ? CORES.apoio : CORES.neutro, aoTocar, teclas);
+        criarBotao(this, cx + (k ? 138 : -138), y + i * (salva ? 68 : 74), 264, 58, rotulo, i === 0 ? CORES.apoio : CORES.neutro, aoTocar, teclas);
       });
     });
   }

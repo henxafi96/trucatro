@@ -77,7 +77,7 @@ export class CenaCaminho extends Phaser.Scene {
     if (c.podeVoltarAoBolicho) {
       criarBotao(this, PAISAGEM ? 130 : 132, PAISAGEM ? 112 : 120, 220, 48, 'Voltar ao Bolicho', CORES.neutro, () => this.voltarAoBolicho(), ['b']);
     }
-    this.aviso = texto(this, TELA_L / 2, PAISAGEM ? 112 : 118, this.sessao ? situacaoDoParceiro(this.sessao) : CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão', 24, PALETA.papel, {
+    this.aviso = texto(this, TELA_L / 2, PAISAGEM ? 104 : 118, this.sessao ? situacaoDoParceiro(this.sessao) : CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão', 24, PALETA.papel, {
       
       stroke: PALETA.tinta,
       strokeThickness: 4,
@@ -94,9 +94,8 @@ export class CenaCaminho extends Phaser.Scene {
       const vao = 30;
       const x0 = (TELA_L - (larg * 3 + vao * 2)) / 2;
       const yEstrada = 330;
-      estrada.fillStyle(CORES.papelSombra).fillRect(x0 + 100, yEstrada - 22, larg * 2 + vao * 2, 44);
-      estrada.fillStyle(CORES.tinta);
-      for (let xx = x0 + 110; xx < x0 + larg * 2 + vao * 2 + 100; xx += 26) estrada.fillEllipse(xx, yEstrada + ((xx / 26) % 2 ? -8 : 8), 7, 10);
+      estrada.lineStyle(5, CORES.papel);
+      for (const d of [-11, 11]) estrada.lineBetween(x0 + 100, yEstrada + d, x0 + larg * 2 + vao * 2 + 100, yEstrada + d);
       TIPOS_MESA.forEach((_, i) => {
         const alt = i === atual ? 570 : 470;
         const topo = i === atual ? 128 : 178;
@@ -116,12 +115,9 @@ export class CenaCaminho extends Phaser.Scene {
       tops.push(y);
       y += h + vao;
     });
-    // Estrada de chão batido ligando as mesas, com marcas de casco.
-    const y0 = tops[0]! + 40;
-    const y1 = tops[2]! + 40;
-    estrada.fillStyle(CORES.papelSombra).fillRect(LARGURA / 2 - 22, y0, 44, y1 - y0);
-    estrada.fillStyle(CORES.tinta);
-    for (let yy = y0 + 10; yy < y1; yy += 26) estrada.fillEllipse(LARGURA / 2 + ((yy / 26) % 2 ? -8 : 8), yy, 10, 7);
+    // Trilho de carreta ligando as mesas.
+    estrada.lineStyle(5, CORES.papel);
+    for (const d of [-11, 11]) estrada.lineBetween(LARGURA / 2 + d, tops[0]! + 40, LARGURA / 2 + d, tops[2]! + 40);
 
     TIPOS_MESA.forEach((_, i) => this.desenharEstacao(i, 40, tops[i]!, LARGURA - 80, alturas[i]!, i === atual));
   }
@@ -166,8 +162,8 @@ export class CenaCaminho extends Phaser.Scene {
 
     // Regra do chefe: sempre à vista, para se preparar no Bolicho.
     if (info.chefe) {
-      const yr = coluna ? topo + 380 : topo + 214;
-      const hr = coluna ? 100 : 68;
+      const yr = coluna ? topo + 388 : topo + 214;
+      const hr = coluna ? 92 : 68;
       desenharQuadro(g, esq + 20, yr - hr / 2, larg - 40, hr, CORES.colorado);
       cont.add(texto(this, meio, yr, CHEFES[info.chefe].regra, coluna ? 18 : 20, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 80 } }));
     }

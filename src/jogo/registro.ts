@@ -226,17 +226,17 @@ export function mostrarMinhasCorridas(cena: Phaser.Scene, aoFechar: () => void) 
       .filter(Boolean)
       .join('\n');
     cont.add(texto(cena, LARGURA / 2, topo + 150, resumo, 23, PALETA.cinza, { align: 'center', lineSpacing: 6 }));
-    cont.add(texto(cena, 60, topo + 240, 'Últimas corridas', 26, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    cont.add(texto(cena, 72, topo + 240, 'Últimas corridas', 26, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5));
     lista.slice(0, 9).forEach((r, i) => {
       const y = topo + 290 + i * 84;
       const g = cena.add.graphics();
-      recorte(g, i % 2 ? CORES.papel : CORES.papelSombra, 44, y - 36, LARGURA - 88, 76);
+      recorte(g, i % 2 ? CORES.papel : CORES.papelSombra, 60, y - 36, LARGURA - 120, 76);
       cont.add(g);
       const cor = r.resultado === 'vitoria' ? PALETA.tinta : r.resultado === 'derrota' ? PALETA.coloradoEscuro : PALETA.cinza;
-      cont.add(texto(cena, 60, y, linhaCorrida(r), 20, cor, { wordWrap: { width: LARGURA - 130 } }).setOrigin(0, 0.5));
+      cont.add(texto(cena, 74, y, linhaCorrida(r), 20, cor, { wordWrap: { width: LARGURA - 150 } }).setOrigin(0, 0.5));
     });
     cont.add(
-      criarBotao(cena, LARGURA / 2 - 225, topo + 1120, 200, 76, 'Copiar resumo', CORES.apoio, () => {
+      criarBotao(cena, LARGURA / 2 - 206, topo + 1120, 186, 76, 'Copiar resumo', CORES.apoio, () => {
         void compartilhar(cena, textoDoRegistro(lista));
       }),
     );
@@ -244,13 +244,13 @@ export function mostrarMinhasCorridas(cena: Phaser.Scene, aoFechar: () => void) 
   const atual = carregarCorrida();
   if (lista.length || atual) {
     cont.add(
-      criarBotao(cena, lista.length ? LARGURA / 2 : LARGURA / 2 - 130, topo + 1120, 230, 76, 'Baixar relatório', CORES.principal, () => {
+      criarBotao(cena, lista.length ? LARGURA / 2 : LARGURA / 2 - 130, topo + 1120, 210, 76, 'Baixar relatório', CORES.principal, () => {
         void baixarRelatorio(cena, relatorioCompleto(lista, carregarCorrida()));
       }),
     );
   }
   cont.add(
-    criarBotao(cena, lista.length ? LARGURA / 2 + 225 : atual ? LARGURA / 2 + 130 : LARGURA / 2, topo + 1120, lista.length ? 200 : 230, 76, 'Fechar', CORES.neutro, () => {
+    criarBotao(cena, lista.length ? LARGURA / 2 + 206 : atual ? LARGURA / 2 + 130 : LARGURA / 2, topo + 1120, lista.length ? 186 : 210, 76, 'Fechar', CORES.neutro, () => {
       cont.destroy();
       aoFechar();
     }),

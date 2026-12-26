@@ -118,7 +118,7 @@ function campo(t: Tela): string {
 
 /** A parede e o balcão de tábuas do Bolicho, com a noite no cabeçalho. */
 function bolicho(t: Tela): string {
-  const h = t === PE ? 140 : 108;
+  const h = t === PE ? 140 : 96;
   return (
     R(t.x0, 0, larg(t), t.alt, V) +
     tabuas(t.x0, t.x1, h + 56, t.alt + 10, 104, V2, V2, 5) +
