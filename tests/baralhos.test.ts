@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   BARALHOS,
+  type Carta,
   Corrida,
   type DadosCorrida,
   IDS_BARALHOS,
+  Mao,
   Mesa,
   aleatorioComSemente,
   carta,
@@ -38,6 +40,18 @@ describe('Baralhos de saída', () => {
     expect(c.baralho.filter(miuda)).toHaveLength(24);
     expect(c.amuletos.map((a) => a.id)).toEqual(['peonada']);
     expect(c.vagasUsadas).toBe(1);
+  });
+
+  it('a carta em dobro é outra carta: com a Noiva prendendo uma, a gêmea pode sair', () => {
+    for (const id of IDS_BARALHOS) {
+      const b = BARALHOS[id].cartas();
+      expect(new Set(b).size, id).toBe(b.length);
+    }
+    const [a, gemea] = BARALHOS.florido.cartas().filter((c) => c.numero === 2 && c.naipe === 'copas') as [Carta, Carta];
+    const m = new Mao({ cartas: [[a, gemea, carta(4, 'paus')], [carta(1, 'espadas'), carta(3, 'ouros'), carta(2, 'paus')]], mao: 0, presa: 0 });
+    const soltas = m.acoesValidas().filter((x) => x.tipo === 'jogar').map((x) => x.carta);
+    expect(soltas).toHaveLength(2);
+    expect(soltas[0]).toBe(gemea);
   });
 
   it('uma corrida não mexe no baralho de saída da outra', () => {
