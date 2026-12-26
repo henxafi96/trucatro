@@ -1,5 +1,5 @@
 /**
- * Toque curto do iPhone. O navegador dele não tem `navigator.vibrate`; o único jeito de sentir algo
+ * Toque curto do iPhone. Nele não dá para contar com `navigator.vibrate`; o único jeito de sentir algo
  * é o dedo encostar num interruptor do próprio sistema (`<input type="checkbox" switch>`). Por isso
  * cada carta e botão da mesa ganha um interruptor invisível por cima. O toque passa por ele, o
  * aparelho dá o toquinho e o mesmo toque é repassado ao jogo.
@@ -29,10 +29,10 @@ export function comToque<T extends Phaser.GameObjects.Container>(obj: T): T {
 
 /** Liga uma vez, no começo do jogo: a cada quadro, os interruptores seguem as cartas e os botões. */
 export function ligarToqueDoIphone(jogo: Phaser.Game) {
-  if (temToqueDoIphone()) jogo.events.on(Phaser.Core.Events.POST_RENDER, () => acompanhar(jogo.canvas));
+  if (temToqueDoIphone()) jogo.events.on(Phaser.Core.Events.POST_RENDER, () => acompanhar(jogo));
 }
 
-function acompanhar(canvas: HTMLCanvasElement) {
+function acompanhar(jogo: Phaser.Game) {
   if (!alvos.size && !interruptores.size) return;
   for (const [obj, el] of interruptores) {
     if (config.vibrar && alvos.has(obj) && alcancavel(obj)) continue;
@@ -41,11 +41,12 @@ function acompanhar(canvas: HTMLCanvasElement) {
     else el.remove();
   }
   if (!config.vibrar) return;
+  const { canvas } = jogo;
   const r = canvas.getBoundingClientRect();
   for (const obj of alvos) {
     if (!alcancavel(obj)) continue;
     let el = interruptores.get(obj);
-    if (!el) interruptores.set(obj, (el = criarInterruptor(canvas)));
+    if (!el) interruptores.set(obj, (el = criarInterruptor(jogo)));
     const cam = obj.scene.cameras.main;
     const k = (r.width / canvas.width) * cam.zoom;
     const m = obj.getWorldTransformMatrix();
@@ -59,31 +60,44 @@ function acompanhar(canvas: HTMLCanvasElement) {
   }
 }
 
-function criarInterruptor(canvas: HTMLCanvasElement): HTMLInputElement {
+function criarInterruptor(jogo: Phaser.Game): HTMLInputElement {
   const el = document.createElement('input');
   el.type = 'checkbox';
   el.setAttribute('switch', '');
   el.setAttribute('aria-hidden', 'true');
   el.tabIndex = -1;
-  // O toque de verdade fica no interruptor (cancelar aqui tiraria o toquinho); o jogo recebe uma cópia.
-  for (const tipo of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) {
+  // O toque de verdade fica no interruptor (cancelar aqui tiraria o toquinho); o jogo é avisado por fora.
+  const ouvir = (tipo: 'touchstart' | 'touchend' | 'touchcancel', avisar: (ev: TouchEvent) => void) =>
     el.addEventListener(
       tipo,
       (ev) => {
         ev.stopPropagation();
-        if (tipo === 'touchstart') tocados.add(el);
-        repassar(ev, canvas);
+        avisar(ev);
       },
       { passive: true },
     );
-  }
+  ouvir('touchstart', (ev) => {
+    tocados.add(el);
+    repassar(jogo, 'onTouchStart', ev.changedTouches);
+  });
+  ouvir('touchend', (ev) => repassar(jogo, 'onTouchEnd', ev.changedTouches));
+  ouvir('touchcancel', (ev) => repassar(jogo, 'onTouchCancel', ev.changedTouches));
   // O navegador ainda inventa um clique de mouse depois do toque: ele não pode virar outro lance.
-  for (const tipo of ['mousedown', 'mousemove', 'mouseup', 'click']) el.addEventListener(tipo, (ev) => ev.stopPropagation());
+  for (const tipo of ['touchmove', 'mousedown', 'mousemove', 'mouseup', 'click']) el.addEventListener(tipo, (ev) => ev.stopPropagation(), { passive: true });
   document.body.append(el);
   return el;
 }
 
-function repassar(ev: TouchEvent, canvas: HTMLCanvasElement) {
-  const copia = (lista: TouchList) => Array.from(lista, (t) => new Touch({ identifier: t.identifier, target: canvas, clientX: t.clientX, clientY: t.clientY, pageX: t.pageX, pageY: t.pageY, screenX: t.screenX, screenY: t.screenY }));
-  canvas.dispatchEvent(new TouchEvent(ev.type, { cancelable: true, touches: copia(ev.touches), targetTouches: copia(ev.targetTouches), changedTouches: copia(ev.changedTouches) }));
+/**
+ * Entrega o toque direto à entrada do Phaser, como se o dedo estivesse no canvas. É melhor
+ * que mandar uma cópia do evento: nem toda versão do Safari deixa criar `Touch` e `TouchEvent`.
+ */
+function repassar(jogo: Phaser.Game, aviso: 'onTouchStart' | 'onTouchEnd' | 'onTouchCancel', lista: TouchList) {
+  if (!jogo.input.enabled) return;
+  // Se a tela acabou de mudar de lugar, o Phaser ainda pode estar com a posição antiga.
+  jogo.scale.updateBounds();
+  const changedTouches = Array.from(lista, (t) => ({ identifier: t.identifier, target: jogo.canvas, pageX: t.pageX, pageY: t.pageY }));
+  // São métodos internos do Phaser: não aparecem nos tipos dele.
+  const entrada = jogo.input as unknown as Record<typeof aviso, (ev: object) => void>;
+  entrada[aviso]({ type: aviso, timeStamp: performance.now(), changedTouches });
 }
