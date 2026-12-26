@@ -2,6 +2,8 @@ import type { AparelhosDaRoda } from '../rede/sala-roda';
 import type { Roda } from '../regras';
 import type { EstadoDuelo, Perfil } from '../versus/duelo';
 import type { EstadoEquipes, Pessoa } from '../versus/equipes';
+import { TORRE } from '../ia/torre';
+import { retratoAberto } from '../versus/retratos';
 import { type DadosSubida, Subida } from '../versus/torneio';
 
 /** O que o modo versus guarda no aparelho: quem é você, a subida da torre e a última sala. */
@@ -9,6 +11,7 @@ import { type DadosSubida, Subida } from '../versus/torneio';
 const CHAVE_PERFIL = 'trucatro.versus.perfil.v1';
 const CHAVE_TORRE = 'trucatro.versus.torre.v1';
 const CHAVE_RECORDE = 'trucatro.versus.recorde.v1';
+const CHAVE_RETRATOS = 'trucatro.versus.retratos.v1';
 const CHAVE_SALA = 'trucatro.versus.sala.v1';
 const CHAVE_EQUIPES = 'trucatro.versus.equipes.v1';
 
@@ -31,7 +34,7 @@ function gravar(chave: string, valor: unknown): void {
 }
 
 export function carregarPerfil(): Perfil {
-  return { nome: '', retrato: 'capataz', ...ler<Partial<Perfil>>(CHAVE_PERFIL) };
+  return { nome: '', retrato: 'bolicheiro', ...ler<Partial<Perfil>>(CHAVE_PERFIL) };
 }
 export const salvarPerfil = (p: Perfil) => gravar(CHAVE_PERFIL, p);
 
@@ -50,6 +53,28 @@ export const salvarSubida = (s: Subida) => gravar(CHAVE_TORRE, s.paraDados());
 /** Menor número de derrotas numa torre vencida, ou null se nunca venceu. */
 export const carregarRecorde = () => ler<number>(CHAVE_RECORDE);
 export const salvarRecorde = (quedas: number) => gravar(CHAVE_RECORDE, quedas);
+
+/**
+ * Retratos da torre que o jogador tem sem ter vencido o andar: o que ele já usava antes de existirem
+ * retratos trancados, ou o que veio com a conta recuperada.
+ */
+function retratosGuardados(): string[] {
+  const guardados = ler<string[]>(CHAVE_RETRATOS);
+  if (Array.isArray(guardados)) return guardados;
+  const usado = ler<Partial<Perfil>>(CHAVE_PERFIL)?.retrato;
+  const primeiros = usado ? [usado] : [];
+  gravar(CHAVE_RETRATOS, primeiros);
+  return primeiros;
+}
+export const guardarRetrato = (id: string) => gravar(CHAVE_RETRATOS, [...new Set([...retratosGuardados(), id])]);
+
+/** Diz quais retratos este jogador pode usar. */
+export function conferirRetratos(): (id: string) => boolean {
+  const guardados = retratosGuardados();
+  // Quem venceu a torre antes de ela guardar o melhor andar só tem o recorde.
+  const vencidos = carregarRecorde() !== null ? TORRE.length : carregarSubida().melhor;
+  return (id) => retratoAberto(id, vencidos, guardados);
+}
 
 export interface SalaSalva {
   codigo: string;
