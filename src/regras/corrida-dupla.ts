@@ -17,6 +17,8 @@ import { MesaDupla } from './mesa-dupla';
  */
 export type LanceDupla =
   | { tipo: 'sentar' }
+  /** Os dois pulam a mesa (Peão ou Capataz) e cada um escolhe a sua prenda. */
+  | { tipo: 'pular' }
   | { tipo: 'dar' }
   /** Joga a carta `k` da mão. Vai o índice, e não a carta, porque o baralho pode ter cartas repetidas. */
   | { tipo: 'jogar'; lugar: Assento; k: number }
@@ -36,6 +38,8 @@ export interface DadosDeUm {
 export interface DadosDupla {
   versao: 1;
   semente: number;
+  /** Quantas mesas já começaram, acabaram ou foram puladas antes dos lances abaixo. */
+  etapa: number;
   /** As duas corridas como estavam antes de sentar à mesa. */
   jogadores: [DadosDeUm, DadosDeUm];
   /** Lances da mesa em andamento, para refazê-la. */
@@ -51,6 +55,7 @@ export class CorridaDupla {
   /** Estado das corridas ao sentar à mesa atual e os lances desde então. */
   private antesDaMesa: [DadosDeUm, DadosDeUm] | null = null;
   private lances: LanceDupla[] = [];
+  private _etapa = 0;
 
   constructor(
     readonly semente: number,
@@ -70,6 +75,14 @@ export class CorridaDupla {
   corridaDe(lugar: AssentoJogador): Corrida {
     return this.corridas[indiceDe(lugar)];
   }
+  /** Sobe a cada mesa que começa, acaba ou é pulada: diz se os dois aparelhos estão no mesmo ponto. */
+  get etapa(): number {
+    return this._etapa;
+  }
+  /** Quantos lances a mesa em andamento já teve. */
+  get quantosLances(): number {
+    return this.lances.length;
+  }
   /** Os dois estão no mesmo ponto do caminho e prontos para sentar. */
   get prontos(): boolean {
     const [a, b] = this.corridas;
@@ -84,7 +97,8 @@ export class CorridaDupla {
   /** Executa um lance. Lance fora de hora ou do lugar errado dá erro e não muda nada. */
   lance(l: LanceDupla): RespostaDoLance {
     const resposta = this.executar(l);
-    if (l.tipo !== 'concluir') this.lances.push(l);
+    if (this._mesa) this.lances.push(l);
+    if (l.tipo === 'sentar' || l.tipo === 'pular' || l.tipo === 'concluir') this._etapa++;
     return resposta;
   }
 
@@ -106,6 +120,12 @@ export class CorridaDupla {
       b.sentar(this._mesa.lugares[1]);
       return {};
     }
+    if (l.tipo === 'pular') {
+      if (!this.prontos || !this.corridas.every((c) => c.podePular)) throw new Error('A dupla não pode pular esta mesa agora.');
+      for (const c of this.corridas) c.pularMesa();
+      return {};
+    }
+    if ((l.tipo === 'mate' || l.tipo === 'causo') && l.lugar !== 0 && l.lugar !== 2) throw new Error('Só os dois jogadores usam mates e causos.');
     const mesa = this._mesa;
     if (!mesa) throw new Error('A dupla não está na mesa.');
     switch (l.tipo) {
@@ -164,6 +184,7 @@ export class CorridaDupla {
     return structuredClone({
       versao: 1 as const,
       semente: this.semente,
+      etapa: this._mesa ? this._etapa - 1 : this._etapa,
       jogadores: this.antesDaMesa ?? [this.dadosDe(0), this.dadosDe(2)],
       lances: this.lances,
     });
@@ -173,6 +194,7 @@ export class CorridaDupla {
     const c = new CorridaDupla(d.semente);
     c.receberCorrida(0, d.jogadores[0]);
     c.receberCorrida(2, d.jogadores[1]);
+    c._etapa = d.etapa;
     for (const l of d.lances) c.lance(l);
     return c;
   }
