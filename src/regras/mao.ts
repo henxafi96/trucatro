@@ -34,6 +34,10 @@ export interface Vaza {
   cartas: [Carta | null, Carta | null];
   /** Quem venceu a vaza; `null` = parda; `undefined` = ainda em jogo. */
   vencedor?: Jogador | null;
+  /** Só em dupla: a vaza empatou na carta mais forte, que pode não ser a sua. */
+  parda?: boolean;
+  /** Só em dupla: quem levou a vaza foi a carta do parceiro, e não a sua. */
+  doParceiro?: boolean;
 }
 
 export type MotivoPontos =
@@ -76,6 +80,38 @@ export interface CantoVencido {
   corrido?: boolean;
 }
 
+/**
+ * O que a Glória, os amuletos, a corrida e a tela leem de uma mão. A `Mao` de 1 contra 1 é
+ * uma, e a visão de cada jogador numa mão em dupla (`VistaDaDupla`) é outra.
+ */
+export interface LeituraDaMao {
+  readonly mao: Jogador;
+  readonly cartasIniciais: [Carta[], Carta[]];
+  readonly eventos: readonly Evento[];
+  readonly vazas: readonly Vaza[];
+  readonly pontos: readonly [number, number];
+  readonly cantosVencidos: readonly CantoVencido[];
+  readonly semEnvido: boolean;
+  readonly terminada: boolean;
+  readonly vencedor: Jogador | null;
+  readonly motivoFim: MotivoFim | null;
+  readonly pendente: Pendente | null;
+  readonly nivelTruco: 1 | 2 | 3 | 4;
+  readonly quemDecide: Jogador;
+  /** Carta do jogador que ainda não pode sair (Noiva da Serra). */
+  readonly cartaPresa: Carta | null;
+  /** Cartas do outro lado que estão viradas na mesa: o jogador ainda não sabe quais são (Fantasma Tropeiro). */
+  readonly cartasViradas: readonly Carta[];
+  cartasNaMao(j: Jogador): readonly Carta[];
+  pontosEnvidoDe(j: Jogador): number;
+  cartasEnvidoDe(j: Jogador): Carta[];
+  temFlorDe(j: Jogador): boolean;
+  pontosFlorDe(j: Jogador): number;
+  acoesValidas(): Acao[];
+  podeTrocar(j: Jogador): boolean;
+  trocarCartas(j: Jogador, sai: readonly Carta[], entra: readonly Carta[]): void;
+}
+
 export interface OpcoesMao {
   /** As 3 cartas de cada jogador. */
   cartas: [readonly Carta[], readonly Carta[]];
@@ -108,14 +144,18 @@ export interface OpcoesMao {
   saci?: Jogador;
   /** Quando o outro corre do truco deste jogador, vale o canto recusado e não o anterior (Chapéu de Aba Larga). */
   trucoCorridoCheio?: Jogador;
+  /** Posição da carta do jogador 0 que só pode sair na última vaza (Noiva da Serra). */
+  presa?: number;
+  /** A primeira carta do jogador 1 fica virada até o jogador 0 jogar a dele (Fantasma Tropeiro). */
+  primeiraVirada?: boolean;
 }
 
-const VALOR_ENVIDO: Record<Exclude<CantoEnvido, 'falta_envido'>, number> = {
+export const VALOR_ENVIDO: Record<Exclude<CantoEnvido, 'falta_envido'>, number> = {
   envido: 2,
   real_envido: 3,
 };
 
-const CANTO_TRUCO_POR_NIVEL: Record<2 | 3 | 4, CantoTruco> = {
+export const CANTO_TRUCO_POR_NIVEL: Record<2 | 3 | 4, CantoTruco> = {
   2: 'truco',
   3: 'retruco',
   4: 'vale_quatro',
@@ -160,7 +200,21 @@ export function vencedorPorVazas(
   return mao;
 }
 
-export class Mao {
+type FimDaMao = Pick<LeituraDaMao, 'vencedor' | 'motivoFim' | 'vazas'>;
+
+/** A última vaza que o jogador (ou a dupla) levou, se venceu a mão nas cartas; se o outro correu, nenhuma. */
+export function vazaQueVenceuAMao(mao: FimDaMao): Vaza | undefined {
+  if (mao.vencedor !== 0 || mao.motivoFim !== 'vazas') return undefined;
+  return [...mao.vazas].reverse().find((v) => v.vencedor === 0);
+}
+
+/** A carta do jogador que venceu a mão. Em dupla, `null` se quem levou a vaza foi o parceiro. */
+export function cartaQueVenceuAMao(mao: FimDaMao): Carta | null {
+  const vaza = vazaQueVenceuAMao(mao);
+  return vaza && !vaza.doParceiro ? vaza.cartas[0] : null;
+}
+
+export class Mao implements LeituraDaMao {
   readonly mao: Jogador;
   /** As 3 cartas com que cada um ficou para a mão (depois de trocas com mate). Base do envido e da flor. */
   readonly cartasIniciais: [Carta[], Carta[]];
@@ -182,6 +236,8 @@ export class Mao {
   readonly primeiroSempre: Jogador | null;
   readonly trucoCorridoCheio: Jogador | null;
   private saciDisponivel: Jogador | null;
+  private presa: Carta | null;
+  private readonly primeiraVirada: boolean;
 
   private vez: Jogador;
   private _pendente: Pendente | null = null;
@@ -215,6 +271,8 @@ export class Mao {
     this.primeiroSempre = opcoes.primeiroSempre ?? null;
     this.trucoCorridoCheio = opcoes.trucoCorridoCheio ?? null;
     this.saciDisponivel = opcoes.saci ?? null;
+    this.presa = opcoes.presa === undefined ? null : this.naMao[0][opcoes.presa]!;
+    this.primeiraVirada = opcoes.primeiraVirada ?? false;
     this.vez = this.primeiroSempre ?? opcoes.mao;
     this.vazas.push({ primeiro: this.vez, cartas: [null, null] });
   }
@@ -259,6 +317,23 @@ export class Mao {
     return pontosFlor(this.cartasIniciais[j], this.regrasEnvido[j]);
   }
 
+  /** Carta de `j` que ainda não pode sair. A última carta da mão sempre pode. */
+  presaDe(j: Jogador): Carta | null {
+    return j === 0 && this.naMao[0].length > 1 ? this.presa : null;
+  }
+  get cartaPresa(): Carta | null {
+    return this.presaDe(0);
+  }
+  /** Cartas do outro que `j` ainda vê viradas na mesa. */
+  viradasPara(j: Jogador): readonly Carta[] {
+    const c = this.vazas[0]!.cartas[1];
+    const virada = this.primeiraVirada && j === 0 && !this._terminada && c !== null && !this.jaJogouNaPrimeira(0);
+    return virada ? [c] : [];
+  }
+  get cartasViradas(): readonly Carta[] {
+    return this.viradasPara(0);
+  }
+
   get vazaAtual(): Vaza {
     return this.vazas[this.vazas.length - 1]!;
   }
@@ -299,7 +374,7 @@ export class Mao {
     const p = this._pendente;
 
     if (p === null) {
-      for (const carta of this.naMao[j]) acoes.push({ tipo: 'jogar', carta });
+      for (const carta of this.naMao[j]) if (carta !== this.presaDe(j)) acoes.push({ tipo: 'jogar', carta });
       if (this._nivelTruco === 1) cantar('truco');
       else if (this.palavraTruco === j && this._nivelTruco < 4 && this.naoSobeTruco !== j) {
         cantar(CANTO_TRUCO_POR_NIVEL[(this._nivelTruco + 1) as 3 | 4]);
@@ -358,6 +433,12 @@ export class Mao {
   }
 
   ehValida(acao: Acao): boolean {
+    // Com cartas repetidas, a presa pode ter uma igual solta: confere a peça.
+    if (acao.tipo === 'jogar') {
+      const minhas = this.naMao[this.quemDecide];
+      const peca = minhas[indiceDaCarta(minhas, acao.carta)];
+      if (peca && peca === this.presaDe(this.quemDecide)) return false;
+    }
     const chave = chaveAcao(acao);
     return this.acoesValidas().some((a) => chaveAcao(a) === chave);
   }
@@ -379,9 +460,12 @@ export class Mao {
     for (const [i, c] of sai.entries()) {
       const k = indiceDaCarta(this.naMao[j], c);
       if (k < 0) throw new Error('Carta para trocar não está na mão.');
+      const peca = this.naMao[j][k]!;
       this.naMao[j][k] = entra[i]!;
       const ki = indiceDaCarta(this.cartasIniciais[j], c);
       this.cartasIniciais[j][ki] = entra[i]!;
+      // A Noiva continua na carona: passa para a carta que entrou.
+      if (j === 0 && peca === this.presa) this.presa = entra[i]!;
     }
   }
 
@@ -442,7 +526,7 @@ export class Mao {
       const minha = s === 0 ? c0 : c1;
       const dele = s === 0 ? c1 : c0;
       const vence = this.naMao[s]
-        .filter((c) => this.comparar(s === 0 ? c : dele, s === 0 ? dele : c) * (s === 0 ? 1 : -1) > 0)
+        .filter((c) => c !== this.presa && this.comparar(s === 0 ? c : dele, s === 0 ? dele : c) * (s === 0 ? 1 : -1) > 0)
         .sort((a, b) => this.comparar(a, b));
       const entra = vence[0];
       if (entra) {

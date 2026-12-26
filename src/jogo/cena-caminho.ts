@@ -18,6 +18,8 @@ import {
   pesponto,
   texto,
 } from './desenho';
+import { acompanharDupla, itemSairDaDupla, situacaoDoParceiro } from './dupla';
+import type { SessaoDupla } from '../rede/sessao-dupla';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { mostrarMala, mostrarOrdemDasCartas } from './paineis';
 import { registrarCorrida } from './registro';
@@ -31,6 +33,11 @@ import { NOME_BENZIVEL } from './textos';
 export class CenaCaminho extends Phaser.Scene {
   private corrida!: Corrida;
   private painel: Phaser.GameObjects.Container | null = null;
+  /** Em dupla: a sessão com o parceiro, e o que muda na tela quando ele muda. */
+  private sessao: SessaoDupla | null = null;
+  private aviso!: Phaser.GameObjects.Text;
+  private botoes: Phaser.GameObjects.Container | null = null;
+  private refazerBotoes: () => void = () => {};
 
   constructor() {
     super('caminho');
@@ -44,6 +51,8 @@ export class CenaCaminho extends Phaser.Scene {
   create() {
     const c = this.corrida;
     aoGirar(this, () => this.scene.restart({ corrida: this.corrida }));
+    this.sessao = c.emDupla ? acompanharDupla(this, () => this.parceiroMudou()) : null;
+    this.botoes = null;
     fundoFixo(this, 'fundo-pampa', (g) => desenharPampa(g, PAISAGEM ? 430 : 600));
     this.add.rectangle(TELA_L / 2, TELA_A / 2, LARG_FUNDO, TELA_A, 0x0b0805, 0.35);
     this.desenharCabecalho();
@@ -67,7 +76,7 @@ export class CenaCaminho extends Phaser.Scene {
     if (c.podeVoltarAoBolicho) {
       criarBotao(this, PAISAGEM ? 130 : 112, PAISAGEM ? 112 : 118, PAISAGEM ? 220 : 196, 48, '← Bolicho', CORES.couroClaro, () => this.voltarAoBolicho(), ['b']);
     }
-    texto(this, TELA_L / 2, PAISAGEM ? 112 : 118, 'O caminho até o Patrão', 24, '#f4ead2', {
+    this.aviso = texto(this, TELA_L / 2, PAISAGEM ? 112 : 118, this.sessao ? situacaoDoParceiro(this.sessao) : CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão', 24, '#f4ead2', {
       fontStyle: 'italic',
       stroke: '#000000',
       strokeThickness: 4,
@@ -146,8 +155,8 @@ export class CenaCaminho extends Phaser.Scene {
     const nome = info.chefe ? CHEFES[info.chefe].nome : `Mesa ${info.tipo === 'peao' ? 'do Peão' : 'do Capataz'}`;
     const tx = coluna ? meio : esq + 186;
     const ox = coluna ? 0.5 : 0;
-    cont.add(texto(this, tx, coluna ? topo + 194 : topo + 34, info.chefe ? 'PATRÃO · CHEFE' : NOME_ADVERSARIO[info.tipo].toUpperCase(), 16, info.chefe ? '#9b2a2a' : '#7a5a2a', { fontStyle: 'bold', letterSpacing: 2 }).setOrigin(ox, 0.5));
-    cont.add(cabecalho(this, tx, coluna ? topo + 232 : topo + 72, nome, nome.length > 16 ? 32 : 38, CORES.tinta).setOrigin(ox, 0.5));
+    cont.add(texto(this, tx, coluna ? topo + 194 : topo + 34, info.chefe ? (CHEFES[info.chefe].assombracao ? 'ASSOMBRAÇÃO · CHEFE' : 'PATRÃO · CHEFE') : NOME_ADVERSARIO[info.tipo].toUpperCase(), 16, info.chefe ? '#9b2a2a' : '#7a5a2a', { fontStyle: 'bold', letterSpacing: 2 }).setOrigin(ox, 0.5));
+    cont.add(cabecalho(this, tx, coluna ? topo + 232 : topo + 72, nome, nome.length > 23 ? 27 : nome.length > 16 ? 32 : 38, CORES.tinta).setOrigin(ox, 0.5));
     // Meta de Glória e prêmio, com ícones.
     const yi = coluna ? topo + 290 : topo + 128;
     const ix = coluna ? esq + 50 : tx;
@@ -185,7 +194,14 @@ export class CenaCaminho extends Phaser.Scene {
     // Botões da mesa da vez.
     if (atual) {
       const yb = topo + alt - (coluna ? 76 : 82);
-      if (c.podePular && coluna) {
+      if (this.sessao) {
+        this.refazerBotoes = () => {
+          this.botoes?.destroy();
+          this.botoes = this.botoesDaDupla(this.sessao!, meio, yb, !!info.chefe);
+          cont.add(this.botoes);
+        };
+        this.refazerBotoes();
+      } else if (c.podePular && coluna) {
         cont.add(criarBotao(this, meio, yb - 74, 300, 76, 'Sentar à mesa', CORES.erva, () => this.jogar()));
         cont.add(criarBotao(this, meio, yb + 12, 300, 60, 'Pular · ganha prenda', CORES.bronze, () => this.pular()));
       } else if (c.podePular) {
@@ -194,7 +210,7 @@ export class CenaCaminho extends Phaser.Scene {
         cont.add(criarBotao(this, LARGURA / 2 + 140, yb - 12, 250, 80, 'Pular', CORES.bronze, () => this.pular()));
         cont.add(texto(this, LARGURA / 2 + 140, yb + 42, 'ganha uma prenda', 16, '#7a5a2a', { fontStyle: 'italic' }));
       } else {
-        cont.add(criarBotao(this, meio, yb, coluna ? 300 : 320, 80, info.chefe ? 'Enfrentar o Patrão' : 'Sentar à mesa', info.chefe ? CORES.vermelho : CORES.erva, () => this.jogar()));
+        cont.add(criarBotao(this, meio, yb, coluna ? 300 : 320, 80, info.chefe ? (CHEFES[info.chefe].assombracao ? 'Enfrentar o chefe' : 'Enfrentar o Patrão') : 'Sentar à mesa', info.chefe ? CORES.vermelho : CORES.erva, () => this.jogar()));
       }
     }
     if (futura) cont.setAlpha(0.72);
@@ -203,6 +219,37 @@ export class CenaCaminho extends Phaser.Scene {
     cont.y = 30;
     cont.alpha *= 0;
     this.tweens.add({ targets: cont, y: 0, alpha: futura ? 0.72 : resultado ? 0.8 : 1, duration: 300, delay: 80 * i, ease: 'Cubic.easeOut' });
+  }
+
+  /** Em dupla, sentar e pular só acontecem quando os dois tocam no mesmo botão. */
+  private botoesDaDupla(s: SessaoDupla, meio: number, yb: number, chefe: boolean): Phaser.GameObjects.Container {
+    const grupo = this.add.container(0, 0);
+    const querer = (q: 'sentar' | 'pular') => () => {
+      if (!this.painel) s.querer(s.meuQuer === q ? null : q);
+    };
+    if (s.meuQuer) {
+      const oQue = s.meuQuer === 'sentar' ? 'sentar' : 'pular';
+      grupo.add(texto(this, meio, yb - 56, `Você quer ${oQue}. Esperando seu parceiro…`, 20, '#7a5a2a', { fontStyle: 'italic' }));
+      grupo.add(criarBotao(this, meio, yb + 4, 300, 72, 'Mudar de ideia', CORES.couroClaro, querer(s.meuQuer)));
+      return grupo;
+    }
+    const pode = this.corrida.podePular;
+    const rotulo = chefe ? 'Enfrentar o chefe' : 'Sentar à mesa';
+    const cor = chefe ? CORES.vermelho : CORES.erva;
+    if (pode && PAISAGEM) {
+      grupo.add(criarBotao(this, meio, yb - 74, 300, 76, rotulo, cor, querer('sentar')));
+      grupo.add(criarBotao(this, meio, yb + 12, 300, 60, 'Pular · ganha prenda', CORES.bronze, querer('pular')));
+    } else if (pode) {
+      grupo.add(criarBotao(this, meio - 140, yb, 250, 80, rotulo, cor, querer('sentar')));
+      grupo.add(criarBotao(this, meio + 140, yb, 250, 80, 'Pular', CORES.bronze, querer('pular')));
+      grupo.add(texto(this, meio + 140, yb + 54, 'ganha uma prenda', 16, '#7a5a2a', { fontStyle: 'italic' }));
+    } else grupo.add(criarBotao(this, meio, yb, PAISAGEM ? 300 : 320, 80, rotulo, cor, querer('sentar')));
+    return grupo;
+  }
+
+  private parceiroMudou() {
+    this.aviso.setText(situacaoDoParceiro(this.sessao!));
+    this.refazerBotoes();
   }
 
   /** Os pagos da corrida como marcos de uma trilha, no pé da tela. */
@@ -304,7 +351,7 @@ export class CenaCaminho extends Phaser.Scene {
       { rotulo: 'Lista de cartas', acao: () => mostrarOrdemDasCartas(this, [], [], reabrir) },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
-      {
+      this.sessao ? itemSairDaDupla(this) : {
         rotulo: 'Abandonar corrida',
         discreto: true,
         acao: () =>

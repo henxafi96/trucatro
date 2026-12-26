@@ -128,8 +128,8 @@ const MARCA_DO_CAUSO: Partial<Record<IdCauso, Marca>> = {
 
 const multiplica = (id: IdAmuleto) => /Gana ×|×1,05/.test(AMULETOS[id].descricao);
 
-class Jogador {
-  readonly c: Corrida;
+export class Jogador {
+  c: Corrida;
   readonly rnd: () => number;
   /** Sorteio só do jogador virtual, para não mexer no do jogo. */
   readonly cabeca: () => number;
@@ -141,17 +141,22 @@ class Jogador {
   gasto = 0;
   juiz!: Juiz;
 
-  constructor(readonly o: OpcoesJogador) {
+  /** `corrida`: joga uma corrida já criada (em dupla, a do jogador); sem ela, começa uma nova. */
+  constructor(readonly o: OpcoesJogador, corrida?: Corrida) {
     this.rnd = aleatorioComSemente(o.semente);
     this.cabeca = aleatorioComSemente(o.semente ^ 0x5bd1e995);
     this.estilo = o.estilo ?? 'livre';
-    this.c = new Corrida(this.rnd, o.baralho);
-    // O diário completo só serve para o relatório da tela e é lento.
+    this.c = corrida ?? new Corrida(this.rnd, o.baralho);
+    this.calarDiario();
+    for (const id of o.presente ?? []) this.c.amuletos.push({ id, acabamento: 'assombrado' });
+    this.julgar();
+  }
+
+  /** O diário completo só serve para o relatório da tela e é lento. */
+  calarDiario(): void {
     const mudo = this.c as unknown as Record<string, () => void>;
     mudo.registrarBolicho = () => {};
     mudo.registrarMao = () => {};
-    for (const id of o.presente ?? []) this.c.amuletos.push({ id, acabamento: 'assombrado' });
-    this.julgar();
   }
 
   // ---------- Avaliação ----------
@@ -195,7 +200,7 @@ class Jogador {
 
   // ---------- Mesa ----------
 
-  private perfil(): PerfilBot {
+  perfil(): PerfilBot {
     const p = { ...(this.o.casual ? PERFIS.peao : PERFIL_JOGADOR), ...this.o.perfil };
     const tem = (id: IdAmuleto) => this.c.amuletosAtivos.some((a) => a.id === id);
     // Amuletos que pagam quando o outro corre pedem mais truco no blefe.
@@ -212,12 +217,18 @@ class Jogador {
     return p;
   }
 
-  jogarMesa(): void {
+  /** Antes de sentar: multiplicadores no fim e, contra o Domador, o amuleto que menos importa à esquerda. */
+  arrumarAmuletos(): void {
     const c = this.c;
-    const o = this.o;
     c.amuletos.sort((a, b) => Number(multiplica(a.id)) - Number(multiplica(b.id)));
     if (c.chefeAtual === 'domador' && c.amuletos.length) this.sacrificarParaODomador();
     this.julgar();
+  }
+
+  jogarMesa(): void {
+    const c = this.c;
+    const o = this.o;
+    this.arrumarAmuletos();
     const mesa = c.iniciarMesa();
     const fator = o.metas?.[c.pago - 1];
     if (fator) (mesa as { metaGloria: number }).metaGloria = Math.round(mesa.metaGloria * fator);
@@ -261,7 +272,7 @@ class Jogador {
   }
 
   /** O Domador desliga o amuleto da esquerda: põe ali o que faz menos falta. */
-  private sacrificarParaODomador(): void {
+  sacrificarParaODomador(): void {
     const c = this.c;
     const s = c.amuletos.map((a) => ({ a, f: this.ganhoAmuletos(c.amuletos.filter((x) => x !== a), 0) }));
     const pior = s.sort((x, y) => y.f - x.f)[0]!.a;
@@ -274,7 +285,7 @@ class Jogador {
     this.causosUsados[id] = (this.causosUsados[id] ?? 0) + 1;
   }
 
-  private prepararMao(mesa: Mesa): void {
+  prepararMao(mesa: Mesa): void {
     this.usarCausosNaMao(mesa);
     this.tomarMates(mesa);
     // Causos que valem só para esta mão: guarda para uma mão boa.
@@ -540,7 +551,8 @@ class Jogador {
 
   // ---------- Corrida ----------
 
-  jogar(): CorridaJogada {
+  /** `antesDaMesa` é chamado antes de sentar a cada mesa (o experimento dos chefes ensaia a mesa dali). */
+  jogar(antesDaMesa?: (jogador: Jogador) => void): CorridaJogada {
     const c = this.c;
     const pula = this.o.pula ?? 'nunca';
     while (c.fase !== 'vitoria' && c.fase !== 'derrota') {
@@ -551,13 +563,21 @@ class Jogador {
           const mala = c.prendas.findIndex((p) => p.tipo === 'mala' && p.mala === 'amuletos');
           c.escolherPrenda(mala >= 0 && c.cabeAmuleto ? mala : 2);
           this.abrirDaMala();
-        } else this.jogarMesa();
+        } else {
+          antesDaMesa?.(this);
+          this.jogarMesa();
+        }
       } else if (c.fase === 'recompensa') c.irAoBolicho();
       else if (c.fase === 'bolicho') {
         this.visitarBolicho();
         c.seguir();
       } else throw new Error(`Fase inesperada: ${c.fase}`);
     }
+    return this.relatorio();
+  }
+
+  relatorio(): CorridaJogada {
+    const c = this.c;
     const b = c.baralho;
     return {
       semente: this.o.semente,

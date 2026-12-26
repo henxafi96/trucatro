@@ -4,6 +4,7 @@ import type { TipoMesa } from '../regras/corrida';
 import { type Acao, type Canto, type Jogador, type Mao, chaveAcao, outro } from '../regras';
 import {
   type Mundo,
+  cartaNaMesa,
   chanceNaFlor,
   chanceNoEnvido,
   chanceNoTruco,
@@ -301,7 +302,7 @@ function escolherCarta(mao: Mao, eu: Jogador, perfil: PerfilBot, imaginar: () =>
   const melhor = Math.max(...opcoes.map((o) => o.chance));
   const boas = opcoes.filter((o) => o.chance >= melhor - 0.02);
   // O Patrão, se dá na mesma, prefere matar a carta do outro: vaza que ele leva vira Lastro para ele.
-  const naMesa = mao.vazaAtual.cartas[outro(eu)];
+  const naMesa = cartaNaMesa(mao, eu);
   const mata = (c: Carta) => (perfil.negaVaza && naMesa && mao.comparar(c, naMesa) > 0 ? 0 : 1);
   boas.sort((a, b) => mata(a.carta) - mata(b.carta) || forcaRelativa(mao, a.carta) - forcaRelativa(mao, b.carta));
   return { tipo: 'jogar', carta: boas[0]!.carta };
@@ -309,8 +310,8 @@ function escolherCarta(mao: Mao, eu: Jogador, perfil: PerfilBot, imaginar: () =>
 
 /** O jeito simples de jogar: mata com a menor que vence; abrindo, a do meio na primeira e depois a maior. */
 function cartaNoAutomatico(mao: Mao, eu: Jogador): Carta {
-  const cartas = [...mao.cartasNaMao(eu)].sort(mao.comparar);
-  const naMesa = mao.vazaAtual.cartas[outro(eu)];
+  const cartas = mao.cartasNaMao(eu).filter((c) => c !== mao.presaDe(eu)).sort(mao.comparar);
+  const naMesa = cartaNaMesa(mao, eu);
   if (naMesa) return cartas.find((c) => mao.comparar(c, naMesa) > 0) ?? cartas[0]!;
   return mao.vazas.length === 1 && cartas.length === 3 ? cartas[1]! : cartas[cartas.length - 1]!;
 }
@@ -323,21 +324,23 @@ export const botPatrao = criarBot(PERFIS.patrao);
 export const MEDO_DO_REBENQUE = 0.12;
 
 /**
- * Bot da mesa: a personalidade vem do tipo de mesa e, na mesa do Patrão, do chefe.
+ * Personalidade dos adversários de uma mesa: vem do tipo de mesa e, na do Patrão, do chefe.
  * `medroso` (Rebenque) faz o bot exigir mais para aceitar o truco.
  */
+export function perfilDaMesa(tipo: TipoMesa, chefe: IdChefe | null, medroso = false): { perfil: PerfilBot; espiada?: number } {
+  const doChefe: Partial<Record<IdChefe, PerfilBot>> = {
+    charlatao: CHARLATAO,
+    comadre: COMADRE,
+    juiz_de_paz: JUIZ_DE_PAZ,
+    bolicheiro: BOLICHEIRO,
+  };
+  const base = (chefe && doChefe[chefe]) || PERFIS[tipo];
+  const perfil = medroso ? { ...base, aceita: base.aceita + MEDO_DO_REBENQUE } : base;
+  return chefe === 'comadre' ? { perfil, espiada: ESPIADA_DA_COMADRE } : { perfil };
+}
+
+/** Bot da mesa de 1 contra 1. */
 export function botDaMesa(tipo: TipoMesa, chefe: IdChefe | null, medroso = false): Bot {
-  const ajustar = (p: PerfilBot): PerfilBot => (medroso ? { ...p, aceita: p.aceita + MEDO_DO_REBENQUE } : p);
-  switch (chefe) {
-    case 'charlatao':
-      return criarBot(ajustar(CHARLATAO));
-    case 'comadre':
-      return criarBot(ajustar(COMADRE), { espiada: ESPIADA_DA_COMADRE });
-    case 'juiz_de_paz':
-      return criarBot(ajustar(JUIZ_DE_PAZ));
-    case 'bolicheiro':
-      return criarBot(ajustar(BOLICHEIRO));
-    default:
-      return criarBot(ajustar(PERFIS[tipo]));
-  }
+  const { perfil, espiada } = perfilDaMesa(tipo, chefe, medroso);
+  return criarBot(perfil, { espiada });
 }

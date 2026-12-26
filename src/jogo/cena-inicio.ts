@@ -5,6 +5,7 @@ import { criarLogo, desenharPampa, fundoFixo } from './cenario';
 import { carregarCorrida, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
 import { mostrarEscolhaDoBaralho, mostrarOrdemDasCartas } from './paineis';
+import { temConvite } from './cena-sala-dupla';
 import { nomesDoAdversario } from './textos';
 import { mostrarMinhasCorridas, registrarCorrida } from './registro';
 
@@ -20,6 +21,10 @@ export class CenaInicio extends Phaser.Scene {
   }
 
   create() {
+    if (temConvite()) {
+      this.scene.start('sala-dupla');
+      return;
+    }
     aoGirar(this, () => this.scene.restart());
     const deitada = PAISAGEM;
     fundoFixo(this, 'fundo-pampa', (g) => desenharPampa(g, deitada ? 430 : 600));
@@ -78,7 +83,8 @@ export class CenaInicio extends Phaser.Scene {
         this.scene.start('caminho', { corrida: c });
       });
     });
-    criarBotao(this, cx, y + 106, 420, 64, 'Minhas corridas', CORES.couro, () => mostrarMinhasCorridas(this, () => {}));
+    criarBotao(this, cx - 108, y + 106, 204, 64, 'Jogar em dupla', CORES.bronze, () => this.scene.start('sala-dupla'));
+    criarBotao(this, cx + 108, y + 106, 204, 64, 'Minhas corridas', CORES.couro, () => mostrarMinhasCorridas(this, () => {}));
     // Ajuda e configurações também na tela inicial.
     const yb = p.y + p.a - 70;
     const lb = deitada ? 180 : 196;
