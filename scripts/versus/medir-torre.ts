@@ -1,11 +1,12 @@
 // Mede a dificuldade da torre do versus: cada adversário contra dois jogadores virtuais,
 // um bom e um mediano, em partidas de truco normal até 12 tentos.
-// No fim, a chance de completar a subida: perdeu, volta ao primeiro andar.
+// No fim, a chance de completar uma subida.
 // Rode com: npm run medir-torre -- [partidas por confronto] [primeiro] [último]
 
 import { type Bot, PERFIS, type PerfilBot, criarBot } from '../../src/ia/bot';
 import { TORRE, botDoLutador } from '../../src/ia/torre';
 import { type Jogador, Partida, aleatorioComSemente } from '../../src/regras';
+import { ANDARES_COM_FICHA, FICHAS_INICIAIS } from '../../src/versus/torneio';
 
 const N = Number(process.argv[2] ?? 300);
 const DE = Number(process.argv[3] ?? 1);
@@ -47,28 +48,18 @@ TORRE.forEach((l, i) => {
   console.log(`${String(i + 1).padStart(2)} ${l.nome.padEnd(16)} ${r.map((x) => `${x.nome} vence ${x.v.toFixed(0)}%`).join('   ')}   mãos por partida ${r[0]!.maos.toFixed(1)}`);
 });
 
-/** Chance de vencer todos em sequência, podendo perder até `fichas` lutas sem voltar ao início. */
-function chanceDeCompletar(p: number[], fichas: number): number {
-  let sobra: number[] = Array.from({ length: fichas + 1 }, (_, f) => (f === fichas ? 1 : 0));
-  for (const v of p) {
-    const depois = sobra.map(() => 0);
-    let daqui = [...sobra];
-    // Cada volta deste laço é mais uma ficha gasta no mesmo andar.
-    while (daqui.some((x) => x > 0)) {
-      daqui.forEach((x, f) => (depois[f]! += x * v));
-      daqui = daqui.map((_, f) => (daqui[f + 1] ?? 0) * (1 - v));
-    }
-    sobra = depois;
-  }
-  return sobra.reduce((a, b) => a + b, 0);
+/** Chance de completar uma subida, com a regra das fichas de `src/versus/torneio.ts`. */
+function chanceDeCompletar(p: number[], andar: number, fichas: number, ganha: readonly number[]): number {
+  if (andar === p.length) return 1;
+  const v = p[andar]!;
+  const vence = v * chanceDeCompletar(p, andar + 1, fichas + (ganha.includes(andar) ? 1 : 0), ganha);
+  return fichas ? vence + (1 - v) * chanceDeCompletar(p, andar, fichas - 1, ganha) : vence;
 }
 
 if (DE === 1 && ATE === TORRE.length) {
   JOGADORES.forEach(([nome], k) => {
-    const p = chances[k]!;
-    const linha = [0, 1, 2, 3, 5].map((f) => `${f} fichas: ${(100 * chanceDeCompletar(p, f)).toFixed(2)}%`).join('   ');
-    console.log(`\nCompletar a torre, jogador ${nome}: ${linha}`);
-    let chega = 1;
-    console.log(`Chance de chegar a cada andar: ${p.map((v, i) => { const c = chega; chega *= v; return `${i + 1}º ${(100 * c).toFixed(1)}%`; }).join('  ')}`);
+    const comFichas = chanceDeCompletar(chances[k]!, 0, FICHAS_INICIAIS, ANDARES_COM_FICHA);
+    const semFichas = chanceDeCompletar(chances[k]!, 0, 0, []);
+    console.log(`Jogador ${nome} completa ${(100 * comFichas).toFixed(1)}% das subidas (sem fichas seriam ${(100 * semFichas).toFixed(2)}%)`);
   });
 }

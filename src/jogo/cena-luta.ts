@@ -868,7 +868,10 @@ export class CenaLuta extends Phaser.Scene {
     }
     const s = (this.dados as { subida: Subida }).subida;
     const andar = s.andar;
+    const fichas = s.fichas;
     s.concluir();
+    const caiu = !venci && fichas === 0;
+    const restam = s.fichas === 0 ? 'Era a última.' : s.fichas === 1 ? 'Resta 1.' : `Restam ${s.fichas}.`;
     linhas.push({ rotulo: 'Andar da torre', fixo: `${andar + 1} de ${TORRE.length}` });
     const campeao = s.campeao;
     if (campeao) {
@@ -884,8 +887,8 @@ export class CenaLuta extends Phaser.Scene {
         ...base,
         tipo: campeao ? 'campeao' : venci ? 'mesa' : 'derrota',
         titulo: campeao ? 'Campeão da torre!' : venci ? 'Vitória!' : 'Derrota',
-        frase: campeao ? undefined : venci ? `Próximo: ${proximo!.nome}. ${proximo!.estilo}` : andar ? `${this.nomes.o} te derrubou no andar ${andar + 1}. Você volta ao primeiro.` : `${this.nomes.o} te espera para a revanche.`,
-        botao: { rotulo: campeao ? 'Ver a torre' : venci ? 'Subir' : 'Voltar à torre', cor: venci ? CORES.principal : CORES.neutro, aoTocar: () => this.irParaTorre(venci, venci ? 0 : andar) },
+        frase: campeao ? undefined : venci ? `${s.fichas > fichas ? 'Ganhou uma ficha! ' : ''}Próximo: ${proximo!.nome}. ${proximo!.estilo}` : caiu ? `Acabaram as fichas. ${andar ? 'Você volta ao primeiro andar' : 'Você recomeça a subida'}, com ${s.fichas} novas.` : `Ficha gasta: você segue no andar ${andar + 1}. ${restam}`,
+        botao: { rotulo: campeao ? 'Ver a torre' : venci ? 'Subir' : 'Voltar à torre', cor: venci ? CORES.principal : CORES.neutro, aoTocar: () => this.irParaTorre(venci, caiu ? andar : 0) },
       });
     };
     this.refazerFim();

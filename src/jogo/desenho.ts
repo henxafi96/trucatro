@@ -135,8 +135,13 @@ export function carregarIconesDosItens(cena: Phaser.Scene) {
   for (const id of ids) cena.load.image(`item-${id}`, `itens/${id}.webp`);
 }
 
-/** Retratos dos adversários (public/retratos). */
-export const IDS_RETRATO = ['peao', 'capataz', 'delegado', 'bolicheiro', 'tropeiro', 'comadre', 'juiz_de_paz', 'castelhano', 'charlatao', 'agiota', 'domador', 'posteiro', 'boitata', 'teiniagua', 'lobisomem', 'mula_sem_cabeca', 'noiva_da_serra', 'fantasma_tropeiro', 'baile_dos_enforcados', 'mae_dagua', 'porca_dos_sete_leitoes'];
+/** Retratos dos adversários e dos jogadores (public/retratos), na ordem em que aparecem na escolha do perfil. */
+export const IDS_RETRATO = [
+  ...['peao', 'capataz', 'tropeiro', 'castelhano', 'domador', 'posteiro', 'delegado', 'bolicheiro', 'juiz_de_paz', 'charlatao', 'agiota'],
+  ...['comadre', 'prenda', 'tropeira', 'campeira', 'benzedeira', 'lavadeira', 'professora'],
+  ...['cavalo', 'cusco', 'quero_quero', 'capivara', 'touro', 'ovelha', 'graxaim', 'coruja'],
+  ...['boitata', 'teiniagua', 'lobisomem', 'mula_sem_cabeca', 'noiva_da_serra', 'fantasma_tropeiro', 'baile_dos_enforcados', 'mae_dagua', 'porca_dos_sete_leitoes'],
+];
 export function carregarRetratos(cena: Phaser.Scene) {
   for (const id of IDS_RETRATO) cena.load.image(`retrato-${id}`, `retratos/${id}.webp`);
 }

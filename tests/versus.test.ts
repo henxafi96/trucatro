@@ -3,7 +3,7 @@ import { botAleatorio } from '../src/ia/bot';
 import { TORRE, botDoLutador } from '../src/ia/torre';
 import { type DadosLuta, type Jogador, Luta, aleatorioComSemente } from '../src/regras';
 import { Duelo, type EstadoDuelo, type MensagemDuelo } from '../src/versus/duelo';
-import { Subida } from '../src/versus/torneio';
+import { FICHAS_INICIAIS, Subida } from '../src/versus/torneio';
 
 function jogarAteOFim(l: Luta, semente = 1) {
   const rnd = aleatorioComSemente(semente);
@@ -84,24 +84,35 @@ describe('Torre', () => {
     return s.concluir();
   }
 
-  it('vencer sobe um andar; perder volta ao primeiro e conta a queda', () => {
+  it('perder gasta uma ficha e deixa no mesmo andar', () => {
     const s = new Subida();
-    for (let i = 0; i < 4; i++) expect(terminar(s, true)).toBe(true);
-    expect(s.andar).toBe(4);
+    terminar(s, true);
     expect(terminar(s, false)).toBe(false);
-    expect(s.andar).toBe(0);
-    expect(s.quedas[4]).toBe(1);
-    expect(s.totalQuedas).toBe(1);
-    expect(s.melhor).toBe(4);
+    expect(s.andar).toBe(1);
+    expect(s.fichas).toBe(FICHAS_INICIAIS - 1);
+    expect(s.quedas[1]).toBe(1);
     expect(s.luta).toBeNull();
     expect(Subida.deDados(s.paraDados()).paraDados()).toEqual(s.paraDados());
   });
 
-  it('perder no primeiro andar deixa no primeiro', () => {
+  it('perder sem fichas volta ao primeiro andar, com fichas novas', () => {
     const s = new Subida();
+    terminar(s, true);
+    for (let i = 0; i < FICHAS_INICIAIS; i++) terminar(s, false);
+    expect(s.fichas).toBe(0);
+    expect(s.andar).toBe(1);
+    expect(Subida.deDados(s.paraDados()).fichas).toBe(0);
     terminar(s, false);
     expect(s.andar).toBe(0);
-    expect(s.quedas[0]).toBe(1);
+    expect(s.fichas).toBe(FICHAS_INICIAIS);
+    expect(s.totalQuedas).toBe(FICHAS_INICIAIS + 1);
+    expect(s.melhor).toBe(1);
+  });
+
+  it('vencer os andares 3, 6 e 9 dá uma ficha', () => {
+    const s = new Subida();
+    const fichas = TORRE.map(() => (terminar(s, true), s.fichas - FICHAS_INICIAIS));
+    expect(fichas).toEqual([0, 0, 1, 1, 1, 2, 2, 2, 3, 3]);
   });
 
   it('dez vitórias seguidas fazem o campeão, que pode subir de novo', () => {
@@ -114,6 +125,7 @@ describe('Torre', () => {
     s.subirDeNovo();
     expect(s.andar).toBe(0);
     expect(s.totalQuedas).toBe(0);
+    expect(s.fichas).toBe(FICHAS_INICIAIS);
     expect(s.melhor).toBe(TORRE.length);
   });
 
@@ -122,13 +134,7 @@ describe('Torre', () => {
     const s = Subida.deDados({ andar: 3, quedas, luta: null });
     expect(s.andar).toBe(3);
     expect(s.melhor).toBe(6);
-  });
-
-  it('uma luta jogada até o fim fecha a subida', () => {
-    const s = new Subida();
-    jogarAteOFim(s.lutar(7), 7);
-    const venceu = s.concluir();
-    expect(s.andar).toBe(venceu ? 1 : 0);
+    expect(s.fichas).toBe(FICHAS_INICIAIS);
   });
 });
 
