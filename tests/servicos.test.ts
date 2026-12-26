@@ -31,6 +31,18 @@ describe('Serviços do Bolicho', () => {
     expect(Corrida.deDados(d.paraDados()).precoTirarCarta).toBe(5);
   });
 
+  it('o preço de tirar carta recomeça ao vencer o Patrão, e só ele', () => {
+    const c = noBolicho(100);
+    for (const [mesaIndice, preco] of [[0, 7], [1, 7], [2, 3]] as const) {
+      c.malaAberta = null;
+      c.carneacoes = 2;
+      c.mesaIndice = mesaIndice;
+      c.fase = 'recompensa';
+      c.irAoBolicho();
+      expect(c.precoTirarCarta).toBe(preco);
+    }
+  });
+
   it('a Ferraria grava a marca escolhida', () => {
     const c = noBolicho();
     c.gravarMarca(5, 'vidro');

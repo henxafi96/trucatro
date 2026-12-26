@@ -103,7 +103,7 @@ export const CHANCE_VIDRO_QUEBRAR = 0.25;
 /** Multa do Bolicheiro por "não quero". */
 export const MULTA_BOLICHEIRO = 2;
 export const PILA_DA_PRENDA = 10;
-/** Serviço do Bolicho: tirar 1 carta do baralho. O preço sobe AUMENTO_TIRAR_CARTA a cada uso na corrida. */
+/** Serviço do Bolicho: tirar 1 carta do baralho. O preço sobe AUMENTO_TIRAR_CARTA a cada uso e recomeça a cada Patrão vencido. */
 export const PRECO_TIRAR_CARTA = 3;
 export const AUMENTO_TIRAR_CARTA = 2;
 /** Quantos amuletos o Bolicho oferece. */
@@ -356,6 +356,7 @@ export class Corrida {
   vitoriasPorCanto: Partial<Record<Benzivel, number>> = {};
   diario: DiarioCorrida = { mesas: [], acoes: [] };
   /** Quantas cartas o jogador já tirou no Bolicho (o preço sobe a cada uma). */
+  /** Cartas tiradas no Bolicho desde o último Patrão vencido: é o que encarece a próxima. */
   carneacoes = 0;
   /** Melhorias permanentes compradas no Bolicho. */
   benfeitorias: IdBenfeitoria[] = [];
@@ -979,6 +980,7 @@ export class Corrida {
     if (this.fase !== 'recompensa') throw new Error('Não é hora do Bolicho.');
     this.fase = 'bolicho';
     this.trocasNoBolicho = 0;
+    if (this.tipoMesa === 'patrao') this.carneacoes = 0;
     this.gerarOferta();
     const livres = benfeitoriasDisponiveis(this.benfeitorias);
     this.benfeitoriaAVenda = livres.length ? { id: this.sortear(livres), preco: PRECO_BENFEITORIA } : null;
