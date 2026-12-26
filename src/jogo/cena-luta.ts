@@ -32,6 +32,7 @@ import { type ItemMenu, confirmar, mostrarComoJogar, mostrarConfiguracoes, mostr
 import { avisar, mostrarOrdemDasCartas } from './paineis';
 import { carregarPerfil, carregarRecorde, salvarRecorde, salvarSubida } from './salvar-versus';
 import type { SessaoOnline } from './sessao-online';
+import { fundoDaMesa, somDoEvento, tocar } from './som';
 import { atalho, temMouse } from './teclado';
 import { NOME_CANTO, NOME_MOTIVO } from './textos';
 import { contorno, recorte, tento } from './gravura';
@@ -163,6 +164,7 @@ export class CenaLuta extends Phaser.Scene {
   create() {
     aoGirar(this, () => this.girar());
     this.desenharFundo();
+    fundoDaMesa(this);
     this.camada = this.add.container(0, 0);
     if ('subida' in this.dados) {
       const s = this.dados.subida;
@@ -310,7 +312,10 @@ export class CenaLuta extends Phaser.Scene {
     const novos = this.mao.eventos.slice(this.eventosLidos);
     this.eventosLidos = this.mao.eventos.length;
     this.ultimaJogada = null;
-    for (const e of novos) this.reagir(e);
+    for (const e of novos) {
+      this.reagir(e);
+      somDoEvento(e, e.tipo === 'vaza' ? e.vencedor === this.eu : 'jogador' in e && e.jogador === this.eu);
+    }
     if (this.mao.terminada) this.fimDaMao();
     else {
       this.desenhar();
@@ -616,6 +621,7 @@ export class CenaLuta extends Phaser.Scene {
   // ---------- Efeitos ----------
 
   private voarDoMonte(carta: Phaser.GameObjects.Container, x: number, y: number, atraso: number) {
+    tocar('dar', { atraso: atraso * fatorEspera() });
     const escala = carta.scale;
     carta.setPosition(this.L.monte.x, this.L.monte.y).setScale(0.45).setAngle(-30).setAlpha(0);
     this.tweens.add({ targets: carta, x, y, scale: escala, angle: 0, alpha: 1, delay: atraso * fatorEspera(), duration: 260 * fatorEspera(), ease: 'Cubic.easeOut' });
@@ -844,6 +850,7 @@ export class CenaLuta extends Phaser.Scene {
 
   private fimDaLuta() {
     const venci = this.luta.vencedor === this.eu;
+    tocar(venci ? 'meta' : 'derrota');
     const placar = this.placarNaTela();
     const alvo = this.luta.partida.alvo;
     const maos = this.luta.partida.historico;

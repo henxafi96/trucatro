@@ -544,6 +544,10 @@ export class CenaMesaDupla extends CenaMesa {
     }
   }
 
+  protected override foiMeu(e: Evento): boolean {
+    return this.naTesta || e.tipo === 'vaza' ? super.foiMeu(e) : (e as EventoDupla).assento === this.eu;
+  }
+
   protected override processarEventos() {
     this.jogadaDaVez = null;
     super.processarEventos();

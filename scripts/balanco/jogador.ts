@@ -16,13 +16,16 @@ import {
   type IdChefe,
   type Marca,
   type Mesa,
+  type OpcoesCorrida,
   TOTAL_PAGOS,
   aleatorioComSemente,
   carta,
+  conferirTrilha,
   ehManilha,
   forca,
   miuda,
   naipeNaFrente,
+  progressoNovo,
   descerUmDegrau,
   noFundoDoNaipe,
   noTopoDoNaipe,
@@ -31,8 +34,8 @@ import {
 import { PERFIS, type PerfilBot, botDaMesa, criarBot } from '../../src/ia/bot';
 import { GANHO_FIXO, Juiz, type MaoVista, type Situacao, amostra, forcaDaSituacao, medirPesos, naipePrincipal, subirNivel } from './avaliar';
 
-export type EstiloDeJogo = 'livre' | 'espadao' | 'envido' | 'flor' | 'blefe' | 'miudeza' | 'figuras' | 'parda' | 'marcas';
-export const ESTILOS_DE_JOGO: readonly EstiloDeJogo[] = ['livre', 'espadao', 'envido', 'flor', 'blefe', 'miudeza', 'figuras', 'parda', 'marcas'];
+export type EstiloDeJogo = 'livre' | 'espadao' | 'envido' | 'flor' | 'blefe' | 'miudeza' | 'figuras' | 'parda' | 'marcas' | 'enxuto';
+export const ESTILOS_DE_JOGO: readonly EstiloDeJogo[] = ['livre', 'espadao', 'envido', 'flor', 'blefe', 'miudeza', 'figuras', 'parda', 'marcas', 'enxuto'];
 
 /** Que amuletos cada estilo procura. */
 const PROCURA: Record<EstiloDeJogo, readonly Estilo[]> = {
@@ -45,7 +48,18 @@ const PROCURA: Record<EstiloDeJogo, readonly Estilo[]> = {
   figuras: ['figuras'],
   parda: ['parda'],
   marcas: ['marca'],
+  enxuto: [],
 };
+/** Amuletos que pagam por ter poucas cartas. */
+const DO_ENXUTO: readonly IdAmuleto[] = ['prata_da_casa', 'rancho_de_barro'];
+
+/** Preço de tirar carta em teste: começa em `base`, sobe `sobe` por uso até `teto` e, a cada Patrão vencido, esquece `alivio` usos. */
+export interface PrecoTirar {
+  base: number;
+  sobe: number;
+  teto?: number;
+  alivio?: number;
+}
 
 export interface OpcoesJogador {
   semente: number;
@@ -63,8 +77,14 @@ export interface OpcoesJogador {
   casual?: boolean;
   /** Baralho de saída (padrão: o normal). */
   baralho?: IdBaralho;
+  /** Geada, amuletos trancados e estreias (experimentos "geadas" e "trilha"). */
+  corrida?: OpcoesCorrida;
   /** Quanto o jogador se apega aos amuletos do estilo (padrão 0,2; baixo = só desempata). */
   apego?: number;
+  /** Preço de tirar carta em teste (experimento "enxuto"); sem ele, vale o do jogo. */
+  tirar?: PrecoTirar;
+  /** Quanto o estilo enxuto valoriza cada carta tirada. */
+  vontadeDeTirar?: number;
 }
 
 export interface MesaJogada {
@@ -94,12 +114,16 @@ export interface CorridaJogada {
   niveis: Partial<Record<Benzivel, number>>;
   gasto: number;
   sobra: number;
+  /** Passos da trilha que a corrida cumpriria para quem está começando. */
+  passos: string[];
   /** Quantos 4, 5 e 6 o baralho tem no fim. */
   miudas: number;
   /** De todas as mãos jogadas: quantas tiveram flor, e quantas o jogador venceu. */
   maos: number;
   flores: number;
   maosVencidas: number;
+  /** Cada carta tirada no Bolicho: em que pago, por quanto e com quantas o baralho ficou. */
+  tiradas: { pago: number; preco: number; cartas: number }[];
 }
 
 /** O perfil de truco do jogador virtual, calibrado por `calibrar.ts` para vencer o máximo de mesas. */
@@ -139,6 +163,9 @@ export class Jogador {
   causosUsados: Partial<Record<IdCauso, number>> = {};
   mesas: MesaJogada[] = [];
   gasto = 0;
+  tiradas: CorridaJogada['tiradas'] = [];
+  /** Usos que encarecem a próxima carta tirada, quando o preço em teste é o de `tirar`. */
+  private usosTirar = 0;
   juiz!: Juiz;
 
   /** `corrida`: joga uma corrida já criada (em dupla, a do jogador); sem ela, começa uma nova. */
@@ -146,8 +173,15 @@ export class Jogador {
     this.rnd = aleatorioComSemente(o.semente);
     this.cabeca = aleatorioComSemente(o.semente ^ 0x5bd1e995);
     this.estilo = o.estilo ?? 'livre';
-    this.c = corrida ?? new Corrida(this.rnd, o.baralho);
+    this.c = corrida ?? new Corrida(this.rnd, o.baralho, o.corrida);
     this.calarDiario();
+    const t = o.tirar;
+    if (t) {
+      const c = this.c;
+      Object.defineProperty(c, 'precoTirarCarta', {
+        get: () => (c.benfeitorias.includes('ferreiro_da_casa') ? t.base : Math.min(t.teto ?? Infinity, t.base + t.sobe * this.usosTirar)),
+      });
+    }
     for (const id of o.presente ?? []) this.c.amuletos.push({ id, acabamento: 'assombrado' });
     this.julgar();
   }
@@ -186,6 +220,7 @@ export class Jogador {
   }
 
   private doEstilo(id: IdAmuleto): boolean {
+    if (this.estilo === 'enxuto') return DO_ENXUTO.includes(id);
     return (AMULETOS[id].estilos ?? []).some((e) => PROCURA[this.estilo].includes(e));
   }
 
@@ -402,6 +437,7 @@ export class Jogador {
         if (e.tipo === 'causo') return this.valorCauso(e.id);
         if (e.tipo === 'benzedura') return this.ganhoBenzedura(e.alvo, antes);
         if (e.tipo === 'amuleto') return this.ganhoAmuletos([...c.amuletos, { id: e.id }], antes) + this.bonus(e.id);
+        if (this.estilo === 'enxuto') return -1; // carta a mais engorda o baralho
         return (this.juiz.cartas([e.carta], c.baralho, this.cabeca, 80)[0]! - media) / 8;
       });
       const k = notas.indexOf(Math.max(...notas));
@@ -420,6 +456,7 @@ export class Jogador {
   private valorCauso(id: IdCauso): number {
     const e = this.estilo;
     let v = GANHO_CAUSO[id];
+    if (e === 'enxuto' && (id === 'gaiteiro' || id === 'boiuna')) return 0;
     if (id === 'lavadeira' && (e === 'flor' || e === 'envido')) v = 0.12;
     if (id === 'gaiteiro' && e !== 'livre') v = 0.1;
     if (id === 'payador' && e === 'miudeza') v = 0.06;
@@ -501,7 +538,7 @@ export class Jogador {
         else if (item.tipo === 'benzedura') propor(this.ganhoBenzedura(item.alvo, antes), item.preco, () => c.comprar(i));
         else if (item.tipo === 'causo') propor(this.valorCauso(item.id), item.preco, () => c.comprar(i), 0.01);
         else {
-          const v = { amuletos: c.vagasUsadas < c.maxAmuletos ? 0.25 : 0, benzeduras: 0.08, causos: 0.08, cartas: 0.05 }[item.mala];
+          const v = { amuletos: c.vagasUsadas < c.maxAmuletos ? 0.25 : 0, benzeduras: 0.08, causos: 0.08, cartas: this.estilo === 'enxuto' ? 0 : 0.05 }[item.mala];
           propor(v, item.preco, () => c.comprar(i), 0.01);
         }
       });
@@ -517,7 +554,13 @@ export class Jogador {
       const pior = notas.indexOf(Math.min(...notas));
       if (c.podeTirarCarta(pior)) {
         const alvoPequeno = c.amuletos.some((a) => a.id === 'rancho_de_barro' || a.id === 'prata_da_casa');
-        propor(((media - notas[pior]!) * 3) / c.baralho.length + (alvoPequeno ? 0.05 : 0), c.precoTirarCarta, () => c.tirarCarta(pior));
+        const vontade = this.estilo === 'enxuto' ? (this.o.vontadeDeTirar ?? 0.1) : 0;
+        const preco = c.precoTirarCarta;
+        propor(((media - notas[pior]!) * 3) / c.baralho.length + (alvoPequeno ? 0.05 : 0) + vontade, preco, () => {
+          c.tirarCarta(pior);
+          this.usosTirar++;
+          this.tiradas.push({ pago: c.pago, preco, cartas: c.baralho.length });
+        });
       }
       const semMarca = notas.map((n, k) => ({ n, k })).filter((x) => !c.baralho[x.k]!.marca).sort((a, z) => z.n - a.n)[0];
       if (semMarca) {
@@ -569,6 +612,7 @@ export class Jogador {
         }
       } else if (c.fase === 'recompensa') c.irAoBolicho();
       else if (c.fase === 'bolicho') {
+        if (c.tipoMesa === 'patrao') this.usosTirar = Math.max(0, this.usosTirar - (this.o.tirar?.alivio ?? 0));
         this.visitarBolicho();
         c.seguir();
       } else throw new Error(`Fase inesperada: ${c.fase}`);
@@ -598,9 +642,11 @@ export class Jogador {
       niveis: c.niveis,
       gasto: this.gasto,
       sobra: c.pila,
+      passos: conferirTrilha(progressoNovo(), c).novos.map((t) => t.id),
       miudas: b.filter(miuda).length,
       maos: this.vistas.length,
       flores: this.vistas.filter((v) => v.mao.temFlorDe(0)).length,
+      tiradas: this.tiradas,
       maosVencidas: this.vistas.filter((v) => v.mao.vencedor === 0).length,
     };
   }

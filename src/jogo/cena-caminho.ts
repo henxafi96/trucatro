@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CHEFES, type Corrida, NOME_ADVERSARIO, NOME_MALA, TIPOS_MESA, TOTAL_PAGOS } from '../regras';
+import { CHEFES, type Corrida, NOME_ADVERSARIO, NOME_MALA, TIPOS_MESA, TOTAL_PAGOS, textosDaGeada } from '../regras';
 import { cabecalhoDaTela, fundoFixo } from './cenario';
 import {
   CORES,
@@ -77,7 +77,7 @@ export class CenaCaminho extends Phaser.Scene {
     if (c.podeVoltarAoBolicho) {
       criarBotao(this, PAISAGEM ? 130 : 132, PAISAGEM ? 112 : 120, 220, 48, 'Voltar ao Bolicho', CORES.neutro, () => this.voltarAoBolicho(), ['b']);
     }
-    this.aviso = texto(this, this.sessao && c.podeVoltarAoBolicho && !PAISAGEM ? 470 : TELA_L / 2, PAISAGEM ? (this.sessao ? 92 : 104) : 118, this.sessao ? situacaoDoParceiro(this.sessao) : CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão', this.sessao ? 20 : 24, PALETA.papel, {
+    this.aviso = texto(this, this.sessao && c.podeVoltarAoBolicho && !PAISAGEM ? 470 : TELA_L / 2, PAISAGEM ? (this.sessao ? 92 : 104) : 118, this.sessao ? situacaoDoParceiro(this.sessao) : `${CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão'}${c.geada ? ` · Geada ${c.geada}` : ''}`, this.sessao ? 20 : 24, PALETA.papel, {
       align: 'center',
       // O que os parceiros fazem muda a toda hora: a faixa escura não deixa sumir na frente da lua.
       ...(this.sessao ? { backgroundColor: PALETA.tinta, padding: { x: 10, y: 3 } } : { stroke: PALETA.tinta, strokeThickness: 4 }),
@@ -327,10 +327,12 @@ export class CenaCaminho extends Phaser.Scene {
   }
 
   private abrirMenu() {
+    const c = this.corrida;
     const reabrir = () => this.abrirMenu();
     const itens: ItemMenu[] = [
       { rotulo: 'Continuar', cor: CORES.principal, acao: () => {} },
       { rotulo: 'Lista de cartas', acao: () => mostrarOrdemDasCartas(this, [], [], reabrir) },
+      ...(c.geada ? [{ rotulo: `Regras da Geada ${c.geada}`, acao: () => mostrarListaDeBotoes(this, `Geada ${c.geada}`, [{ rotulo: 'Voltar', acao: reabrir }], textosDaGeada(c.geada).join('\n')) }] : []),
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
       this.sessao ? itemSairDaDupla(this) : {

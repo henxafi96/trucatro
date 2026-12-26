@@ -34,6 +34,7 @@ import { type ItemMenu, confirmar, mostrarComoJogar, mostrarConfiguracoes, mostr
 import { avisar, mostrarOrdemDasCartas } from './paineis';
 import { PALETA } from './paleta';
 import type { SessaoEquipes } from './sessao-equipes';
+import { fundoDaMesa, somDoEvento, tocar } from './som';
 import { atalho, temMouse } from './teclado';
 import { NOME_CANTO, NOME_MOTIVO } from './textos';
 
@@ -41,7 +42,7 @@ import { NOME_CANTO, NOME_MOTIVO } from './textos';
 function layout(deitada: boolean, trio: boolean, testa: boolean) {
   if (!deitada) {
     const vaza = testa
-      ? { xVaza: (i: number) => 164 + i * 196, yVazaDele: 440, yVazaMinha: 620, largVaza: 104 }
+      ? { xVaza: (i: number) => 164 + i * 196, yVazaDele: 456, yVazaMinha: 626, largVaza: 100 }
       : trio
         ? { xVaza: (i: number) => 126 + i * 210, yVazaDele: 470, yVazaMinha: 626, largVaza: 68 }
         : { xVaza: (i: number) => 206 + i * 180, yVazaDele: 456, yVazaMinha: 636, largVaza: 88 };
@@ -58,7 +59,7 @@ function layout(deitada: boolean, trio: boolean, testa: boolean) {
       yBalao: 822,
       yFlutuar: { nos: 800, eles: 400 },
       meio: 546,
-      frente: { x: 210, y: 290, raio: 46, cartas: { x: 330, y: 296, passo: 84, larg: 72 } },
+      frente: { x: 210, y: 278, raio: 44, cartas: { x: 330, y: 282, passo: 84, larg: 72 } },
       botoes: { x: LARGURA / 2, y: 1160, larg: 640 },
     };
   }
@@ -134,6 +135,7 @@ export class CenaLutaEquipes extends Phaser.Scene {
   create() {
     aoGirar(this, () => this.girar());
     this.desenharFundo();
+    fundoDaMesa(this);
     this.camada = this.add.container(0, 0);
     const s = this.sessao;
     s.ouvir({
@@ -282,7 +284,10 @@ export class CenaLutaEquipes extends Phaser.Scene {
     this.ultimaCarta = null;
     this.envidoAberto = false;
     this.fecharPergunta();
-    for (const e of novos) this.reagir(e);
+    for (const e of novos) {
+      this.reagir(e);
+      somDoEvento(e, e.tipo === 'vaza' ? e.vencedor === this.minha : 'jogador' in e && this.autor(e) === this.eu);
+    }
     if (this.luta.mao.terminada) return this.fimDaMao();
     this.desenhar();
     // O lance foi do duelo de um parceiro: só o resumo dele mudou.
@@ -755,6 +760,7 @@ export class CenaLutaEquipes extends Phaser.Scene {
   // ---------- Efeitos ----------
 
   private voarDoMonte(carta: Phaser.GameObjects.Container, x: number, y: number, atraso: number) {
+    tocar('dar', { atraso: atraso * fatorEspera() });
     const escala = carta.scale;
     carta.setPosition(this.L.monte.x, this.L.monte.y).setScale(0.45).setAngle(-30).setAlpha(0);
     this.tweens.add({ targets: carta, x, y, scale: escala, angle: 0, alpha: 1, delay: atraso * fatorEspera(), duration: 260 * fatorEspera(), ease: 'Cubic.easeOut' });
@@ -1004,6 +1010,7 @@ export class CenaLutaEquipes extends Phaser.Scene {
   private fimDaLuta() {
     const { luta, minha } = this;
     const venci = luta.vencedor === minha;
+    tocar(venci ? 'meta' : 'derrota');
     const placar = `${Math.min(luta.alvo, luta.placar[minha])} × ${Math.min(luta.alvo, luta.placar[outro(minha)])}`;
     const maos = luta.historico.flatMap((m): readonly (Mao | MaoDupla)[] => (m instanceof Testa ? m.duelos : [m]));
     const cantos = (e: Jogador) => maos.reduce((s, m) => s + m.cantosVencidos.filter((c) => c.jogador === e).length, 0);
