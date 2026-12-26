@@ -56,9 +56,9 @@ const AJUDANTES = () => {
   window.minhaCarta = () => {
     const cena = cenas()[0];
     if (cena?.sys.settings.key !== 'mesa-dupla' || !cena.mao || cena.ocupado || cena.painel || cena.gloriaExibida !== null) return null;
-    if (!cena.acoesAgora().some((a) => a.tipo === 'jogar') || cena.sessao.esperandoResposta || cena.mao.terminada) return null;
-    const c = cena.mao.cartasNaMao(0)[0];
-    const p = c && cena.posicoes.get(c);
+    const jogada = cena.acoesAgora().find((a) => a.tipo === 'jogar');
+    if (!jogada || cena.sessao.esperandoResposta || cena.mao.terminada) return null;
+    const p = cena.posicoes.get(jogada.carta);
     return p ? naTela(cena, p.x, p.y) : null;
   };
   /** Quantas vazas já fecharam na mão de seis em jogo, ou `null` se não é uma. */
@@ -158,7 +158,7 @@ const AJUDANTES = () => {
         const s = m.duplaAberta()?.sessao;
         return { tela: window.tela(), etapa: s?.dupla?.etapa ?? -1, lances: s?.dupla?.quantosLances ?? 0, fim: s?.dupla?.fim ?? null, ligada: s?.ligada, dados: s?.dupla ? JSON.stringify(s.dupla.paraDados()) : '' };
       }));
-    const ORDEM = ['Topo', 'Pronto', 'Continuar', 'Ir ao Bolicho', 'Seguir viagem', 'Sentar à mesa', 'Enfrentar o Patrão', 'Quero'];
+    const ORDEM = ['Topo', 'Pronto', 'Continuar', 'Ir ao Bolicho', 'Seguir viagem', 'Sentar à mesa', 'Enfrentar o Patrão', 'Enfrentar o chefe', 'Quero'];
     const fotos = new Set();
     let caiu = false;
     let parado = 0;

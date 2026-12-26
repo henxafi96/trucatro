@@ -28,6 +28,7 @@ Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida com
 - Pontuação animada: no fim de cada mão, a Glória é montada passo a passo (cartas, marcas, tentos, cantos, benzeduras, chefe e amuletos). Tocar na tela acelera.
 - A corrida fica salva no aparelho e pode ser continuada depois.
 - Modo em dupla ("Em dupla"): duas pessoas, cada uma no seu celular, contra dois da máquina. Um cria a sala e passa o código de 4 números; cada um tem baralho, amuletos, pila e Bolicho próprios, e a Glória dos dois soma. Se a ligação cair, a mesa espera e continua de onde parou.
+- Modo em trio com testa ("Em trio"): três pessoas, cada uma no seu celular, contra três da máquina, com um código só. A mesa abre com a testa (cada um num 1 contra 1 com quem está na sua frente) e alterna com a mão de seis até os adversários chegarem a 6 dos 12 tentos.
 - Modo versus, truco normal até 12 tentos: uma torre de dez adversários cada vez mais difíceis, ou jogador contra jogador em dois aparelhos ligados por um código de sala (navegador com navegador, via PeerJS).
 - PWA: no iPhone, abra no Safari e use "Compartilhar > Adicionar à Tela de Início".
 
@@ -59,8 +60,9 @@ src/regras/   motor de regras (TypeScript puro, sem gráficos)
   causos.ts   os causos (consumíveis)
   baralhos.ts os baralhos de saída
   corrida.ts  a corrida: pagos, chefes, recompensas, Bolicho, malas, save
-  mao-dupla.ts, mesa-dupla.ts, corrida-dupla.ts   o modo em dupla (2 contra 2)
-src/rede/     ligação entre dois aparelhos (sala.ts: sala com código; sessao-dupla.ts: a corrida a dois)
+  mao-dupla.ts, mesa-dupla.ts, corrida-dupla.ts   os modos em dupla (2 contra 2) e em trio (3 contra 3)
+  testa.ts    os três duelos da testa, no trio
+src/rede/     ligação entre dois aparelhos (sala.ts: sala com código; sala-trio.ts: a sala de três; sessao-dupla.ts: a corrida em dupla ou em trio)
 src/ia/       adversários (bot.ts: personalidades; leitura.ts: como imaginam a sua mão; torre.ts: os dez da torre)
 src/versus/   subida da torre e duelo entre dois aparelhos
 scripts/ia/   medir.ts compara o equilíbrio da IA nova com a antiga

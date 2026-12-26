@@ -97,7 +97,7 @@ function disposicao(deitada: boolean, trio: boolean): Disposicao {
       raiva: { x: 652, y: 392 },
       meuBalao: { x: 360, y: 822 },
       passoVaza: 60,
-      info: { x: 360, y: 760, larg: 330 },
+      info: { x: 360, y: 760, larg: 316 },
     };
   }
   if (deitada) {
@@ -111,7 +111,7 @@ function disposicao(deitada: boolean, trio: boolean): Disposicao {
       raiva: { x: 590, y: 66 },
       meuBalao: { x: 700, y: 440 },
       passoVaza: 76,
-      info: { x: 740, y: 486, larg: 440 },
+      info: { x: 740, y: 486, larg: 460 },
     };
   }
   return {
@@ -124,7 +124,7 @@ function disposicao(deitada: boolean, trio: boolean): Disposicao {
     raiva: { x: 304, y: 300 },
     meuBalao: { x: 400, y: 822 },
     passoVaza: 80,
-    info: { x: 470, y: 756, larg: 440 },
+    info: { x: 470, y: 756, larg: 460 },
   };
 }
 
@@ -711,10 +711,15 @@ export class CenaMesaDupla extends CenaMesa {
     if (corrida.revelaEnvido && !m.semEnvido) info += `\nEles: ${m.equipeTemFlor(1) ? `flor ${m.melhorDaEquipe(1, 'flor').pontos}` : `envido ${m.melhorDaEquipe(1, 'envido').pontos}`}`;
     const minhaVez = !m.terminada && this.vista.minhaVez && !this.sessao.preparando;
     const { x, y: yInfo, larg } = this.onde.info;
-    this.por(texto(this, x, yInfo, info, 21, minhaVez ? PALETA.papel : PALETA.cinzaClaro, { align: 'center', fontStyle: minhaVez ? 'bold' : 'normal' }));
     const aviso = this.avisoDoChefe();
+    const linhaInfo = this.por(texto(this, x, yInfo, info, 21, minhaVez ? PALETA.papel : PALETA.cinzaClaro, { align: 'center', fontStyle: minhaVez ? 'bold' : 'normal' }));
     if (aviso) {
-      this.por(texto(this, x, yInfo - 30, aviso, 16, PALETA.coloradoClaro, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg } }));
+      // O aviso toma o lugar da linha, que sobe: embaixo dela ele ficaria atrás das cartas da mão.
+      // Em trio o vão é estreito, e o aviso quebra em linhas em vez de encolher.
+      const linha = this.por(texto(this, x, yInfo, aviso, this.trio ? 16 : 17, PALETA.coloradoClaro, { fontStyle: 'bold', align: 'center', ...(this.trio ? { wordWrap: { width: larg } } : {}) }));
+      linha.setScale(Math.min(1, larg / linha.width));
+      linha.setY(yInfo + 15 - linha.displayHeight / 2);
+      linhaInfo.setY(linha.y - linha.displayHeight / 2 - 4 - linhaInfo.height / 2);
     }
   }
 
