@@ -1397,7 +1397,7 @@ export class CenaMesa extends Phaser.Scene {
   }
 
   /** Tabela de força, com a mão do jogador destacada e avisos do que muda nesta mesa. */
-  protected mostrarForcaDasCartas() {
+  protected mostrarForcaDasCartas(depois?: () => void) {
     this.pausar(true);
     const notas: string[] = [];
     if (this.corrida.amuletosAtivos.some((a) => a.id === 'ferradura_torta')) notas.push('Ferradura Torta: os 4 empatam com os 3.');
@@ -1410,6 +1410,7 @@ export class CenaMesa extends Phaser.Scene {
       this.painel = null;
       this.pausar(false);
       this.desenhar();
+      depois?.();
     }, this.trucoNormal);
   }
 

@@ -376,6 +376,13 @@ export class CenaAula extends CenaMesa {
     this.seguir();
   }
 
+  /** Quando a aula pede para ver a lista de cartas, fechar a lista é o que faz ela andar. */
+  protected override mostrarForcaDasCartas() {
+    super.mostrarForcaDasCartas(() => {
+      if (this.falando && this.andamento.passo?.tipo === 'ver_lista') this.proximo();
+    });
+  }
+
   protected override iniciarTroca() {
     const p = this.andamento.passo;
     if (p?.tipo === 'mate') super.iniciarTroca();
@@ -454,6 +461,11 @@ export class CenaAula extends CenaMesa {
   private areaDoPasso(): Area | null {
     const p = this.andamento.passo;
     if (p?.tipo === 'fala') return p.alvo ? this.areaDe(p.alvo) : null;
+    if (p?.tipo === 'ver_lista') {
+      // O botão redondo com a legenda embaixo.
+      const { x, y } = this.L.atalho(0, 1);
+      return { x: x - 42, y: y - 38, larg: 84, alt: 94 };
+    }
     if (p?.tipo === 'mate') {
       if (!this.selecaoTroca) return this.areaDoBotao('Mate (3)');
       const falta = p.sai.map(cartaDaAula).find((s) => !this.selecaoTroca!.some((c) => mesmaCarta(c, s)));
