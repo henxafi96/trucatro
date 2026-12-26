@@ -32,6 +32,8 @@ export interface OpcoesFim {
   pila?: { ganho: number; antes: number; depois: number };
   frase?: string;
   botao: { rotulo: string; cor: number; aoTocar: () => void };
+  /** Já foi mostrada e só mudou um detalhe: aparece inteira, sem a contagem. */
+  semAnimacao?: boolean;
 }
 
 interface Passo {
@@ -260,7 +262,7 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
     if (i < passos.length) pendente = cena.time.delayedCall(p.espera * f, seguir);
   };
   pendente = cena.time.delayedCall(650 * f, seguir);
-  fundo.on('pointerup', () => {
+  const mostrarTudo = () => {
     if (botaoPronto) return;
     pendente?.remove(false);
     pendente = null;
@@ -269,7 +271,9 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
       fim();
     }
     while (i < passos.length) passos[i++]!.mostrar(true);
-  });
+  };
+  fundo.on('pointerup', mostrarTudo);
+  if (o.semAnimacao) mostrarTudo();
 
   cont.once('destroy', () => {
     pendente?.remove(false);

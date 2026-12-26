@@ -258,4 +258,17 @@ export const GUIA: TemaGuia[] = [
       'F liga e desliga a tela cheia. Também dá para instalar o jogo no computador: no Chrome ou no Edge, use o botão de instalar na barra de endereço.',
     ],
   },
+  {
+    titulo: 'O modo versus',
+    paragrafos: [
+      'É truco normal, sem Glória, amuletos nem Bolicho: quem fizer 12 tentos primeiro vence a luta.',
+      '## Contra a máquina',
+      'A torre tem dez adversários, do mais fácil ao mais difícil. Venceu, sobe um andar. Perdeu, fica no mesmo andar e pode tentar de novo quantas vezes quiser; as derrotas ficam contadas.',
+      'Os dois últimos são assombrações e enxergam parte das suas cartas.',
+      '## Contra um amigo',
+      'Um cria a sala e manda o convite ou o código de 4 números. O outro entra com ele, no próprio aparelho.',
+      'Se a internet de um cair, o jogo religa sozinho e segue de onde parou. Se alguém fechar o jogo, os dois podem voltar pela mesma sala.',
+      'Contra um amigo, as cartas que ele não jogou continuam escondidas no fim da mão.',
+    ],
+  },
 ];

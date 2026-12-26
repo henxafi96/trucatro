@@ -172,7 +172,7 @@ export class CenaSalaDupla extends Phaser.Scene {
     const { cx, topo } = this.quadro(640, 'Sala criada');
     this.linha(cx, topo + 140, 'Mande este código para o seu parceiro:');
     this.camada.add(cabecalho(this, cx, topo + 250, codigo.split('').join(' '), 110, '#8a6408'));
-    this.linha(cx, topo + 350, 'Ele toca em "Jogar em dupla" e depois em "Entrar com código". Deixe o jogo aberto enquanto espera.', 21);
+    this.linha(cx, topo + 350, 'Ele toca em "Em dupla" e depois em "Entrar com código". Deixe o jogo aberto enquanto espera.', 21);
     this.botao(cx, topo + 450, 440, 'Mandar convite', CORES.erva, () => void this.convidar(codigo));
     this.botao(cx, topo + 550, 240, 'Cancelar', CORES.couroClaro, () => this.voltar(), 60);
   }
@@ -193,7 +193,7 @@ export class CenaSalaDupla extends Phaser.Scene {
 
   private telaDeVolta(codigo: string) {
     const { cx, topo } = this.quadro(480, 'Esperando o parceiro');
-    this.linha(cx, topo + 200, 'Seu parceiro também precisa abrir o jogo, tocar em "Jogar em dupla" e depois em "Continuar". A corrida segue de onde parou.');
+    this.linha(cx, topo + 200, 'Seu parceiro também precisa abrir o jogo, tocar em "Em dupla" e depois em "Continuar". A corrida segue de onde parou.');
     this.linha(cx, topo + 290, `Sala ${codigo}`, 20, '#7a5a2a');
     this.botao(cx, topo + 380, 240, 'Cancelar', CORES.couroClaro, () => this.voltar());
   }
