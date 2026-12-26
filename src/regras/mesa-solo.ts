@@ -14,6 +14,7 @@ export type LanceDaMesa =
   | { tipo: 'falar'; acao: Exclude<Acao, { tipo: 'jogar' }> }
   | { tipo: 'trocar'; ks: number[] }
   | { tipo: 'causo'; i: number; ks: number[] }
+  | { tipo: 'descartar'; i: number }
   | { tipo: 'encerrar' }
   /** Ferramenta de teste. */
   | { tipo: 'pila'; valor: number };
@@ -85,6 +86,10 @@ export class MesaSolo {
     return this.fazer({ tipo: 'causo', i, ks: [...ks] }) as string;
   }
 
+  descartarCauso(i: number): string {
+    return this.fazer({ tipo: 'descartar', i }) as string;
+  }
+
   encerrarMao(): ResumoGloria {
     this.fazer({ tipo: 'encerrar' });
     return this.mesa.historico.at(-1)!.gloria;
@@ -127,6 +132,8 @@ export class MesaSolo {
         return;
       case 'causo':
         return this.corrida.usarCauso(l.i, l.ks);
+      case 'descartar':
+        return this.corrida.descartarCauso(l.i);
       case 'encerrar':
         this.mesa.encerrarMao();
         return;

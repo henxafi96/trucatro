@@ -24,7 +24,7 @@ Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida com
 - 8 causos (consumíveis usados no Bolicho), 6 marcas nas cartas e malas de mascate (escolha 1 de 3).
 - Dá para pular a mesa do Capataz em troca de uma prenda.
 - Tela inicial em duas folhas: "Corrida assombrada" (sozinho, em dupla ou em trio) e "Truco normal" (contra a máquina ou contra amigos), cada uma com o seu botão de aprender.
-- Menu na mesa e no Bolicho: "Como jogar", configurações (velocidade do adversário, texto maior, força nas cartas, confirmar "ir ao baralho") e um modo de teste com atalhos (pila, vencer ou perder a mesa, trocar o chefe, avançar pago).
+- Menu na mesa e no Bolicho: "Como jogar", configurações (velocidade do adversário, texto maior, força nas cartas e confirmar "ir ao baralho").
 - Histórico da mão e prévia da Glória da mão em andamento.
 - Pontuação animada: no fim de cada mão, a Glória é montada passo a passo (cartas, marcas, tentos, cantos, benzeduras, chefe e amuletos). Tocar na tela acelera.
 - A corrida fica salva no aparelho a cada jogada e continua de onde parou, mesmo no meio de uma mesa.

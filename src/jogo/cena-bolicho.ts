@@ -15,6 +15,7 @@ import {
   NOME_MALA,
   TIPOS_MESA,
   definicao,
+  precoVendaCauso,
   textoDoEstado,
 } from '../regras';
 import { COR_RARIDADE, CORES, LARG_FUNDO, LARGURA, PAISAGEM, TELA_A, TELA_L, aoGirar, abrirPainel, criarBotao, criarFichaAmuleto, criarVagaAmuleto, encaixarRotulo, imagemDoItem, texto, cabecalho } from './desenho';
@@ -186,7 +187,7 @@ export class CenaBolicho extends Phaser.Scene {
     const nCausos = c.maxCausos;
     // Com mais vagas (Mala de Garupa), os botões ficam mais estreitos para caber na coluna.
     const largCauso = Math.min(largCausoBase, (col.x1 - col.x0 - 20 * (nCausos - 1)) / nCausos);
-    this.secao(add, yCausos, `Causos  ${c.causos.length}/${nCausos}`, 'toque para usar', col.x0, col.x1);
+    this.secao(add, yCausos, `Causos  ${c.causos.length}/${nCausos}`, 'toque para usar ou vender', col.x0, col.x1);
     for (let i = 0; i < nCausos; i++) {
       const x = D ? col.x0 + largCauso / 2 + i * (largCauso + 20) : nCausos <= 2 ? 190 + i * 340 : col.x0 + largCauso / 2 + i * (largCauso + 20);
       const id = c.causos[i];
@@ -261,7 +262,7 @@ export class CenaBolicho extends Phaser.Scene {
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
       itemReportarBug(this, reabrir),
     ];
-    if (config.modoTeste && !c.emDupla) {
+    if (config.ferramentasDeTeste && !c.emDupla) {
       itens.push(
         {
           rotulo: 'Teste: +20 pila',
@@ -530,7 +531,7 @@ export class CenaBolicho extends Phaser.Scene {
     const onde = texto(this, LARGURA / 2, 0, ondeUsarCauso(def), 20, PALETA.cinza, { align: 'center', wordWrap: { width: 560 } }).setOrigin(0.5, 0);
     const yOnde = 194 + desc.height + 18;
     const yBotoes = Math.max(400, yOnde + onde.height + 60);
-    const { cont, topo } = abrirPainel(this, yBotoes + 120);
+    const { cont, topo } = abrirPainel(this, yBotoes + 170);
     this.painel = cont;
     const fechar = () => {
       this.painel?.destroy();
@@ -551,7 +552,13 @@ export class CenaBolicho extends Phaser.Scene {
         avisar(this, `${def.nome}: ${resultado}`);
       }),
     );
-    cont.add(criarBotao(this, LARGURA / 2 + 140, topo + yBotoes, 250, 76, 'Fechar', CORES.neutro, fechar));
+    cont.add(
+      criarBotao(this, LARGURA / 2 + 140, topo + yBotoes, 250, 76, `Vender · ${precoVendaCauso(id)}`, CORES.neutro, () => {
+        c.venderCauso(i);
+        fechar();
+      }),
+    );
+    cont.add(criarBotao(this, LARGURA / 2, topo + yBotoes + 92, 220, 70, 'Fechar', CORES.neutro, fechar));
   }
 
   private mostrarAmuleto(i: number) {

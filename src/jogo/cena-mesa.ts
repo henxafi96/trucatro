@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { AnimacaoDaMesa } from './animacao-mesa';
+import { CartaEmChamas } from './carta-em-chamas';
 import { botDaMesa } from '../ia/bot';
 import {
   type Acao,
@@ -202,6 +203,8 @@ export class CenaMesa extends Phaser.Scene {
   protected adv!: NomesAdversario;
   /** Desenhar a mão nova saindo do monte. */
   protected distribuindo = false;
+  /** O Boitatá levou uma carta desta mão: até o fogo passar, a tela mostra a carta que saiu. */
+  protected queima: { sai: Carta; entra: Carta; chamas: CartaEmChamas | null } | null = null;
   /** Onde cada carta na mão estava no último desenho, para a jogada sair dali. */
   protected posicoes = new Map<Carta, PosicaoCarta>();
   /** Quantas vazas já foram destacadas (as novas ganham animação). */
@@ -237,6 +240,7 @@ export class CenaMesa extends Phaser.Scene {
     this.L = this.layout();
     this.painel = null;
     this.ocupado = false;
+    this.queima = null;
     this.selecaoTroca = null;
     this.selecaoCauso = null;
     this.baloes.clear();
@@ -356,6 +360,7 @@ export class CenaMesa extends Phaser.Scene {
     this.vazasDestacadas = 0;
     this.posicoes.clear();
     this.viradasNaTela.clear();
+    this.queima = this.mesa.cartaQueimada && { ...this.mesa.cartaQueimada, chamas: null };
     this.ocupado = true;
     this.distribuindo = true;
     this.desenhar();
@@ -372,6 +377,7 @@ export class CenaMesa extends Phaser.Scene {
       // Assombração mexeu nesta mão: avisa antes de o bot jogar.
       avisar(this, this.mesa.avisoDaMao, this.L.yAvisoMao, 2600);
       this.ocupado = true;
+      this.queimarCarta();
       this.desenhar();
       this.time.delayedCall(1600 * fatorEspera(), () => {
         this.ocupado = false;
@@ -381,6 +387,19 @@ export class CenaMesa extends Phaser.Scene {
       return;
     }
     this.agendarBot();
+  }
+
+  /** A carta que o Boitatá levou pega fogo, e a comprada aparece por baixo. */
+  private queimarCarta() {
+    const { queima } = this;
+    if (!queima) return;
+    queima.chamas = new CartaEmChamas(this, queima.sai, this.L.largMinha);
+    queima.chamas.queimar(1250 * fatorEspera(), () => {
+      this.queima = null;
+      this.desenhar();
+    });
+    tocar('fogo');
+    vibrar([30, 60, 30]);
   }
 
   /** Lance que veio de um toque: só vale na minha vez, senão ele seria feito em nome do adversário. */
@@ -583,7 +602,9 @@ export class CenaMesa extends Phaser.Scene {
       const marcada = trocando?.includes(c) ?? false;
       const y = marcada ? L.yMinha - 18 : L.yMinha;
       const lm = L.largMinha;
-      const carta = add(criarCarta(this, c, x, y, lm, { escondida, trucoNormal: this.trucoNormal }));
+      const queima = this.queima?.entra === c ? this.queima : null;
+      queima?.chamas?.por(x, y, lm);
+      const carta = add(criarCarta(this, queima && !queima.chamas ? queima.sai : c, x, y, lm, { escondida, trucoNormal: this.trucoNormal }));
       novasPosicoes.set(c, { x, y, escala: lm / 120, dele: false });
       if (this.distribuindo) this.voarDoMonte(carta, x, y, (mao.mao === 0 ? 2 * i : 2 * i + 1) * TEMPO_DAR);
       if (c === mao.cartaPresa) carta.add(this.faixaDaCarona(lm));
@@ -925,6 +946,7 @@ export class CenaMesa extends Phaser.Scene {
 
   /** Os pontos de envido ou flor do jogador e o aviso desta mão. */
   protected desenharInfo() {
+    if (this.queima) return; // os pontos já são os da mão com a carta nova
     const { L, mao, corrida } = this;
     const D = PAISAGEM;
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => this.por(o);
@@ -989,7 +1011,7 @@ export class CenaMesa extends Phaser.Scene {
     return cartas.map((c) => naMao.indexOf(c));
   }
 
-  /** Lista dos causos do jogador, com o botão de usar cada um. */
+  /** Lista dos causos do jogador, com os botões de usar e de descartar cada um. */
   protected mostrarCausos() {
     const c = this.corrida;
     const n = c.causos.length;
@@ -1027,7 +1049,7 @@ export class CenaMesa extends Phaser.Scene {
         rotulo = pode ? 'Usar' : 'Agora não dá';
       }
       cont.add(
-        criarBotao(this, LARGURA / 2 + 60, y + altBloco - 40, 300, 56, rotulo, pode ? CORES.principal : CORES.apagado, () => {
+        criarBotao(this, 235, y + altBloco - 40, 310, 56, rotulo, pode ? CORES.principal : CORES.apagado, () => {
           if (!pode) return;
           this.fecharPainel();
           if (def.uso === 'mao') {
@@ -1037,6 +1059,12 @@ export class CenaMesa extends Phaser.Scene {
             return;
           }
           this.usarCauso(i, []);
+        }),
+      );
+      const podeDescartar = c.podeDescartarCauso(i) && !this.ocupado;
+      cont.add(
+        criarBotao(this, 530, y + altBloco - 40, 220, 56, 'Descartar', podeDescartar ? CORES.neutro : CORES.apagado, () => {
+          if (podeDescartar) this.perguntarDescarte(i);
         }),
       );
     });
@@ -1077,6 +1105,33 @@ export class CenaMesa extends Phaser.Scene {
     const resultado = this.solo!.usarCauso(i, indices);
     salvarMesa(this.solo!);
     avisar(this, `${def.nome}: ${resultado}`);
+    this.desenhar();
+  }
+
+  private perguntarDescarte(i: number) {
+    this.fecharPainel();
+    this.painel = confirmar(
+      this,
+      `Descartar ${CAUSOS[this.corrida.causos[i]!].nome}? Você não ganha nada em troca.`,
+      'Descartar',
+      () => {
+        this.fecharPainel();
+        this.selecaoCauso = null;
+        // A mão pode ter acabado enquanto a pergunta estava aberta.
+        if (this.corrida.podeDescartarCauso(i) && !this.ocupado) this.descartarCauso(i);
+        else {
+          avisar(this, 'Agora não dá para descartar.');
+          this.desenhar();
+        }
+      },
+      () => this.mostrarCausos(),
+    );
+  }
+
+  protected descartarCauso(i: number) {
+    const resultado = this.solo!.descartarCauso(i);
+    salvarMesa(this.solo!);
+    avisar(this, resultado);
     this.desenhar();
   }
 
@@ -1300,7 +1355,7 @@ export class CenaMesa extends Phaser.Scene {
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, () => this.abrirMenuDepois()) },
       itemReportarBug(this, () => this.abrirMenuDepois()),
     ];
-    if (config.modoTeste && !this.corrida.emDupla) itens.push({ rotulo: 'Ferramentas de teste', acao: () => this.mostrarFerramentas() });
+    if (config.ferramentasDeTeste && !this.corrida.emDupla) itens.push({ rotulo: 'Ferramentas de teste', acao: () => this.mostrarFerramentas() });
     itens.push(...this.itensDoMenu(voltar), this.itemDeSair());
     mostrarListaDeBotoes(this, 'Menu', itens);
   }
@@ -1328,7 +1383,7 @@ export class CenaMesa extends Phaser.Scene {
     this.abrirMenu();
   }
 
-  /** Atalhos para testar: só aparecem com o "Modo de teste" ligado. */
+  /** Atalhos para testar: só aparecem com o "Modo de teste" ligado, que fica escondido. */
   protected mostrarFerramentas() {
     const c = this.corrida;
     const ids = Object.keys(CHEFES) as IdChefe[];

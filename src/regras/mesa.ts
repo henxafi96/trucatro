@@ -34,7 +34,7 @@ export interface OpcoesMesa {
   trocaGratisPorMao?: number;
   /** Quantas cartas cada mate troca (padrão 2; Rede de Pesca: 3). */
   cartasPorTroca?: number;
-  /** O mate traz cartas do naipe mais comum entre as que ficam na mão (Muda de Flor). */
+  /** O mate completa a flor: ficando 2 cartas do mesmo naipe, a que entra é desse naipe (Muda de Flor). */
   mateDoNaipe?: boolean;
   /** Regras extras da mão vindas de amuletos. */
   extrasMao?: Pick<OpcoesMao, 'semEnvidoPara' | 'envidoQualquerVaza' | 'primeiroSempre' | 'saci' | 'trucoCorridoCheio'>;
@@ -68,6 +68,13 @@ export interface AjusteDaMao {
   aviso?: string;
   /** Posição da carta do jogador que só pode sair na última vaza (Noiva da Serra). */
   presa?: number;
+  /** Carta que saiu da mão antes de a mão começar, e a que ficou no lugar dela (Boitatá). */
+  queimada?: CartaQueimada;
+}
+
+export interface CartaQueimada {
+  sai: Carta;
+  entra: Carta;
 }
 
 export interface ContextoDistribuicao {
@@ -117,15 +124,16 @@ export function raivaDoAdversario(maos: readonly Pick<LeituraDaMao, 'eventos'>[]
 }
 
 /**
- * Muda de Flor: põe na frente do monte as cartas do naipe mais comum entre as que ficam na mão.
- * No empate, vale o naipe que tem mais cartas no monte. A marca Coringa conta para todos os naipes.
- * Sem carta na mão, o monte fica como está.
+ * Muda de Flor: se ficam na mão 2 cartas do mesmo naipe, põe na frente do monte as cartas desse
+ * naipe. A marca Coringa conta para todos os naipes; com 2 Coringas, vale o naipe que tem mais
+ * cartas no monte. Em qualquer outro caso, o monte fica como está.
  */
 export function naipeNaFrente(monte: readonly Carta[], fica: readonly Carta[]): Carta[] {
-  if (!fica.length) return [...monte];
+  if (fica.length !== 2) return [...monte];
   const naMao = (n: Naipe) => fica.filter((c) => c.naipe === n || c.marca === 'coringa').length;
   const noMonte = (n: Naipe) => monte.filter((c) => c.naipe === n).length;
   const naipe = [...NAIPES].sort((a, b) => naMao(b) - naMao(a) || noMonte(b) - noMonte(a))[0]!;
+  if (naMao(naipe) < 2) return [...monte];
   return [...monte.filter((c) => c.naipe === naipe), ...monte.filter((c) => c.naipe !== naipe)];
 }
 
@@ -151,6 +159,8 @@ export class Mesa {
   niveis: NiveisBenzedura;
   /** Regra especial que vale só para a mão atual (Assombrações). */
   avisoDaMao: string | null = null;
+  /** A carta que o Boitatá levou nesta mão, para a tela mostrar o fogo. */
+  cartaQueimada: CartaQueimada | null = null;
 
   protected proximoMao: Jogador;
   private readonly aleatorio: Aleatorio;
@@ -244,6 +254,7 @@ export class Mesa {
       resto: this.restoJogador,
     });
     this.avisoDaMao = ajuste?.aviso ?? null;
+    this.cartaQueimada = ajuste?.queimada ?? null;
     const o = this.opcoes;
     const mao = new Mao({
       ...regrasDaMao(o),

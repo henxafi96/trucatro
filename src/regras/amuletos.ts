@@ -941,9 +941,9 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   muda_de_flor: {
     nome: 'Muda de Flor',
-    descricao: 'No mate, as cartas que entram são do naipe mais comum entre as que ficaram na sua mão, enquanto o baralho tiver.',
-    raridade: 'incomum',
-    preco: 6,
+    descricao: 'No mate de 1 carta, se as 2 que ficam são do mesmo naipe, a que entra também é, enquanto o baralho tiver.',
+    raridade: 'raro',
+    preco: 8,
     estilos: ['flor', 'naipe'],
     mateDoNaipe: true,
   },
