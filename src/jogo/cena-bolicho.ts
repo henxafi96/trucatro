@@ -262,7 +262,7 @@ export class CenaBolicho extends Phaser.Scene {
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
       itemReportarBug(this, reabrir),
     ];
-    if (config.modoTeste && !c.emDupla) {
+    if (config.ferramentasDeTeste && !c.emDupla) {
       itens.push(
         {
           rotulo: 'Teste: +20 pila',

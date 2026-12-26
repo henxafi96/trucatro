@@ -18,8 +18,11 @@ export interface Configuracoes {
   minhaVoz: 'masculina' | 'feminina';
   /** Vibração (no iPhone, só um toque curto onde o dedo encosta). */
   vibrar: boolean;
-  /** Liga as ferramentas de teste no menu. */
-  modoTeste: boolean;
+  /**
+   * Ferramentas de teste no menu, só para o dono (ver `mostrarConfiguracoes`). O nome antigo, `modoTeste`,
+   * era uma opção aberta a todos: não volte a usar, porque há aparelhos com ele ligado.
+   */
+  ferramentasDeTeste: boolean;
 }
 
 const CHAVE = 'trucatro.config.v1';
@@ -34,7 +37,7 @@ const PADRAO: Configuracoes = {
   vozes: true,
   minhaVoz: 'feminina',
   vibrar: true,
-  modoTeste: false,
+  ferramentasDeTeste: false,
 };
 
 function carregar(): Configuracoes {
