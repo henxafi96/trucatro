@@ -43,7 +43,7 @@ export const GANHO_FIXO: Partial<Record<IdAmuleto, number>> = {
   polaina: 0.07, sino_de_capela: 0.04, mala_de_garupa: 0.04, gaveta_do_bolicheiro: 0.1, terco_da_vo: 0.02, bruaca: 0.1,
   rede_de_pesca: 0.01, sanfona_encantada: 0.05, lobisomem_manso: 0.03, corte_real: 0.12, pito_do_saci: 0.15,
   vela_do_negrinho: 0.1, mae_do_ouro: 0.5, troca_de_baralhos: -1, pala_invisivel: 0.15, porteira_aberta: 0.2,
-  muda_de_flor: 0.12, peonada: 0.12, arca_do_tropeiro: 0.3, chapeu_de_aba_larga: 0.1, espelho_da_teiniagua: 0.02, benzedeira_de_mao_cheia: 0.2,
+  muda_de_flor: 0.3, peonada: 0.12, arca_do_tropeiro: 0.3, chapeu_de_aba_larga: 0.1, espelho_da_teiniagua: 0.02, benzedeira_de_mao_cheia: 0.2,
 };
 
 /** Mãos comuns, jogadas sem amuletos, para o começo da corrida (quando ainda há poucas mãos vistas). */
