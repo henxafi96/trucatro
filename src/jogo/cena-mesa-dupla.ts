@@ -205,7 +205,7 @@ export class CenaMesaDupla extends CenaMesa {
     super.proximaMao();
   }
   protected override darCartas() {
-    this.vista = this.lugar.maoAtual!;
+    this.vista = this.lugar.maoAtual as VistaDaDupla;
     this.mao = this.vista;
     this.jogadaDaVez = null;
     this.mostrarMaoNova(12);

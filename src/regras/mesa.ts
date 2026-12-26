@@ -108,6 +108,16 @@ export function naipeNaFrente(monte: readonly Carta[], fica: readonly Carta[]): 
   return [...monte.filter((c) => c.naipe === naipe), ...monte.filter((c) => c.naipe !== naipe)];
 }
 
+/** As regras da mesa que valem numa mão de 1 contra 1. */
+export const regrasDaMao = (o: OpcoesMesa) =>
+  ({
+    regrasEnvido: [o.regrasEnvidoJogador ?? {}, {}],
+    semEnvido: o.semEnvido,
+    pardaPara: o.pardaPara,
+    naoSobeTruco: o.adversarioNaoSobe ? 1 : undefined,
+    ...o.extrasMao,
+  }) satisfies Partial<OpcoesMao>;
+
 export class Mesa {
   readonly metaGloria: number;
   readonly alvoAdversario: number;
@@ -205,16 +215,12 @@ export class Mesa {
     this.avisoDaMao = ajuste?.aviso ?? null;
     const o = this.opcoes;
     const mao = new Mao({
+      ...regrasDaMao(o),
       cartas: [minhas, distribuicao[1]],
       mao: this.proximoMao,
       valorFalta: () => this.valorFalta(),
       deveEncerrar: (_p, m) => this.tentosAdversario + this.tentosAdversarioDaMao(m) >= this.alvoAdversario,
       comparar: ajuste?.comparar ?? o.comparar,
-      regrasEnvido: [o.regrasEnvidoJogador ?? {}, {}],
-      semEnvido: o.semEnvido,
-      pardaPara: o.pardaPara,
-      naoSobeTruco: o.adversarioNaoSobe ? 1 : undefined,
-      ...o.extrasMao,
     });
     this.trocasGratis = o.trocaGratisPorMao ?? 0;
     this._maoAtual = mao;

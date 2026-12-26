@@ -20,34 +20,41 @@ import {
 } from './mao';
 
 /**
- * Truco em duplas: uma mão com quatro lugares na roda. Os lugares 0 e 2 são os dois jogadores
- * (equipe 0) e os lugares 1 e 3 são os dois adversários da máquina (equipe 1). Joga-se na
- * ordem 0, 1, 2, 3, a partir de quem é mão.
+ * Truco em duplas ou trios: uma mão com quatro ou seis lugares na roda. Os lugares pares são os
+ * jogadores (equipe 0) e os ímpares são os adversários da máquina (equipe 1). Joga-se na ordem
+ * 0, 1, 2, 3 (4, 5), a partir de quem é mão. Os comentários falam em dupla; no trio vale o mesmo.
  *
  * O que muda em relação à `Mao` de 1 contra 1:
  * - A vaza é da equipe da carta mais forte. Só é parda se as mais fortes forem de equipes diferentes.
  * - Qualquer um da dupla responde ao canto do outro lado, e a resposta vale pelos dois.
- * - Envido e flor: vale o maior da dupla. Empate fica com quem está mais perto do mão.
+ * - Envido e flor: vale o maior da equipe. Empate fica com quem está mais perto do mão.
  * - Flor vem primeiro: quem tem flor pode cantá-la até jogar a sua primeira carta, mesmo com o truco
  *   já aceito. Até lá, o parceiro não canta envido nem responde canto no lugar dele.
  * - Ir ao baralho entrega a mão da dupla.
  */
-export type Assento = 0 | 1 | 2 | 3;
-export const ASSENTOS: readonly Assento[] = [0, 1, 2, 3];
+export type Assento = 0 | 1 | 2 | 3 | 4 | 5;
+/** Lugares na roda: 4 na dupla, 6 no trio. */
+export type Roda = 4 | 6;
+export const assentosDe = (n: Roda): readonly Assento[] => (n === 4 ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 5]);
 export const equipeDe = (a: Assento): Jogador => (a % 2) as Jogador;
-export const parceiroDe = (a: Assento): Assento => ((a + 2) % 4) as Assento;
-export const proximoAssento = (a: Assento): Assento => ((a + 1) % 4) as Assento;
-/** Os quatro lugares na ordem de jogo, a partir de `a`. */
-export const rodaDesde = (a: Assento): Assento[] => ASSENTOS.map((k) => ((a + k) % 4) as Assento);
-/** Lugar de um dos dois jogadores. */
-export type AssentoJogador = 0 | 2;
+export const proximoAssento = (a: Assento, n: Roda = 4): Assento => ((a + 1) % n) as Assento;
+/** Os lugares na ordem de jogo, a partir de `a`. */
+export const rodaDesde = (a: Assento, n: Roda = 4): Assento[] => assentosDe(n).map((k) => ((a + k) % n) as Assento);
+/** Os outros da mesma equipe, na ordem de jogo a partir de `a`. */
+export const parceirosDe = (a: Assento, n: Roda = 4): Assento[] => rodaDesde(a, n).filter((b) => b !== a && equipeDe(b) === equipeDe(a));
+/** O parceiro, na dupla. */
+export const parceiroDe = (a: Assento): Assento => parceirosDe(a)[0]!;
+/** Quem está sentado na frente, no trio: o adversário da testa. */
+export const testaDe = (a: Assento): Assento => ((a + 3) % 6) as Assento;
+/** Lugar de um dos jogadores (o 4 só existe no trio). */
+export type AssentoJogador = 0 | 2 | 4;
 
 /** Num evento da dupla, `jogador` é a equipe e `assento` diz quem foi. */
 export type EventoDupla = Evento & { assento?: Assento };
 
 export interface VazaDupla {
   primeiro: Assento;
-  cartas: [Carta | null, Carta | null, Carta | null, Carta | null];
+  cartas: PorAssento<Carta | null>;
   /** Equipe que venceu; `null` = parda; `undefined` = ainda em jogo. */
   vencedor?: Jogador | null;
   /** Lugar da carta que levou a vaza (abre a próxima). */
@@ -56,16 +63,18 @@ export interface VazaDupla {
   parda?: boolean;
 }
 
-type PorAssento<T> = [T, T, T, T];
+/** Uma coisa por lugar. Na dupla, os lugares 4 e 5 não existem. */
+export type PorAssento<T> = T[] & Record<Assento, T>;
 
 export interface OpcoesMaoDupla {
-  cartas: PorAssento<readonly Carta[]>;
+  /** As 3 cartas de cada lugar: 4 mãos na dupla, 6 no trio. */
+  cartas: readonly (readonly Carta[])[] & Record<0 | 1 | 2 | 3, readonly Carta[]>;
   mao: Assento;
   valorFalta?: () => number;
   deveEncerrar?: (mao: MaoDupla) => boolean;
-  /** Comparação de cada jogador (lugares 0 e 2): a carta dele contra a de um adversário. */
-  comparar?: [Comparador | undefined, Comparador | undefined];
-  regrasEnvido?: PorAssento<OpcoesEnvido>;
+  /** Comparação de cada jogador (lugares 0, 2 e 4): a carta dele contra a de um adversário. */
+  comparar?: readonly (Comparador | undefined)[];
+  regrasEnvido?: readonly OpcoesEnvido[];
   semEnvido?: boolean;
   /** As regras abaixo valem para a equipe inteira. */
   pardaPara?: Jogador;
@@ -82,6 +91,9 @@ export interface OpcoesMaoDupla {
 export type Comparador = (minha: Carta, dele: Carta) => number;
 
 export class MaoDupla {
+  /** Quantos lugares tem a roda. */
+  readonly n: Roda;
+  readonly assentos: readonly Assento[];
   readonly mao: Assento;
   readonly cartasIniciais: PorAssento<Carta[]>;
   readonly eventos: EventoDupla[] = [];
@@ -96,7 +108,7 @@ export class MaoDupla {
 
   private readonly o: OpcoesMaoDupla;
   private readonly naMao: PorAssento<Carta[]>;
-  private readonly vistas: [VistaDaDupla, VistaDaDupla];
+  private readonly vistas: VistaDaDupla[];
   private vez: Assento;
   private _pendente: Pendente | null = null;
   private _quemCantou: Assento | null = null;
@@ -111,30 +123,37 @@ export class MaoDupla {
 
   constructor(o: OpcoesMaoDupla) {
     for (const cs of o.cartas) if (cs.length !== 3) throw new Error('Cada jogador precisa de 3 cartas.');
+    if (o.cartas.length !== 4 && o.cartas.length !== 6) throw new Error('A roda tem 4 ou 6 lugares.');
     this.o = o;
+    this.n = o.cartas.length;
+    this.assentos = assentosDe(this.n);
     this.mao = o.mao;
     this.cartasIniciais = o.cartas.map((c) => [...c]) as PorAssento<Carta[]>;
     this.naMao = o.cartas.map((c) => [...c]) as PorAssento<Carta[]>;
-    this.regrasEnvido = o.regrasEnvido ?? [{}, {}, {}, {}];
+    this.regrasEnvido = (o.regrasEnvido ?? this.assentos.map(() => ({}))) as PorAssento<OpcoesEnvido>;
     this.pardaPara = o.pardaPara ?? null;
     this.semEnvido = o.semEnvido ?? false;
     this.adversarioPrimeiro = o.adversarioPrimeiro ?? false;
     this.saciDisponivel = [...(o.saci ?? [])];
     this.vez = this.quemAbre(o.mao);
-    this.vazas.push({ primeiro: this.vez, cartas: [null, null, null, null] });
-    this.vistas = [new VistaDaDupla(this, 0), new VistaDaDupla(this, 2)];
+    this.abrirVaza();
+    this.vistas = this.assentos.filter((a) => equipeDe(a) === 0).map((a) => new VistaDaDupla(this, a as AssentoJogador));
+  }
+
+  private abrirVaza(): void {
+    this.vazas.push({ primeiro: this.vez, cartas: this.assentos.map(() => null) as unknown as PorAssento<Carta | null> });
   }
 
   /** Quem abre a vaza que caberia a `a`: com a Pala Invisível, o adversário mais perto. */
   quemAbre(a: Assento): Assento {
-    return this.adversarioPrimeiro && equipeDe(a) === 0 ? proximoAssento(a) : a;
+    return this.adversarioPrimeiro && equipeDe(a) === 0 ? proximoAssento(a, this.n) : a;
   }
 
   // ---------- Leitura do estado ----------
 
   /** A mão pelos olhos de um dos jogadores. É sempre o mesmo objeto para o mesmo lugar. */
   vista(a: AssentoJogador): VistaDaDupla {
-    return this.vistas[a === 0 ? 0 : 1];
+    return this.vistas[a / 2]!;
   }
   get terminada(): boolean {
     return this._terminada;
@@ -156,20 +175,20 @@ export class MaoDupla {
     return this._nivelTruco;
   }
   /**
-   * Quem pode agir agora: o da vez ou, com canto pendente, qualquer um da outra dupla. Se um dos
-   * dois tem flor para cantar, a palavra é dele; flor só quem tem responde.
+   * Quem pode agir agora: o da vez ou, com canto pendente, qualquer um da outra equipe. Se algum
+   * deles tem flor para cantar, a palavra é dele; flor só quem tem responde.
    */
   get decidem(): Assento[] {
     if (this._terminada) return [];
     if (!this._pendente) return [this.vez];
-    const primeiro = proximoAssento(this._quemCantou!);
-    const dupla = [primeiro, parceiroDe(primeiro)];
+    const primeiro = proximoAssento(this._quemCantou!, this.n);
+    const dupla = [primeiro, ...parceirosDe(primeiro, this.n)];
     const daFlor = dupla.filter((a) => (this._pendente!.tipo === 'flor' ? this.temFlorDe(a) : this.podeCantarFlor(a)));
     return daFlor.length ? daFlor : dupla;
   }
-  /** O parceiro de `a` tem flor e ainda pode cantá-la. */
+  /** Algum parceiro de `a` tem flor e ainda pode cantá-la. */
   parceiroTemFlorACantar(a: Assento): boolean {
-    return this.podeCantarFlor(parceiroDe(a));
+    return parceirosDe(a, this.n).some((b) => this.podeCantarFlor(b));
   }
   get equipeQueDecide(): Jogador {
     return this._pendente ? outro(this._pendente.cantou) : equipeDe(this.vez);
@@ -194,12 +213,12 @@ export class MaoDupla {
     return this.temFlorDe(a) ? pontosFlor(this.cartasIniciais[a], this.regrasEnvido[a]) : 0;
   }
   equipeTemFlor(e: Jogador): boolean {
-    return ASSENTOS.some((a) => equipeDe(a) === e && this.temFlorDe(a));
+    return this.assentos.some((a) => equipeDe(a) === e && this.temFlorDe(a));
   }
   /** Quem da equipe tem mais pontos de envido (ou de flor); no empate, o mais perto do mão. */
   melhorDaEquipe(e: Jogador, qual: 'envido' | 'flor'): { assento: Assento; pontos: number } {
     let melhor: { assento: Assento; pontos: number } | null = null;
-    for (const a of rodaDesde(this.mao)) {
+    for (const a of rodaDesde(this.mao, this.n)) {
       if (equipeDe(a) !== e) continue;
       const pontos = qual === 'envido' ? this.pontosEnvidoDe(a) : this.pontosFlorDe(a);
       if (!melhor || pontos > melhor.pontos) melhor = { assento: a, pontos };
@@ -207,9 +226,9 @@ export class MaoDupla {
     return melhor!;
   }
 
-  /** Compara a carta do jogador `a` (0 ou 2) com a de um adversário, com os amuletos dele. */
+  /** Compara a carta do jogador `a` (0, 2 ou 4) com a de um adversário, com os amuletos dele. */
   comparar(a: AssentoJogador, minha: Carta, dele: Carta): number {
-    return (this.o.comparar?.[a === 0 ? 0 : 1] ?? compararCartas)(minha, dele);
+    return (this.o.comparar?.[a / 2] ?? compararCartas)(minha, dele);
   }
 
   jaJogouNaPrimeira(a: Assento): boolean {
@@ -335,19 +354,19 @@ export class MaoDupla {
   }
 
   /**
-   * Resultado de uma vaza completa. Uma equipe vence se uma carta dela ganha das duas do outro
+   * Resultado de uma vaza completa. Uma equipe vence se uma carta dela ganha de todas do outro
    * lado; se nenhuma ganha, é parda. Comparar só entre equipes respeita os amuletos de cada jogador.
    */
   resolverVaza(cartas: PorAssento<Carta>, primeiro: Assento): { equipe: Jogador | null; assento: Assento | null } {
     const vence = (a: Assento): boolean =>
-      ASSENTOS.every((b) => {
+      this.assentos.every((b) => {
         if (equipeDe(a) === equipeDe(b)) return true;
         return equipeDe(a) === 0
           ? this.comparar(a as AssentoJogador, cartas[a], cartas[b]) > 0
           : this.comparar(b as AssentoJogador, cartas[b], cartas[a]) < 0;
       });
     let ganhou: Assento | null = null;
-    for (const a of rodaDesde(primeiro)) {
+    for (const a of rodaDesde(primeiro, this.n)) {
       if (vence(a) && (ganhou === null || compararCartas(cartas[a], cartas[ganhou]) > 0)) ganhou = a;
     }
     return { equipe: ganhou === null ? null : equipeDe(ganhou), assento: ganhou };
@@ -357,7 +376,7 @@ export class MaoDupla {
   abreDepois(primeiro: Assento, vencedor: Jogador | null, ganhou: Assento | null): Assento {
     if (ganhou !== null) return this.quemAbre(ganhou);
     // Parda que uma regra deu a uma equipe: abre o primeiro dela na ordem da vaza.
-    if (vencedor !== null) return this.quemAbre(rodaDesde(primeiro).find((a) => equipeDe(a) === vencedor)!);
+    if (vencedor !== null) return this.quemAbre(rodaDesde(primeiro, this.n).find((a) => equipeDe(a) === vencedor)!);
     return this.quemAbre(primeiro);
   }
 
@@ -367,7 +386,7 @@ export class MaoDupla {
     vaza.cartas[a] = jogada;
     this.eventos.push({ tipo: 'jogou', jogador: equipeDe(a), assento: a, carta: jogada });
     if (vaza.cartas.some((c) => c === null)) {
-      this.vez = proximoAssento(a);
+      this.vez = proximoAssento(a, this.n);
       return;
     }
     let r = this.resolverVaza(vaza.cartas as PorAssento<Carta>, vaza.primeiro);
@@ -386,7 +405,7 @@ export class MaoDupla {
       return;
     }
     this.vez = this.abreDepois(vaza.primeiro, vaza.vencedor, r.assento);
-    this.vazas.push({ primeiro: this.vez, cartas: [null, null, null, null] });
+    this.abrirVaza();
   }
 
   /** Pito do Saci: a dupla ia perder a vaza, e a menor carta da mão de quem tem o amuleto que a vence entra no lugar. */
@@ -456,7 +475,7 @@ export class MaoDupla {
   private vencedorDaRoda(qual: 'envido' | 'flor'): Jogador {
     const [a, b] = [this.melhorDaEquipe(0, qual), this.melhorDaEquipe(1, qual)];
     if (a.pontos !== b.pontos) return a.pontos > b.pontos ? 0 : 1;
-    const roda = rodaDesde(this.mao);
+    const roda = rodaDesde(this.mao, this.n);
     return roda.indexOf(a.assento) < roda.indexOf(b.assento) ? 0 : 1;
   }
 
@@ -571,16 +590,16 @@ export class VistaDaDupla implements LeituraDaMao {
   /** Cada vaza com a minha carta e a mais forte dos adversários. */
   get vazas(): Vaza[] {
     return this.dupla.vazas.map((v) => {
-      const deles = [v.cartas[1], v.cartas[3]].filter((c): c is Carta => c !== null).sort((x, y) => compararCartas(y, x));
+      const deles = v.cartas.filter((_, a) => a % 2 === 1).filter((c): c is Carta => c !== null).sort((x, y) => compararCartas(y, x));
       return { primeiro: equipeDe(v.primeiro), cartas: [v.cartas[this.assento], deles[0] ?? null], vencedor: v.vencedor, parda: v.parda };
     });
   }
   get cartasIniciais(): [Carta[], Carta[]] {
     const c = this.dupla.cartasIniciais;
-    return [c[this.assento], [...c[1], ...c[3]]];
+    return [c[this.assento], c.filter((_, a) => a % 2 === 1).flat()];
   }
   cartasNaMao(j: Jogador): readonly Carta[] {
-    return j === 0 ? this.dupla.cartasNaMao(this.assento) : [...this.dupla.cartasNaMao(1), ...this.dupla.cartasNaMao(3)];
+    return j === 0 ? this.dupla.cartasNaMao(this.assento) : this.dupla.assentos.filter((a) => equipeDe(a) === 1).flatMap((a) => this.dupla.cartasNaMao(a));
   }
   /** Os meus pontos; do outro lado, o maior da dupla. */
   pontosEnvidoDe(j: Jogador): number {
