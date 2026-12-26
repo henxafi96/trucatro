@@ -195,6 +195,9 @@ export class CenaAula extends CenaMesa {
   private get deTruco(): boolean {
     return this.aula.curso === 'truco';
   }
+  protected override get trucoNormal(): boolean {
+    return this.deTruco;
+  }
 
   /** A fala do mestre precisa de lugar: em pé, uma faixa embaixo do placar; deitada, a coluna da esquerda. */
   protected override layout(): LayoutMesa {

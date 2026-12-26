@@ -37,6 +37,7 @@ import type { SessaoEquipes } from './sessao-equipes';
 import { fundoDaMesa, somDoEvento, tocar } from './som';
 import { atalho, temMouse } from './teclado';
 import { NOME_CANTO, NOME_MOTIVO } from './textos';
+import { comToque } from './toque-iphone';
 
 /** Onde fica cada coisa. Os lugares da roda vêm de `disposicao`, a mesma da mesa em dupla e em trio. */
 function layout(deitada: boolean, trio: boolean, testa: boolean) {
@@ -616,7 +617,7 @@ export class CenaLutaEquipes extends Phaser.Scene {
             this.tweens.add({ targets: brilho, alpha: 1, delay: 300, duration: 250 });
           }
         }
-        const carta = por(criarCarta(this, c, x, y, lv));
+        const carta = por(criarCarta(this, c, x, y, lv, { trucoNormal: true }));
         const alfa = !resolvida || matou ? 1 : vaza.vencedor === equipeDe(a) || vaza.vencedor === null ? 0.85 : 0.5;
         if (this.ultimaCarta?.lugar === a && this.ultimaCarta.vaza === i) {
           const de = this.posicoes.get(this.chave(a, c)) ?? { x, y: L.yMinha, escala: 1, coberta: a !== this.eu };
@@ -665,14 +666,14 @@ export class CenaLutaEquipes extends Phaser.Scene {
       const x = L.centroMinha + (i - (minhas.length - 1) / 2) * L.passoMinha;
       const y = L.yMinha;
       const lm = L.largMinha;
-      const carta = por(criarCarta(this, c, x, y, lm));
+      const carta = por(criarCarta(this, c, x, y, lm, { trucoNormal: true }));
       novas.set(this.chave(this.eu, c), { x, y, escala: lm / 120, coberta: false });
       if (this.distribuindo) this.voarDoMonte(carta, x, y, this.ordemDaCarta(this.eu, i));
       const acao: Acao = { tipo: 'jogar', carta: c };
       if (!podeJogar.has(chaveAcao(acao))) return;
       const jogar = () => this.jogar(acao);
       const tecla = String(i + 1);
-      carta.setInteractive({ useHandCursor: true });
+      comToque(carta).setInteractive({ useHandCursor: true });
       carta.on('pointerup', jogar);
       carta.on('pointerover', (p: Phaser.Input.Pointer) => {
         if (!p.wasTouch) carta.y = y - 14;
@@ -707,11 +708,11 @@ export class CenaLutaEquipes extends Phaser.Scene {
       if (PAISAGEM) {
         const passo = Math.min(84, 600 / botoes.length);
         const y0 = TELA_A / 2 - ((botoes.length - 1) * passo) / 2;
-        por(criarBotao(this, L.botoes.x, y0 + i * passo, 250, Math.min(72, passo - 10), b.rotulo, b.cor, b.acao, teclas));
+        por(comToque(criarBotao(this, L.botoes.x, y0 + i * passo, 250, Math.min(72, passo - 10), b.rotulo, b.cor, b.acao, teclas)));
       } else {
         const lin = Math.floor(i / 4);
         const naLinha = Math.min(4, botoes.length - lin * 4);
-        por(criarBotao(this, LARGURA / 2 + ((i % 4) - (naLinha - 1) / 2) * 172, 1126 + lin * 94, 160, 78, b.rotulo, b.cor, b.acao, teclas));
+        por(comToque(criarBotao(this, LARGURA / 2 + ((i % 4) - (naLinha - 1) / 2) * 172, 1126 + lin * 94, 160, 78, b.rotulo, b.cor, b.acao, teclas)));
       }
     });
     if (botoes.length || this.luta.mao.terminada) return;
@@ -928,7 +929,7 @@ export class CenaLutaEquipes extends Phaser.Scene {
       cont.add(nome.setScale(Math.min(1, (entre - 10) / nome.width)));
       mao.cartasIniciais[a].forEach((c, k) => {
         const xc = x + (k - 1) * passo;
-        cont.add(jogadas.includes(c) ? criarCarta(this, c, xc, topo + 312, larg) : criarVerso(this, xc, topo + 312, larg));
+        cont.add(jogadas.includes(c) ? criarCarta(this, c, xc, topo + 312, larg, { trucoNormal: true }) : criarVerso(this, xc, topo + 312, larg));
       });
     });
   }
@@ -967,7 +968,7 @@ export class CenaLutaEquipes extends Phaser.Scene {
   }
 
   private mostrarForca() {
-    mostrarOrdemDasCartas(this, this.cartasDe(this.eu), [], () => this.mudou());
+    mostrarOrdemDasCartas(this, this.cartasDe(this.eu), [], () => this.mudou(), true);
   }
 
   private mostrarHistorico() {

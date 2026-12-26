@@ -440,7 +440,7 @@ export class CenaLuta extends Phaser.Scene {
       const x = L.centro + (i - (minhas.length - 1) / 2) * L.passoMinha;
       const y = L.yMinha;
       const lm = L.largMinha;
-      const carta = add(criarCarta(this, c, x, y, lm));
+      const carta = add(criarCarta(this, c, x, y, lm, { trucoNormal: true }));
       novas.set(c, { x, y, escala: lm / 120, dele: false });
       if (this.distribuindo) this.voarDoMonte(carta, x, y, (mao.mao === this.eu ? 2 * i : 2 * i + 1) * TEMPO_DAR);
       const acao: Acao = { tipo: 'jogar', carta: c };
@@ -544,7 +544,7 @@ export class CenaLuta extends Phaser.Scene {
             this.tweens.add({ targets: brilho, alpha: 1, delay: 300, duration: 250 });
           }
         }
-        const carta = add(criarCarta(this, c, x, y, lv));
+        const carta = add(criarCarta(this, c, x, y, lv, { trucoNormal: true }));
         const alfa = resolvida && !venceu ? (vaza.vencedor === null ? 0.85 : 0.5) : 1;
         if (this.ultimaJogada?.jogador === j && this.ultimaJogada.vaza === i) {
           // Sai de onde estava (na mão ou com o adversário) e desliza até a vaza.
@@ -764,7 +764,7 @@ export class CenaLuta extends Phaser.Scene {
     const jogadas = mao.vazas.map((v) => v.cartas[this.ele]);
     mao.cartasIniciais[this.ele].forEach((c, i) => {
       const x = LARGURA / 2 + (i - 1) * 112;
-      cont.add(!this.sessao || jogadas.includes(c) ? criarCarta(this, c, x, yc, 96) : criarVerso(this, x, yc, 96));
+      cont.add(!this.sessao || jogadas.includes(c) ? criarCarta(this, c, x, yc, 96, { trucoNormal: true }) : criarVerso(this, x, yc, 96));
     });
 
     const placar = this.placarNaTela();
@@ -804,7 +804,7 @@ export class CenaLuta extends Phaser.Scene {
       // Enquanto a lista estava aberta, a mão pode ter acabado e o resumo entrado no lugar.
       if (this.painel === marca) this.fecharPainel();
       this.desenhar();
-    });
+    }, true);
   }
 
   private mostrarHistorico() {
