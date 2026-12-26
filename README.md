@@ -1,4 +1,4 @@
-# Trucatro (nome provisório)
+# Pago Assombrado
 
 Roguelike de cartas com as regras do **truco gaudério**: cada mão é truco de verdade (envido, flor, truco, retruco, vale quatro) e, entre as mãos, amuletos e cartas especiais quebram as regras a seu favor. Feito para jogar com amigos e família, de graça, no PC e no navegador.
 
@@ -14,13 +14,13 @@ Etapas 1 a 4: motor de regras, mesa no navegador (celular primeiro), corrida com
 - Partida clássica até 12 tentos.
 - Cálculo de Glória: (Lastro + 20 × Tentos) × Gana (vencer a mão dá +1 de Gana), com níveis de benzedura.
 - Adversários com "leitura" de jogo: imaginam as suas cartas pelo que você já jogou e cantou, jogam a mão de cabeça para decidir truco, envido e carta, e cada um tem sua personalidade (Peão honesto e distraído, Capataz fanfarrão, Patrão matreiro, e chefes com jeito próprio).
-- Mesa do Trucatro: juntar 150 de Glória antes que o Peão faça 12 tentos.
+- Mesa do jogo: juntar 150 de Glória antes que o Peão faça 12 tentos.
 - Tela da mesa em Phaser 4, com cantos por botões, cartas por toque e resumo de Glória a cada mão.
 - Corrida de 8 pagos × 3 mesas (Peão, Capataz e Patrão, cada um com seu jeito de jogar).
 - Mates: trocar até 2 cartas antes da primeira vaza.
 - Três baralhos de saída, escolhidos ao começar a corrida: Normal, Florido (sem espadas, copas em dobro) e Miúdo (sem figuras, 4, 5 e 6 em dobro, já com o amuleto Peonada).
 - 107 amuletos em cinco raridades (Comum, Incomum, Raro, Épico e Lendário) e em estilos de jogo (envido, flor, truco, naipe, miudeza, manilha, figuras, parda, pila, marca, baralho), benzeduras, pila, juros e o Bolicho entre as mesas, que puxa para o estilo dos amuletos que você já tem.
-- Chefes: 10 Patrões (um por pago, do 1 ao 7) e 4 Assombrações (pago 8), cada um com uma regra própria.
+- Chefes: 10 Patrões e 9 Assombrações (nos pagos 4 e 8), cada um com uma regra própria.
 - 8 causos (consumíveis usados no Bolicho), 6 marcas nas cartas e malas de mascate (escolha 1 de 3).
 - Dá para pular a mesa do Capataz em troca de uma prenda.
 - Menu na mesa e no Bolicho: "Como jogar", configurações (velocidade do adversário, texto maior, força nas cartas, confirmar "ir ao baralho") e um modo de teste com atalhos (pila, vencer ou perder a mesa, trocar o chefe, avançar pago).
@@ -53,18 +53,19 @@ src/regras/   motor de regras (TypeScript puro, sem gráficos)
   partida.ts  partida até o alvo de tentos
   gloria.ts   pontuação roguelike
   luta.ts     uma luta do versus (partida refeita pela semente e pelos lances)
-  mesa.ts     uma mesa do Trucatro (Glória contra tentos do adversário, mates)
+  mesa.ts     uma mesa do jogo (Glória contra tentos do adversário, mates)
   amuletos.ts os amuletos e como mexem na pontuação
   chefes.ts   Patrões e Assombrações
   causos.ts   os causos (consumíveis)
   baralhos.ts os baralhos de saída
   corrida.ts  a corrida: pagos, chefes, recompensas, Bolicho, malas, save
   mao-dupla.ts, mesa-dupla.ts, corrida-dupla.ts   o modo em dupla (2 contra 2)
+src/rede/     ligação entre dois aparelhos (sala.ts: sala com código; sessao-dupla.ts: a corrida a dois)
 src/ia/       adversários (bot.ts: personalidades; leitura.ts: como imaginam a sua mão; torre.ts: os dez da torre)
-src/rede/     ligação entre dois aparelhos (sala.ts: sala com código, serve a qualquer modo; sessao-dupla.ts: a corrida a dois)
 src/versus/   subida da torre e duelo entre dois aparelhos
 scripts/ia/   medir.ts compara o equilíbrio da IA nova com a antiga
-src/jogo/     tela do jogo (Phaser 4)
+src/jogo/     tela do jogo (Phaser 4); as tintas ficam em paleta.ts e o traço em gravura.ts
+scripts/gravura/, cartas/, retratos/, fundos/   geram a arte (npm run arte)
 src/cli/      jogo de teste no terminal
 tests/        testes (vitest)
 ```

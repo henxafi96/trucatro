@@ -26,6 +26,8 @@ import { acompanharDupla, irParaATelaDaDupla, itemSairDaDupla } from './dupla';
 import { type ItemMenu, confirmar, mostrarListaDeBotoes } from './menu';
 import { avisar } from './paineis';
 import { NOME_CANTO, NOME_MOTIVO } from './textos';
+import { contorno, recorte } from './gravura';
+import { PALETA } from './paleta';
 
 /** Recados prontos para o parceiro. Os adversários não ouvem. */
 const RECADOS = ['Tenho carta forte', 'Tô sem nada', 'Deixa comigo', 'Mata essa!', 'Pode trucar!', 'Tenho bom envido'];
@@ -44,7 +46,7 @@ function lugares(deitada: boolean): { esquerda: Lugar; direita: Lugar; parceiro:
     return {
       esquerda: { x: 362, y: 62, cartas: { x: 440, y: 66, passo: 40, larg: 50 }, balao: { x: 480, y: 170 } },
       direita: { x: 936, y: 62, cartas: { x: 858, y: 66, passo: -40, larg: 50 }, balao: { x: 820, y: 170 } },
-      parceiro: { x: 362, y: 470, cartas: { x: 432, y: 474, passo: 26, larg: 36 }, balao: { x: 470, y: 400 } },
+      parceiro: { x: 362, y: 456, cartas: { x: 432, y: 462, passo: 26, larg: 36 }, balao: { x: 470, y: 400 } },
       raiva: { x: 590, y: 66 },
       meuBalao: { x: 700, y: 440 },
       passoPar: 38,
@@ -71,7 +73,7 @@ export class CenaMesaDupla extends CenaMesa {
   private vista!: VistaDaDupla;
   private jogadaDaVez: { assento: Assento; vaza: number } | null = null;
   private relogioDoAdversario: Phaser.Time.TimerEvent | null = null;
-  protected override readonly textos = { maoSua: 'Mão da dupla!', vazaSua: 'nossa', campeao: 'Vocês venceram' };
+  protected override readonly textos = { maoSua: 'Mão da dupla!', vazaSua: 'nossa', campeao: 'Vocês venceram', perde: 'tentos e vocês perdem' };
 
   constructor() {
     super('mesa-dupla');
@@ -80,8 +82,8 @@ export class CenaMesaDupla extends CenaMesa {
   protected override layout() {
     const L = super.layout();
     const mudancas = PAISAGEM
-      ? { xVaza: (i: number) => 484 + i * 166, monte: { x: 700, y: 66 }, yVazaDele: 212, yVazaMinha: 368, yRotuloVaza: 290, largVaza: 76, dxMinha: 38, vale: { x: 362, y: 180 }, yInfo: 486, yAviso: 446 }
-      : { xVaza: (i: number) => 206 + i * 180, monte: { x: 410, y: 306 }, yVazaDele: 456, yVazaMinha: 636, yRotuloVaza: 546, largVaza: 88, dxMinha: 40, vale: { x: 60, y: 440 }, gana: { x: 58, y: 560 }, yInfo: 756, yAviso: 712 };
+      ? { xVaza: (i: number) => 484 + i * 166, monte: { x: 700, y: 66 }, yVazaDele: 212, yVazaMinha: 368, yRotuloVaza: 290, largVaza: 76, dxMinha: 38, vale: { x: 362, y: 180 }, yAviso: 446 }
+      : { xVaza: (i: number) => 206 + i * 180, monte: { x: 410, y: 306 }, yVazaDele: 456, yVazaMinha: 636, yRotuloVaza: 546, largVaza: 88, dxMinha: 40, vale: { x: 60, y: 440 }, gana: { x: 58, y: 560 }, yAviso: 712 };
     return { ...L, ...mudancas };
   }
 
@@ -131,7 +133,7 @@ export class CenaMesaDupla extends CenaMesa {
   /** Antes da primeira mão ainda não há mesa para desenhar: só o aviso. */
   private mostrarEspera() {
     this.camada.removeAll(true);
-    this.por(texto(this, this.L.centro, this.L.yRotuloVaza, this.textoDeEspera(), 28, '#e8dcb5', { fontStyle: 'italic', align: 'center', wordWrap: { width: 560 } }));
+    this.por(texto(this, this.L.centro, this.L.yRotuloVaza, this.textoDeEspera(), 28, PALETA.cinzaClaro, { align: 'center', wordWrap: { width: 560 } }));
   }
 
   private avisoDaDupla(a: AvisoDupla) {
@@ -258,6 +260,7 @@ export class CenaMesaDupla extends CenaMesa {
       'Topo',
       () => this.sessao.responderBaralho(true),
       () => this.sessao.responderBaralho(false),
+      'Não, vamos jogar',
     );
   }
 
@@ -281,7 +284,7 @@ export class CenaMesaDupla extends CenaMesa {
   protected override ajustarBotoes(botoes: BotaoMesa[], vezMinha: boolean): BotaoMesa[] {
     const s = this.sessao;
     if (!vezMinha || this.selecaoTroca || this.selecaoCauso || !s.preparando || s.estouPronto || this.naMinhaVez()) return botoes;
-    return [...botoes, { rotulo: 'Pronto', cor: CORES.erva, acao: () => (s.ficarPronto(), this.andar()) }];
+    return [...botoes, { rotulo: 'Pronto', cor: CORES.principal, acao: () => (s.ficarPronto(), this.andar()) }];
   }
 
   protected override textoDeEspera(): string {
@@ -297,7 +300,7 @@ export class CenaMesaDupla extends CenaMesa {
   }
 
   protected override atalhosExtras(): AtalhoMesa[] {
-    return [{ rotulo: 'Falar', desenho: 'causo', cor: CORES.erva, acao: () => this.escolherRecado() }];
+    return [{ rotulo: 'Falar', desenho: 'causo', cor: CORES.principal, acao: () => this.escolherRecado() }];
   }
   private escolherRecado() {
     mostrarListaDeBotoes(
@@ -311,7 +314,7 @@ export class CenaMesaDupla extends CenaMesa {
             this.falar(this.eu, r);
           },
         })),
-        { rotulo: 'Voltar', cor: CORES.couroClaro, acao: () => {} },
+        { rotulo: 'Voltar', cor: CORES.neutro, acao: () => {} },
       ],
       'Os adversários não ouvem.',
     );
@@ -377,7 +380,7 @@ export class CenaMesaDupla extends CenaMesa {
       case 'nao_quis': {
         this.falar(a!, 'Não quero.');
         const r = lugares(PAISAGEM).raiva;
-        if (e.jogador === 1 && this.mesa.raiva > 0) this.subir(r.x, r.y + 30, `Raiva ${this.mesa.raiva}/${RAIVA_MAXIMA}`, '#f0a0a0', 22);
+        if (e.jogador === 1 && this.mesa.raiva > 0) this.subir(r.x, r.y + 30, `Raiva ${this.mesa.raiva}/${RAIVA_MAXIMA}`, PALETA.coloradoClaro, 22);
         break;
       }
       case 'foi_ao_baralho':
@@ -406,10 +409,10 @@ export class CenaMesaDupla extends CenaMesa {
     super.processarEventos();
   }
 
-  /** Argola dourada em quem está na vez. */
+  /** Moldura colorada em quem está na vez. */
   private argola(x: number, y: number, r: number, acesa: boolean) {
     const g = this.por(this.add.graphics());
-    g.lineStyle(acesa ? 5 : 2, acesa ? 0xffd76a : 0xe8dcb5, acesa ? 1 : 0.35).strokeCircle(x, y, r);
+    if (acesa) contorno(g, 6, CORES.colorado, x - r - 2, y - r - 2, r * 2 + 4, r * 2 + 4);
   }
 
   protected override desenharAdversario(novasPosicoes: Map<Carta, PosicaoCarta>) {
@@ -436,7 +439,7 @@ export class CenaMesaDupla extends CenaMesa {
       else this.chapeu(x, y, raio);
       this.argola(x, y, raio, naVez.includes(a));
       const nome = `${this.nomeDe(a)}${m.mao === a ? ' · mão' : ''}`;
-      const t = this.por(texto(this, x, y + raio + (dele ? 14 : 10), nome, dele ? 17 : 16, CORES.textoClaro, { fontStyle: 'bold', stroke: '#16241a', strokeThickness: 4 }));
+      const t = this.por(texto(this, x, y + raio + (dele ? 14 : 10), nome, dele ? 17 : 16, PALETA.papel, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
       // Nomes compridos nos cantos não saem do feltro.
       const margem = PAISAGEM ? 322 : 14;
       t.x = Phaser.Math.Clamp(x, margem + t.width / 2, (PAISAGEM ? 978 : LARGURA - 14) - t.width / 2);
@@ -450,13 +453,14 @@ export class CenaMesaDupla extends CenaMesa {
     const chave = `retrato-${id}`;
     if (this.textures.exists(chave)) this.por(this.add.image(x, y, chave).setDisplaySize(raio * 2, raio * 2).setFlipX(a === 3));
   }
-  /** O parceiro é um chapéu de aba larga: quem joga é uma pessoa, não um personagem. */
+  /** O parceiro é só um chapéu: quem joga é uma pessoa, não um personagem. */
   private chapeu(x: number, y: number, raio: number) {
     const g = this.por(this.add.graphics());
-    g.fillStyle(CORES.erva).fillCircle(x, y, raio);
-    g.fillStyle(0x2b1d12).fillEllipse(x, y + 7, raio * 1.6, 15);
-    g.fillStyle(0x3b2616).fillRoundedRect(x - raio * 0.42, y - 15, raio * 0.84, 22, { tl: 9, tr: 9, bl: 2, br: 2 });
-    g.fillStyle(CORES.ouro).fillRect(x - raio * 0.42, y + 1, raio * 0.84, 4);
+    recorte(g, CORES.papel, x - raio, y - raio, raio * 2, raio * 2);
+    recorte(g, CORES.campo, x - raio + 4, y - raio + 4, raio * 2 - 8, raio * 2 - 8);
+    g.fillStyle(CORES.tinta).fillEllipse(x, y + 9, raio * 1.45, 12);
+    recorte(g, CORES.tinta, x - raio * 0.4, y - 14, raio * 0.8, 24);
+    g.fillStyle(CORES.colorado).fillRect(x - raio * 0.4, y + 1, raio * 0.8, 5);
   }
 
   protected override desenharVazas() {
@@ -476,11 +480,11 @@ export class CenaMesaDupla extends CenaMesa {
         const x = L.xVaza(i) + (naDireita ? passoPar : -passoPar);
         const y = equipeDe(a) === 1 ? L.yVazaDele : L.yVazaMinha;
         const matou = resolvida && vaza.ganhou === a;
-        const carta = this.por(criarCarta(this, c, x, y, lv));
+        const carta = this.cartaDaVaza(c, x, y, lv);
         this.cartasNaMesa.push(carta);
         if (matou) {
           const brilho = this.por(this.add.graphics());
-          brilho.lineStyle(5, 0xffd76a, 0.9).strokeRoundedRect(x - lv / 2 - 3, y - av / 2 - 3, lv + 6, av + 6, 12);
+          contorno(brilho, 7, CORES.colorado, x - lv / 2 - 3, y - av / 2 - 3, lv + 6, av + 6);
           if (nova) {
             brilho.setAlpha(0);
             this.tweens.add({ targets: brilho, alpha: 1, delay: 300, duration: 250 });
@@ -498,8 +502,8 @@ export class CenaMesaDupla extends CenaMesa {
       }
       if (!resolvida) return;
       const marca = vaza.vencedor === null ? 'parda' : vaza.vencedor === 0 ? this.textos.vazaSua : 'deles';
-      const cor = vaza.vencedor === 0 ? '#9fe09a' : vaza.vencedor === 1 ? '#f0a0a0' : '#e8dcb5';
-      const rotulo = this.por(texto(this, L.xVaza(i), L.yRotuloVaza, marca, 19, cor, { fontStyle: 'bold', stroke: '#16241a', strokeThickness: 4 }));
+      const cor = vaza.vencedor === 0 ? PALETA.papel : vaza.vencedor === 1 ? PALETA.coloradoClaro : PALETA.cinzaClaro;
+      const rotulo = this.por(texto(this, L.xVaza(i), L.yRotuloVaza, marca, 19, cor, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
       if (nova) {
         rotulo.setScale(0);
         this.tweens.add({ targets: rotulo, scale: 1, delay: 350, duration: 220, ease: 'Back.easeOut' });
@@ -508,7 +512,7 @@ export class CenaMesaDupla extends CenaMesa {
   }
 
   protected override desenharInfo() {
-    const { L, mesa, corrida } = this;
+    const { L, corrida } = this;
     const m = this.dupla;
     const eu = this.eu;
     const pontos = (n: number) => (corrida.escondeCartas ? '?' : n);
@@ -516,10 +520,14 @@ export class CenaMesaDupla extends CenaMesa {
     if (m.mao === eu) info += '  ·  você é mão';
     if (corrida.revelaEnvido && !m.semEnvido) info += `\nEles: ${m.equipeTemFlor(1) ? `flor ${m.melhorDaEquipe(1, 'flor').pontos}` : `envido ${m.melhorDaEquipe(1, 'envido').pontos}`}`;
     const minhaVez = !m.terminada && this.vista.minhaVez && !this.sessao.preparando;
-    const x = PAISAGEM ? 740 : 470;
-    this.por(texto(this, x, L.yInfo, info, 21, minhaVez ? '#ffd76a' : '#e8dcb5', { align: 'center', fontStyle: minhaVez ? 'bold' : 'normal' }));
-    if (mesa.avisoDaMao && mesa.maoAtual === this.mao) {
-      this.por(texto(this, x, L.yInfo + 30, mesa.avisoDaMao, 16, '#f0a0a0', { fontStyle: 'bold', align: 'center', wordWrap: { width: 440 } }));
+    const [x, yInfo] = PAISAGEM ? [740, 486] : [470, 756];
+    const aviso = this.avisoDoChefe();
+    const linhaInfo = this.por(texto(this, x, yInfo, info, 21, minhaVez ? PALETA.papel : PALETA.cinzaClaro, { align: 'center', fontStyle: minhaVez ? 'bold' : 'normal' }));
+    if (aviso) {
+      // O aviso toma o lugar da linha, que sobe: embaixo dela ele ficaria atrás das cartas da mão.
+      linhaInfo.setY(yInfo - 12 - linhaInfo.height / 2);
+      const linha = this.por(texto(this, x, yInfo + 4, aviso, 17, PALETA.coloradoClaro, { fontStyle: 'bold' }));
+      linha.setScale(Math.min(1, 460 / linha.width));
     }
   }
 
@@ -533,7 +541,7 @@ export class CenaMesaDupla extends CenaMesa {
   /** Terminada a minha conta, a parte do parceiro entra na mesma barra. */
   protected override async depoisDaMinhaConta() {
     if (this.gloriaDoParceiro <= 0) return;
-    this.subir(this.L.centro, this.L.ySubir, `Parceiro: +${this.gloriaDoParceiro} de Glória`, '#9fe09a', 32);
+    this.subir(this.L.centro, this.L.ySubir, `Parceiro: +${this.gloriaDoParceiro} de Glória`, PALETA.papel, 32);
     await this.esperar(700);
   }
   protected override linhaDaGloria(): string {
@@ -560,7 +568,7 @@ export class CenaMesaDupla extends CenaMesa {
   protected override botaoDoFim() {
     return {
       rotulo: 'Outra corrida em dupla',
-      cor: CORES.erva,
+      cor: CORES.principal,
       aoTocar: () => {
         this.sessao.outraCorrida();
         this.scene.start('sala-dupla');

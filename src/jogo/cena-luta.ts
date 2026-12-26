@@ -5,7 +5,7 @@ import type { MotivoFechada } from '../rede/sala';
 import { type Acao, type Canto, type Carta, type Evento, type Jogador, type Luta, type Mao, type MotivoPontos, chaveAcao, nomeCarta, outro } from '../regras';
 import type { Subida } from '../versus/torneio';
 import { criarRetrato } from './cena-versus';
-import { desenharCouro, desenharFeltro, desenharMadeira, desenharNoite, fundoFixo } from './cenario';
+import { fundoFixo } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
 import {
   ALTURA,
@@ -34,6 +34,8 @@ import { carregarPerfil, carregarRecorde, salvarRecorde, salvarSubida } from './
 import type { SessaoOnline } from './sessao-online';
 import { atalho, temMouse } from './teclado';
 import { NOME_CANTO, NOME_MOTIVO } from './textos';
+import { contorno, recorte, tento } from './gravura';
+import { PALETA } from './paleta';
 
 /** Onde fica cada coisa. Em pé: placares lado a lado em cima. Deitada: numa coluna à esquerda. */
 function layoutLuta(deitada: boolean) {
@@ -82,7 +84,7 @@ function layoutLuta(deitada: boolean) {
 }
 
 const TEMPO_DAR = 90;
-const COR_FLOR = 0x2f6b5a;
+const COR_FLOR = CORES.campo;
 const TECLAS_BOTOES = ['q', 'w', 'e', 'r', 't', 'y'];
 
 type Dados = { subida: Subida } | { sessao: SessaoOnline };
@@ -104,7 +106,7 @@ export class CenaLuta extends Phaser.Scene {
   private eu: Jogador = 0;
   private bot: Bot | null = null;
   private L = layoutLuta(false);
-  private fundo: Phaser.GameObjects.Image | null = null;
+  private fundo: Phaser.GameObjects.Container | null = null;
   private camada!: Phaser.GameObjects.Container;
   private painel: Phaser.GameObjects.Container | null = null;
   private eventosLidos = 0;
@@ -387,20 +389,7 @@ export class CenaLuta extends Phaser.Scene {
 
   private desenharFundo() {
     this.fundo?.destroy();
-    this.fundo = fundoFixo(this, 'fundo-luta', (g) => {
-      if (PAISAGEM) {
-        const s = SOBRA_X;
-        desenharMadeira(g, 0, 0, LARG_FUNDO, TELA_A, CORES.madeira, false, 110);
-        desenharFeltro(g, s + 312, 14, 676, 692, 40);
-        desenharCouro(g, 0, 0, s + 298, TELA_A, false, false);
-        desenharCouro(g, s + 1002, 0, LARG_FUNDO - s - 1002, TELA_A, false, false);
-        return;
-      }
-      desenharMadeira(g, 0, 0, LARGURA, ALTURA, CORES.madeira, false, 110);
-      desenharFeltro(g, 16, 216, LARGURA - 32, 580, 40);
-      desenharCouro(g, 0, 0, LARGURA, 200, false, true);
-      desenharCouro(g, 0, 1060, LARGURA, ALTURA - 1060, true, false);
-    }).setDepth(-10);
+    this.fundo = fundoFixo(this, 'mesa').setDepth(-10);
   }
 
   private desenhar() {
@@ -416,9 +405,9 @@ export class CenaLuta extends Phaser.Scene {
 
     if (mao.nivelTruco > 1) {
       const gv = add(this.add.graphics());
-      gv.fillStyle(CORES.vermelho).fillRoundedRect(L.vale.x - 52, L.vale.y - 20, 104, 40, 20);
-      gv.lineStyle(2, 0xffd76a).strokeRoundedRect(L.vale.x - 52, L.vale.y - 20, 104, 40, 20);
-      add(texto(this, L.vale.x, L.vale.y, `vale ${mao.nivelTruco}`, 22, '#ffd76a', { fontStyle: 'bold' }));
+      recorte(gv, CORES.colorado, L.vale.x - 52, L.vale.y - 20, 104, 40);
+      contorno(gv, 2, CORES.papel, L.vale.x - 52, L.vale.y - 20, 104, 40);
+      add(texto(this, L.vale.x, L.vale.y, `vale ${mao.nivelTruco}`, 22, PALETA.papel, { fontStyle: 'bold' }));
     }
 
     // Monte e cartas do adversário.
@@ -436,7 +425,7 @@ export class CenaLuta extends Phaser.Scene {
 
     // Informações e mão do jogador.
     const info = mao.temFlorDe(this.eu) ? `Você tem flor (${mao.pontosFlorDe(this.eu)})` : `Seu envido: ${mao.pontosEnvidoDe(this.eu)}`;
-    add(texto(this, L.centro, L.yInfo, `${info}  ·  ${mao.mao === this.eu ? 'você' : this.nomes.curto} é mão`, 21, '#e8dcb5'));
+    add(texto(this, L.centro, L.yInfo, `${info}  ·  ${mao.mao === this.eu ? 'você' : this.nomes.curto} é mão`, 21, PALETA.cinzaClaro));
     const vezMinha = !this.ocupado && !this.painel && !mao.terminada && mao.quemDecide === this.eu && !this.acabouSala;
     const acoes = vezMinha ? mao.acoesValidas() : [];
     const podeJogar = new Set(acoes.filter((a) => a.tipo === 'jogar').map(chaveAcao));
@@ -466,8 +455,8 @@ export class CenaLuta extends Phaser.Scene {
     this.desenharLigacao(add);
 
     const atalhos = [
-      { rotulo: 'Cartas', desenho: 'cartas' as const, cor: CORES.azul, tecla: 'z', acao: () => this.mostrarForca() },
-      { rotulo: 'Histórico', desenho: 'lista' as const, cor: CORES.couro, tecla: 'x', acao: () => this.mostrarHistorico() },
+      { rotulo: 'Cartas', desenho: 'cartas' as const, cor: CORES.neutro, tecla: 'z', acao: () => this.mostrarForca() },
+      { rotulo: 'Histórico', desenho: 'lista' as const, cor: CORES.neutro, tecla: 'x', acao: () => this.mostrarHistorico() },
     ];
     atalhos.forEach((a, i) => {
       const x = D ? 46 + i * 80 : LARGURA - 120 + i * 70;
@@ -489,35 +478,33 @@ export class CenaLuta extends Phaser.Scene {
     const g = add(this.add.graphics());
     for (const l of ['eu', 'ele'] as Lado[]) {
       const pts = Math.min(alvo, placar[l]);
-      const cor = l === 'eu' ? CORES.erva : 0xc4453a;
+      const cor = l === 'eu' ? CORES.papel : CORES.colorado;
       const espelho = !D && l === 'ele';
       const px = D ? 56 : l === 'eu' ? 54 : LARGURA - 54;
       const py = D ? (l === 'ele' ? 142 : 322) : 54;
       const r = D ? 38 : 40;
-      add(criarRetrato(this, this.retratoDe(l), px, py, r, vez === l ? 0xffd76a : 0x7a6a4a));
+      add(criarRetrato(this, this.retratoDe(l), px, py, r, vez === l ? CORES.colorado : CORES.papel));
       const larg = D ? 262 : 226;
       const x0 = D ? 18 : l === 'eu' ? 104 : LARGURA - 104 - larg;
       const yBarra = D ? py + 50 : 56;
-      add(texto(this, D ? 106 : espelho ? x0 + larg : x0, D ? py - 16 : 28, nome[l], nome[l].length > 11 ? 20 : 24, vez === l ? '#ffd76a' : '#f4ead2', { fontStyle: 'bold' }).setOrigin(espelho ? 1 : 0, 0.5));
+      add(texto(this, D ? 106 : espelho ? x0 + larg : x0, D ? py - 16 : 28, nome[l], nome[l].length > 11 ? 20 : 24, PALETA.papel, { fontStyle: 'bold' }).setOrigin(espelho ? 1 : 0, 0.5));
       // Um gomo por tento; em pé, as duas barras crescem de fora para o meio.
       const gomo = larg / alvo;
-      g.fillStyle(0x000000, 0.55).fillRoundedRect(x0 - 3, yBarra - 3, larg + 6, 28, 6);
       for (let i = 0; i < alvo; i++) {
         const x = espelho ? x0 + larg - (i + 1) * gomo : x0 + i * gomo;
-        g.fillStyle(i < pts ? cor : 0xffffff, i < pts ? 1 : 0.08).fillRect(x + 1, yBarra, gomo - 2, 22);
-        if (i < pts) g.fillStyle(0xffffff, 0.22).fillRect(x + 1, yBarra, gomo - 2, 7);
+        tento(g, x + gomo / 2, yBarra + 11, Math.min(11, gomo * 0.55), i < pts, true, cor);
       }
-      add(cabecalho(this, D ? 280 : LARGURA / 2 + (l === 'eu' ? -8 : 8), D ? py - 8 : 116, String(pts), D ? 46 : 54, '#ffd76a').setOrigin(D || l === 'eu' ? 1 : 0, 0.5));
+      add(cabecalho(this, D ? 280 : LARGURA / 2 + (l === 'eu' ? -8 : 8), D ? py - 8 : 116, String(pts), D ? 46 : 54, PALETA.papel).setOrigin(D || l === 'eu' ? 1 : 0, 0.5));
     }
-    if (!D) g.fillStyle(0xe8dcb5, 0.7).fillCircle(LARGURA / 2, 108, 3).fillCircle(LARGURA / 2, 124, 3);
+    if (!D) g.fillStyle(CORES.papel).fillCircle(LARGURA / 2, 108, 3).fillCircle(LARGURA / 2, 124, 3);
     let onde: string;
     if (this.sessao) {
       const v = this.sessao.duelo.vitorias;
       onde = `Sala ${this.sessao.sala.codigo}${v[0] + v[1] ? `  ·  lutas ${v[this.eu]} × ${v[this.ele]}` : ''}`;
     } else onde = `Torre  ·  andar ${this.andar + 1} de ${TORRE.length}`;
-    add(texto(this, D ? 18 : 30, D ? 36 : 150, onde, 20, '#c9a227', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    add(criarBotao(this, D ? 236 : LARGURA - 70, D ? 454 : 150, 112, 52, 'Menu', CORES.couro, () => this.abrirMenu()));
-    if (D) add(texto(this, 18, 454, `Até ${alvo} tentos`, 19, '#b8ad8f', { fontStyle: 'italic' }).setOrigin(0, 0.5));
+    add(texto(this, D ? 18 : 30, D ? 36 : 150, onde, 20, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    add(criarBotao(this, D ? 236 : LARGURA - 70, D ? 454 : 150, 112, 52, 'Menu', CORES.neutro, () => this.abrirMenu()));
+    if (D) add(texto(this, 18, 454, `Até ${alvo} tentos`, 19, PALETA.cinzaClaro).setOrigin(0, 0.5));
   }
 
   /** O placar da mão que está na tela (o outro aparelho pode já ter seguido em frente). */
@@ -545,7 +532,7 @@ export class CenaLuta extends Phaser.Scene {
         const venceu = resolvida && vaza.vencedor === j;
         if (venceu) {
           const brilho = add(this.add.graphics());
-          brilho.lineStyle(5, 0xffd76a, 0.9).strokeRoundedRect(x - lv / 2 - 4, y - av / 2 - 4, lv + 8, av + 8, 14);
+          contorno(brilho, 8, CORES.colorado, x - lv / 2 - 4, y - av / 2 - 4, lv + 8, av + 8);
           if (nova) {
             brilho.setAlpha(0);
             this.tweens.add({ targets: brilho, alpha: 1, delay: 300, duration: 250 });
@@ -565,8 +552,8 @@ export class CenaLuta extends Phaser.Scene {
       }
       if (!resolvida) return;
       const marca = vaza.vencedor === null ? 'parda' : vaza.vencedor === this.eu ? 'sua' : this.nomes.do;
-      const cor = vaza.vencedor === null ? '#e8dcb5' : vaza.vencedor === this.eu ? '#9fe09a' : '#f0a0a0';
-      const rotulo = add(texto(this, x, (L.yVazaDele + L.yVazaMinha) / 2, marca, marca.length > 13 ? 16 : 20, cor, { fontStyle: 'bold', stroke: '#16241a', strokeThickness: 4 }));
+      const cor = vaza.vencedor === null ? PALETA.cinzaClaro : vaza.vencedor === this.eu ? PALETA.papel : PALETA.coloradoClaro;
+      const rotulo = add(texto(this, x, (L.yVazaDele + L.yVazaMinha) / 2, marca, marca.length > 13 ? 16 : 20, cor, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
       if (nova) {
         rotulo.setScale(0);
         this.tweens.add({ targets: rotulo, scale: 1, delay: 350, duration: 220, ease: 'Back.easeOut' });
@@ -591,10 +578,10 @@ export class CenaLuta extends Phaser.Scene {
     const agrupa = mao.pendente === null && lista.filter(ehEnvido).length > 1;
     let botoes: Botao[];
     if (agrupa && this.envidoAberto) {
-      botoes = [...lista.filter(ehEnvido).map(botaoDe), { rotulo: 'Voltar', cor: CORES.couroClaro, acao: () => ((this.envidoAberto = false), this.desenhar()) }];
+      botoes = [...lista.filter(ehEnvido).map(botaoDe), { rotulo: 'Voltar', cor: CORES.neutro, acao: () => ((this.envidoAberto = false), this.desenhar()) }];
     } else if (agrupa) {
       botoes = lista.filter((a) => !ehEnvido(a)).map(botaoDe);
-      botoes.splice(lista.findIndex(ehEnvido), 0, { rotulo: 'Envido…', cor: CORES.azul, acao: () => ((this.envidoAberto = true), this.desenhar()) });
+      botoes.splice(lista.findIndex(ehEnvido), 0, { rotulo: 'Envido…', cor: CORES.neutro, acao: () => ((this.envidoAberto = true), this.desenhar()) });
     } else botoes = lista.map(botaoDe);
 
     botoes.forEach((b, i) => {
@@ -611,7 +598,7 @@ export class CenaLuta extends Phaser.Scene {
     });
     if (!botoes.length && !mao.terminada && !vezMinha && mao.quemDecide === this.ele) {
       const espera = this.sessao ? `Vez ${this.nomes.do}...` : `${this.nomes.o} está pensando...`;
-      add(texto(this, L.botoes.x, L.botoes.yEspera, espera, PAISAGEM ? 22 : 24, '#b8ad8f', { fontStyle: 'italic', align: 'center', wordWrap: { width: L.botoes.larg } }));
+      add(texto(this, L.botoes.x, L.botoes.yEspera, espera, PAISAGEM ? 22 : 24, PAISAGEM ? PALETA.cinzaClaro : PALETA.tinta, { fontStyle: PAISAGEM ? 'normal' : 'bold', align: 'center', wordWrap: { width: L.botoes.larg } }));
     }
   }
 
@@ -619,10 +606,10 @@ export class CenaLuta extends Phaser.Scene {
   private desenharLigacao(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T) {
     const s = this.sessao;
     if (!s || s.sala.estado === 'ligada' || this.acabouSala) return;
-    const t = texto(this, this.L.centro, this.L.yLigacao, `Sem sinal ${this.nomes.do}. Religando...`, 24, '#ffd76a', { fontStyle: 'bold' });
+    const t = texto(this, this.L.centro, this.L.yLigacao, `Sem sinal ${this.nomes.do}. Religando...`, 24, PALETA.papel, { fontStyle: 'bold' });
     const g = add(this.add.graphics());
-    g.fillStyle(0x1a120c, 0.9).fillRoundedRect(t.x - t.width / 2 - 24, t.y - 28, t.width + 48, 56, 16);
-    g.lineStyle(2, 0xffd76a).strokeRoundedRect(t.x - t.width / 2 - 24, t.y - 28, t.width + 48, 56, 16);
+    recorte(g, CORES.tinta, t.x - t.width / 2 - 24, t.y - 28, t.width + 48, 56);
+    contorno(g, 2, CORES.papel, t.x - t.width / 2 - 24, t.y - 28, t.width + 48, 56);
     add(t);
   }
 
@@ -635,16 +622,16 @@ export class CenaLuta extends Phaser.Scene {
   }
 
   private balao(lado: Lado, fala: string, canto?: Canto) {
-    const t = texto(this, 0, 0, fala, canto ? 40 : 32, CORES.tinta, { fontStyle: 'bold' });
+    const t = texto(this, 0, 0, fala, canto ? 40 : 32, PALETA.tinta, { fontStyle: 'bold' });
     const larg = t.width + 48;
     const alt = t.height + 24;
-    const borda = !canto ? CORES.ouro : canto.includes('envido') ? CORES.azul : canto.includes('flor') ? COR_FLOR : CORES.vermelho;
+    const borda = !canto ? CORES.tinta : canto.includes('envido') ? CORES.tinta : canto.includes('flor') ? COR_FLOR : CORES.colorado;
     const dir = lado === 'ele' ? -1 : 1;
     const py = (dir * alt) / 2;
     const g = this.add.graphics();
-    g.fillStyle(0x000000, 0.3).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, 18);
-    g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
-    g.lineStyle(4, borda).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
+    recorte(g, CORES.tinta, -larg / 2 + 4, -alt / 2 + 6, larg, alt);
+    recorte(g, CORES.papel, -larg / 2, -alt / 2, larg, alt);
+    contorno(g, 4, borda, -larg / 2, -alt / 2, larg, alt);
     g.fillStyle(CORES.papel).fillTriangle(-16, py - dir * 3, 16, py - dir * 3, 0, py + dir * 22);
     g.lineStyle(4, borda).lineBetween(-16, py, 0, py + dir * 22).lineBetween(16, py, 0, py + dir * 22);
     const cont = this.add.container(this.L.centro, this.L.yBalao[lado], [g, t]).setDepth(50).setScale(0.6);
@@ -654,7 +641,7 @@ export class CenaLuta extends Phaser.Scene {
 
   private flutuar(lado: Lado, msg: string) {
     const y = this.L.yFlutuar[lado];
-    const t = texto(this, this.L.centro, y, msg, 30, lado === 'eu' ? '#9fe09a' : '#f0a0a0', { fontStyle: 'bold', stroke: '#000000', strokeThickness: 5 }).setDepth(60);
+    const t = texto(this, this.L.centro, y, msg, 30, lado === 'eu' ? PALETA.papel : PALETA.coloradoClaro, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 5 }).setDepth(60);
     this.tweens.add({ targets: t, y: y - 60, alpha: 0, delay: 900, duration: 900, onComplete: () => t.destroy() });
   }
 
@@ -670,15 +657,15 @@ export class CenaLuta extends Phaser.Scene {
     const ehFlor = motivo !== 'envido';
     const empate = d.eu === d.ele ? `empate: leva ${venceu === 'eu' ? 'você' : this.nomes.curto}, que é mão` : '';
     const yP = empate ? 0 : 14;
-    const tTitulo = texto(this, 0, yP - 44, ehFlor ? 'FLOR' : 'ENVIDO', 18, '#7a5a2a', { fontStyle: 'bold', letterSpacing: 3 });
-    const tPlacar = texto(this, 0, yP, `Você ${d.eu}  ×  ${d.ele} ${this.nomes.curto}`, 38, CORES.tinta, { fontStyle: 'bold' });
-    const tEmpate = texto(this, 0, 42, empate, 18, '#7a5a2a', { fontStyle: 'italic' });
+    const tTitulo = texto(this, 0, yP - 44, ehFlor ? 'Flor' : 'Envido', 18, PALETA.cinza, { fontStyle: 'bold' });
+    const tPlacar = texto(this, 0, yP, `Você ${d.eu}  ×  ${d.ele} ${this.nomes.curto}`, 38, PALETA.tinta, { fontStyle: 'bold' });
+    const tEmpate = texto(this, 0, 42, empate, 18, PALETA.cinza);
     const larg = Math.max(tPlacar.width, tEmpate.width) + 64;
     const alt = empate ? 150 : 116;
     const g = this.add.graphics();
-    g.fillStyle(0x000000, 0.3).fillRoundedRect(-larg / 2 + 4, -alt / 2 + 6, larg, alt, 18);
-    g.fillStyle(CORES.papel).fillRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
-    g.lineStyle(4, venceu === 'eu' ? 0x4a8a3a : CORES.vermelho).strokeRoundedRect(-larg / 2, -alt / 2, larg, alt, 18);
+    recorte(g, CORES.tinta, -larg / 2 + 4, -alt / 2 + 6, larg, alt);
+    recorte(g, CORES.papel, -larg / 2, -alt / 2, larg, alt);
+    contorno(g, 4, venceu === 'eu' ? CORES.campo : CORES.colorado, -larg / 2, -alt / 2, larg, alt);
     const cont = this.add.container(this.L.centro, (this.L.yBalao.eu + this.L.yBalao.ele) / 2, [g, tTitulo, tPlacar, tEmpate]).setDepth(55).setScale(0.6);
     this.tweens.add({ targets: cont, scale: 1, duration: 180, ease: 'Back.easeOut' });
     this.tweens.add({ targets: cont, alpha: 0, delay: 2600 * fatorEspera(), duration: 300, onComplete: () => cont.destroy() });
@@ -690,27 +677,27 @@ export class CenaLuta extends Phaser.Scene {
     const cx = TELA_L / 2;
     const cy = TELA_A / 2;
     const cont = this.add.container(0, 0).setDepth(110);
-    cont.add(fundoFixo(this, 'fundo-noite-luta', (g) => desenharNoite(g)));
+    cont.add(fundoFixo(this, 'noite'));
     const raio = D ? 150 : 140;
     const lado = (l: Lado) => {
       const s = l === 'eu' ? -1 : 1;
       const x = D ? cx + s * 340 : cx + s * 130;
       const y = D ? cy - 40 : cy - s * 310;
-      const r = criarRetrato(this, this.retratoDe(l), 0, 0, raio, l === 'eu' ? CORES.erva : CORES.vermelho);
+      const r = criarRetrato(this, this.retratoDe(l), 0, 0, raio, l === 'eu' ? CORES.papel : CORES.colorado);
       const nome = l === 'eu' ? carregarPerfil().nome || 'Você' : this.nomes.o;
-      const n = cabecalho(this, 0, raio + 46, nome, 44, '#f4ead2', { stroke: '#000000', strokeThickness: 8 });
+      const n = cabecalho(this, 0, raio + 42, nome, 44, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 12 });
       const c = this.add.container(x + s * TELA_L, y, [r, n]);
       cont.add(c);
       this.tweens.add({ targets: c, x, duration: 420, ease: 'Cubic.easeOut' });
     };
     lado('eu');
     lado('ele');
-    const vs = cabecalho(this, cx, D ? cy - 40 : cy, 'VS', 150, '#ffd76a', { stroke: '#5a1010', strokeThickness: 16 }).setScale(4).setAlpha(0);
+    const vs = cabecalho(this, cx, D ? cy - 40 : cy, 'VS', 150, PALETA.papel, { stroke: PALETA.colorado, strokeThickness: 20 }).setScale(4).setAlpha(0);
     cont.add(vs);
     this.tweens.add({ targets: vs, scale: 1, alpha: 1, delay: 420, duration: 260, ease: 'Cubic.easeIn', onComplete: () => this.cameras.main.shake(200, 0.01) });
     const linha = this.sessao ? `Sala ${this.sessao.sala.codigo}` : `Andar ${this.andar + 1} de ${TORRE.length}`;
-    cont.add(texto(this, cx, D ? 60 : 90, linha, 30, '#c9a227', { fontStyle: 'bold' }));
-    if (!this.sessao) cont.add(texto(this, cx, TELA_A - (D ? 60 : 100), this.lutador.estilo, 26, '#e8dcb5', { fontStyle: 'italic', align: 'center', wordWrap: { width: TELA_L - 100 } }));
+    cont.add(texto(this, cx, D ? 60 : 90, linha, 30, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 8, fontStyle: 'bold' }));
+    if (!this.sessao) cont.add(texto(this, cx, TELA_A - (D ? 60 : 84), this.lutador.estilo, 26, PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: TELA_L - 100 } }));
     let acabou = false;
     const fim = () => {
       if (acabou || !cont.active) return;
@@ -719,7 +706,7 @@ export class CenaLuta extends Phaser.Scene {
       this.tweens.add({ targets: cont, alpha: 0, duration: 220, onComplete: () => cont.destroy() });
       aoFim();
     };
-    const toque = this.add.rectangle(cx, cy, LARG_FUNDO, TELA_A, 0x000000, 0.001).setInteractive();
+    const toque = this.add.rectangle(cx, cy, LARG_FUNDO, TELA_A, CORES.tinta, 0.001).setInteractive();
     toque.on('pointerup', fim);
     atalho(toque, ['enter', ' '], fim);
     cont.add(toque);
@@ -751,7 +738,7 @@ export class CenaLuta extends Phaser.Scene {
     const { cont, topo } = this.abrir(alt);
     const pts = { eu: mao.pontos[this.eu], ele: mao.pontos[this.ele] };
     const minha = mao.vencedor !== null ? mao.vencedor === this.eu : pts.eu > pts.ele;
-    cont.add(cabecalho(this, LARGURA / 2, topo + 58, minha ? 'Mão sua!' : `Mão ${nomes.do}`, 46, minha ? CORES.tinta : '#9b2a2a'));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 58, minha ? 'Mão sua!' : `Mão ${nomes.do}`, 46, minha ? PALETA.tinta : PALETA.coloradoEscuro));
     const pontos = mao.eventos.filter((e): e is Extract<Evento, { tipo: 'pontos' }> => e.tipo === 'pontos');
     const linha = (l: Lado) => {
       const meus = pontos.filter((e) => (e.jogador === this.eu ? 'eu' : 'ele') === l);
@@ -762,11 +749,11 @@ export class CenaLuta extends Phaser.Scene {
       });
       return `${l === 'eu' ? 'Você' : nomes.curto} +${pts[l]}  ·  ${motivos.join(', ')}`;
     };
-    cont.add(texto(this, LARGURA / 2, topo + 124, [linha('eu'), linha('ele')].filter(Boolean).join('\n'), 22, '#5a4030', { align: 'center', lineSpacing: 4, wordWrap: { width: 580 } }));
+    cont.add(texto(this, LARGURA / 2, topo + 124, [linha('eu'), linha('ele')].filter(Boolean).join('\n'), 22, PALETA.cinza, { align: 'center', lineSpacing: 4, wordWrap: { width: 580 } }));
 
     // Contra um amigo, carta que não foi jogada fica escondida: o blefe é segredo de quem blefou.
     const yc = topo + 270;
-    cont.add(texto(this, LARGURA / 2, yc - 88, `CARTAS ${nomes.do.toUpperCase()}`, 16, '#7a5a2a', { fontStyle: 'bold', letterSpacing: 2 }));
+    cont.add(texto(this, LARGURA / 2, yc - 88, `Cartas ${nomes.do}`, 18, PALETA.cinza, { fontStyle: 'bold' }));
     const jogadas = mao.vazas.map((v) => v.cartas[this.ele]);
     mao.cartasIniciais[this.ele].forEach((c, i) => {
       const x = LARGURA / 2 + (i - 1) * 112;
@@ -775,11 +762,11 @@ export class CenaLuta extends Phaser.Scene {
 
     const placar = this.placarNaTela();
     const alvo = this.luta.partida.alvo;
-    cont.add(cabecalho(this, LARGURA / 2, topo + 420, `${Math.min(alvo, placar.eu)}  ×  ${Math.min(alvo, placar.ele)}`, 68, CORES.tinta));
-    cont.add(texto(this, LARGURA / 2 - 110, topo + 420, 'Você', 24, '#4a7a2c', { fontStyle: 'bold' }).setOrigin(1, 0.5));
-    cont.add(texto(this, LARGURA / 2 + 110, topo + 420, nomes.curto, 24, '#9b2a2a', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    cont.add(texto(this, LARGURA / 2, topo + 470, `até ${alvo} tentos`, 19, '#7a5a2a', { fontStyle: 'italic' }));
-    cont.add(criarBotao(this, LARGURA / 2, topo + alt - 80, 300, 86, 'Continuar', CORES.erva, () => this.continuar()));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 420, `${Math.min(alvo, placar.eu)}  ×  ${Math.min(alvo, placar.ele)}`, 68, PALETA.tinta));
+    cont.add(texto(this, LARGURA / 2 - 110, topo + 420, 'Você', 24, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    cont.add(texto(this, LARGURA / 2 + 110, topo + 420, nomes.curto, 24, PALETA.coloradoEscuro, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    cont.add(texto(this, LARGURA / 2, topo + 470, `até ${alvo} tentos`, 19, PALETA.cinza));
+    cont.add(criarBotao(this, LARGURA / 2, topo + alt - 80, 300, 86, 'Continuar', CORES.principal, () => this.continuar()));
   }
 
   private abrirMenu() {
@@ -791,7 +778,7 @@ export class CenaLuta extends Phaser.Scene {
       this.desenhar();
     };
     const itens: ItemMenu[] = [
-      { rotulo: 'Continuar', cor: CORES.erva, acao: voltar },
+      { rotulo: 'Continuar', cor: CORES.principal, acao: voltar },
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, voltar) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, voltar) },
     ];
@@ -823,16 +810,16 @@ export class CenaLuta extends Phaser.Scene {
       else if (e.tipo === 'nao_quis') linhas.push(`${quem(e.jogador)}: Não quero.`);
       else if (e.tipo === 'foi_ao_baralho') linhas.push(`${quem(e.jogador)} foi ao baralho.`);
       else if (e.tipo === 'jogou') linhas.push(`${quem(e.jogador)} jogou ${nomeCarta(e.carta)}.`);
-      else if (e.tipo === 'vaza') linhas.push(`  → ${e.indice + 1}ª vaza: ${e.vencedor === null ? 'parda' : e.vencedor === this.eu ? 'sua' : nomes.do}`);
+      else if (e.tipo === 'vaza') linhas.push(`  ${e.indice + 1}ª vaza: ${e.vencedor === null ? 'parda' : e.vencedor === this.eu ? 'sua' : nomes.do}`);
       else if (e.tipo === 'pontos') {
         const d = this.disputa(e.motivo);
-        linhas.push(`  → ${quem(e.jogador)} +${e.pontos} (${NOME_MOTIVO[e.motivo]}${d ? `, Você ${d.eu} × ${d.ele} ${nomes.curto}` : ''})`);
+        linhas.push(`  ${quem(e.jogador)} +${e.pontos} (${NOME_MOTIVO[e.motivo]}${d ? `, Você ${d.eu} × ${d.ele} ${nomes.curto}` : ''})`);
       }
     }
     const { cont, topo } = this.abrir(1000);
-    cont.add(cabecalho(this, LARGURA / 2, topo + 60, 'Histórico da mão', 40, CORES.tinta));
-    cont.add(texto(this, 70, topo + 120, linhas.slice(-22).join('\n') || 'Nada ainda.', 22, CORES.tinta, { lineSpacing: 4, wordWrap: { width: LARGURA - 140 } }).setOrigin(0, 0));
-    cont.add(criarBotao(this, LARGURA / 2, topo + 920, 240, 76, 'Fechar', CORES.couroClaro, () => (this.fecharPainel(), this.desenhar())));
+    cont.add(cabecalho(this, LARGURA / 2, topo + 60, 'Histórico da mão', 40, PALETA.tinta));
+    cont.add(texto(this, 70, topo + 120, linhas.slice(-22).join('\n') || 'Nada ainda.', 22, PALETA.tinta, { lineSpacing: 4, wordWrap: { width: LARGURA - 140 } }).setOrigin(0, 0));
+    cont.add(criarBotao(this, LARGURA / 2, topo + 920, 240, 76, 'Fechar', CORES.neutro, () => (this.fecharPainel(), this.desenhar())));
   }
 
   // ---------- Fim ----------
@@ -851,8 +838,8 @@ export class CenaLuta extends Phaser.Scene {
     this.fecharPainel();
     this.desenhar();
     const { cont, topo } = this.abrir(360);
-    cont.add(texto(this, LARGURA / 2, topo + 120, `${this.nomes.o} saiu da sala. A luta acabou.`, 30, CORES.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: 540 } }));
-    cont.add(criarBotao(this, LARGURA / 2, topo + 260, 300, 84, 'Continuar', CORES.erva, () => this.sairDaSala()));
+    cont.add(texto(this, LARGURA / 2, topo + 120, `${this.nomes.o} saiu da sala. A luta acabou.`, 30, PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: 540 } }));
+    cont.add(criarBotao(this, LARGURA / 2, topo + 260, 300, 84, 'Continuar', CORES.principal, () => this.sairDaSala()));
   }
 
   private fimDaLuta() {
@@ -896,7 +883,7 @@ export class CenaLuta extends Phaser.Scene {
         tipo: campeao ? 'campeao' : venci ? 'mesa' : 'derrota',
         titulo: campeao ? 'Campeão da torre!' : venci ? 'Vitória!' : 'Derrota',
         frase: campeao ? undefined : venci ? `Próximo: ${proximo!.nome}. ${proximo!.estilo}` : `${this.nomes.o} te espera no mesmo andar para a revanche.`,
-        botao: { rotulo: campeao ? 'Ver a torre' : venci ? 'Subir' : 'Voltar à torre', cor: venci ? CORES.erva : CORES.couroClaro, aoTocar: () => this.irParaTorre(venci) },
+        botao: { rotulo: campeao ? 'Ver a torre' : venci ? 'Subir' : 'Voltar à torre', cor: venci ? CORES.principal : CORES.neutro, aoTocar: () => this.irParaTorre(venci) },
       });
     };
     this.refazerFim();
@@ -921,10 +908,10 @@ export class CenaLuta extends Phaser.Scene {
       titulo: venci ? 'Vitória!' : 'Derrota',
       linhas: [...base.linhas, { rotulo: 'Lutas nesta sala', fixo: `${v[this.eu]} × ${v[this.ele]}` }],
       frase: fechou ? `${this.nomes.o} saiu da sala.` : euQuero ? `Esperando ${this.nomes.curto} aceitar a revanche...` : eleQuer ? `${this.nomes.o} quer revanche!` : venci ? 'Dá a revanche?' : 'Vai deixar assim?',
-      botao: fechou || euQuero ? { rotulo: 'Sair da sala', cor: CORES.couroClaro, aoTocar: () => this.sairDaSala() } : { rotulo: 'Revanche', cor: CORES.erva, aoTocar: () => (duelo.pedirRevanche(), this.refazerFim?.()) },
+      botao: fechou || euQuero ? { rotulo: 'Sair da sala', cor: CORES.neutro, aoTocar: () => this.sairDaSala() } : { rotulo: 'Revanche', cor: CORES.principal, aoTocar: () => (duelo.pedirRevanche(), this.refazerFim?.()) },
     });
     if (fechou || euQuero) return;
-    const sair = criarBotao(this, 84, 40, 136, 54, 'Sair', CORES.couro, () => this.sairDaSala(), ['escape']);
+    const sair = criarBotao(this, 84, 40, 136, 54, 'Sair', CORES.neutro, () => this.sairDaSala(), ['escape']);
     this.painel.add(sair);
     if (eleQuer) avisar(this, `${this.nomes.o} quer revanche!`, 420);
   }
@@ -933,12 +920,12 @@ export class CenaLuta extends Phaser.Scene {
 function rotuloDaAcao(a: Acao): { rotulo: string; cor: number } {
   switch (a.tipo) {
     case 'cantar':
-      return { rotulo: NOME_CANTO[a.canto], cor: a.canto.includes('flor') ? COR_FLOR : a.canto.includes('envido') ? CORES.azul : CORES.vermelho };
+      return { rotulo: NOME_CANTO[a.canto], cor: a.canto.includes('flor') ? COR_FLOR : a.canto.includes('envido') ? CORES.tinta : CORES.colorado };
     case 'quero':
-      return { rotulo: 'Quero', cor: CORES.erva };
+      return { rotulo: 'Quero', cor: CORES.principal };
     case 'nao_quero':
-      return { rotulo: 'Não quero', cor: CORES.couroClaro };
+      return { rotulo: 'Não quero', cor: CORES.neutro };
     default:
-      return { rotulo: 'Ir ao baralho', cor: CORES.couro };
+      return { rotulo: 'Ir ao baralho', cor: CORES.neutro };
   }
 }
