@@ -38,6 +38,8 @@ export function atalho(obj: Phaser.GameObjects.GameObject, teclas: string[], aca
   });
 }
 
+export const temPainelAberto = () => paineis.length > 0;
+
 /** Marca um painel aberto: enquanto existir, só os atalhos dentro dele valem. */
 export function registrarPainel(cont: Phaser.GameObjects.Container) {
   paineis.push(cont);
