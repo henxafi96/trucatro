@@ -8,7 +8,7 @@ import {
   envidoVencido,
   florVencida,
 } from './gloria';
-import type { Canto, Mao, MotivoPontos } from './mao';
+import type { Canto, LeituraDaMao, MotivoPontos } from './mao';
 import type { ContextoPontuacao } from './mesa';
 
 /**
@@ -121,13 +121,13 @@ export interface DefinicaoAmuleto {
   /** Mostra uma carta do adversário no começo de cada mão. */
   revelaCarta?: boolean;
   /** Ajusta os tentos que o adversário leva da mão. Recebe as mãos já fechadas da mesa. */
-  tentosAdversario?: (mao: Mao, tentos: number, anteriores: readonly Mao[]) => number;
+  tentosAdversario?: (mao: LeituraDaMao, tentos: number, anteriores: readonly LeituraDaMao[]) => number;
   /** Regras de envido e flor que o amuleto dá ao jogador. */
   envido?: OpcoesEnvido;
   /** O adversário não pode subir o truco (retruco e vale quatro). */
   adversarioNaoSobe?: boolean;
   /** Pila ganho ao fim de cada mão. */
-  pilaPorMao?: (mao: Mao) => number;
+  pilaPorMao?: (mao: LeituraDaMao) => number;
   /** O adversário fica mais medroso para aceitar o seu truco. */
   adversarioMedroso?: boolean;
   estilos?: Estilo[];
@@ -180,12 +180,12 @@ const MOTIVOS_TRUCO: MotivoPontos[] = ['truco', 'truco_nao_querido', 'baralho'];
 const NAO_QUERO: MotivoPontos[] = ['truco_nao_querido', 'envido_nao_querido', 'contraflor_nao_querida'];
 
 /** Cartas do jogador que venceram vazas nesta mão. */
-function cartasVencedoras(mao: Mao): Carta[] {
+function cartasVencedoras(mao: LeituraDaMao): Carta[] {
   return mao.vazas.filter((v) => v.vencedor === 0 && v.cartas[0]).map((v) => v.cartas[0]!);
 }
 
 /** Cartas que o jogador jogou nesta mão, vencendo a vaza ou não. */
-function cartasJogadas(mao: Mao): Carta[] {
+function cartasJogadas(mao: LeituraDaMao): Carta[] {
   return mao.vazas.filter((v) => v.cartas[0]).map((v) => v.cartas[0]!);
 }
 
@@ -193,7 +193,7 @@ export const miuda = (c: Carta) => c.numero >= 4 && c.numero <= 6;
 export const figura = (c: Carta) => c.numero >= 10;
 
 /** O adversário correu: não quis o seu truco ou foi ao baralho. */
-function adversarioCorreu(mao: Mao): boolean {
+function adversarioCorreu(mao: LeituraDaMao): boolean {
   return mao.eventos.some(
     (e) =>
       (e.tipo === 'pontos' && e.jogador === 0 && e.motivo === 'truco_nao_querido') ||
@@ -202,8 +202,8 @@ function adversarioCorreu(mao: Mao): boolean {
 }
 
 /** Vazas que empataram pela força das cartas (mesmo que alguma regra tenha dado a parda a alguém). */
-function vazasPardas(mao: Mao): number {
-  return mao.vazas.filter((v) => v.cartas[0] && v.cartas[1] && compararCartas(v.cartas[0], v.cartas[1]) === 0).length;
+function vazasPardas(mao: LeituraDaMao): number {
+  return mao.vazas.filter((v) => v.parda ?? (v.cartas[0] && v.cartas[1] && compararCartas(v.cartas[0], v.cartas[1]) === 0)).length;
 }
 
 function naipeMaisComum(baralho: readonly Carta[]): Naipe {
@@ -221,7 +221,7 @@ function naipeMaisComum(baralho: readonly Carta[]): Naipe {
 
 const arred = (x: number) => Math.round(x * 100) / 100;
 
-function cantosDoJogador(mao: Mao): Canto[] {
+function cantosDoJogador(mao: LeituraDaMao): Canto[] {
   return mao.cantosVencidos.filter((c) => c.jogador === 0).map((c) => c.canto);
 }
 
@@ -992,7 +992,7 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
     preco: 6,
     estilos: ['truco'],
     tentosAdversario: (mao, tentos, anteriores) => {
-      const naoQuis = (m: Mao) =>
+      const naoQuis = (m: LeituraDaMao) =>
         m.eventos.find((e) => e.tipo === 'pontos' && e.jogador === 1 && NAO_QUERO.includes(e.motivo));
       if (anteriores.some((m) => naoQuis(m))) return tentos;
       const e = naoQuis(mao);

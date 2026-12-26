@@ -323,21 +323,23 @@ export const botPatrao = criarBot(PERFIS.patrao);
 export const MEDO_DO_REBENQUE = 0.12;
 
 /**
- * Bot da mesa: a personalidade vem do tipo de mesa e, na mesa do Patrão, do chefe.
+ * Personalidade dos adversários de uma mesa: vem do tipo de mesa e, na do Patrão, do chefe.
  * `medroso` (Rebenque) faz o bot exigir mais para aceitar o truco.
  */
+export function perfilDaMesa(tipo: TipoMesa, chefe: IdChefe | null, medroso = false): { perfil: PerfilBot; espiada?: number } {
+  const doChefe: Partial<Record<IdChefe, PerfilBot>> = {
+    charlatao: CHARLATAO,
+    comadre: COMADRE,
+    juiz_de_paz: JUIZ_DE_PAZ,
+    bolicheiro: BOLICHEIRO,
+  };
+  const base = (chefe && doChefe[chefe]) || PERFIS[tipo];
+  const perfil = medroso ? { ...base, aceita: base.aceita + MEDO_DO_REBENQUE } : base;
+  return chefe === 'comadre' ? { perfil, espiada: ESPIADA_DA_COMADRE } : { perfil };
+}
+
+/** Bot da mesa de 1 contra 1. */
 export function botDaMesa(tipo: TipoMesa, chefe: IdChefe | null, medroso = false): Bot {
-  const ajustar = (p: PerfilBot): PerfilBot => (medroso ? { ...p, aceita: p.aceita + MEDO_DO_REBENQUE } : p);
-  switch (chefe) {
-    case 'charlatao':
-      return criarBot(ajustar(CHARLATAO));
-    case 'comadre':
-      return criarBot(ajustar(COMADRE), { espiada: ESPIADA_DA_COMADRE });
-    case 'juiz_de_paz':
-      return criarBot(ajustar(JUIZ_DE_PAZ));
-    case 'bolicheiro':
-      return criarBot(ajustar(BOLICHEIRO));
-    default:
-      return criarBot(ajustar(PERFIS[tipo]));
-  }
+  const { perfil, espiada } = perfilDaMesa(tipo, chefe, medroso);
+  return criarBot(perfil, { espiada });
 }

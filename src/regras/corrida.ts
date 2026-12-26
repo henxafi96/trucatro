@@ -38,7 +38,8 @@ import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_V
 import { CHEFES, type IdChefe, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
 import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, florVencida } from './gloria';
-import type { Jogador, Mao } from './mao';
+import type { Jogador, LeituraDaMao } from './mao';
+import { type Assento, type EventoDupla, VistaDaDupla } from './mao-dupla';
 import { Mesa, type OpcoesMesa } from './mesa';
 import { estatisticasBaralho } from './baralho';
 import { BARALHOS, type IdBaralho } from './baralhos';
@@ -63,6 +64,8 @@ export const METAS: readonly (readonly [number, number, number])[] = [
   [60000, 96000, 160000],
 ];
 export const TOTAL_PAGOS = METAS.length;
+/** Em dupla, a meta de cada pago é a de sempre vezes este fator: a Glória dos dois soma. */
+export const FATOR_META_DUPLA: readonly number[] = [2, 2, 2, 2, 2, 2, 2, 2];
 
 export type TipoMesa = 'peao' | 'capataz' | 'patrao';
 export const TIPOS_MESA: readonly TipoMesa[] = ['peao', 'capataz', 'patrao'];
@@ -247,6 +250,7 @@ export interface DadosCorrida {
   ultimasConquistas?: Benzivel[];
   matesPerdidos?: number;
   baralhoDeSaida?: IdBaralho;
+  emDupla?: boolean;
 }
 
 /** A benfeitoria oferecida nesta visita ao Bolicho. */
@@ -323,10 +327,12 @@ export class Corrida {
   ultimasConquistas: Benzivel[] = [];
   /** Mates por mesa perdidos para a Pisadeira. */
   matesPerdidos = 0;
+  /** Corrida jogada com um parceiro (veja `CorridaDupla`): as metas são as da dupla. */
+  emDupla = false;
   /** Causos da Carreira e da Romaria usados na mão em andamento. */
-  private efeitosDaMao: { mao: Mao; carreira: number; romaria: number } | null = null;
+  private efeitosDaMao: { mao: LeituraDaMao; carreira: number; romaria: number } | null = null;
   /** Carta do adversário espiada (Causo do Bombeiro). */
-  private espiada: { mao: Mao; carta: Carta } | null = null;
+  private espiada: { mao: LeituraDaMao; carta: Carta } | null = null;
   /** Maior Glória numa mão da mesa atual. */
   private maiorMaoDaMesa = 0;
 
@@ -337,7 +343,7 @@ export class Corrida {
   private multas = 0;
 
   constructor(
-    private readonly aleatorio: Aleatorio = Math.random,
+    private aleatorio: Aleatorio = Math.random,
     /** Baralho de saída escolhido no começo da corrida. */
     readonly baralhoDeSaida: IdBaralho = 'normal',
   ) {
@@ -373,11 +379,11 @@ export class Corrida {
   infoMesa(indice: number): { tipo: TipoMesa; chefe: IdChefe | null; meta: number; premio: number } {
     const tipo = TIPOS_MESA[indice]!;
     const chefe = tipo === 'patrao' ? (this.chefes[this.pago - 1] ?? null) : null;
-    const base = METAS[this.pago - 1]![indice]!;
+    const base = METAS[this.pago - 1]![indice]! * (this.emDupla ? FATOR_META_DUPLA[this.pago - 1]! : 1);
     return {
       tipo,
       chefe,
-      meta: chefe === 'agiota' ? Math.round(base * 1.25) : base,
+      meta: Math.round(chefe === 'agiota' ? base * 1.25 : base),
       premio: PREMIO_MESA[tipo] * (chefe === 'agiota' ? 2 : 1),
     };
   }
@@ -471,6 +477,17 @@ export class Corrida {
 
   /** Começa (ou recomeça) a mesa atual com os amuletos e benzeduras da corrida. */
   iniciarMesa(): Mesa {
+    return this.sentar(new Mesa(this.opcoesDaMesa()));
+  }
+
+  /** Senta numa mesa já montada com as `opcoesDaMesa` (a mesa em dupla monta uma para cada jogador). */
+  sentar<T extends Mesa>(mesa: T): T {
+    this._mesa = mesa;
+    return mesa;
+  }
+
+  /** Fecha o Bolicho e prepara as regras da mesa atual, com os amuletos, benzeduras e chefe da corrida. */
+  opcoesDaMesa(): OpcoesMesa {
     if (this.fase !== 'mesa') throw new Error('Não é hora de mesa.');
     this.fecharBolicho();
     this.pilaDeAmuletos = 0;
@@ -510,7 +527,7 @@ export class Corrida {
       comparar: comparadorComAmuletos(amuletos),
       regrasEnvidoJogador: regrasEnvidoDosAmuletos(amuletos),
       adversarioNaoSobe: amuletos.some((a) => definicao(a.id).adversarioNaoSobe),
-      tentosAdversarioDaMao: (mao: Mao, anteriores) => tentosAdv.reduce((t, f) => f!(mao, t, anteriores), mao.pontos[1]),
+      tentosAdversarioDaMao: (mao, anteriores, tentos = mao.pontos[1]) => tentosAdv.reduce((t, f) => f!(mao, t, anteriores), tentos),
       pontuar: (base, ctx) => {
         for (const a of amuletos) this.pilaDeAmuletos += definicao(a.id).pilaPorMao?.(ctx.mao) ?? 0;
         const venceu = ctx.mao.vazas.filter((v) => v.vencedor === 0 && v.cartas[0]).map((v) => v.cartas[0]!);
@@ -627,21 +644,29 @@ export class Corrida {
         break;
     }
     const alvoExtra = amuletos.reduce((s, a) => s + (definicao(a.id).alvoExtra ?? 0), 0);
-    if (alvoExtra) opcoes.alvoAdversario = (opcoes.alvoAdversario ?? 12) + alvoExtra;
-    this._mesa = new Mesa(opcoes);
-    return this._mesa;
+    if (alvoExtra) {
+      opcoes.alvoAdversario = (opcoes.alvoAdversario ?? 12) + alvoExtra;
+      opcoes.alvoExtra = alvoExtra;
+    }
+    return opcoes;
   }
 
   /** Guarda a mão no diário, para o relatório completo. */
-  private registrarMao(mao: Mao, indice: number, mates: number, resumo: ReturnType<typeof aplicarAmuletos>): void {
-    const quem = (j: Jogador) => (j === 0 ? 'você' : 'ele');
+  private registrarMao(mao: LeituraDaMao, indice: number, mates: number, resumo: ReturnType<typeof aplicarAmuletos>): void {
+    const nomes = ['você', 'ele', 'parceiro', 'ele (2)'];
+    const quem = (j: Jogador, assento?: Assento) => {
+      if (assento === undefined) return j === 0 ? 'você' : 'ele';
+      // O lugar é visto por quem conta: o jogador do lugar 2 também se chama "você".
+      const eu = mao instanceof VistaDaDupla ? mao.assento : 0;
+      return nomes[(assento - eu + 4) % 4]!;
+    };
     const jogadas: string[] = [];
-    for (const e of mao.eventos) {
-      if (e.tipo === 'jogou') jogadas.push(`${quem(e.jogador)} ${siglaCarta(e.carta)}`);
-      else if (e.tipo === 'cantou') jogadas.push(`${quem(e.jogador)} canta ${e.canto}`);
-      else if (e.tipo === 'quis') jogadas.push(`${quem(e.jogador)} quer`);
-      else if (e.tipo === 'nao_quis') jogadas.push(`${quem(e.jogador)} não quer`);
-      else if (e.tipo === 'foi_ao_baralho') jogadas.push(`${quem(e.jogador)} vai ao baralho`);
+    for (const e of mao.eventos as readonly EventoDupla[]) {
+      if (e.tipo === 'jogou') jogadas.push(`${quem(e.jogador, e.assento)} ${siglaCarta(e.carta)}`);
+      else if (e.tipo === 'cantou') jogadas.push(`${quem(e.jogador, e.assento)} canta ${e.canto}`);
+      else if (e.tipo === 'quis') jogadas.push(`${quem(e.jogador, e.assento)} quer`);
+      else if (e.tipo === 'nao_quis') jogadas.push(`${quem(e.jogador, e.assento)} não quer`);
+      else if (e.tipo === 'foi_ao_baralho') jogadas.push(`${quem(e.jogador, e.assento)} vai ao baralho`);
       else if (e.tipo === 'vaza') jogadas.push(`[vaza ${e.indice + 1}: ${e.vencedor === null ? 'parda' : quem(e.vencedor)}]`);
       else if (e.tipo === 'pontos') jogadas.push(`(${quem(e.jogador)} +${e.pontos} ${e.motivo})`);
       else if (e.tipo === 'saci') jogadas.push(`saci: ${siglaCarta(e.sai)} → ${siglaCarta(e.entra)}`);
@@ -1352,7 +1377,7 @@ export class Corrida {
   }
 
   /** Carta do adversário espiada pelo Causo do Bombeiro nesta mão. */
-  cartaEspiada(mao: Mao): Carta | undefined {
+  cartaEspiada(mao: LeituraDaMao): Carta | undefined {
     return this.espiada?.mao === mao && mao.cartasNaMao(1).includes(this.espiada.carta) ? this.espiada.carta : undefined;
   }
 
@@ -1474,12 +1499,15 @@ export class Corrida {
       ultimasConquistas: this.ultimasConquistas,
       matesPerdidos: this.matesPerdidos,
       baralhoDeSaida: this.baralhoDeSaida,
+      emDupla: this.emDupla,
     });
   }
 
   static deDados(d: DadosCorrida, aleatorio: Aleatorio = Math.random): Corrida {
     if (d.versao !== 1) throw new Error('Versão de save desconhecida.');
-    const c = new Corrida(aleatorio, d.baralhoDeSaida && d.baralhoDeSaida in BARALHOS ? d.baralhoDeSaida : 'normal');
+    // Montar a corrida sorteia os chefes, que o save substitui: não gasta o sorteio de quem continua.
+    const c = new Corrida(Math.random, d.baralhoDeSaida && d.baralhoDeSaida in BARALHOS ? d.baralhoDeSaida : 'normal');
+    c.aleatorio = aleatorio;
     const dados = structuredClone(d);
     c.pago = dados.pago;
     c.mesaIndice = dados.mesaIndice;
@@ -1507,6 +1535,7 @@ export class Corrida {
     c.ultimoCauso = dados.ultimoCauso && dados.ultimoCauso in CAUSOS ? dados.ultimoCauso : null;
     c.ultimasConquistas = dados.ultimasConquistas ?? [];
     c.matesPerdidos = dados.matesPerdidos ?? 0;
+    c.emDupla = dados.emDupla ?? false;
     c.benfeitoriaAVenda = dados.benfeitoriaAVenda && dados.benfeitoriaAVenda.id in BENFEITORIAS ? dados.benfeitoriaAVenda : null;
     // Save de antes das benfeitorias, parado no Bolicho: oferece uma agora.
     if (dados.benfeitoriaAVenda === undefined && c.fase === 'bolicho') {
