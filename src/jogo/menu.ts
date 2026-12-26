@@ -91,6 +91,7 @@ export function mostrarConfiguracoes(cena: Phaser.Scene, aoFechar: () => void) {
       'Configurações',
       [
         { rotulo: `Sons: ${simNao(config.sons)}`, acao: mudar(() => (config.sons = !config.sons)) },
+        { rotulo: `Vozes nos cantos: ${simNao(config.vozes)}`, acao: mudar(() => (config.vozes = !config.vozes)) },
         { rotulo: `Fogo e grilos ao fundo: ${simNao(config.somDeFundo)}`, acao: mudar(() => (config.somDeFundo = !config.somDeFundo)) },
         ...(podeVibrar() || temToqueDoIphone() ? [{ rotulo: `Vibração: ${simNao(config.vibrar)}`, acao: mudar(() => (config.vibrar = !config.vibrar)) }] : []),
         { rotulo: `Adversário joga: ${NOME_VELOCIDADE[config.velocidade]}`, acao: mudar(() => (config.velocidade = PROXIMA_VELOCIDADE[config.velocidade])) },

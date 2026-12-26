@@ -1,12 +1,13 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SONS, somDoCanto } from '../src/jogo/som';
+import { arquivosDeSom, somDoCanto } from '../src/jogo/som';
 
 describe('sons', () => {
   it('todo som do jogo tem arquivo, e não sobra arquivo sem uso', () => {
-    const esperados = Object.entries(SONS).flatMap(([nome, n]) => Array.from({ length: n }, (_, i) => `${nome}-${i}.mp3`));
-    for (const f of esperados) expect(existsSync(`public/sons/${f}`), f).toBe(true);
-    expect(readdirSync('public/sons').sort()).toEqual(esperados.sort());
+    const esperados = arquivosDeSom().map((f) => `${f}.mp3`);
+    for (const f of esperados) expect(existsSync(`public/${f}`), f).toBe(true);
+    const guardados = ['sons', 'vozes'].flatMap((p) => readdirSync(`public/${p}`).map((f) => `${p}/${f}`));
+    expect(guardados.sort()).toEqual(esperados.sort());
   });
 
   it('cada canto toca o som da sua família', () => {

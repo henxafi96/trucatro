@@ -12,6 +12,8 @@ export interface Configuracoes {
   sons: boolean;
   /** Fogo de chão e grilos enquanto se joga. */
   somDeFundo: boolean;
+  /** Gritos gravados nos cantos. */
+  vozes: boolean;
   /** Vibração (no iPhone, só um toque curto onde o dedo encosta). */
   vibrar: boolean;
   /** Liga as ferramentas de teste no menu. */
@@ -27,6 +29,7 @@ const PADRAO: Configuracoes = {
   confirmarBaralho: true,
   sons: true,
   somDeFundo: true,
+  vozes: true,
   vibrar: true,
   modoTeste: false,
 };
