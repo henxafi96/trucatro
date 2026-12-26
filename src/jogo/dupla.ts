@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type { EstadoSala, MotivoFechada } from '../rede/sala';
 import { Sala } from '../rede/sala';
-import { SalaTrio } from '../rede/sala-trio';
+import { type AparelhosDoTrio, SalaTrio } from '../rede/sala-trio';
 import { type AvisoDupla, type MsgDupla, SessaoDupla } from '../rede/sessao-dupla';
 import type { AssentoJogador, DadosDupla } from '../regras';
 import { CORES, LARGURA, abrirPainel, cabecalho, criarBotao, texto } from './desenho';
@@ -13,6 +13,8 @@ import { PALETA } from './paleta';
 export type SalaDaDupla = Pick<Sala<MsgDupla>, 'codigo' | 'estado' | 'anfitriao' | 'fechar'> & {
   /** Só no trio: quem já entrou. */
   presentes?: readonly AssentoJogador[];
+  /** Só no anfitrião do trio: de que aparelho é cada lugar. */
+  aparelhos?: AparelhosDoTrio;
 };
 
 /** A dupla (ou o trio) deste aparelho: a sala (ligação) e a sessão (corrida). Uma por vez. */
@@ -26,10 +28,10 @@ export interface DuplaAberta {
 let aberta: DuplaAberta | null = null;
 export const duplaAberta = (): DuplaAberta | null => aberta;
 
-export function abrirDupla(o: { pessoas: 2 | 3; anfitriao: boolean; lugar?: AssentoJogador; codigo?: string; dados?: DadosDupla }): DuplaAberta {
+export function abrirDupla(o: { pessoas: 2 | 3; anfitriao: boolean; lugar?: AssentoJogador; codigo?: string; aparelhos?: AparelhosDoTrio; dados?: DadosDupla }): DuplaAberta {
   fecharDupla();
   const guardar = (dados: DadosDupla | null) =>
-    salvarDupla(o.pessoas, dados && { codigo: sala.codigo, anfitriao: o.anfitriao, lugar: sessao.lugar, dados });
+    salvarDupla(o.pessoas, dados && { codigo: sala.codigo, anfitriao: o.anfitriao, lugar: sessao.lugar, aparelhos: o.anfitriao && sala instanceof SalaTrio ? sala.aparelhos : undefined, dados });
   const sessao = new SessaoDupla(o.anfitriao ? 0 : (o.lugar ?? 2), guardar, undefined, o.pessoas);
   if (o.dados) sessao.retomar(o.dados);
   const daSala = {
@@ -47,6 +49,7 @@ export function abrirDupla(o: { pessoas: 2 | 3; anfitriao: boolean; lugar?: Asse
       : new SalaTrio<MsgDupla>({
           ...daSala,
           lugar: o.anfitriao ? 0 : (o.lugar ?? null),
+          aparelhos: o.aparelhos,
           abrir: (x) => new Sala(x),
           aoSentar: (lugar) => {
             if (!sessao.dupla) sessao.sentarEm(lugar);

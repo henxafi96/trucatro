@@ -153,7 +153,7 @@ export class CenaMesaDupla extends CenaMesa {
   protected override layout() {
     const L = super.layout();
     // Deitada, as vazas da testa se apertam para dar lugar aos duelos dos parceiros.
-    if (this.naTesta) return PAISAGEM ? { ...L, xVaza: (i: number) => 456 + i * 172 } : L;
+    if (this.naTesta) return PAISAGEM ? { ...L, xVaza: (i: number) => 460 + i * 168, yAviso: 492 } : L;
     if (this.trio) {
       const mudancas = PAISAGEM
         ? { xVaza: (i: number) => 442 + i * 208, monte: { x: 990, y: 66 }, yVazaDele: 204, yVazaMinha: 364, yRotuloVaza: 284, largVaza: 66, dxMinha: 0, vale: { x: 378, y: 130 }, yAviso: 446 }
@@ -701,6 +701,9 @@ export class CenaMesaDupla extends CenaMesa {
     });
   }
 
+  protected override get botoesApertados() {
+    return this.naTesta;
+  }
   protected override get lugarDaDica() {
     return this.naTesta ? super.lugarDaDica : this.onde.info;
   }

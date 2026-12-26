@@ -14,18 +14,22 @@ type Pacote<M> =
   /** Do anfitrião: quem está na sala agora. */
   | { presentes: AssentoJogador[] };
 
-export type AbrirSala = <M>(o: OpcoesSala<M>) => Pick<Sala<M>, 'codigo' | 'estado' | 'enviar' | 'fechar'>;
+export type AbrirSala = <M>(o: OpcoesSala<M>) => Pick<Sala<M>, 'codigo' | 'estado' | 'enviar' | 'fechar' | 'aparelhoDoConvidado'>;
 type Ligacao<M> = ReturnType<typeof abrirTipada<M>>;
 const abrirTipada = <M>(abrir: AbrirSala, o: OpcoesSala<Pacote<M>>) => abrir<Pacote<M>>(o);
 
 export type LugarDeConvidado = 2 | 4;
 const CONVIDADOS: readonly LugarDeConvidado[] = [2, 4];
+/** De que aparelho é cada lugar de convidado. */
+export type AparelhosDoTrio = Partial<Record<LugarDeConvidado, string>>;
 
 export interface OpcoesSalaTrio<M> {
   /** 0 = anfitrião; 2 ou 4 = convidado que volta ao lugar dele; `null` = convidado novo. */
   lugar: AssentoJogador | null;
   codigo?: string;
   voltando?: boolean;
+  /** Anfitrião reabrindo a sala: os aparelhos de antes, para cada um voltar ao seu lugar. */
+  aparelhos?: AparelhosDoTrio;
   abrir: AbrirSala;
   /** O convidado achou lugar na sala: chamado uma vez, antes de qualquer mensagem. */
   aoSentar?: (lugar: AssentoJogador) => void;
@@ -74,6 +78,16 @@ export class SalaTrio<M> {
     return this._presentes;
   }
 
+  /** Só no anfitrião: o aparelho de cada lugar, para guardar com a corrida. */
+  get aparelhos(): AparelhosDoTrio {
+    const r: AparelhosDoTrio = {};
+    for (const l of CONVIDADOS) {
+      const id = (this.anfitriao && this.ligacoes.get(l)?.aparelhoDoConvidado) || this.o.aparelhos?.[l];
+      if (id) r[l] = id;
+    }
+    return r;
+  }
+
   /** Manda aos dois parceiros ou só a um. Devolve `false` (e não manda) se falta alguém na sala. */
   enviar(m: M, para?: AssentoJogador): boolean {
     if (this._estado !== 'ligada' || this._lugar === null) return false;
@@ -114,6 +128,10 @@ export class SalaTrio<M> {
       // O primeiro lugar sorteia o código; o segundo usa o mesmo.
       codigo: this._codigo || undefined,
       voltando: this.o.voltando,
+      reserva: this.o.aparelhos && {
+        dono: this.o.aparelhos[lugar],
+        outros: CONVIDADOS.flatMap((l) => (l !== lugar && this.o.aparelhos![l]) || []),
+      },
       aoReceber: (p) => {
         if (this._estado === 'fechada' || 'presentes' in p) return;
         if (p.para === undefined || p.para !== 0) this.repassar(p);
@@ -166,17 +184,20 @@ export class SalaTrio<M> {
       voltando: this.o.voltando,
       aoReceber: (p) => {
         if (this._estado === 'fechada') return;
-        if ('presentes' in p) this.conferirConvidado(p.presentes);
+        if ('presentes' in p) {
+          // Só esta mensagem confirma o lugar: uma sala cheia também liga por um instante, para dizer que está cheia.
+          if (this._lugar !== lugar) {
+            this._lugar = lugar;
+            this.o.aoSentar?.(lugar);
+          }
+          this.conferirConvidado(p.presentes);
+        }
         else this.o.aoReceber(p.m, p.de);
       },
       aoMudar: (estado, motivo) => {
         if (this.ligacoes.get(lugar) !== sala) return;
-        if (estado === 'ligada') {
-          if (this._lugar === lugar) return;
-          this._lugar = lugar;
-          this.o.aoSentar?.(lugar);
-        } else if (estado === 'fechada') {
-          if (motivo === 'cheia' && this.o.lugar === null && lugar === 2) {
+        if (estado === 'fechada') {
+          if (motivo === 'cheia' && this._lugar === null && lugar === 2) {
             this.ligacoes.delete(2);
             this.entrar(4);
           } else this.mudar('fechada', motivo);
