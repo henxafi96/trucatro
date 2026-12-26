@@ -1,7 +1,7 @@
 import { type Aleatorio, type Carta, NAIPES, type Naipe, criarBaralho, embaralhar, mesmaCarta } from './cartas';
 import type { OpcoesEnvido } from './envido';
 import { type NiveisBenzedura, type ResumoGloria, calcularGloria } from './gloria';
-import { type Jogador, Mao, type OpcoesMao, outro } from './mao';
+import { type Jogador, type LeituraDaMao, Mao, type OpcoesMao, outro } from './mao';
 
 /**
  * Uma mesa do Trucatro: o jogador (0) precisa juntar `metaGloria` antes que o
@@ -12,6 +12,8 @@ export interface OpcoesMesa {
   metaGloria: number;
   /** Tentos que o adversário precisa para vencer a mesa. Padrão 12. */
   alvoAdversario?: number;
+  /** Quanto de `alvoAdversario` vem de amuletos (em dupla, os dos dois jogadores somam). */
+  alvoExtra?: number;
   niveis?: NiveisBenzedura;
   /** Quem é mão na primeira mão. Padrão: o jogador. */
   primeiroMao?: Jogador;
@@ -25,7 +27,7 @@ export interface OpcoesMesa {
   /** Ajusta a Glória da mão (amuletos). Recebe o cálculo base. */
   pontuar?: (base: ResumoGloria, ctx: ContextoPontuacao) => ResumoGloria;
   /** Quantos tentos o adversário leva desta mão. Padrão: os pontos dele na mão. Recebe as mãos já fechadas da mesa. */
-  tentosAdversarioDaMao?: (mao: Mao, anteriores: readonly Mao[]) => number;
+  tentosAdversarioDaMao?: (mao: LeituraDaMao, anteriores: readonly LeituraDaMao[], tentos?: number) => number;
   /** Baralho do adversário (Troca de Baralhos). Padrão: as 40 cartas. */
   baralhoAdversario?: readonly Carta[];
   /** Trocas de 1 carta por mão que não gastam mate (Vela do Negrinho). */
@@ -62,7 +64,7 @@ export interface ContextoDistribuicao {
 }
 
 export interface ContextoPontuacao {
-  mao: Mao;
+  mao: LeituraDaMao;
   /** Quantas mãos já foram fechadas nesta mesa antes desta (0 = primeira mão). */
   indiceMao: number;
   matesRestantes: number;
@@ -70,7 +72,7 @@ export interface ContextoPontuacao {
   /** Tentos do adversário antes desta mão. */
   tentosAdversario?: number;
   /** Mãos já fechadas nesta mesa, da primeira à última. */
-  anteriores?: readonly Mao[];
+  anteriores?: readonly LeituraDaMao[];
 }
 
 export type ResultadoMesa = 'vitoria' | 'derrota' | null;
@@ -82,7 +84,7 @@ export const RAIVA_MAXIMA = 3;
  * Raiva do adversário: cada vez que ele corre de um canto seu (envido, flor ou truco), fica
  * mais brabo; cada vez que quer, desabafa um pouco. Vai de 0 a `RAIVA_MAXIMA` e zera a cada mesa.
  */
-export function raivaDoAdversario(maos: readonly Mao[]): number {
+export function raivaDoAdversario(maos: readonly Pick<LeituraDaMao, 'eventos'>[]): number {
   let raiva = 0;
   for (const m of maos) {
     for (const e of m.eventos) {
@@ -113,7 +115,7 @@ export class Mesa {
   gloria = 0;
   tentosAdversario = 0;
   mates: number;
-  readonly historico: { mao: Mao; gloria: ResumoGloria }[] = [];
+  readonly historico: { mao: LeituraDaMao; gloria: ResumoGloria }[] = [];
   niveis: NiveisBenzedura;
   /** Regra especial que vale só para a mão atual (Assombrações). */
   avisoDaMao: string | null = null;
@@ -121,9 +123,9 @@ export class Mesa {
   private proximoMao: Jogador;
   private readonly aleatorio: Aleatorio;
   private readonly baralhoJogador: readonly Carta[];
-  private readonly opcoes: OpcoesMesa;
-  private restoJogador: Carta[] = [];
-  private _maoAtual: Mao | null = null;
+  protected readonly opcoes: OpcoesMesa;
+  protected restoJogador: Carta[] = [];
+  protected _maoAtual: LeituraDaMao | null = null;
   /** Trocas grátis que sobram na mão atual. */
   trocasGratis = 0;
 
@@ -140,7 +142,7 @@ export class Mesa {
     this.tentosAdversario = opcoes.tentosIniciaisAdversario ?? 0;
   }
 
-  get maoAtual(): Mao | null {
+  get maoAtual(): LeituraDaMao | null {
     return this._maoAtual;
   }
 
@@ -155,7 +157,7 @@ export class Mesa {
     return Math.max(1, this.alvoAdversario - this.tentosAdversario);
   }
 
-  tentosAdversarioDaMao(mao: Mao): number {
+  tentosAdversarioDaMao(mao: LeituraDaMao): number {
     return this.opcoes.tentosAdversarioDaMao
       ? this.opcoes.tentosAdversarioDaMao(mao, this.historico.map((h) => h.mao))
       : mao.pontos[1];

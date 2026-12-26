@@ -1,5 +1,5 @@
 import { type Carta, lastro as lastroDaCarta, nomeCarta } from './cartas';
-import type { Canto, Jogador, Mao } from './mao';
+import type { Canto, Jogador, LeituraDaMao } from './mao';
 
 /** Jogadas sem canto que também podem ser benzidas (ganhar nível). */
 export type JogadaEspecial = 'vaza_seca' | 'parda_vencida';
@@ -63,13 +63,13 @@ const CANTOS_ENVIDO: readonly Canto[] = ['envido', 'real_envido', 'falta_envido'
 const CANTOS_FLOR: readonly Canto[] = ['flor', 'contraflor', 'contraflor_resto'];
 
 /** Pontos de envido de `jogador` se ele venceu um envido nesta mão (querido ou corrido); senão 0. */
-export function envidoVencido(mao: Mao, jogador: Jogador): number {
+export function envidoVencido(mao: LeituraDaMao, jogador: Jogador): number {
   const venceu = mao.cantosVencidos.some((c) => c.jogador === jogador && CANTOS_ENVIDO.includes(c.canto));
   return venceu ? mao.pontosEnvidoDe(jogador) : 0;
 }
 
 /** Pontos de flor de `jogador` se ele venceu a flor nesta mão (inclusive corrida); senão 0. */
-export function florVencida(mao: Mao, jogador: Jogador): number {
+export function florVencida(mao: LeituraDaMao, jogador: Jogador): number {
   const venceu = mao.cantosVencidos.some((c) => c.jogador === jogador && CANTOS_FLOR.includes(c.canto));
   return venceu ? mao.pontosFlorDe(jogador) : 0;
 }
@@ -78,9 +78,12 @@ export function florVencida(mao: Mao, jogador: Jogador): number {
  * Cartas de `jogador` cujas marcas também disparam pelo canto: as três da flor vencida,
  * ou as que fizeram os pontos do envido vencido (querido). Senão, nenhuma.
  */
-export function cartasDoCantoVencido(mao: Mao, jogador: Jogador): readonly Carta[] {
+export function cartasDoCantoVencido(mao: LeituraDaMao, jogador: Jogador): readonly Carta[] {
   const vencidos = mao.cantosVencidos.filter((c) => c.jogador === jogador && !c.corrido);
-  if (vencidos.some((c) => CANTOS_FLOR.includes(c.canto))) return mao.cartasIniciais[jogador];
+  if (vencidos.some((c) => CANTOS_FLOR.includes(c.canto))) {
+    // Em dupla, a flor pode ser só do parceiro.
+    return mao.temFlorDe(jogador) ? mao.cartasIniciais[jogador] : [];
+  }
   if (vencidos.some((c) => CANTOS_ENVIDO.includes(c.canto))) return mao.cartasEnvidoDe(jogador);
   return [];
 }
@@ -126,14 +129,14 @@ const NOME_MARCA_PASSO = { ferro: 'Marca de Ferro', benta: 'Marca Benta', vidro:
  * cartas do envido ou da flor vencidos), benzeduras e vidros.
  */
 /** Cartas que ficaram na mão de quem venceu por "não quero" ou porque o outro foi ao baralho. */
-export function cartasGuardadas(mao: Mao, jogador: Jogador): readonly Carta[] {
+export function cartasGuardadas(mao: LeituraDaMao, jogador: Jogador): readonly Carta[] {
   if (mao.vencedor !== jogador) return [];
   if (mao.motivoFim !== 'nao_quero' && mao.motivoFim !== 'baralho') return [];
   return mao.cartasNaMao(jogador);
 }
 
 export function calcularGloria(
-  mao: Mao,
+  mao: LeituraDaMao,
   jogador: Jogador,
   niveis: NiveisBenzedura = {},
 ): ResumoGloria {

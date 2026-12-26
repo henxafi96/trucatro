@@ -1,0 +1,595 @@
+import { type Carta, compararCartas } from './cartas';
+import { type OpcoesEnvido, cartasDoEnvido, pontosEnvido, pontosFlor, temFlor } from './envido';
+import {
+  type Acao,
+  type Canto,
+  type CantoVencido,
+  type Evento,
+  type Jogador,
+  type LeituraDaMao,
+  type MotivoFim,
+  type MotivoPontos,
+  type Pendente,
+  type Vaza,
+  CANTO_TRUCO_POR_NIVEL,
+  VALOR_ENVIDO,
+  chaveAcao,
+  indiceDaCarta,
+  outro,
+  vencedorPorVazas,
+} from './mao';
+
+/**
+ * Truco em duplas: uma mão com quatro lugares na roda. Os lugares 0 e 2 são os dois jogadores
+ * (equipe 0) e os lugares 1 e 3 são os dois adversários da máquina (equipe 1). Joga-se na
+ * ordem 0, 1, 2, 3, a partir de quem é mão.
+ *
+ * O que muda em relação à `Mao` de 1 contra 1:
+ * - A vaza é da equipe da carta mais forte. Só é parda se as mais fortes forem de equipes diferentes.
+ * - Qualquer um da dupla responde ao canto do outro lado, e a resposta vale pelos dois.
+ * - Envido e flor: vale o maior da dupla. Empate fica com quem está mais perto do mão.
+ * - Ir ao baralho entrega a mão da dupla.
+ */
+export type Assento = 0 | 1 | 2 | 3;
+export const ASSENTOS: readonly Assento[] = [0, 1, 2, 3];
+export const equipeDe = (a: Assento): Jogador => (a % 2) as Jogador;
+export const parceiroDe = (a: Assento): Assento => ((a + 2) % 4) as Assento;
+export const proximoAssento = (a: Assento): Assento => ((a + 1) % 4) as Assento;
+/** Os quatro lugares na ordem de jogo, a partir de `a`. */
+export const rodaDesde = (a: Assento): Assento[] => ASSENTOS.map((k) => ((a + k) % 4) as Assento);
+/** Lugar de um dos dois jogadores. */
+export type AssentoJogador = 0 | 2;
+
+/** Num evento da dupla, `jogador` é a equipe e `assento` diz quem foi. */
+export type EventoDupla = Evento & { assento?: Assento };
+
+export interface VazaDupla {
+  primeiro: Assento;
+  cartas: [Carta | null, Carta | null, Carta | null, Carta | null];
+  /** Equipe que venceu; `null` = parda; `undefined` = ainda em jogo. */
+  vencedor?: Jogador | null;
+  /** Lugar da carta que levou a vaza (abre a próxima). */
+  ganhou?: Assento | null;
+  /** As cartas mais fortes empataram, mesmo que alguma regra tenha dado a parda a alguém. */
+  parda?: boolean;
+}
+
+type PorAssento<T> = [T, T, T, T];
+
+export interface OpcoesMaoDupla {
+  cartas: PorAssento<readonly Carta[]>;
+  mao: Assento;
+  valorFalta?: () => number;
+  deveEncerrar?: (mao: MaoDupla) => boolean;
+  /** Comparação de cada jogador (lugares 0 e 2): a carta dele contra a de um adversário. */
+  comparar?: [Comparador | undefined, Comparador | undefined];
+  regrasEnvido?: PorAssento<OpcoesEnvido>;
+  semEnvido?: boolean;
+  /** As regras abaixo valem para a equipe inteira. */
+  pardaPara?: Jogador;
+  naoSobeTruco?: Jogador;
+  semEnvidoPara?: Jogador;
+  /** Um dos adversários abre toda vaza (Pala Invisível). */
+  adversarioPrimeiro?: boolean;
+  trucoCorridoCheio?: Jogador;
+  /** Estas são só de quem tem o amuleto. */
+  envidoQualquerVaza?: readonly Assento[];
+  saci?: readonly AssentoJogador[];
+}
+
+export type Comparador = (minha: Carta, dele: Carta) => number;
+
+export class MaoDupla {
+  readonly mao: Assento;
+  readonly cartasIniciais: PorAssento<Carta[]>;
+  readonly eventos: EventoDupla[] = [];
+  readonly vazas: VazaDupla[] = [];
+  /** Tentos da mão, por equipe. */
+  readonly pontos: [number, number] = [0, 0];
+  readonly cantosVencidos: CantoVencido[] = [];
+  readonly regrasEnvido: PorAssento<OpcoesEnvido>;
+  readonly pardaPara: Jogador | null;
+  readonly semEnvido: boolean;
+  readonly adversarioPrimeiro: boolean;
+
+  private readonly o: OpcoesMaoDupla;
+  private readonly naMao: PorAssento<Carta[]>;
+  private readonly vistas: [VistaDaDupla, VistaDaDupla];
+  private vez: Assento;
+  private _pendente: Pendente | null = null;
+  private _quemCantou: Assento | null = null;
+  private trucoSuspenso: { p: Extract<Pendente, { tipo: 'truco' }>; quem: Assento } | null = null;
+  private _nivelTruco: 1 | 2 | 3 | 4 = 1;
+  private palavraTruco: Jogador | null = null;
+  private envidoEncerrado = false;
+  private saciDisponivel: AssentoJogador[];
+  private _terminada = false;
+  private _vencedor: Jogador | null = null;
+  private _motivoFim: MotivoFim | null = null;
+
+  constructor(o: OpcoesMaoDupla) {
+    for (const cs of o.cartas) if (cs.length !== 3) throw new Error('Cada jogador precisa de 3 cartas.');
+    this.o = o;
+    this.mao = o.mao;
+    this.cartasIniciais = o.cartas.map((c) => [...c]) as PorAssento<Carta[]>;
+    this.naMao = o.cartas.map((c) => [...c]) as PorAssento<Carta[]>;
+    this.regrasEnvido = o.regrasEnvido ?? [{}, {}, {}, {}];
+    this.pardaPara = o.pardaPara ?? null;
+    this.semEnvido = o.semEnvido ?? false;
+    this.adversarioPrimeiro = o.adversarioPrimeiro ?? false;
+    this.saciDisponivel = [...(o.saci ?? [])];
+    this.vez = this.quemAbre(o.mao);
+    this.vazas.push({ primeiro: this.vez, cartas: [null, null, null, null] });
+    this.vistas = [new VistaDaDupla(this, 0), new VistaDaDupla(this, 2)];
+  }
+
+  /** Quem abre a vaza que caberia a `a`: com a Pala Invisível, o adversário mais perto. */
+  quemAbre(a: Assento): Assento {
+    return this.adversarioPrimeiro && equipeDe(a) === 0 ? proximoAssento(a) : a;
+  }
+
+  // ---------- Leitura do estado ----------
+
+  /** A mão pelos olhos de um dos jogadores. É sempre o mesmo objeto para o mesmo lugar. */
+  vista(a: AssentoJogador): VistaDaDupla {
+    return this.vistas[a === 0 ? 0 : 1];
+  }
+  get terminada(): boolean {
+    return this._terminada;
+  }
+  get vencedor(): Jogador | null {
+    return this._vencedor;
+  }
+  get motivoFim(): MotivoFim | null {
+    return this._motivoFim;
+  }
+  get pendente(): Pendente | null {
+    return this._pendente;
+  }
+  /** Lugar de quem fez o canto pendente. */
+  get quemCantou(): Assento | null {
+    return this._quemCantou;
+  }
+  get nivelTruco(): 1 | 2 | 3 | 4 {
+    return this._nivelTruco;
+  }
+  /** Quem pode agir agora: o da vez ou, com canto pendente, qualquer um da outra dupla. */
+  get decidem(): Assento[] {
+    if (this._terminada) return [];
+    if (!this._pendente) return [this.vez];
+    const primeiro = proximoAssento(this._quemCantou!);
+    return [primeiro, parceiroDe(primeiro)];
+  }
+  get equipeQueDecide(): Jogador {
+    return this._pendente ? outro(this._pendente.cantou) : equipeDe(this.vez);
+  }
+  /** De quem é a vez de jogar carta, sem contar cantos pendentes. */
+  get assentoDaVez(): Assento {
+    return this.vez;
+  }
+  get vazaAtual(): VazaDupla {
+    return this.vazas[this.vazas.length - 1]!;
+  }
+  cartasNaMao(a: Assento): readonly Carta[] {
+    return this.naMao[a];
+  }
+  pontosEnvidoDe(a: Assento): number {
+    return pontosEnvido(this.cartasIniciais[a], this.regrasEnvido[a]);
+  }
+  temFlorDe(a: Assento): boolean {
+    return temFlor(this.cartasIniciais[a], this.regrasEnvido[a]);
+  }
+  pontosFlorDe(a: Assento): number {
+    return this.temFlorDe(a) ? pontosFlor(this.cartasIniciais[a], this.regrasEnvido[a]) : 0;
+  }
+  equipeTemFlor(e: Jogador): boolean {
+    return ASSENTOS.some((a) => equipeDe(a) === e && this.temFlorDe(a));
+  }
+  /** Quem da equipe tem mais pontos de envido (ou de flor); no empate, o mais perto do mão. */
+  melhorDaEquipe(e: Jogador, qual: 'envido' | 'flor'): { assento: Assento; pontos: number } {
+    let melhor: { assento: Assento; pontos: number } | null = null;
+    for (const a of rodaDesde(this.mao)) {
+      if (equipeDe(a) !== e) continue;
+      const pontos = qual === 'envido' ? this.pontosEnvidoDe(a) : this.pontosFlorDe(a);
+      if (!melhor || pontos > melhor.pontos) melhor = { assento: a, pontos };
+    }
+    return melhor!;
+  }
+
+  /** Compara a carta do jogador `a` (0 ou 2) com a de um adversário, com os amuletos dele. */
+  comparar(a: AssentoJogador, minha: Carta, dele: Carta): number {
+    return (this.o.comparar?.[a === 0 ? 0 : 1] ?? compararCartas)(minha, dele);
+  }
+
+  jaJogouNaPrimeira(a: Assento): boolean {
+    return this.vazas.length > 1 || this.vazas[0]!.cartas[a] !== null;
+  }
+
+  private janelaEnvidoAberta(a: Assento): boolean {
+    if (this.envidoEncerrado || this.o.semEnvidoPara === equipeDe(a)) return false;
+    const p = this._pendente;
+    if (p === null && this.o.envidoQualquerVaza?.includes(a) && this.vazaAtual.cartas[a] === null) return true;
+    if (this.jaJogouNaPrimeira(a)) return false;
+    if (p === null) return this._nivelTruco === 1;
+    return p.tipo === 'truco' && p.nivel === 2 && this.trucoSuspenso === null;
+  }
+
+  private podeCantarFlor(a: Assento): boolean {
+    if (!this.temFlorDe(a) || this.envidoEncerrado || this.jaJogouNaPrimeira(a)) return false;
+    return this._pendente?.tipo === 'envido' || this.janelaEnvidoAberta(a);
+  }
+
+  /** O que o jogador do lugar `a` pode fazer agora. */
+  acoesValidas(a: Assento): Acao[] {
+    if (!this.decidem.includes(a)) return [];
+    const e = equipeDe(a);
+    const acoes: Acao[] = [];
+    const cantar = (canto: Canto) => acoes.push({ tipo: 'cantar', canto });
+    const envidos = () => {
+      if (!this.janelaEnvidoAberta(a) || this.semEnvido) return;
+      cantar('envido');
+      cantar('real_envido');
+      cantar('falta_envido');
+    };
+    const p = this._pendente;
+    if (p === null) {
+      for (const carta of this.naMao[a]) acoes.push({ tipo: 'jogar', carta });
+      if (this._nivelTruco === 1) cantar('truco');
+      else if (this.palavraTruco === e && this._nivelTruco < 4 && this.o.naoSobeTruco !== e) {
+        cantar(CANTO_TRUCO_POR_NIVEL[(this._nivelTruco + 1) as 3 | 4]);
+      }
+      envidos();
+      if (this.podeCantarFlor(a)) cantar('flor');
+      acoes.push({ tipo: 'ir_ao_baralho' });
+      return acoes;
+    }
+    acoes.push({ tipo: 'quero' });
+    const ultimo = p.tipo === 'truco' ? null : p.cadeia[p.cadeia.length - 1];
+    if (ultimo !== 'flor') acoes.push({ tipo: 'nao_quero' });
+    switch (p.tipo) {
+      case 'envido':
+        if (ultimo !== 'falta_envido') {
+          if (!p.cadeia.includes('real_envido')) cantar('real_envido');
+          cantar('falta_envido');
+        }
+        if (this.podeCantarFlor(a)) cantar('flor');
+        break;
+      case 'flor':
+        if (ultimo === 'flor') cantar('contraflor');
+        if (ultimo !== 'contraflor_resto') cantar('contraflor_resto');
+        break;
+      case 'truco':
+        if (p.nivel < 4 && this.o.naoSobeTruco !== e) cantar(CANTO_TRUCO_POR_NIVEL[(p.nivel + 1) as 3 | 4]);
+        envidos();
+        if (this.podeCantarFlor(a)) cantar('flor');
+        break;
+    }
+    return acoes;
+  }
+
+  ehValida(a: Assento, acao: Acao): boolean {
+    const chave = chaveAcao(acao);
+    return this.acoesValidas(a).some((x) => chaveAcao(x) === chave);
+  }
+
+  /** Mates: cada um troca antes de jogar a sua primeira carta e antes de qualquer canto da mão. */
+  podeTrocar(a: Assento): boolean {
+    return !this._terminada && !this._pendente && !this.jaJogouNaPrimeira(a) && !this.eventos.some((e) => e.tipo === 'cantou');
+  }
+
+  trocarCartas(a: Assento, sai: readonly Carta[], entra: readonly Carta[]): void {
+    if (!this.podeTrocar(a)) throw new Error('Não dá mais para trocar cartas nesta mão.');
+    if (sai.length !== entra.length) throw new Error('Troca precisa do mesmo número de cartas.');
+    const indices = sai.map((c) => indiceDaCarta(this.naMao[a], c));
+    if (indices.some((k) => k < 0)) throw new Error('Carta para trocar não está na mão.');
+    sai.forEach((c, i) => {
+      this.naMao[a][indiceDaCarta(this.naMao[a], c)] = entra[i]!;
+      this.cartasIniciais[a][indiceDaCarta(this.cartasIniciais[a], c)] = entra[i]!;
+    });
+  }
+
+  // ---------- Execução ----------
+
+  aplicar(a: Assento, acao: Acao): void {
+    if (!this.ehValida(a, acao)) throw new Error(`Ação inválida agora para o lugar ${a}: ${chaveAcao(acao)}`);
+    switch (acao.tipo) {
+      case 'jogar':
+        return this.jogar(a, acao.carta);
+      case 'cantar':
+        return this.cantar(a, acao.canto);
+      case 'quero':
+        return this.quero(a);
+      case 'nao_quero':
+        return this.naoQuero(a);
+      case 'ir_ao_baralho':
+        return this.irAoBaralho(a);
+    }
+  }
+
+  private marcar(e: Jogador, pontos: number, motivo: MotivoPontos): void {
+    this.pontos[e] += pontos;
+    this.eventos.push({ tipo: 'pontos', jogador: e, pontos, motivo });
+    if (!this._terminada && this.o.deveEncerrar?.(this)) this.terminar(null, 'alvo');
+  }
+
+  private terminar(vencedor: Jogador | null, motivo: MotivoFim): void {
+    this._terminada = true;
+    this._vencedor = vencedor;
+    this._motivoFim = motivo;
+    this._pendente = null;
+    this.eventos.push({ tipo: 'fim', vencedor, motivo });
+  }
+
+  /**
+   * Resultado de uma vaza completa. Uma equipe vence se uma carta dela ganha das duas do outro
+   * lado; se nenhuma ganha, é parda. Comparar só entre equipes respeita os amuletos de cada jogador.
+   */
+  resolverVaza(cartas: PorAssento<Carta>, primeiro: Assento): { equipe: Jogador | null; assento: Assento | null } {
+    const vence = (a: Assento): boolean =>
+      ASSENTOS.every((b) => {
+        if (equipeDe(a) === equipeDe(b)) return true;
+        return equipeDe(a) === 0
+          ? this.comparar(a as AssentoJogador, cartas[a], cartas[b]) > 0
+          : this.comparar(b as AssentoJogador, cartas[b], cartas[a]) < 0;
+      });
+    let ganhou: Assento | null = null;
+    for (const a of rodaDesde(primeiro)) {
+      if (vence(a) && (ganhou === null || compararCartas(cartas[a], cartas[ganhou]) > 0)) ganhou = a;
+    }
+    return { equipe: ganhou === null ? null : equipeDe(ganhou), assento: ganhou };
+  }
+
+  /** Quem abre a vaza seguinte. */
+  abreDepois(primeiro: Assento, vencedor: Jogador | null, ganhou: Assento | null): Assento {
+    if (ganhou !== null) return this.quemAbre(ganhou);
+    // Parda que uma regra deu a uma equipe: abre o primeiro dela na ordem da vaza.
+    if (vencedor !== null) return this.quemAbre(rodaDesde(primeiro).find((a) => equipeDe(a) === vencedor)!);
+    return this.quemAbre(primeiro);
+  }
+
+  private jogar(a: Assento, carta: Carta): void {
+    const jogada = this.naMao[a].splice(indiceDaCarta(this.naMao[a], carta), 1)[0]!;
+    const vaza = this.vazaAtual;
+    vaza.cartas[a] = jogada;
+    this.eventos.push({ tipo: 'jogou', jogador: equipeDe(a), assento: a, carta: jogada });
+    if (vaza.cartas.some((c) => c === null)) {
+      this.vez = proximoAssento(a);
+      return;
+    }
+    let r = this.resolverVaza(vaza.cartas as PorAssento<Carta>, vaza.primeiro);
+    if (r.equipe === 1) r = this.tentarSaci(vaza) ?? r;
+    vaza.parda = r.equipe === null;
+    vaza.ganhou = r.assento;
+    vaza.vencedor = r.equipe ?? this.pardaPara;
+    this.eventos.push({ tipo: 'vaza', indice: this.vazas.length - 1, vencedor: vaza.vencedor });
+    const vencedor = vencedorPorVazas(this.vazas.map((v) => v.vencedor as Jogador | null), equipeDe(this.mao));
+    if (vencedor !== undefined) {
+      if (this._nivelTruco >= 2) {
+        this.cantosVencidos.push({ jogador: vencedor, canto: CANTO_TRUCO_POR_NIVEL[this._nivelTruco as 2 | 3 | 4], querido: true });
+      }
+      this.marcar(vencedor, this._nivelTruco, 'truco');
+      if (!this._terminada) this.terminar(vencedor, 'vazas');
+      return;
+    }
+    this.vez = this.abreDepois(vaza.primeiro, vaza.vencedor, r.assento);
+    this.vazas.push({ primeiro: this.vez, cartas: [null, null, null, null] });
+  }
+
+  /** Pito do Saci: a dupla ia perder a vaza, e a menor carta da mão de quem tem o amuleto que a vence entra no lugar. */
+  private tentarSaci(vaza: VazaDupla): { equipe: Jogador | null; assento: Assento | null } | null {
+    for (const s of this.saciDisponivel) {
+      const minha = vaza.cartas[s]!;
+      const opcoes = [...this.naMao[s]].sort((x, y) => this.comparar(s, x, y));
+      for (const entra of opcoes) {
+        const cartas = [...vaza.cartas] as PorAssento<Carta>;
+        cartas[s] = entra;
+        const r = this.resolverVaza(cartas, vaza.primeiro);
+        if (r.equipe !== 0) continue;
+        this.saciDisponivel = this.saciDisponivel.filter((x) => x !== s);
+        this.naMao[s][this.naMao[s].indexOf(entra)] = minha;
+        vaza.cartas[s] = entra;
+        this.eventos.push({ tipo: 'saci', jogador: 0, assento: s, sai: minha, entra });
+        return r;
+      }
+    }
+    return null;
+  }
+
+  private cantar(a: Assento, canto: Canto): void {
+    const e = equipeDe(a);
+    this.eventos.push({ tipo: 'cantou', jogador: e, assento: a, canto });
+    const p = this._pendente;
+    const suspender = () => {
+      if (p?.tipo === 'truco') this.trucoSuspenso = { p, quem: this._quemCantou! };
+    };
+    const pendurar = (novo: Pendente) => {
+      this._pendente = novo;
+      this._quemCantou = a;
+    };
+    switch (canto) {
+      case 'envido':
+      case 'real_envido':
+      case 'falta_envido':
+        suspender();
+        return pendurar({ tipo: 'envido', cadeia: [...(p?.tipo === 'envido' ? p.cadeia : []), canto], cantou: e });
+      case 'flor':
+        suspender();
+        if (this.equipeTemFlor(outro(e))) return pendurar({ tipo: 'flor', cadeia: ['flor'], cantou: e });
+        this.encerrarEnvido();
+        this.cantosVencidos.push({ jogador: e, canto: 'flor' });
+        return this.marcar(e, this.regrasEnvido[a].florVale ?? 3, 'flor');
+      case 'contraflor':
+      case 'contraflor_resto':
+        if (p?.tipo !== 'flor') throw new Error('Contraflor sem flor.');
+        return pendurar({ tipo: 'flor', cadeia: [...p.cadeia, canto], cantou: e });
+      case 'truco':
+      case 'retruco':
+      case 'vale_quatro':
+        // Subir em vez de responder equivale a aceitar o canto anterior.
+        if (p?.tipo === 'truco') this._nivelTruco = p.nivel;
+        return pendurar({ tipo: 'truco', nivel: (this._nivelTruco + 1) as 2 | 3 | 4, cantou: e });
+    }
+  }
+
+  private encerrarEnvido(): void {
+    this.envidoEncerrado = true;
+    this._pendente = this.trucoSuspenso?.p ?? null;
+    this._quemCantou = this.trucoSuspenso?.quem ?? null;
+    this.trucoSuspenso = null;
+  }
+
+  /** Equipe com o maior envido (ou flor) da roda; no empate, a de quem está mais perto do mão. */
+  private vencedorDaRoda(qual: 'envido' | 'flor'): Jogador {
+    const [a, b] = [this.melhorDaEquipe(0, qual), this.melhorDaEquipe(1, qual)];
+    if (a.pontos !== b.pontos) return a.pontos > b.pontos ? 0 : 1;
+    const roda = rodaDesde(this.mao);
+    return roda.indexOf(a.assento) < roda.indexOf(b.assento) ? 0 : 1;
+  }
+
+  private quero(a: Assento): void {
+    const e = equipeDe(a);
+    this.eventos.push({ tipo: 'quis', jogador: e, assento: a });
+    const p = this._pendente!;
+    if (p.tipo === 'truco') {
+      this._nivelTruco = p.nivel;
+      this.palavraTruco = e;
+      this._pendente = null;
+      this._quemCantou = null;
+      return;
+    }
+    const ultimo = p.cadeia[p.cadeia.length - 1]!;
+    const vencedor = this.vencedorDaRoda(p.tipo);
+    this.cantosVencidos.push({ jogador: vencedor, canto: ultimo, querido: true });
+    this.encerrarEnvido();
+    if (p.tipo === 'envido') {
+      const valor = p.cadeia.includes('falta_envido') ? this.falta() : somaEnvido(p.cadeia);
+      this.marcar(vencedor, valor, 'envido');
+    } else {
+      this.marcar(vencedor, ultimo === 'contraflor_resto' ? 6 + this.falta() : 6, ultimo === 'flor' ? 'flor_contra_flor' : 'contraflor');
+    }
+  }
+
+  private falta(): number {
+    return this.o.valorFalta?.() ?? 12;
+  }
+
+  private naoQuero(a: Assento): void {
+    this.eventos.push({ tipo: 'nao_quis', jogador: equipeDe(a), assento: a });
+    const p = this._pendente!;
+    if (p.tipo === 'truco') {
+      const nivel = (this.o.trucoCorridoCheio === p.cantou ? p.nivel : Math.max(2, p.nivel - 1)) as 2 | 3 | 4;
+      this.cantosVencidos.push({ jogador: p.cantou, canto: CANTO_TRUCO_POR_NIVEL[nivel], corrido: true });
+      this.marcar(p.cantou, p.nivel - 1, 'truco_nao_querido');
+      if (!this._terminada) this.terminar(p.cantou, 'nao_quero');
+      return;
+    }
+    const anterior = p.cadeia[p.cadeia.length - 2];
+    this.cantosVencidos.push({ jogador: p.cantou, canto: anterior ?? p.tipo, corrido: true });
+    this.encerrarEnvido();
+    if (p.tipo === 'envido') this.marcar(p.cantou, Math.max(1, somaEnvido(p.cadeia.slice(0, -1))), 'envido_nao_querido');
+    else this.marcar(p.cantou, anterior === 'contraflor' ? 6 : 4, 'contraflor_nao_querida');
+  }
+
+  private irAoBaralho(a: Assento): void {
+    this.eventos.push({ tipo: 'foi_ao_baralho', jogador: equipeDe(a), assento: a });
+    const vencedor = outro(equipeDe(a));
+    if (this._nivelTruco >= 2) {
+      this.cantosVencidos.push({ jogador: vencedor, canto: CANTO_TRUCO_POR_NIVEL[this._nivelTruco as 2 | 3 | 4], corrido: true });
+    }
+    this.marcar(vencedor, this._nivelTruco, 'baralho');
+    if (!this._terminada) this.terminar(vencedor, 'baralho');
+  }
+}
+
+function somaEnvido(cadeia: readonly string[]): number {
+  return cadeia.reduce((s, c) => s + (VALOR_ENVIDO[c as keyof typeof VALOR_ENVIDO] ?? 0), 0);
+}
+
+/**
+ * A mão em dupla vista por um dos jogadores, com a mesma cara de uma `Mao` de 1 contra 1:
+ * 0 é "eu e a minha dupla" e 1 é a dupla adversária. É por ela que a Glória e os amuletos
+ * contam. Tudo o que a dupla vence vale para os dois, e cada um pontua com as próprias
+ * cartas: numa vaza da dupla, contam a carta que matou e a do parceiro.
+ */
+export class VistaDaDupla implements LeituraDaMao {
+  constructor(
+    readonly dupla: MaoDupla,
+    readonly assento: AssentoJogador,
+  ) {}
+
+  get mao(): Jogador {
+    return equipeDe(this.dupla.mao);
+  }
+  get eventos(): readonly EventoDupla[] {
+    return this.dupla.eventos;
+  }
+  get pontos(): readonly [number, number] {
+    return this.dupla.pontos;
+  }
+  get cantosVencidos(): readonly CantoVencido[] {
+    return this.dupla.cantosVencidos;
+  }
+  get terminada(): boolean {
+    return this.dupla.terminada;
+  }
+  get vencedor(): Jogador | null {
+    return this.dupla.vencedor;
+  }
+  get motivoFim(): MotivoFim | null {
+    return this.dupla.motivoFim;
+  }
+  get pendente(): Pendente | null {
+    return this.dupla.pendente;
+  }
+  get nivelTruco(): 1 | 2 | 3 | 4 {
+    return this.dupla.nivelTruco;
+  }
+  get semEnvido(): boolean {
+    return this.dupla.semEnvido;
+  }
+  /** Equipe que decide. Para saber se é a sua vez mesmo, veja `minhaVez`. */
+  get quemDecide(): Jogador {
+    return this.dupla.equipeQueDecide;
+  }
+  get minhaVez(): boolean {
+    return this.dupla.decidem.includes(this.assento);
+  }
+  /** Cada vaza com a minha carta e a mais forte dos adversários. */
+  get vazas(): Vaza[] {
+    return this.dupla.vazas.map((v) => {
+      const deles = [v.cartas[1], v.cartas[3]].filter((c): c is Carta => c !== null).sort((x, y) => compararCartas(y, x));
+      return { primeiro: equipeDe(v.primeiro), cartas: [v.cartas[this.assento], deles[0] ?? null], vencedor: v.vencedor, parda: v.parda };
+    });
+  }
+  get cartasIniciais(): [Carta[], Carta[]] {
+    const c = this.dupla.cartasIniciais;
+    return [c[this.assento], [...c[1], ...c[3]]];
+  }
+  cartasNaMao(j: Jogador): readonly Carta[] {
+    return j === 0 ? this.dupla.cartasNaMao(this.assento) : [...this.dupla.cartasNaMao(1), ...this.dupla.cartasNaMao(3)];
+  }
+  /** Os meus pontos; do outro lado, o maior da dupla. */
+  pontosEnvidoDe(j: Jogador): number {
+    return j === 0 ? this.dupla.pontosEnvidoDe(this.assento) : this.dupla.melhorDaEquipe(1, 'envido').pontos;
+  }
+  cartasEnvidoDe(j: Jogador): Carta[] {
+    const a = j === 0 ? this.assento : this.dupla.melhorDaEquipe(1, 'envido').assento;
+    return cartasDoEnvido(this.dupla.cartasIniciais[a], this.dupla.regrasEnvido[a]);
+  }
+  temFlorDe(j: Jogador): boolean {
+    return j === 0 ? this.dupla.temFlorDe(this.assento) : this.dupla.equipeTemFlor(1);
+  }
+  pontosFlorDe(j: Jogador): number {
+    return j === 0 ? this.dupla.pontosFlorDe(this.assento) : this.dupla.melhorDaEquipe(1, 'flor').pontos;
+  }
+  acoesValidas(): Acao[] {
+    return this.dupla.acoesValidas(this.assento);
+  }
+  podeTrocar(j: Jogador): boolean {
+    return j === 0 && this.dupla.podeTrocar(this.assento);
+  }
+  trocarCartas(j: Jogador, sai: readonly Carta[], entra: readonly Carta[]): void {
+    if (j !== 0) throw new Error('Só dá para trocar as próprias cartas.');
+    this.dupla.trocarCartas(this.assento, sai, entra);
+  }
+}

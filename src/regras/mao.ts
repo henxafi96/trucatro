@@ -34,6 +34,8 @@ export interface Vaza {
   cartas: [Carta | null, Carta | null];
   /** Quem venceu a vaza; `null` = parda; `undefined` = ainda em jogo. */
   vencedor?: Jogador | null;
+  /** Só em dupla: a vaza empatou na carta mais forte, que pode não ser a sua. */
+  parda?: boolean;
 }
 
 export type MotivoPontos =
@@ -76,6 +78,34 @@ export interface CantoVencido {
   corrido?: boolean;
 }
 
+/**
+ * O que a Glória, os amuletos, a corrida e a tela leem de uma mão. A `Mao` de 1 contra 1 é
+ * uma, e a visão de cada jogador numa mão em dupla (`VistaDaDupla`) é outra.
+ */
+export interface LeituraDaMao {
+  readonly mao: Jogador;
+  readonly cartasIniciais: [Carta[], Carta[]];
+  readonly eventos: readonly Evento[];
+  readonly vazas: readonly Vaza[];
+  readonly pontos: readonly [number, number];
+  readonly cantosVencidos: readonly CantoVencido[];
+  readonly semEnvido: boolean;
+  readonly terminada: boolean;
+  readonly vencedor: Jogador | null;
+  readonly motivoFim: MotivoFim | null;
+  readonly pendente: Pendente | null;
+  readonly nivelTruco: 1 | 2 | 3 | 4;
+  readonly quemDecide: Jogador;
+  cartasNaMao(j: Jogador): readonly Carta[];
+  pontosEnvidoDe(j: Jogador): number;
+  cartasEnvidoDe(j: Jogador): Carta[];
+  temFlorDe(j: Jogador): boolean;
+  pontosFlorDe(j: Jogador): number;
+  acoesValidas(): Acao[];
+  podeTrocar(j: Jogador): boolean;
+  trocarCartas(j: Jogador, sai: readonly Carta[], entra: readonly Carta[]): void;
+}
+
 export interface OpcoesMao {
   /** As 3 cartas de cada jogador. */
   cartas: [readonly Carta[], readonly Carta[]];
@@ -110,12 +140,12 @@ export interface OpcoesMao {
   trucoCorridoCheio?: Jogador;
 }
 
-const VALOR_ENVIDO: Record<Exclude<CantoEnvido, 'falta_envido'>, number> = {
+export const VALOR_ENVIDO: Record<Exclude<CantoEnvido, 'falta_envido'>, number> = {
   envido: 2,
   real_envido: 3,
 };
 
-const CANTO_TRUCO_POR_NIVEL: Record<2 | 3 | 4, CantoTruco> = {
+export const CANTO_TRUCO_POR_NIVEL: Record<2 | 3 | 4, CantoTruco> = {
   2: 'truco',
   3: 'retruco',
   4: 'vale_quatro',
@@ -160,7 +190,7 @@ export function vencedorPorVazas(
   return mao;
 }
 
-export class Mao {
+export class Mao implements LeituraDaMao {
   readonly mao: Jogador;
   /** As 3 cartas com que cada um ficou para a mão (depois de trocas com mate). Base do envido e da flor. */
   readonly cartasIniciais: [Carta[], Carta[]];
