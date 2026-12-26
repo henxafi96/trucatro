@@ -67,6 +67,7 @@ export function confirmar(cena: Phaser.Scene, pergunta: string, rotuloSim: strin
       aoNao();
     }),
   );
+  return cont;
 }
 
 const NOME_VELOCIDADE = { lenta: 'lenta', normal: 'normal', rapida: 'rápida' } as const;

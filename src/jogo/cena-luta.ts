@@ -922,7 +922,7 @@ export class CenaLuta extends Phaser.Scene {
   }
 }
 
-function rotuloDaAcao(a: Acao): { rotulo: string; cor: number } {
+export function rotuloDaAcao(a: Acao): { rotulo: string; cor: number } {
   switch (a.tipo) {
     case 'cantar':
       return { rotulo: NOME_CANTO[a.canto], cor: a.canto.includes('flor') ? COR_FLOR : a.canto.includes('envido') ? CORES.tinta : CORES.colorado };

@@ -184,7 +184,7 @@ describe('luta entre equipes em vários aparelhos', () => {
   it('recado só chega aos parceiros', () => {
     const { rede, todos } = comecar(6);
     const ouviram: number[] = [];
-    todos.forEach((s, i) => s.ouvir({ aoTrocarLuta() {}, aoLance() {}, aoMudar() {}, aoEstado() {}, aoRecado: () => ouviram.push(i) }));
+    todos.forEach((s, i) => s.ouvir({ aoTrocarLuta() {}, aoLance() {}, aoMudar() {}, aoEstado() {}, aoRecusarBaralho() {}, aoRecado: () => ouviram.push(i) }));
     todos[1]!.equipes.mandarRecado(2);
     rede.entregar();
     expect(ouviram.sort()).toEqual([3, 5]);

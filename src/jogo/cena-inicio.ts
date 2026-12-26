@@ -6,6 +6,7 @@ import { carregarCorrida, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
 import { mostrarEscolhaDoBaralho, mostrarOrdemDasCartas } from './paineis';
 import { temConvite } from './cena-sala-dupla';
+import { conviteDasEquipes } from './sessao-equipes';
 import { codigoDoConvite } from './sessao-online';
 import { nomesDoAdversario } from './textos';
 import { mostrarMinhasCorridas, registrarCorrida } from './registro';
@@ -32,6 +33,11 @@ export class CenaInicio extends Phaser.Scene {
     const convite = codigoDoConvite();
     if (convite) {
       this.scene.start('sala', { convite });
+      return;
+    }
+    const equipes = conviteDasEquipes();
+    if (equipes) {
+      this.scene.start('sala-equipes', { n: equipes.n, convite: equipes.codigo });
       return;
     }
     aoGirar(this, () => this.scene.restart());

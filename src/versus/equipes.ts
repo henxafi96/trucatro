@@ -1,5 +1,5 @@
 import { type Acao, type Assento, type DadosLutaEquipes, type Jogador, LutaEquipes, type Roda, assentosDe, equipeDe, parceirosDe } from '../regras';
-import { type Perfil, perfilLimpo } from './duelo';
+import { type Perfil, SEM_NOME, perfilLimpo } from './duelo';
 
 /**
  * Versus entre duas equipes de pessoas (2x2, ou 3x3 com testa), um aparelho para cada uma.
@@ -50,6 +50,8 @@ export interface OuvinteEquipes {
   aoMudar(): void;
   /** Um parceiro mandou o recado `i`. */
   aoRecado(de: Assento, i: number): void;
+  /** Um parceiro não topou ir ao baralho. */
+  aoRecusarBaralho(de: Assento): void;
 }
 
 export class Equipes {
@@ -67,7 +69,7 @@ export class Equipes {
   constructor(
     readonly anfitriao: boolean,
     n: Roda,
-    private readonly perfil: Perfil,
+    private perfil: Perfil,
     /** Manda a todos ou só a uma pessoa. */
     private readonly enviar: (m: MensagemEquipes, para?: Pessoa) => void,
     private readonly ouvinte: OuvinteEquipes,
@@ -95,8 +97,10 @@ export class Equipes {
   lugarDe(p: Pessoa): Assento {
     return this.estado.mesa.indexOf(p) as Assento;
   }
+  /** Quem senta no lugar `a` da mesa, ou `null` se ainda não entrou. Sem nome, é "Jogador 3". */
   perfilDe(a: Assento): Perfil | null {
-    return this.estado.perfis[this.estado.mesa[a]!] ?? null;
+    const p = this.estado.perfis[this.estado.mesa[a]!];
+    return p ? { ...p, nome: p.nome === SEM_NOME ? `Jogador ${this.estado.mesa[a]! + 1}` : p.nome } : null;
   }
   /** Lutas vencidas contando a atual, se já terminou. */
   get placarDaSala(): [number, number] {
@@ -124,6 +128,14 @@ export class Equipes {
   /** Manda o meu nome ao anfitrião. */
   apresentar(): void {
     if (!this.anfitriao) this.enviar({ t: 'ola', perfil: this.perfil }, 0);
+  }
+  /** Mudei de nome ou de retrato na sala de espera. */
+  mudarPerfil(perfil: Perfil): void {
+    this.perfil = perfil;
+    if (!this.anfitriao) return this.apresentar();
+    this.estado.perfis[0] = perfilLimpo(perfil);
+    this.anunciar();
+    this.ouvinte.aoMudar();
   }
   /** Mudou quem está na sala. `presentes` são as pessoas ligadas agora. */
   ligacaoMudou(presentes: readonly Pessoa[]): void {
@@ -254,8 +266,10 @@ export class Equipes {
       this.pedidoDeBaralho = { de, momento: m.momento };
       this.ouvinte.aoMudar();
     } else if (m.t === 'baralho!' && this.esperandoBaralho && m.momento === this.meuPedido!.momento) {
-      if (!m.sim) this.meuPedido = null;
-      else if (!this.meuPedido!.topou.includes(de)) this.meuPedido!.topou.push(de);
+      if (!m.sim) {
+        this.meuPedido = null;
+        this.ouvinte.aoRecusarBaralho(de);
+      } else if (!this.meuPedido!.topou.includes(de)) this.meuPedido!.topou.push(de);
       if (this.meuPedido?.topou.length === parceirosDe(eu, this.n).length) this.jogar({ tipo: 'ir_ao_baralho' });
       this.ouvinte.aoMudar();
     }
