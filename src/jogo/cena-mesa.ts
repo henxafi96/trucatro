@@ -50,6 +50,7 @@ import {
   teclasDoRotulo,
 } from './desenho';
 import { atalho, temMouse } from './teclado';
+import { comToque } from './toque-iphone';
 import { fundoFixo } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
@@ -635,7 +636,7 @@ export class CenaMesa extends Phaser.Scene {
       // No computador: a carta sobe com o mouse por cima e as teclas 1, 2 e 3 jogam (ou marcam).
       const tecla = String(i + 1);
       const tocavel = (aoTocar: () => void) => {
-        carta.setInteractive({ useHandCursor: true });
+        comToque(carta).setInteractive({ useHandCursor: true });
         carta.on('pointerup', aoTocar);
         carta.on('pointerover', (p: Phaser.Input.Pointer) => {
           if (!p.wasTouch && !this.distribuindo) carta.y = y - 14;
@@ -706,7 +707,7 @@ export class CenaMesa extends Phaser.Scene {
       // Deitada: uma coluna de botões à direita, centralizada na altura.
       const passoB = Math.min(84, 600 / Math.max(1, botoes.length));
       const y0 = TELA_A / 2 - ((botoes.length - 1) * passoB) / 2;
-      botoes.forEach((b, i) => add(criarBotao(this, 1141, y0 + i * passoB, 250, Math.min(72, passoB - 10), b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i))));
+      botoes.forEach((b, i) => add(comToque(criarBotao(this, 1141, y0 + i * passoB, 250, Math.min(72, passoB - 10), b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i)))));
     } else {
       const colunas = 4;
       const largB = 160;
@@ -717,7 +718,7 @@ export class CenaMesa extends Phaser.Scene {
         const lin = Math.floor(i / colunas);
         const noLinha = Math.min(colunas, botoes.length - lin * colunas);
         const x = LARGURA / 2 + (col - (noLinha - 1) / 2) * (largB + 12);
-        add(criarBotao(this, x, y0 + lin * passoB, largB, altB, b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i)));
+        add(comToque(criarBotao(this, x, y0 + lin * passoB, largB, altB, b.rotulo, b.cor, b.acao, teclasDaMesa(b.rotulo, i))));
       });
     }
     const colB = D ? { x: 1141, yDica: 40, yEspera: TELA_A / 2, larg: 240 } : { x: LARGURA / 2, yDica: this.lugarDaDica.y, yEspera: 1160, larg: 640 };

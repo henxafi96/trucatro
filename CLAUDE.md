@@ -20,7 +20,7 @@ Roguelike de truco gaudério em TypeScript. O dono do projeto não programa: tod
 
 - Visual (decisão do dono): gravura em linóleo do pampa, quatro tintas. Cores só de `src/jogo/paleta.ts` (`PALETA` para textos, `CORES` de `gravura.ts` para preencher); blocos com `placa`, `recorte`, `contorno` e afins, borda reta e sombra dura. Nada de degradê, desfoque, canto redondo, transparência, itálico ou rótulo todo em maiúsculas. Letra Bitter (600, 800, 900), que não tem ← → ≥ ✓. Chapéu sempre de aba curta com barbicacho; o dono não quer nada que lembre México.
 
-- Som (decisão do dono, dez/2026): mistura de três estilos, feitos por conta em `scripts/sons/` (`MISTURA` em `estilos.ts` diz qual estilo cada momento usa; `npm run sons` gera `public/sons/`, precisa do ffmpeg). Tudo toca por `src/jogo/som.ts`: `tocar`, `somDoEvento` (lances da mão, nos três modos) e `fundoDaMesa`. O navegador do iPhone não deixa o jogo vibrar; `vibrar` só funciona no Android.
+- Som (decisão do dono, dez/2026): mistura de três estilos, feitos por conta em `scripts/sons/` (`MISTURA` em `estilos.ts` diz qual estilo cada momento usa; `npm run sons` gera `public/sons/`, precisa do ffmpeg). Tudo toca por `src/jogo/som.ts`: `tocar`, `somDoEvento` (lances da mão, nos três modos) e `fundoDaMesa`. `vibrar` só funciona no Android. O iPhone só dá um toque curto onde o dedo encosta: carta ou botão da mesa que deve dar esse toque passa por `comToque` (`toque-iphone.ts`, um interruptor do sistema invisível por cima; testado pelo dono no aparelho dele).
 
 ## Comandos
 
