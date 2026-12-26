@@ -14,6 +14,8 @@ export interface Configuracoes {
   somDeFundo: boolean;
   /** Gritos gravados nos cantos. */
   vozes: boolean;
+  /** Com que voz o jogador canta. */
+  minhaVoz: 'masculina' | 'feminina';
   /** Vibração (no iPhone, só um toque curto onde o dedo encosta). */
   vibrar: boolean;
   /** Liga as ferramentas de teste no menu. */
@@ -30,6 +32,7 @@ const PADRAO: Configuracoes = {
   sons: true,
   somDeFundo: true,
   vozes: true,
+  minhaVoz: 'feminina',
   vibrar: true,
   modoTeste: false,
 };

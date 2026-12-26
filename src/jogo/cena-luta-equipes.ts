@@ -287,7 +287,7 @@ export class CenaLutaEquipes extends Phaser.Scene {
     this.fecharPergunta();
     for (const e of novos) {
       this.reagir(e);
-      somDoEvento(e, e.tipo === 'vaza' ? e.vencedor === this.minha : 'jogador' in e && this.autor(e) === this.eu);
+      somDoEvento(e, e.tipo === 'vaza' ? e.vencedor === this.minha : 'jogador' in e && this.autor(e) === this.eu, 'jogador' in e ? (this.equipes.perfilDe(this.autor(e))?.retrato ?? null) : null);
     }
     if (this.luta.mao.terminada) return this.fimDaMao();
     this.desenhar();
