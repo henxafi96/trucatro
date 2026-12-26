@@ -1,22 +1,20 @@
 /**
- * Gera as frentes das cartas em public/cartas/ (npx tsx scripts/cartas/gerar.ts).
- * Rode de novo depois de mexer nos desenhos.
+ * Gera as frentes e o verso das cartas em public/cartas/ (npx tsx scripts/cartas/gerar.ts).
+ * Cada uma sai em três larguras, porque o navegador não reduz bem um traço tão fino.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { svgCarta } from './carta';
+import { join } from 'node:path';
+import { gravar, pasta } from '../gravura/base';
+import { svgCarta, svgVerso } from './carta';
 import type { Naipe } from './naipes';
 
-const destino = join(dirname(fileURLToPath(import.meta.url)), '../../public/cartas');
-mkdirSync(destino, { recursive: true });
+const destino = pasta('cartas');
 const NAIPES: Naipe[] = ['espadas', 'paus', 'copas', 'ouros'];
 const NUMEROS = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12];
-let n = 0;
-for (const s of NAIPES) {
-  for (const num of NUMEROS) {
-    writeFileSync(join(destino, `${s}-${num}.svg`), svgCarta(num, s));
-    n++;
-  }
+const TAMANHOS = { g: 400, m: 200, p: 100 };
+
+const artes: [string, string][] = [['verso', svgVerso()]];
+for (const s of NAIPES) for (const n of NUMEROS) artes.push([`${s}-${n}`, svgCarta(n, s)]);
+for (const [nome, svg] of artes) {
+  for (const [t, larg] of Object.entries(TAMANHOS)) await gravar(svg, join(destino, `${nome}-${t}.webp`), larg);
 }
-console.log(`${n} cartas em ${destino}`);
+console.log(`${artes.length} cartas em ${destino}`);
