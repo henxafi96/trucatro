@@ -85,11 +85,11 @@ export class SessaoDupla {
   querDoParceiro: Quer = null;
   meuBaralho: IdBaralho | null = null;
   baralhoDoParceiro: IdBaralho | null = null;
-  /** Pedido do convidado que ainda não voltou. */
+  /** Fiz um pedido que ainda não saiu em `proximo()`: até lá não faço outro (toque duplo). */
   esperandoResposta = false;
 
   /** Lances recebidos (convidado) ou pedidos (anfitrião) que a tela ainda não mostrou. */
-  private fila: { l: LanceDupla; n: number; conta?: number; meu?: boolean }[] = [];
+  private fila: { l: LanceDupla; n: number; conta?: number; meu?: boolean; adversario?: boolean }[] = [];
   private meuPonto = -1;
   private pontoDoParceiro = -1;
   private minhaMaoPronta = -1;
@@ -144,10 +144,10 @@ export class SessaoDupla {
   get parceiroPronto(): boolean {
     return this.maoProntaDoParceiro === this.maoAgora;
   }
-  /** Começo da mão: ninguém joga nem canta até os dois dizerem que já usaram mates e causos. */
+  /** Começo da mão: ninguém faz o primeiro lance até os dois dizerem que já usaram mates e causos. */
   get preparando(): boolean {
     const mao = this.dupla?.mesa?.maoAtual;
-    return !!mao && !mao.terminada && !(this.estouPronto && this.parceiroPronto);
+    return !!mao && !mao.terminada && mao.eventos.length === 0 && !(this.estouPronto && this.parceiroPronto);
   }
   /** Estou esperando o parceiro dizer se vamos ao baralho. */
   get esperandoBaralho(): boolean {
@@ -163,6 +163,9 @@ export class SessaoDupla {
   /** A tela da sala avisa aqui cada mudança da ligação. */
   ligacaoMudou(): void {
     this.esperandoResposta = false;
+    // Um pedido de baralho feito antes da queda pode ter se perdido: quem quiser pede de novo.
+    this.meuBaralhoEm = -1;
+    this.baralhoDeleEm = -1;
     if (this.ligada) {
       this.canal!.enviar({ t: 'baralho', id: this.meuBaralho });
       if (this.anfitriao) this.mandarEstado();
@@ -219,8 +222,9 @@ export class SessaoDupla {
         return;
       case 'baralho?':
         this.baralhoDeleEm = m.n;
-        if (this.parceiroQuerBaralho) return this.aoAvisar({ t: 'baralho?' });
-        this.canal?.enviar({ t: 'baralho!', n: m.n, sim: false });
+        // Se a minha tela ainda não chegou ao lance do pedido, ele espera (veja `proximo`).
+        if (m.n < this.ponto) this.canal?.enviar({ t: 'baralho!', n: m.n, sim: false });
+        else this.avisarBaralho();
         return;
       case 'baralho!':
         if (m.n !== this.ponto || !this.esperandoBaralho) return;
@@ -231,6 +235,10 @@ export class SessaoDupla {
       case 'recado':
         return this.aoAvisar({ t: 'recado', i: m.i });
     }
+  }
+
+  private avisarBaralho(): void {
+    if (this.parceiroQuerBaralho) this.aoAvisar({ t: 'baralho?' });
   }
 
   private mandarEstado(): void {
@@ -339,6 +347,7 @@ export class SessaoDupla {
     if (!this.dupla || !this.ligada || this.esperandoResposta) return;
     const n = this.dupla.quantosLances;
     if (this.anfitriao) {
+      this.esperandoResposta = true;
       this.fila.push({ l, n, meu: true });
       this.aoAvisar({ t: 'lance' });
     } else this.esperandoResposta = this.canal!.enviar({ t: 'peco', n, l });
@@ -382,7 +391,12 @@ export class SessaoDupla {
   proximo(): LanceMostrado | null {
     const d = this.dupla;
     if (!d) return null;
-    if (this.anfitriao) return this.proximoDoAnfitriao(d);
+    const r = this.anfitriao ? this.proximoDoAnfitriao(d) : this.proximoDoConvidado(d);
+    if (r) this.avisarBaralho();
+    return r;
+  }
+
+  private proximoDoConvidado(d: CorridaDupla): LanceMostrado | null {
     const f = this.fila.shift();
     if (!f) return null;
     this.esperandoResposta = false;
@@ -407,9 +421,10 @@ export class SessaoDupla {
     if (!this.ligada || !d.mesa) return null;
     while (this.fila.length) {
       const f = this.fila.shift()!;
+      if (f.meu) this.esperandoResposta = false;
       const r = this.pedidoVale(d, f) ? this.executar(d, f.l) : null;
       if (r) return r;
-      if (!f.meu) this.canal!.enviar({ t: 'nao' });
+      if (!f.meu && !f.adversario) this.canal!.enviar({ t: 'nao' });
     }
     if (!this.jaSegui || !this.parceiroJaSeguiu) return null;
     const mao = d.mesa.maoAtual;
@@ -417,13 +432,13 @@ export class SessaoDupla {
     return this.executar(d, { tipo: d.mesa.resultado ? 'concluir' : 'dar' });
   }
 
-  private pedidoVale(d: CorridaDupla, f: { l: LanceDupla; n: number; meu?: boolean }): boolean {
+  private pedidoVale(d: CorridaDupla, f: { l: LanceDupla; n: number; meu?: boolean; adversario?: boolean }): boolean {
     const l = f.l;
     if (!('lugar' in l)) return false;
-    // Um "quero" atrasado não pode cair em cima de outro canto.
-    if (l.tipo === 'falar' && f.n !== d.quantosLances) return false;
+    // Pedido feito antes de outro lance sair: um "quero" atrasado cairia em outro canto, e um repetido valeria duas vezes.
+    if (f.n !== d.quantosLances) return false;
     if ((l.tipo === 'falar' || l.tipo === 'jogar') && this.preparando) return false;
-    return f.meu || l.lugar === this.parceiro;
+    return l.lugar === (f.meu ? this.lugar : this.parceiro) || (!!f.adversario && equipeDe(l.lugar) === 1);
   }
 
   private executar(d: CorridaDupla, l: LanceDupla): LanceMostrado | null {
@@ -476,7 +491,7 @@ export class SessaoDupla {
       progressoDoJogador: mesa.gloria / mesa.metaGloria,
       raiva: mesa.raiva,
     });
-    this.fila.push({ l: this.lanceDaAcao(a, acao), n: d.quantosLances, meu: true });
+    this.fila.push({ l: this.lanceDaAcao(a, acao), n: d.quantosLances, adversario: true });
     this.aoAvisar({ t: 'lance' });
   }
 

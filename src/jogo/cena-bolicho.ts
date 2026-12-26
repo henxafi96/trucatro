@@ -21,6 +21,7 @@ import { desenharCouro, desenharMadeira, fundoFixo } from './cenario';
 import { config } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, criarFichaCauso, mostrarBaralho, mostrarMala, mostrarOrdemDasCartas } from './paineis';
+import { acompanharDupla, itemSairDaDupla, situacaoDoParceiro } from './dupla';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import { registrarCorrida } from './registro';
 import { NOME_BENZIVEL, descricaoAmuleto, ondeUsarCauso, rotuloAmuleto } from './textos';
@@ -58,7 +59,15 @@ export class CenaBolicho extends Phaser.Scene {
     });
     this.camada = this.add.container(0, 0);
     this.desenhar();
+    if (this.corrida.emDupla) this.mostrarParceiro();
     if (this.corrida.malaAberta) this.abrirMala();
+  }
+
+  /** Em dupla: uma linha embaixo do cabeçalho com o que o parceiro está fazendo. */
+  private mostrarParceiro() {
+    const aviso = texto(this, TELA_L / 2, PAISAGEM ? 108 : 140, '', 17, '#ffd76a', { fontStyle: 'italic', stroke: '#16100a', strokeThickness: 4 }).setDepth(20);
+    const sessao = acompanharDupla(this, () => aviso.setText(situacaoDoParceiro(sessao!)));
+    if (sessao) aviso.setText(situacaoDoParceiro(sessao));
   }
 
   /** Título de seção com linha fina e a dica bem discreta à direita. */
@@ -243,7 +252,7 @@ export class CenaBolicho extends Phaser.Scene {
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
     ];
-    if (config.modoTeste) {
+    if (config.modoTeste && !c.emDupla) {
       itens.push(
         {
           rotulo: 'Teste: +20 pila',
@@ -271,7 +280,7 @@ export class CenaBolicho extends Phaser.Scene {
         },
       );
     }
-    itens.push({
+    itens.push(c.emDupla ? itemSairDaDupla(this) : {
       rotulo: 'Abandonar corrida',
       discreto: true,
       acao: () =>
