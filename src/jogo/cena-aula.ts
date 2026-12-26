@@ -1,0 +1,630 @@
+import Phaser from 'phaser';
+import {
+  AULAS,
+  type Acao,
+  type AlvoDaAula,
+  type Aula,
+  AulaEmAndamento,
+  type Carta,
+  type Curso,
+  NOME_CURSO,
+  acaoDaAula,
+  aulasDo,
+  cartaDaAula,
+  mesmaCarta,
+} from '../regras';
+import { CenaBolicho } from './cena-bolicho';
+import { type AtalhoMesa, type BotaoMesa, CenaMesa, type LayoutMesa, layoutMesa } from './cena-mesa';
+import { fundoFixo } from './cenario';
+import { esperaBot, fatorEspera } from './configuracoes';
+import { CORES, LARGURA, LARG_FUNDO, PAISAGEM, TELA_A, TELA_L, abrirPainel, aoGirar, cabecalho, criarBotao, criarVerso, desenharFolha, texto } from './desenho';
+import { contorno, recorte, tento } from './gravura';
+import { mostrarComoJogar, mostrarListaDeBotoes } from './menu';
+import { PALETA } from './paleta';
+import { naoGuardar } from './salvar';
+import { aulasFeitas, marcarAula } from './salvar-aulas';
+import { tocar } from './som';
+import { registrarPainel } from './teclado';
+import { NOME_CANTO, nomesDoAdversario } from './textos';
+
+/** Quem dá a aula de cada curso (retratos de public/retratos). */
+const MESTRE: Record<Curso, { retrato: string; nome: string }> = {
+  truco: { retrato: 'comadre', nome: 'Comadre' },
+  corrida: { retrato: 'bolicheiro', nome: 'Bolicheiro' },
+};
+
+interface Area {
+  x: number;
+  y: number;
+  larg: number;
+  alt: number;
+}
+
+/** A fala do mestre: retrato, texto e os botões embaixo. Cresce com o texto. */
+function criarCaixa(
+  cena: Phaser.Scene,
+  curso: Curso,
+  onde: { x: number; y: number; larg: number },
+  fala: string,
+  erro: string,
+  botoes: { rotulo: string; acao: () => void }[],
+): Phaser.GameObjects.Container {
+  const { x, y, larg } = onde;
+  const cont = cena.add.container(0, 0);
+  const g = cena.add.graphics();
+  cont.add(g);
+  const estreita = larg < 400;
+  const lado = estreita ? 64 : 92;
+  const mestre = MESTRE[curso];
+  const chave = `retrato-${mestre.retrato}`;
+  if (cena.textures.exists(chave)) cont.add(cena.add.image(x + 16 + lado / 2, y + 16 + lado / 2, chave).setDisplaySize(lado, lado));
+  if (estreita) cont.add(texto(cena, x + lado + 28, y + 16 + lado / 2, mestre.nome, 22, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+  // Estreita (deitada), o texto vai embaixo do retrato; larga, ao lado.
+  const tx = estreita ? x + 18 : x + lado + 32;
+  const ty = estreita ? y + lado + 26 : y + 16;
+  const lt = x + larg - 18 - tx;
+  const t = texto(cena, tx, ty, erro || fala, estreita ? 20 : 23, erro ? PALETA.coloradoEscuro : PALETA.tinta, { wordWrap: { width: lt }, lineSpacing: 2, fontStyle: erro ? 'bold' : 'normal' }).setOrigin(0, 0);
+  cont.add(t);
+  let fim = Math.max(ty + t.height, y + 16 + lado) + 16;
+  if (botoes.length) {
+    const alt = 58;
+    if (estreita) {
+      botoes.forEach((b, i) => cont.add(criarBotao(cena, x + larg / 2, fim + alt / 2 + i * (alt + 12), larg - 40, alt, b.rotulo, botoes.length > 1 ? CORES.neutro : CORES.principal, b.acao)));
+      fim += botoes.length * (alt + 12) + 8;
+    } else {
+      const lb = botoes.length > 1 ? (larg - 36 - 12 * (botoes.length - 1)) / botoes.length : 220;
+      botoes.forEach((b, i) => cont.add(criarBotao(cena, x + larg - 18 - lb / 2 - (botoes.length - 1 - i) * (lb + 12), fim + alt / 2, lb, alt, b.rotulo, botoes.length > 1 ? CORES.neutro : CORES.principal, b.acao)));
+      fim += alt + 20;
+    }
+  }
+  desenharFolha(g, x, y, larg, fim - y);
+  return cont;
+}
+
+/** Moldura colorada que pulsa em volta do que a aula está mostrando. */
+function criarDestaque(cena: Phaser.Scene, a: Area): Phaser.GameObjects.Container {
+  const g = cena.add.graphics();
+  contorno(g, 12, CORES.papel, -a.larg / 2, -a.alt / 2, a.larg, a.alt);
+  contorno(g, 7, CORES.colorado, -a.larg / 2, -a.alt / 2, a.larg, a.alt);
+  const cont = cena.add.container(a.x + a.larg / 2, a.y + a.alt / 2, [g]).setDepth(60);
+  cena.tweens.add({ targets: cont, scaleX: 1 + 10 / a.larg, scaleY: 1 + 10 / a.alt, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  return cont;
+}
+
+/** Fim da aula: a próxima do curso ou, na última, o jogo de verdade. */
+function mostrarFim(cena: Phaser.Scene, aula: Aula): Phaser.GameObjects.Container {
+  marcarAula(aula.id);
+  const lista = aulasDo(aula.curso);
+  const k = lista.indexOf(aula);
+  const proxima = lista[k + 1];
+  const { cont, topo } = abrirPainel(cena, 560);
+  cont.add(cabecalho(cena, LARGURA / 2, topo + 84, proxima ? 'Aula feita!' : 'Curso completo!', 52, PALETA.tinta));
+  const jogo = aula.curso === 'truco' ? 'Agora é jogar uma luta de verdade, ou aprender o modo roguelike.' : 'Agora é começar a sua primeira corrida.';
+  cont.add(texto(cena, LARGURA / 2, topo + 160, proxima ? `Próxima: ${proxima.titulo}. ${proxima.resumo}` : jogo, 25, PALETA.cinza, { align: 'center', wordWrap: { width: 540 } }));
+  const seguir = proxima
+    ? { rotulo: 'Próxima aula', acao: () => abrirAula(cena, proxima) }
+    : aula.curso === 'truco'
+      ? { rotulo: 'Subir a torre', acao: () => cena.scene.start('torre', {}) }
+      : { rotulo: 'Ir para o começo', acao: () => cena.scene.start('inicio') };
+  cont.add(criarBotao(cena, LARGURA / 2, topo + 270, 400, 86, seguir.rotulo, CORES.principal, seguir.acao, ['enter']));
+  cont.add(criarBotao(cena, LARGURA / 2, topo + 374, 400, 70, 'Repetir esta', CORES.neutro, () => abrirAula(cena, aula)));
+  cont.add(criarBotao(cena, LARGURA / 2, topo + 468, 400, 70, 'Lista de aulas', CORES.neutro, () => cena.scene.start('aulas', { curso: aula.curso }), ['escape']));
+  return cont;
+}
+
+function abrirAula(cena: Phaser.Scene, aula: Aula) {
+  const andamento = new AulaEmAndamento(aula);
+  naoGuardar(andamento.corrida);
+  cena.scene.start(aula.noBolicho ? 'aula-bolicho' : 'aula', { andamento });
+}
+
+function menuDaAula(cena: Phaser.Scene, aula: Aula, voltar: () => void) {
+  mostrarListaDeBotoes(cena, 'Menu', [
+    { rotulo: 'Continuar', cor: CORES.principal, acao: voltar },
+    { rotulo: 'Como jogar', acao: () => mostrarComoJogar(cena, voltar) },
+    { rotulo: 'Começar a aula de novo', acao: () => (cena.time.paused = false, abrirAula(cena, aula)) },
+    { rotulo: 'Sair da aula', acao: () => (cena.time.paused = false, cena.scene.start('aulas', { curso: aula.curso })) },
+  ]);
+}
+
+/** A lista de aulas, com as já feitas marcadas. */
+export class CenaAulas extends Phaser.Scene {
+  private curso: Curso | null = null;
+
+  constructor() {
+    super('aulas');
+  }
+
+  init(dados: { curso?: Curso }) {
+    this.curso = dados.curso ?? null;
+  }
+
+  create() {
+    aoGirar(this, () => this.scene.restart({ curso: this.curso ?? undefined }));
+    fundoFixo(this, 'noite');
+    const D = PAISAGEM;
+    cabecalho(this, D ? 40 : 30, D ? 50 : 60, 'Aprender a jogar', D ? 46 : 48, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 8 }).setOrigin(0, 0.5);
+    criarBotao(this, TELA_L - 90, D ? 50 : 60, 140, 58, 'Voltar', CORES.neutro, () => this.scene.start('inicio'));
+    const feitas = aulasFeitas();
+    // A próxima aula por fazer, do curso pedido ou do primeiro que ainda tem aula, fica em destaque.
+    const proxima = (this.curso ? aulasDo(this.curso) : AULAS).find((a) => !feitas.has(a.id));
+    let y = D ? 130 : 150;
+    (['truco', 'corrida'] as const).forEach((curso, k) => {
+      const x = D ? 40 + k * 610 : 30;
+      const larg = D ? 590 : 660;
+      if (D) y = 130;
+      const aulas = aulasDo(curso);
+      const n = aulas.filter((a) => feitas.has(a.id)).length;
+      const g = this.add.graphics();
+      recorte(g, CORES.tinta, x, y - 26, larg, 52);
+      texto(this, x + 18, y, NOME_CURSO[curso], 26, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+      texto(this, x + larg - 18, y, `${n} de ${aulas.length}`, 21, PALETA.cinzaClaro).setOrigin(1, 0.5);
+      y += 40;
+      aulas.forEach((a, i) => {
+        const alt = 112;
+        const cor = a === proxima ? CORES.papel : CORES.papelSombra;
+        const gc = this.add.graphics();
+        desenharFolha(gc, x, y, larg, alt, cor);
+        cabecalho(this, x + 44, y + alt / 2, String(i + 1), 46, PALETA.coloradoEscuro);
+        texto(this, x + 88, y + 34, a.titulo, 25, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+        texto(this, x + 88, y + 54, a.resumo, 19, PALETA.tinta, { wordWrap: { width: larg - 270 } }).setOrigin(0, 0);
+        criarBotao(this, x + larg - 88, y + alt / 2, 144, 64, feitas.has(a.id) ? 'Repetir' : 'Começar', a === proxima ? CORES.principal : CORES.neutro, () => abrirAula(this, a), a === proxima ? ['enter'] : []);
+        y += alt + 16;
+      });
+      y += 44;
+    });
+  }
+}
+
+/** A mesa de uma aula: a mesma tela do jogo, com as cartas e os lances combinados no roteiro. */
+export class CenaAula extends CenaMesa {
+  private andamento!: AulaEmAndamento;
+  private caixa: Phaser.GameObjects.Container | null = null;
+  private destaque: Phaser.GameObjects.Container | null = null;
+  /** O mestre está falando ou esperando o aluno (e não há animação no meio). */
+  private falando = false;
+  private erro = '';
+
+  constructor() {
+    super('aula');
+  }
+
+  private get aula(): Aula {
+    return this.andamento.aula;
+  }
+  private get deTruco(): boolean {
+    return this.aula.curso === 'truco';
+  }
+
+  /** A fala do mestre precisa de lugar: em pé, uma faixa embaixo do placar; deitada, a coluna da esquerda. */
+  protected override layout(): LayoutMesa {
+    const L = layoutMesa(PAISAGEM);
+    if (PAISAGEM) {
+      return {
+        ...L,
+        amuleto: () => ({ x: 950, y: 290, r: 32 }),
+        ySubirAmuleto: 350,
+        atalho: () => ({ x: 950, y: 186 }),
+        gana: { x: 950, y: 404 },
+        info: { x: 896, y: 470, origem: 0, larg: 112 },
+      };
+    }
+    return {
+      ...L,
+      monte: { x: 640, y: 420 },
+      yDele: 410,
+      largDele: 50,
+      passoDele: 62,
+      retrato: { x: 74, y: 418 },
+      largVaza: 92,
+      yVazaDele: 508,
+      yVazaMinha: 662,
+      yRotuloVaza: 585,
+      vale: { x: 74, y: 540 },
+      gana: { x: 74, y: 634 },
+      yBalao: [830, 470],
+      amuleto: () => ({ x: 654, y: 524, r: 34 }),
+      ySubirAmuleto: 594,
+      atalho: () => ({ x: 654, y: 640 }),
+      info: { ...L.info, y: 762 },
+    };
+  }
+
+  override init(dados: { andamento: AulaEmAndamento } & Parameters<CenaMesa['init']>[0]) {
+    this.andamento = dados.andamento;
+    super.init({ corrida: dados.andamento.corrida });
+    this.caixa = null;
+    this.destaque = null;
+    this.falando = false;
+    this.erro = '';
+    this.gloriaExibida = null;
+    this.envidoAberto = false;
+    this.time.paused = false;
+  }
+
+  protected override comecar() {
+    this.mesa = this.andamento.mesa;
+    this.adv = nomesDoAdversario(this.corrida);
+    this.seguir();
+  }
+
+  protected override girar() {
+    super.girar();
+    if (this.falando) this.mostrarPasso();
+  }
+
+  // ---------- Roteiro ----------
+
+  /** Faz o passo de agora: uns esperam o aluno, outros andam sozinhos. */
+  private seguir() {
+    const p = this.andamento.passo;
+    this.erro = '';
+    this.calar();
+    if (!p) {
+      this.desenhar();
+      tocar('meta');
+      this.painel = mostrarFim(this, this.aula);
+      return;
+    }
+    switch (p.tipo) {
+      case 'cartas':
+        this.proximaMao();
+        return;
+      case 'dele':
+        this.ocupado = true;
+        this.desenhar();
+        this.time.delayedCall(esperaBot(), () => this.fazerLance());
+        return;
+      case 'conta':
+        this.ocupado = true;
+        this.desenhar();
+        void this.animarPontuacao(this.andamento.contar());
+        return;
+      default:
+        this.ocupado = false;
+        this.falando = true;
+        this.desenhar();
+        this.mostrarPasso();
+    }
+  }
+
+  private proximo() {
+    this.andamento.avancar();
+    this.seguir();
+  }
+
+  private fazerLance() {
+    this.andamento.fazerLance();
+    this.processarEventos();
+  }
+
+  private calar() {
+    this.falando = false;
+    this.caixa?.destroy();
+    this.caixa = null;
+  }
+
+  private mostrarPasso() {
+    const p = this.andamento.passo;
+    this.caixa?.destroy();
+    this.caixa = null;
+    if (!p || !('texto' in p)) return;
+    const botoes =
+      p.tipo === 'fala'
+        ? [{ rotulo: 'Continuar', acao: () => this.proximo() }]
+        : p.tipo === 'pergunta'
+          ? p.opcoes.map((rotulo, i) => ({ rotulo, acao: () => (i === p.certa ? this.proximo() : this.corrigir(p.seErrar)) }))
+          : [];
+    const yTopo = PAISAGEM ? 276 : 164;
+    this.caixa = criarCaixa(this, this.aula.curso, PAISAGEM ? { x: 14, y: yTopo, larg: 300 } : { x: 16, y: yTopo, larg: 688 }, p.texto, this.erro, botoes).setDepth(70);
+  }
+
+  /** O aluno tentou outra coisa: o mestre explica, e a resposta certa fica destacada. */
+  private corrigir(motivo: string) {
+    this.erro = motivo;
+    this.cameras.main.shake(120, 0.003);
+    this.desenhar();
+    this.mostrarPasso();
+  }
+
+  // ---------- Fluxo da mesa, comandado pelo roteiro ----------
+
+  protected override darCartas() {
+    this.mao = this.andamento.darCartas();
+    this.mostrarMaoNova(6);
+  }
+  protected override depoisDeDar() {
+    this.seguir();
+  }
+  protected override agendarBot() {}
+  protected override fecharMao() {}
+
+  protected override aplicar(acao: Acao) {
+    const p = this.andamento.passo;
+    if (!this.falando || !p) return;
+    if (this.andamento.ehOLance(acao)) {
+      this.envidoAberto = false;
+      this.erro = '';
+      this.calar();
+      this.fazerLance();
+    } else if (p.tipo === 'vez') this.corrigir(p.seErrar ?? p.texto);
+    else if (p.tipo === 'mate') this.corrigir('Primeiro troque as cartas: toque em "Mate", marque o 4 e o 5 e confirme.');
+  }
+  protected override irAoBaralho(a: Acao) {
+    this.aplicar(a);
+  }
+
+  protected override processarEventos() {
+    const novos = this.mao.eventos.slice(this.eventosLidos);
+    super.processarEventos();
+    this.ocupado = true;
+    this.desenhar();
+    // Tempo de ler o que aconteceu antes de o mestre falar de novo.
+    const disputa = novos.some((e) => e.tipo === 'pontos' && this.disputa(e.motivo));
+    const espera = disputa ? 2300 : novos.some((e) => e.tipo === 'vaza' || e.tipo === 'pontos') ? 1100 : novos.some((e) => e.tipo === 'cantou') ? 700 : 450;
+    this.time.delayedCall(espera * fatorEspera(), () => this.seguir());
+  }
+
+  protected override cantoQueSubiuAGana() {
+    return this.deTruco ? null : super.cantoQueSubiuAGana();
+  }
+  /** Depois da conta animada, quem resume é o mestre. */
+  protected override mostrarResumo() {
+    this.seguir();
+  }
+
+  protected override iniciarTroca() {
+    const p = this.andamento.passo;
+    if (p?.tipo === 'mate') super.iniciarTroca();
+    else if (p?.tipo === 'vez') this.corrigir(p.seErrar ?? p.texto);
+  }
+  protected override confirmarTroca() {
+    if (!this.selecaoTroca?.length) return;
+    if (!this.andamento.ehATroca(this.selecaoTroca)) return this.corrigir('Fique com o 7 de ouros. Marque só o 4 de copas e o 5 de paus.');
+    this.andamento.trocar();
+    this.selecaoTroca = null;
+    this.calar();
+    this.ocupado = true;
+    this.balao(0, 'Um mate e cartas novas!');
+    this.desenhar();
+    this.time.delayedCall(900 * fatorEspera(), () => this.seguir());
+  }
+
+  // ---------- Desenho ----------
+
+  protected override podeMexer(): boolean {
+    const t = this.andamento.passo?.tipo;
+    return this.falando && (t === 'vez' || t === 'mate') && super.podeMexer();
+  }
+  protected override textoDeEspera(): string {
+    return this.andamento.passo?.tipo === 'dele' ? super.textoDeEspera() : '';
+  }
+  protected override atalhosDaMesa(): AtalhoMesa[] {
+    return super.atalhosDaMesa().slice(0, 1);
+  }
+  protected override desenharRaiva() {}
+  /** O mate é do modo roguelike: no curso de truco ele não aparece. */
+  protected override ajustarBotoes(botoes: BotaoMesa[]): BotaoMesa[] {
+    return this.deTruco ? botoes.filter((b) => !b.rotulo.startsWith('Mate')) : botoes;
+  }
+  protected override desenharInfo() {
+    const p = this.andamento.passo;
+    if (p && 'semInfo' in p && p.semInfo) return;
+    super.desenharInfo();
+  }
+
+  protected override desenharPlacar() {
+    if (!this.deTruco) return super.desenharPlacar();
+    this.quadroNestaMao = null;
+    const D = PAISAGEM;
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T) => this.por(o);
+    const g = add(this.add.graphics());
+    add(texto(this, D ? 20 : 30, D ? 32 : 30, `Aula: ${this.aula.titulo}`, 22, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    add(criarBotao(this, D ? 228 : LARGURA - 62, D ? 82 : 30, 104, 50, 'Menu', CORES.neutro, () => this.abrirMenu()));
+    const alvo = this.mesa.alvoAdversario;
+    const linhas = [
+      { nome: 'Você', pontos: this.andamento.tentos, cor: CORES.papel },
+      { nome: this.adv.curto, pontos: this.mesa.tentosAdversarioAoVivo, cor: CORES.colorado },
+    ];
+    linhas.forEach(({ nome, pontos, cor }, i) => {
+      const y = D ? 142 + i * 66 : 88 + i * 44;
+      add(texto(this, D ? 20 : 30, y, nome, 22, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+      add(texto(this, D ? 284 : 690, y, `${Math.min(alvo, pontos)}`, 28, PALETA.papel, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+      for (let k = 0; k < alvo; k++) tento(g, D ? 29 + k * 22 : 150 + k * 40, D ? y + 30 : y, D ? 9 : 12, k < pontos, true, cor);
+    });
+  }
+
+  protected override desenhar() {
+    if (!this.mao) {
+      // Antes da primeira mão, só a mesa vazia.
+      this.camada.removeAll(true);
+      return;
+    }
+    super.desenhar();
+    this.destaque?.destroy();
+    this.destaque = null;
+    const area = this.falando && !this.painel ? this.areaDoPasso() : null;
+    if (area) this.destaque = criarDestaque(this, area);
+  }
+
+  /** O que destacar agora: o que o mestre mostra ou onde o aluno tem que tocar. */
+  private areaDoPasso(): Area | null {
+    const p = this.andamento.passo;
+    if (p?.tipo === 'fala') return p.alvo ? this.areaDe(p.alvo) : null;
+    if (p?.tipo === 'mate') {
+      if (!this.selecaoTroca) return this.areaDoBotao('Mate (3)');
+      const falta = p.sai.map(cartaDaAula).find((s) => !this.selecaoTroca!.some((c) => mesmaCarta(c, s)));
+      return falta ? this.areaDaCarta(falta) : this.areaDoBotao(`Trocar ${this.selecaoTroca.length}`);
+    }
+    if (p?.tipo !== 'vez' || (p.procura && !this.erro)) return null;
+    const acao = acaoDaAula(p.lance);
+    if (acao.tipo === 'jogar') return this.areaDaCarta(acao.carta);
+    if (acao.tipo === 'cantar') return this.areaDoBotao(NOME_CANTO[acao.canto]) ?? this.areaDoBotao('Envido…');
+    return this.areaDoBotao(this.rotuloBotao(acao).rotulo);
+  }
+
+  private areaDaCarta(c: Carta): Area | null {
+    for (const [carta, p] of this.posicoes) {
+      if (p.dele || !mesmaCarta(carta, c)) continue;
+      const larg = p.escala * 120;
+      return { x: p.x - larg / 2 - 6, y: p.y - larg * 0.725 - 6, larg: larg + 12, alt: larg * 1.45 + 12 };
+    }
+    return null;
+  }
+
+  private areaDoBotao(rotulo: string): Area | null {
+    for (const o of this.camada.list) {
+      if (!(o instanceof Phaser.GameObjects.Container)) continue;
+      if (!o.list.some((t) => t instanceof Phaser.GameObjects.Text && t.text.replace(/\n/g, ' ') === rotulo)) continue;
+      return { x: o.x - o.width / 2 - 5, y: o.y - o.height / 2 - 5, larg: o.width + 14, alt: o.height + 14 };
+    }
+    return null;
+  }
+
+  private areaDe(alvo: AlvoDaAula): Area | null {
+    const { L } = this;
+    const D = PAISAGEM;
+    const roda = (o: { x: number; y: number }, r: number): Area => ({ x: o.x - r, y: o.y - r, larg: 2 * r, alt: 2 * r });
+    switch (alvo) {
+      case 'minhas': {
+        const n = this.mao.cartasNaMao(0).length;
+        const larg = (n - 1) * L.passoMinha + L.largMinha + 20;
+        return { x: L.centroMinha - larg / 2, y: L.yMinha - L.largMinha * 0.725 - 10, larg, alt: L.largMinha * 1.45 + 20 };
+      }
+      case 'vazas': {
+        // A última vaza jogada até o fim.
+        const i = this.mao.vazas.filter((v) => v.vencedor !== undefined).length - 1;
+        const topo = L.yVazaDele - L.largVaza * 0.725 - 12;
+        return { x: L.xVaza(i) - L.largVaza / 2 - 14, y: topo, larg: L.largVaza + 28, alt: L.yVazaMinha + L.largVaza * 0.725 + 12 - topo };
+      }
+      case 'info':
+        return D ? { x: L.info.x - 8, y: L.info.y - 6, larg: 128, alt: 100 } : { x: 130, y: L.info.y - 20, larg: 460, alt: 40 };
+      case 'gana':
+        return roda(L.gana, 62);
+      case 'vale':
+        return { x: L.vale.x - 62, y: L.vale.y - 30, larg: 124, alt: 60 };
+      case 'amuletos':
+        return roda(L.amuleto(0, 1), L.amuleto(0, 1).r + 10);
+      case 'gloria':
+        return D ? { x: 10, y: 118, larg: 284, alt: 60 } : { x: 18, y: 56, larg: 684, alt: 64 };
+      case 'tentos':
+        if (this.deTruco) return D ? { x: 10, y: 122, larg: 286, alt: 66 } : { x: 18, y: 66, larg: 684, alt: 42 };
+        return D ? { x: 10, y: 206, larg: 284, alt: 64 } : { x: 18, y: 120, larg: 684, alt: 34 };
+      default:
+        return null;
+    }
+  }
+
+  // ---------- Menu ----------
+
+  protected override abrirMenu() {
+    if (this.painel) return;
+    this.pausar(true);
+    menuDaAula(this, this.aula, () => this.pausar(false));
+  }
+}
+
+/** A parte da aula que acontece no Bolicho. O aluno só toca no que o mestre pede. */
+export class CenaAulaBolicho extends CenaBolicho {
+  private andamento!: AulaEmAndamento;
+  private guia: Phaser.GameObjects.Container | null = null;
+  private erro = '';
+
+  constructor() {
+    super('aula-bolicho');
+  }
+
+  override init(dados: { andamento: AulaEmAndamento } & Parameters<CenaBolicho['init']>[0]) {
+    this.andamento = dados.andamento;
+    super.init({ corrida: dados.andamento.corrida });
+    this.guia = null;
+    this.erro = '';
+  }
+
+  override create() {
+    super.create();
+    // O giro da tela recomeça a cena: o andamento vai junto, e um item aberto se abre de novo.
+    this.events.off('tela');
+    aoGirar(this, () => {
+      if (this.andamento.passo?.tipo === 'comprar') this.andamento.voltar();
+      this.scene.restart({ andamento: this.andamento });
+    });
+  }
+
+  /** Tudo o que muda no Bolicho redesenha a tela: é aqui que a aula percebe a compra. */
+  protected override desenhar() {
+    super.desenhar();
+    const p = this.andamento.passo;
+    if (p?.tipo === 'comprar') {
+      if (this.corrida.oferta[p.item]!.vendido) this.andamento.avancar();
+      else this.andamento.voltar();
+    }
+    this.mostrarPasso();
+  }
+
+  private mostrarPasso() {
+    this.guia?.destroy();
+    this.guia = null;
+    const p = this.andamento.passo;
+    if (!p || !('texto' in p)) return;
+    const D = PAISAGEM;
+    const comprando = p.tipo === 'comprar';
+    const guia = (this.guia = this.add.container(0, 0).setDepth(comprando ? 110 : 60));
+    const area = this.areaDoPasso();
+    if (!comprando) {
+      // Uma folha invisível por cima da loja: só vale tocar onde a aula manda.
+      const vidro = this.add.rectangle(TELA_L / 2, TELA_A / 2, LARG_FUNDO, TELA_A, CORES.tinta, 0.001).setInteractive();
+      vidro.on('pointerup', (ponteiro: Phaser.Input.Pointer) => {
+        if (p.tipo === 'fala') return;
+        if (area && Phaser.Geom.Rectangle.Contains(new Phaser.Geom.Rectangle(area.x, area.y, area.larg, area.alt), ponteiro.worldX, ponteiro.worldY)) this.fazer();
+        else this.mostrarPasso();
+      });
+      guia.add(vidro);
+      registrarPainel(guia);
+      const menu = criarBotao(this, TELA_L - 62, 38, 112, 54, 'Menu', CORES.neutro, () => menuDaAula(this, this.andamento.aula, () => this.mostrarPasso()));
+      guia.add(menu);
+      if (area) guia.add(criarDestaque(this, area));
+    }
+    const botoes = p.tipo === 'fala' ? [{ rotulo: 'Continuar', acao: () => this.avancar() }] : [];
+    const onde = comprando ? (D ? { x: 976, y: 60, larg: 290 } : { x: 40, y: 940, larg: 640 }) : D ? { x: 712, y: 314, larg: 550 } : { x: 30, y: 790, larg: 660 };
+    guia.add(criarCaixa(this, this.andamento.aula.curso, onde, p.texto, this.erro, botoes));
+  }
+
+  private avancar() {
+    this.andamento.avancar();
+    this.mostrarPasso();
+  }
+
+  private fazer() {
+    const p = this.andamento.passo;
+    tocar('toque');
+    if (p?.tipo === 'abrir_item') {
+      this.mostrarItem(p.item);
+      this.avancar();
+    } else if (p?.tipo === 'seguir_viagem') {
+      this.corrida.seguir();
+      this.andamento.avancar();
+      this.scene.start('aula', { andamento: this.andamento });
+    }
+  }
+
+  private areaDoPasso(): Area | null {
+    const D = PAISAGEM;
+    const p = this.andamento.passo;
+    if (p?.tipo === 'abrir_item') return { x: 24 + p.item * 168, y: D ? 132 : 170, larg: 168, alt: D ? 150 : 164 };
+    if (p?.tipo === 'seguir_viagem') return D ? { x: 780, y: 622, larg: 414, alt: 88 } : { x: 134, y: 1174, larg: 456, alt: 96 };
+    if (p?.tipo !== 'fala') return null;
+    switch (p.alvo) {
+      case 'pila':
+        return { x: TELA_L - 242, y: 10, larg: 116, alt: 56 };
+      case 'venda':
+        return { x: 22, y: D ? 104 : 142, larg: 676, alt: D ? 180 : 194 };
+      case 'consumiveis':
+        return { x: 22, y: D ? 280 : 340, larg: 676, alt: D ? 262 : 280 };
+      case 'mala':
+        return D ? { x: 712, y: 122, larg: 546, alt: 166 } : { x: 22, y: 624, larg: 676, alt: 156 };
+      default:
+        return null;
+    }
+  }
+}

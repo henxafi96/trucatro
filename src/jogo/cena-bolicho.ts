@@ -39,14 +39,14 @@ const DESCRICAO_MALA = {
 } as const;
 
 export class CenaBolicho extends Phaser.Scene {
-  private corrida!: Corrida;
-  private camada!: Phaser.GameObjects.Container;
-  private painel: Phaser.GameObjects.Container | null = null;
+  protected corrida!: Corrida;
+  protected camada!: Phaser.GameObjects.Container;
+  protected painel: Phaser.GameObjects.Container | null = null;
   /** Um painel compartilhado (mala, baralho) está aberto. */
-  private ocupado = false;
+  protected ocupado = false;
 
-  constructor() {
-    super('bolicho');
+  constructor(chave = 'bolicho') {
+    super(chave);
   }
 
   init(dados: { corrida: Corrida }) {
@@ -100,7 +100,7 @@ export class CenaBolicho extends Phaser.Scene {
     });
   }
 
-  private desenhar() {
+  protected desenhar() {
     this.camada.removeAll(true);
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => {
       this.camada.add(o);
@@ -241,7 +241,7 @@ export class CenaBolicho extends Phaser.Scene {
     );
   }
 
-  private abrirMenu() {
+  protected abrirMenu() {
     const c = this.corrida;
     this.ocupado = true;
     const voltar = () => {
@@ -375,7 +375,7 @@ export class CenaBolicho extends Phaser.Scene {
   }
 
   /** Painel com a descrição completa de um item à venda e o botão de comprar. */
-  private mostrarItem(i: number) {
+  protected mostrarItem(i: number) {
     const c = this.corrida;
     const item = c.oferta[i];
     if (!item) return;

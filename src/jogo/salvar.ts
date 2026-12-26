@@ -9,7 +9,14 @@ export function aoSalvarEmDupla(f: () => void): void {
   guardarDupla = f;
 }
 
+/** Corridas de mentira (as aulas): nunca tomam o lugar da corrida salva. */
+const deAula = new WeakSet<Corrida>();
+export function naoGuardar(c: Corrida): void {
+  deAula.add(c);
+}
+
 export function salvarCorrida(c: Corrida): void {
+  if (deAula.has(c)) return;
   if (c.emDupla) return guardarDupla();
   guardar(c.paraDados());
 }

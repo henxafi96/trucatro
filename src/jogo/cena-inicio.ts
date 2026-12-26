@@ -72,6 +72,7 @@ export class CenaInicio extends Phaser.Scene {
         ['Lista de cartas', () => mostrarOrdemDasCartas(this, [], [], () => {})],
       ],
       [
+        ['Aprender', () => this.scene.start('aulas'), ['a']],
         ['Como jogar', () => mostrarComoJogar(this, () => {})],
         ['Ajustes', () => mostrarConfiguracoes(this, () => {})],
       ],
