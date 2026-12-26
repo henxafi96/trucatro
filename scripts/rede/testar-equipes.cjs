@@ -252,7 +252,7 @@ const AJUDANTES = () => {
         await dormir(120);
       }
     };
-    await jogarAteOFim(420000);
+    await jogarAteOFim(N === 6 ? 1500000 : 900000);
     await iguais('no fim da luta');
     await dormir(1500);
     await foto(casa, '20-fim');

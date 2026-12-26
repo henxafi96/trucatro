@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Acao, LutaEquipes, MaoDupla, type Roda, Testa, aleatorioComSemente, assentosDe, chaveAcao, equipeDe } from '../src/regras';
+import { ALVO_DAS_EQUIPES, type Acao, LutaEquipes, MaoDupla, type Roda, Testa, aleatorioComSemente, assentosDe, chaveAcao, equipeDe } from '../src/regras';
 
 /** Joga a luta inteira escolhendo ao acaso quem age e o que faz. `aoLance` vê cada passo. */
 function jogarTudo(semente: number, n: Roda, aoLance: (l: LutaEquipes) => void = () => {}): LutaEquipes {
@@ -21,12 +21,13 @@ function jogarTudo(semente: number, n: Roda, aoLance: (l: LutaEquipes) => void =
 
 describe('luta entre equipes', () => {
   for (const n of [4, 6] as const) {
-    it(`${n} lugares: ninguém recebe carta repetida e a luta acaba nos 12`, () => {
+    it(`${n} lugares: ninguém recebe carta repetida e a luta acaba nos ${ALVO_DAS_EQUIPES[n]}`, () => {
+      const alvo = n === 4 ? 24 : 36;
       for (let s = 1; s <= 60; s++) {
         const l = jogarTudo(s, n);
-        expect(Math.max(...l.placar)).toBeGreaterThanOrEqual(12);
-        expect(l.vencedor).toBe(l.placar[0] >= 12 ? 0 : 1);
-        expect(Math.min(...l.placar)).toBeLessThan(12);
+        expect(Math.max(...l.placar)).toBeGreaterThanOrEqual(alvo);
+        expect(l.vencedor).toBe(l.placar[0] >= alvo ? 0 : 1);
+        expect(Math.min(...l.placar)).toBeLessThan(alvo);
         for (const m of l.historico) {
           const cartas = m instanceof Testa ? m.duelos.flatMap((d) => d.cartasIniciais.flat()) : m.cartasIniciais.flat();
           expect(cartas).toHaveLength(n * 3);
@@ -47,14 +48,14 @@ describe('luta entre equipes', () => {
     expect(jogarTudo(3, 4).historico.every((m) => m instanceof MaoDupla)).toBe(true);
   });
 
-  it('em trio abre com a testa e alterna até alguém chegar à metade', () => {
+  it('em trio abre com a testa e alterna até alguém chegar a 18', () => {
     let testas = 0;
     for (let s = 1; s <= 40; s++) {
       const l = jogarTudo(s, 6);
       const placar = [0, 0];
       let anterior: unknown = null;
       for (const m of l.historico) {
-        const devia = !(anterior instanceof Testa) && Math.max(...placar) < 6;
+        const devia = !(anterior instanceof Testa) && Math.max(...placar) < 18;
         expect(m instanceof Testa).toBe(devia);
         if (devia) testas++;
         placar[0]! += m.pontos[0];

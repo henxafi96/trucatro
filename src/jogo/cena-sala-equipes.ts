@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DIGITOS_DO_CODIGO, type MotivoFechada } from '../rede/sala';
-import { type Assento, type Roda, equipeDe } from '../regras';
+import { ALVO_DAS_EQUIPES, type Assento, type Roda, equipeDe } from '../regras';
 import { criarRetrato, desenharCodigo, desenharTecladoDoCodigo, fundoVersus, mandarConvite, mostrarPerfil } from './cena-versus';
 import { CORES, PAISAGEM, TELA_A, TELA_L, aoGirar, cabecalho, criarBotao, desenharFolha, desenharQuadro, texto } from './desenho';
 import { contorno } from './gravura';
@@ -27,9 +27,9 @@ export class CenaAmigos extends Phaser.Scene {
     const um = carregarSala();
     const equipes = carregarEquipes();
     const aberta = (n: Roda) => (equipes?.n === n ? equipes.codigo : null);
-    this.cartao(0, '1 contra 1', 2, 'Dois celulares, cada um por si.', um?.codigo ?? null, '1', () => this.scene.start('sala'));
-    this.cartao(1, FORMATO[4].titulo, 4, 'Quatro celulares, duas duplas. O parceiro senta na sua frente.', aberta(4), '2', () => this.scene.start('sala-equipes', { n: 4 }));
-    this.cartao(2, FORMATO[6].titulo, 6, 'Seis celulares, dois trios. Na testa, cada um enfrenta só quem está na sua frente.', aberta(6), '3', () => this.scene.start('sala-equipes', { n: 6 }));
+    this.cartao(0, '1 contra 1', 2, 'Dois celulares, cada um por si, até 12 tentos.', um?.codigo ?? null, '1', () => this.scene.start('sala'));
+    this.cartao(1, FORMATO[4].titulo, 4, `Quatro celulares, duas duplas, até ${ALVO_DAS_EQUIPES[4]} tentos.`, aberta(4), '2', () => this.scene.start('sala-equipes', { n: 4 }));
+    this.cartao(2, FORMATO[6].titulo, 6, `Seis celulares, dois trios, até ${ALVO_DAS_EQUIPES[6]} tentos. Na testa, cada um enfrenta só quem está na sua frente.`, aberta(6), '3', () => this.scene.start('sala-equipes', { n: 6 }));
   }
 
   private cartao(i: number, titulo: string, pessoas: number, frase: string, aberta: string | null, tecla: string, ir: () => void) {

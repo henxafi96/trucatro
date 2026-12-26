@@ -3,6 +3,9 @@ import { type Acao, type Evento, type Jogador, Mao } from './mao';
 import { type Assento, MaoDupla, type PorAssento, type Roda, assentosDe, equipeDe, proximoAssento, rodaDesde, testaDe } from './mao-dupla';
 import { FALTA_NA_TESTA, Testa } from './testa';
 
+/** Até quantos tentos vai a luta (decisão do dono): 24 em duplas, 36 em trios, com testa até os 18. */
+export const ALVO_DAS_EQUIPES: Record<Roda, number> = { 4: 24, 6: 36 };
+
 export interface LanceDeEquipe {
   lugar: Assento;
   acao: Acao;
@@ -37,7 +40,7 @@ export class LutaEquipes {
   constructor(
     semente: number,
     readonly n: Roda,
-    readonly alvo = 12,
+    readonly alvo = ALVO_DAS_EQUIPES[n],
   ) {
     this.semente = semente >>> 0;
     this.aleatorio = aleatorioComSemente(this.semente);

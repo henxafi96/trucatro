@@ -276,7 +276,7 @@ export const GUIA: TemaGuia[] = [
   {
     titulo: 'O truco normal',
     paragrafos: [
-      'É truco normal, sem Glória, amuletos nem Bolicho: quem fizer 12 tentos primeiro vence a luta.',
+      'É truco normal, sem Glória, amuletos nem Bolicho. No 1 contra 1, quem fizer 12 tentos primeiro vence a luta.',
       '## Contra a máquina',
       'A torre tem dez adversários, do mais fácil ao mais difícil. Venceu, sobe um andar. Você começa com 3 fichas: cada derrota gasta uma e deixa tentar de novo no mesmo andar. Sem fichas, quem perde volta ao primeiro andar. Vencer os andares 3, 6 e 9 dá mais uma ficha.',
       'Os dois últimos são assombrações e enxergam parte das suas cartas.',
@@ -285,10 +285,10 @@ export const GUIA: TemaGuia[] = [
       'Se a internet de um cair, o jogo religa sozinho e segue de onde parou. Se alguém fechar o jogo, os dois podem voltar pela mesma sala.',
       'Contra um amigo, as cartas que ele não jogou continuam escondidas no fim da mão.',
       '## 2 contra 2',
-      'Quatro celulares, duas duplas. Qualquer um da dupla responde ao canto dos outros, e a resposta vale pelos dois. No envido e na flor vale o maior da dupla. Ir ao baralho entrega a mão da dupla, então o parceiro precisa topar.',
+      'Quatro celulares, duas duplas, até 24 tentos. Qualquer um da dupla responde ao canto dos outros, e a resposta vale pelos dois. No envido e na flor vale o maior da dupla. Ir ao baralho entrega a mão da dupla, então o parceiro precisa topar.',
       'O botão Falar manda recados que só o parceiro vê.',
       '## 3 contra 3 com testa',
-      'Seis celulares, dois trios. A luta abre com a testa: três duelos ao mesmo tempo, cada um contra quem está na sua frente, e os tentos dos três somam. Depois vem a mão de seis, com todos juntos, e as duas se alternam até um trio chegar a 6 tentos. Daí em diante é só mão de seis.',
+      'Seis celulares, dois trios, até 36 tentos. A luta abre com a testa: três duelos ao mesmo tempo, cada um contra quem está na sua frente, e os tentos dos três somam. Depois vem a mão de seis, com todos juntos, e as duas se alternam até um trio chegar a 18 tentos. Daí em diante é só mão de seis.',
       'Na testa, a falta envido e a contraflor e o resto valem 6, e ir ao baralho entrega só o seu duelo.',
     ],
   },

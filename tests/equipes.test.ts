@@ -233,7 +233,7 @@ describe('luta entre equipes em vários aparelhos', () => {
         expect(casa.equipes.estado.vitorias).toEqual(antes);
         iguais(todos);
       }
-    });
+    }, 40_000);
   }
 
   it('o anfitrião fecha o jogo e reabre a sala: a luta segue de onde parou', () => {

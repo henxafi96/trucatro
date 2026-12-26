@@ -467,10 +467,15 @@ export class CenaLutaEquipes extends Phaser.Scene {
       por(texto(this, borda, y, l === 'nos' ? 'Nós' : 'Eles', 28, l === 'nos' ? PALETA.papel : PALETA.coloradoClaro, { fontStyle: 'bold' }).setOrigin(origem, 0.5));
       const nomes = por(texto(this, borda, y + 32, this.nomesDaEquipe(l), 18, PALETA.cinzaClaro).setOrigin(origem, 0.5));
       nomes.setScale(Math.min(1, larg / nomes.width));
-      const gomo = larg / alvo;
+      // Duas fileiras: em trio, a testa acaba quando alguém enche a primeira.
+      const fileira = alvo / 2;
+      const gomo = larg / fileira;
+      const raio = Math.min(D ? 11 : 9, gomo / 2 - 1);
       for (let i = 0; i < alvo; i++) {
-        const x = espelho ? x0 + larg - (i + 1) * gomo : x0 + i * gomo;
-        tento(g, x + gomo / 2, y + 64, 11, i < pts, true, l === 'nos' ? CORES.papel : CORES.colorado);
+        const k = i % fileira;
+        const x = espelho ? x0 + larg - (k + 1) * gomo : x0 + k * gomo;
+        const yt = y + (D ? 64 : 58) + (i < fileira ? 0 : D ? 28 : 23);
+        tento(g, x + gomo / 2, yt, raio, i < pts, true, l === 'nos' ? CORES.papel : CORES.colorado);
       }
       por(cabecalho(this, D ? x0 + larg : l === 'nos' ? 312 : 408, D ? y - 4 : 40, String(pts), 48, PALETA.papel).setOrigin(D ? 1 : 0.5, 0.5));
     }
@@ -478,8 +483,9 @@ export class CenaLutaEquipes extends Phaser.Scene {
     const onde = `Sala ${this.sessao.sala.codigo}${v[0] + v[1] ? `  ·  lutas ${v[this.minha]} × ${v[outro(this.minha)]}` : ''}`;
     por(texto(this, D ? 18 : 24, D ? 36 : 152, onde, 20, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
     por(criarBotao(this, D ? 248 : LARGURA - 76, D ? 454 : 156, 112, 52, 'Menu', CORES.neutro, () => this.abrirMenu()));
-    const fase = n === 4 ? '' : this.testa ? 'Testa' : 'Mão de seis';
-    por(texto(this, D ? 18 : LARGURA / 2 + 30, D ? 454 : 152, fase || `Até ${alvo} tentos`, 20, PALETA.cinzaClaro).setOrigin(D ? 0 : 0.5, 0.5));
+    const fase = n === 4 ? `Até ${alvo} tentos` : `${this.testa ? 'Testa' : 'Mão de seis'}, até ${alvo}`;
+    const tFase = por(texto(this, D ? 18 : LARGURA / 2 + 30, D ? 454 : 152, fase, 20, PALETA.cinzaClaro).setOrigin(D ? 0 : 0.5, 0.5));
+    if (D) tFase.setScale(Math.min(1, 164 / tFase.width));
     const { nivelTruco } = this.mao;
     if (nivelTruco > 1) {
       const { x, y } = this.L.vale;
