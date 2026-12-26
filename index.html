@@ -14,11 +14,15 @@
     <style>
       html, body { margin: 0; height: 100%; background: #17202a; overscroll-behavior: none; }
       body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-      #jogo { position: fixed; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+      /* O Phaser mede #jogo com a margem interna e tudo: a folga do recorte do celular fica na caixa de fora, senão o pé da tela é cortado. */
+      #tela { position: fixed; inset: 0; box-sizing: border-box; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+      /* Deitado, o fundo vai até as bordas e o desenho de 1280, no meio, já fica longe do recorte. */
+      @media (orientation: landscape) { #tela { padding: 0; } }
+      #jogo { width: 100%; height: 100%; }
     </style>
   </head>
   <body>
-    <div id="jogo"></div>
+    <div id="tela"><div id="jogo"></div></div>
     <script type="module" src="/src/jogo/main.ts"></script>
   </body>
 </html>
