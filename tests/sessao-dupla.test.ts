@@ -7,9 +7,10 @@ function doisAparelhos(semente = 1) {
   const rede = { ligada: true, fila: [] as { para: 0 | 1; m: string }[] };
   const salvos: (DadosDupla | null)[] = [null, null];
   const refeitas = [0, 0];
+  let proxima = semente;
   const avisos: string[] = [];
   const s = ([0, 2] as const).map((lugar, i) => {
-    const x = new SessaoDupla(lugar, (d) => (salvos[i] = d && JSON.parse(JSON.stringify(d))), () => semente);
+    const x = new SessaoDupla(lugar, (d) => (salvos[i] = d && JSON.parse(JSON.stringify(d))), () => proxima++);
     return x;
   }) as [SessaoDupla, SessaoDupla];
   const ligar = (i: 0 | 1) => {
@@ -365,6 +366,28 @@ describe('sessão da dupla', () => {
     p.s[0].receber({ t: 'peco', n, l: { tipo: 'encerrar' } });
     p.s[0].proximo();
     expect(p.s[0].dupla!.quantosLances).toBe(n);
+  });
+
+  it('outra corrida espera a escolha nova do parceiro, e não usa a da corrida velha', () => {
+    for (const antes of [0, 1] as const) {
+      const p = doisAparelhos(5);
+      comecar(p);
+      p.s[antes].outraCorrida();
+      p.entregar();
+      p.s[antes].escolherBaralho('miudo');
+      p.entregar();
+      expect(p.s[antes].dupla).toBeNull();
+      const outro = p.s[1 - antes]!;
+      outro.outraCorrida();
+      p.entregar();
+      expect(outro.baralhoDoParceiro).toBe('miudo');
+      expect(outro.dupla).toBeNull();
+      outro.escolherBaralho('normal');
+      p.entregar();
+      expect(p.s[antes].corrida.baralhoDeSaida).toBe('miudo');
+      expect(outro.corrida.baralhoDeSaida).toBe('normal');
+      iguais(p);
+    }
   });
 
   it('a mesma dupla pode começar outra corrida', () => {

@@ -77,8 +77,7 @@ export class CenaCaminho extends Phaser.Scene {
     if (c.podeVoltarAoBolicho) {
       criarBotao(this, PAISAGEM ? 130 : 132, PAISAGEM ? 112 : 120, 220, 48, 'Voltar ao Bolicho', CORES.neutro, () => this.voltarAoBolicho(), ['b']);
     }
-    this.aviso = texto(this, TELA_L / 2, PAISAGEM ? 104 : 118, this.sessao ? situacaoDoParceiro(this.sessao) : CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão', 24, PALETA.papel, {
-      
+    this.aviso = texto(this, this.sessao && c.podeVoltarAoBolicho && !PAISAGEM ? 470 : TELA_L / 2, PAISAGEM ? 104 : 118, this.sessao ? situacaoDoParceiro(this.sessao) : CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão', 24, PALETA.papel, {
       stroke: PALETA.tinta,
       strokeThickness: 4,
     });
@@ -212,11 +211,13 @@ export class CenaCaminho extends Phaser.Scene {
   private botoesDaDupla(s: SessaoDupla, meio: number, yb: number, chefe: boolean): Phaser.GameObjects.Container {
     const grupo = this.add.container(0, 0);
     const querer = (q: 'sentar' | 'pular') => () => {
-      if (!this.painel) s.querer(s.meuQuer === q ? null : q);
+      if (this.painel) return;
+      if (q === 'sentar' || s.meuQuer === q) return s.querer(s.meuQuer === q ? null : q);
+      confirmar(this, 'Pular a mesa? Cada um ganha uma prenda, mas vocês perdem o prêmio da mesa e não passam no Bolicho.', 'Pular', () => s.querer('pular'));
     };
     if (s.meuQuer) {
       const oQue = s.meuQuer === 'sentar' ? 'sentar' : 'pular';
-      grupo.add(texto(this, meio, yb - 56, `Você quer ${oQue}. Esperando seu parceiro…`, 20, PALETA.cinza));
+      grupo.add(texto(this, meio, yb - 56, `Você quer ${oQue}. Esperando seu parceiro…`, 20, PALETA.cinza, { align: 'center', wordWrap: { width: PAISAGEM ? 320 : 580 } }).setOrigin(0.5, 1).setY(yb - 44));
       grupo.add(criarBotao(this, meio, yb + 4, 300, 72, 'Mudar de ideia', CORES.neutro, querer(s.meuQuer)));
       return grupo;
     }

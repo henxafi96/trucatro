@@ -139,7 +139,8 @@ export function layoutMesa(deitada: boolean) {
     amuleto: (i: number, n: number) =>
       n <= 5 ? { x: 40 + i * 56, y: 298, r: 22 } : { x: 34 + (i % 7) * 40, y: 298 + Math.floor(i / 7) * 46, r: 18 },
     ySubirAmuleto: 350,
-    atalho: (i: number, _n: number) => ({ x: 40 + i * 74, y: 400 }),
+    // Quatro por linha: na dupla o "Falar" pode ser o quinto.
+    atalho: (i: number, _n: number) => ({ x: 40 + (i % 4) * 74, y: 400 + Math.floor(i / 4) * 84 }),
     info: { x: 20, y: 486, origem: 0, larg: 270 },
   };
 }
@@ -1077,7 +1078,7 @@ export class CenaMesa extends Phaser.Scene {
     return null;
   }
 
-  protected readonly textos = { maoSua: 'Mão sua!', vazaSua: 'sua', campeao: 'Você venceu' };
+  protected readonly textos = { maoSua: 'Mão sua!', vazaSua: 'sua', campeao: 'Você venceu', perde: 'tentos e você perde' };
 
   /** Como o placar chama cada lado. */
   protected get nos(): string {
@@ -1172,7 +1173,7 @@ export class CenaMesa extends Phaser.Scene {
     // Meta e limite em dois selos, no lugar da frase comprida.
     const ys = topo + 280;
     cont.add(criarSelo(this, LARGURA / 2 - 148, ys, 280, 'gloria', String(mesa.metaGloria), 'Glória para vencer', PALETA.tinta));
-    cont.add(criarSelo(this, LARGURA / 2 + 148, ys, 280, 'tentos', String(mesa.alvoAdversario), 'tentos e você perde', PALETA.coloradoEscuro));
+    cont.add(criarSelo(this, LARGURA / 2 + 148, ys, 280, 'tentos', String(mesa.alvoAdversario), this.textos.perde, PALETA.coloradoEscuro));
     if (tRegra) {
       const y0 = topo + 350;
       const g = this.add.graphics();
