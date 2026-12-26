@@ -61,7 +61,7 @@ export interface Aula {
   passos: PassoDaAula[];
 }
 
-export const NOME_CURSO: Record<Curso, string> = { truco: 'Truco', corrida: 'Modo roguelike' };
+export const NOME_CURSO: Record<Curso, string> = { truco: 'Truco', corrida: 'Corrida assombrada' };
 
 export const AULAS: readonly Aula[] = [
   {

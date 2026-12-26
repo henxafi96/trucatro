@@ -10,7 +10,7 @@ import { CenaMesa } from './cena-mesa';
 import { CenaMesaDupla } from './cena-mesa-dupla';
 import { CenaSalaDupla } from './cena-sala-dupla';
 import { CenaLuta } from './cena-luta';
-import { CenaSala, CenaTorre, CenaVersus } from './cena-versus';
+import { CenaSala, CenaTorre } from './cena-versus';
 import { prepararSom } from './som';
 import { ligarTeclado } from './teclado';
 import { definirTela, encaixarCamera, janelaDeitada, LARG_FUNDO, PAISAGEM, TELA_A, ZOOM } from './desenho';
@@ -40,7 +40,7 @@ void carregarLetras().then(() => {
       width: LARG_FUNDO * ZOOM,
       height: TELA_A * ZOOM,
     },
-    scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho, CenaMesaDupla, CenaSalaDupla, CenaVersus, CenaTorre, CenaSala, CenaLuta, CenaAulas, CenaAula, CenaAulaBolicho],
+    scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho, CenaMesaDupla, CenaSalaDupla, CenaTorre, CenaSala, CenaLuta, CenaAulas, CenaAula, CenaAulaBolicho],
   });
 
   // Cada cena começa com a câmera centralizada no desenho de 1280 (ou 720).

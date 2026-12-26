@@ -99,7 +99,7 @@ function mostrarFim(cena: Phaser.Scene, aula: Aula): Phaser.GameObjects.Containe
   const proxima = lista[k + 1];
   const { cont, topo } = abrirPainel(cena, 560);
   cont.add(cabecalho(cena, LARGURA / 2, topo + 84, proxima ? 'Aula feita!' : 'Curso completo!', 52, PALETA.tinta));
-  const jogo = aula.curso === 'truco' ? 'Agora é jogar uma luta de verdade, ou aprender o modo roguelike.' : 'Agora é começar a sua primeira corrida.';
+  const jogo = aula.curso === 'truco' ? 'Agora é jogar uma luta de verdade, ou aprender a corrida assombrada.' : 'Agora é começar a sua primeira corrida.';
   cont.add(texto(cena, LARGURA / 2, topo + 160, proxima ? `Próxima: ${proxima.titulo}. ${proxima.resumo}` : jogo, 25, PALETA.cinza, { align: 'center', wordWrap: { width: 540 } }));
   const seguir = proxima
     ? { rotulo: 'Próxima aula', acao: () => abrirAula(cena, proxima) }
