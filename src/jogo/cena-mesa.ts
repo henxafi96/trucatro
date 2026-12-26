@@ -20,6 +20,7 @@ import {
   LEITOES_NO_COMECO,
   type IdChefe,
   GLORIA_POR_TENTO,
+  blefesDe,
   calcularGloria,
   TOTAL_PAGOS,
   definicao,
@@ -2040,7 +2041,11 @@ export class CenaMesa extends Phaser.Scene {
 
     // Cartas do adversário, menores.
     const yc = topo + 250;
-    cont.add(texto(this, LARGURA / 2, yc - 82, `Cartas ${this.adv.do}`, 18, PALETA.cinza, { fontStyle: 'bold' }));
+    const blefes = blefesDe(mao, 0);
+    const sobreAsCartas = blefes.length
+      ? `Blefe ${blefes.map((b) => `no ${b}`).join(' e ')}! Com estas cartas dava para ganhar de você`
+      : `Cartas ${this.adv.do}`;
+    cont.add(texto(this, LARGURA / 2, yc - 82, sobreAsCartas, 18, blefes.length ? PALETA.coloradoEscuro : PALETA.cinza, { fontStyle: 'bold' }));
     this.cartasDoResumo(cont, yc);
 
     // Glória da mão, grande, com a conta pequena embaixo.

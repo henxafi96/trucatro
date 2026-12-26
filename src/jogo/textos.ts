@@ -17,7 +17,16 @@ export const NOME_BENZIVEL: Record<Benzivel, string> = {
   ...NOME_CANTO,
   vaza_seca: 'Vaza seca',
   parda_vencida: 'Parda vencida',
+  blefe: 'Blefe',
 };
+
+/** O que a benzedura faz, com o lembrete do que é o blefe (os outros cantos e jogadas todo mundo conhece da mesa). */
+export function descricaoBenzedura(alvo: Benzivel): string {
+  const base = '+15 de Lastro e +1 de Gana por nível acima do 1, cada vez que';
+  return alvo === 'blefe'
+    ? `${base} o adversário correr do seu truco ou envido tendo jogo para ganhar de você.`
+    : `${base} você vencer este canto ou jogada.`;
+}
 
 export const NOME_MOTIVO: Record<MotivoPontos, string> = {
   envido: 'envido',
