@@ -163,7 +163,7 @@ const AJUDANTES = () => {
     let caiu = false;
     let parado = 0;
     let antes = '';
-    for (const fim = Date.now() + 420000; ; ) {
+    for (const fim = Date.now() + 180000 * (1 + Number(mesas)); ; ) {
       if (Date.now() > fim) throw new Error('Demorou demais.');
       for (const [i, p] of paginas.entries()) {
         const quem = 'abc'[i];

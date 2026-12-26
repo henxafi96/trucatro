@@ -138,9 +138,15 @@ export function nomeDoParceiro(s: SessaoDupla, lugar: AssentoJogador): string {
   return s.pessoas === 2 ? 'Parceiro' : `Jogador ${lugar / 2 + 1}`;
 }
 
+/** No trio: quem perdeu a conexão, pelo nome quando dá para saber. */
+export function quemCaiu(s: SessaoDupla): string {
+  const nomes = s.semConexao.map((l) => nomeDoParceiro(s, l));
+  return nomes.length ? `${nomes.join(' e ')} sem conexão` : 'Sem conexão com a sala';
+}
+
 /** O que os parceiros estão fazendo agora, em poucas palavras. No trio, uma linha para cada um. */
 export function situacaoDoParceiro(s: SessaoDupla): string {
-  if (!s.ligada) return s.pessoas === 2 ? 'Parceiro sem conexão, esperando ele voltar…' : 'Alguém sem conexão, esperando voltar…';
+  if (!s.ligada) return s.pessoas === 2 ? 'Parceiro sem conexão, esperando ele voltar…' : `${quemCaiu(s)}. Esperando voltar…`;
   return s.lugaresDosParceiros
     .map((l) => {
       const { fase } = s.dupla!.corridaDe(l);

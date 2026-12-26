@@ -4,7 +4,7 @@ import { DIGITOS_DO_CODIGO } from '../rede/sala';
 import { BARALHOS } from '../regras';
 import { fundoFixo } from './cenario';
 import { CORES, LARG_FUNDO, PAISAGEM, TELA_A, TELA_L, aoGirar, cabecalho, carregarArteDasCartas, carregarIconesDosItens, carregarRetratos, criarBotao, desenharQuadro, desenharFolha, texto } from './desenho';
-import { abrirDupla, acompanharDupla, duplaAberta, fecharDupla, irParaATelaDaDupla, nomeDoParceiro } from './dupla';
+import { abrirDupla, acompanharDupla, duplaAberta, fecharDupla, irParaATelaDaDupla, nomeDoParceiro, quemCaiu } from './dupla';
 import { avisar, mostrarEscolhaDoBaralho } from './paineis';
 import { type DuplaSalva, carregarDupla, lugarNaDupla } from './salvar';
 import { PALETA } from './paleta';
@@ -265,7 +265,7 @@ export class CenaSalaDupla extends Phaser.Scene {
     const meu = sessao.meuBaralho;
     this.linha(cx, topo + 150, `${this.trio ? `Você é o ${nomeDoParceiro(sessao, sessao.lugar)}${meu ? ', com' : '. Escolha o seu baralho.'}` : meu ? 'Você vai com' : 'Escolha o seu baralho.'}${meu ? ` o ${BARALHOS[meu].nome}.` : ''}`, 26);
     const parceiro = !sessao.ligada
-      ? `${this.trio ? 'Alguém' : 'Seu parceiro'} perdeu a conexão. Esperando voltar…`
+      ? this.trio ? `${quemCaiu(sessao)}. Esperando voltar…` : 'Seu parceiro perdeu a conexão. Esperando voltar…'
       : sessao.lugaresDosParceiros
           .map((l) => {
             const dele = sessao.baralhoDe(l);
