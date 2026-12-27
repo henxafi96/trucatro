@@ -1322,13 +1322,20 @@ export class CenaMesa extends Phaser.Scene {
   }
   private viradasNaTela = new Set<Carta>();
 
+  /** Em pé, os textos da mão sobem quando a Noiva está de carona: a grinalda passa da borda da carta. */
+  protected get folgaDaGrinalda(): number {
+    return !PAISAGEM && this.mao.cartaPresa ? 24 : 0;
+  }
+
   /** O que o chefe fez nesta mão ou, com a Porca, quantos leitões já estão soltos. */
   protected avisoDoChefe(): string | null {
     const { mesa, mao, corrida } = this;
     if (corrida.chefeDaRegra === 'porca_dos_sete_leitoes') {
       return `Leitões soltos: ${(LEITOES_NO_COMECO + leitoesSoltos(mesa.maosDoChefe)) % LEITOES} de ${LEITOES}`;
     }
-    return mesa.maoAtual === mao ? mesa.avisoDaMao : null;
+    const aviso = mesa.maoAtual === mao ? mesa.avisoDaMao : null;
+    // Em pé o vão é curto, e a faixa "carona" já diz qual é a carta: o aviso da Noiva cabe em uma linha.
+    return aviso && !PAISAGEM ? aviso.replace(/ no seu [^:]*: só sai/, ': a carta só sai') : aviso;
   }
 
   /** Vazas na mesa. */
@@ -1446,7 +1453,7 @@ export class CenaMesa extends Phaser.Scene {
       if (mao.mao === 0) linhas.push({ t: 'Você é mão', forte: true, cor: PALETA.papel });
       linhas.push({ t: resto.join('  ·  '), forte: false, cor: PALETA.papel });
     }
-    let y = pi.y;
+    let y = pi.y - this.folgaDaGrinalda;
     for (const l of linhas.reverse()) {
       const t = add(texto(this, pi.x, y, l.t, 27, l.cor, { fontStyle: l.forte ? 'bold' : 'normal', stroke: PALETA.tinta, strokeThickness: 4, align: 'center' }).setOrigin(0.5, 1));
       // Encolhe até a letra mínima; o que ainda não couber quebra.
@@ -2307,6 +2314,11 @@ export class CenaMesa extends Phaser.Scene {
 
     // Placar da conta: (Lastro + 20 × Tentos) × Gana.
     const placar = this.add.container(0, 0).setDepth(80);
+    // Em pé, a altura pode mudar no meio da conta (a barra do navegador): o placar segue preso no pé.
+    const alturaNoComeco = TELA_A;
+    const seguirOPe = () => placar.setY(D || PAISAGEM ? 0 : TELA_A - alturaNoComeco);
+    this.events.on('tela', seguirOPe);
+    placar.once('destroy', () => this.events.off('tela', seguirOPe));
     // Em pé: faixa embaixo com as caixas lado a lado. Deitada: coluna à direita, uma embaixo da outra.
     const D = PAISAGEM;
     const fundo = this.add.graphics();

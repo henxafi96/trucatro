@@ -799,7 +799,8 @@ export class CenaMesaDupla extends CenaMesa {
     if (m.mao === eu) info += this.trio ? '\nvocê é mão' : '  ·  você é mão';
     if (corrida.revelaEnvido && !m.semEnvido) info += `\nEles: ${m.equipeTemFlor(1) ? `flor ${m.melhorDaEquipe(1, 'flor').pontos}` : `envido ${m.melhorDaEquipe(1, 'envido').pontos}`}`;
     const minhaVez = !m.terminada && this.vista.minhaVez && !this.sessao.preparando;
-    const { x, y: yInfo, larg } = this.onde.info;
+    const { x, larg } = this.onde.info;
+    const yInfo = this.onde.info.y - this.folgaDaGrinalda;
     const aviso = this.avisoDoChefe();
     const linhaInfo = this.por(texto(this, x, yInfo, info, D ? 21 : LETRA_MIN, minhaVez ? PALETA.papel : PALETA.cinzaClaro, { align: 'center', fontStyle: minhaVez ? 'bold' : 'normal', ...(D ? {} : { stroke: PALETA.tinta, strokeThickness: 4 }) }));
     if (!D) linhaInfo.setOrigin(0.5, 1);
