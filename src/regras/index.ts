@@ -2,6 +2,8 @@ export * from './cartas';
 export * from './envido';
 export * from './mao';
 export * from './mao-dupla';
+export * from './resolver';
+export * from './blefe';
 export * from './gloria';
 export * from './partida';
 export * from './luta';

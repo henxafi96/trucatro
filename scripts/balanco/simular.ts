@@ -13,6 +13,7 @@
 //   enxuto     regras de preço para tirar cartas, com quem persegue o baralho pequeno e com o estilo livre
 //   geadas     cada Geada, com jogador bom e casual
 //   trilha     quem está começando (tudo trancado) e quem abriu tudo
+//   blefe      quem joga normal e quem truca quase toda mão, para ver se blefar sempre não vira a melhor jogada
 //   metas      metas de Glória maiores (ex.: ×1,25 em tudo ou só no fim)
 
 import { writeFileSync } from 'node:fs';
@@ -88,31 +89,13 @@ const EXPERIMENTOS: Record<string, () => Grupos> = {
     const trancados = amuletosTrancados(progressoNovo());
     return Object.fromEntries([false, true].flatMap((casual) => [[`${casual ? 'casual' : 'bom'} trancado`, { casual, corrida: { trancados } }], [`${casual ? 'casual' : 'bom'} aberto`, { casual }]]));
   },
-  // Quanto a pessoa truca x o jeito do adversário, sempre com o bônus do blefe.
-  truqueiro: () => {
-    const grupos: Grupos = {};
-    const jeitos = { hoje: {}, 'raiva pago': { raiva: 'pago' }, taxa: { fama: 'taxa' }, pego: { fama: 'pego' } } as const;
-    for (const casual of [false, true])
-      for (const [jeito, adversario] of Object.entries(jeitos))
-        for (const [nome, perfil] of Object.entries({ normal: undefined, sempre: { truco: 0 } }))
-          grupos[`${casual ? 'casual' : 'bom'} | ${jeito} | ${nome}`] = { casual, adversario, perfil, bonusBlefe: true };
-    return grupos;
-  },
-  brando: () => {
-    const grupos: Grupos = {};
-    for (const casual of [false, true])
-      for (const [nome, extra] of Object.entries({ normal: {}, sempre: { perfil: { truco: 0 } }, ...(process.env.FORCA ? {} : { 'usa a fama': { usaAFama: true } }) }))
-        grupos[`${casual ? 'casual' : 'bom'} | taxa | ${nome}`] = { casual, adversario: { fama: 'taxa' }, bonusBlefe: true, ...extra };
-    return grupos;
-  },
-  // As builds contra o adversário que lembra. `ADV` é o JSON do adversário em teste.
-  builds: () => {
-    const grupos: Grupos = {};
-    const testes = { taxa: { fama: 'taxa' } } as const;
-    for (const estilo of ['espadao', 'envido', 'flor', 'blefe', 'miudeza'] as const)
-      for (const [nome, adversario] of Object.entries(testes)) grupos[`${estilo} | ${nome}`] = { estilo, adversario, bonusBlefe: true };
-    return grupos;
-  },
+  blefe: () =>
+    Object.fromEntries(
+      [false, true].flatMap((casual) => {
+        const nome = casual ? 'casual' : 'bom';
+        return [[`${nome} normal`, { casual }], [`${nome} truca sempre`, { casual, perfil: { blefe: 1, blefeEnvido: 0.5 } }]];
+      }),
+    ),
   metas: () => ({
     hoje: {},
     'x1,25 em tudo': { metas: [1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25] },
