@@ -15,7 +15,7 @@ import {
   aplicarAmuletos,
   comparadorComAmuletos,
   definicao,
-  forcaComAmuletos,
+  forcaDasMinhas,
   miuda,
   regrasEnvidoDosAmuletos,
 } from './amuletos';
@@ -28,7 +28,6 @@ import {
   MARCAS,
   type Marca,
   carta,
-  compararCartas,
   criarBaralho,
   lastro,
   mesmaCarta,
@@ -702,7 +701,7 @@ export class Corrida {
     let guardada: Carta | null = null;
     const amuletos = this.amuletosAtivos;
     const tentosAdv = amuletos.map((a) => definicao(a.id).tentosAdversario).filter((f) => !!f);
-    const forcaDe = forcaComAmuletos(amuletos);
+    const forcaDe = forcaDasMinhas(amuletos);
     const tem = (k: keyof DefinicaoAmuleto) => this.temRegra(k, amuletos);
     // Benzedeira de Mão Cheia: todo canto usa o maior nível que você tem.
     let niveis = this.niveis;
@@ -881,7 +880,7 @@ export class Corrida {
         opcoes.aoDarCartas = ({ indiceMao }) => {
           if ((indiceMao + 1) % 3 !== 0) return;
           return {
-            comparar: (a, b) => compararCartas(a, b, (c) => 15 - forcaDe(c)),
+            comparar: comparadorComAmuletos(amuletos, true),
             aviso: 'Lua cheia! Nesta mão as cartas fracas vencem as fortes.',
           };
         };

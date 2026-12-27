@@ -352,8 +352,16 @@ export class Mao implements LeituraDaMao {
   }
   /** A carta mais fraca de `cartas` na mão de `j`, pela comparação desta mão (lua cheia e amuletos). */
   private maisFracaDe(j: Jogador, cartas: readonly Carta[]): Carta {
-    const perde = (c: Carta) => BARALHO_PADRAO.filter((x) => (j === 1 ? this.comparar(x, c) : -this.comparar(c, x)) > 0).length;
-    return cartas.reduce((a, b) => (perde(b) > perde(a) ? b : a));
+    return this.daMaisFraca(j, cartas)[0]!;
+  }
+  /** `comparar` visto por `j`: positivo se a carta dele (`minha`) vence a do outro. */
+  compararDe(j: Jogador, minha: Carta, dele: Carta): number {
+    return j === 0 ? this.comparar(minha, dele) : -this.comparar(dele, minha);
+  }
+  /** As cartas de `j` da mais fraca para a mais forte. Há amuletos que só valem de um lado. */
+  daMaisFraca(j: Jogador, cartas: readonly Carta[]): Carta[] {
+    const perde = (c: Carta) => BARALHO_PADRAO.filter((x) => this.compararDe(j, c, x) < 0).length;
+    return [...cartas].sort((a, b) => perde(b) - perde(a));
   }
   get cartaPresa(): Carta | null {
     return this.presaDe(0);
@@ -566,9 +574,7 @@ export class Mao implements LeituraDaMao {
       // Pito do Saci: troca pela menor carta da mão que vence.
       const minha = s === 0 ? c0 : c1;
       const dele = s === 0 ? c1 : c0;
-      const vence = this.naMao[s]
-        .filter((c) => c !== this.presas[s] && this.comparar(s === 0 ? c : dele, s === 0 ? dele : c) * (s === 0 ? 1 : -1) > 0)
-        .sort((a, b) => this.comparar(a, b));
+      const vence = this.daMaisFraca(s, this.naMao[s].filter((c) => c !== this.presas[s] && this.compararDe(s, c, dele) > 0));
       const entra = vence[0];
       if (entra) {
         this.saciDisponivel = null;

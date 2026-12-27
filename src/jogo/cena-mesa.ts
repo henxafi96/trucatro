@@ -1838,6 +1838,8 @@ export class CenaMesa extends Phaser.Scene {
     this.pausar(true);
     const notas: string[] = [];
     if (this.corrida.amuletosAtivos.some((a) => a.id === 'ferradura_torta')) notas.push('Ferradura Torta: os 4 empatam com os 3.');
+    if (this.corrida.amuletosAtivos.some((a) => a.id === 'sete_irmaos')) notas.push('Sete Irmãos: seus 7 de copas e de paus ficam logo acima do 3.');
+    if (this.corrida.amuletosAtivos.some((a) => a.id === 'cola_de_sapateiro')) notas.push('Cola de Sapateiro: sua carta empata com a um degrau acima.');
     if (this.mesa.avisoDaMao?.includes('Lua cheia')) notas.push('Lua cheia: nesta mão a ordem está invertida!');
     if (this.corrida.chefeDaRegra === 'juiz_de_paz') notas.push('Juiz de Paz: a parda é dele.');
     const minhas = this.corrida.escondeCartas ? [] : this.mao.cartasNaMao(0);

@@ -71,7 +71,7 @@ export const TRILHA: readonly PassoDaTrilha[] = [
     amuletos: ['payada_de_contraponto', 'sanfona_encantada', 'flor_do_pampa', 'bandeira_farroupilha', 'trova_de_desafio'],
     cumprido: (c) => chegou(c, 5),
   },
-  { id: 'pago6', feito: 'Chegar ao pago 6', amuletos: ['lobisomem_manso', 'corte_real', 'espelho_da_teiniagua', 'funda_de_couro'], cumprido: (c) => chegou(c, 6) },
+  { id: 'pago6', feito: 'Chegar ao pago 6', amuletos: ['lobisomem_manso', 'corte_real', 'espelho_da_teiniagua', 'funda_de_couro', 'poncho_de_duas_caras'], cumprido: (c) => chegou(c, 6) },
   {
     id: 'vitoria',
     feito: 'Vencer uma corrida',

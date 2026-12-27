@@ -324,7 +324,7 @@ function horaDeBlefar(mao: Mao, eu: Jogador): number {
   if (mao.vazas.length > 1 && primeira.vencedor === outro(eu)) fator *= 0.5;
   const dele = jogadasDe(mao, outro(eu));
   const ultima = dele[dele.length - 1];
-  if (ultima && forcaRelativa(mao, ultima) < 0.4) fator *= 1.5;
+  if (ultima && forcaRelativa(mao, ultima, outro(eu)) < 0.4) fator *= 1.5;
   return fator;
 }
 
@@ -338,16 +338,16 @@ function escolherCarta(mao: Mao, eu: Jogador, perfil: PerfilBot, imaginar: () =>
   const boas = opcoes.filter((o) => o.chance >= melhor - 0.02);
   // O Patrão, se dá na mesma, prefere matar a carta do outro: vaza que ele leva vira Lastro para ele.
   const naMesa = cartaNaMesa(mao, eu);
-  const mata = (c: Carta) => (perfil.negaVaza && naMesa && mao.comparar(c, naMesa) > 0 ? 0 : 1);
-  boas.sort((a, b) => mata(a.carta) - mata(b.carta) || forcaRelativa(mao, a.carta) - forcaRelativa(mao, b.carta));
+  const mata = (c: Carta) => (perfil.negaVaza && naMesa && mao.compararDe(eu, c, naMesa) > 0 ? 0 : 1);
+  boas.sort((a, b) => mata(a.carta) - mata(b.carta) || forcaRelativa(mao, a.carta, eu) - forcaRelativa(mao, b.carta, eu));
   return { tipo: 'jogar', carta: boas[0]!.carta };
 }
 
 /** O jeito simples de jogar: mata com a menor que vence; abrindo, a do meio na primeira e depois a maior. */
 function cartaNoAutomatico(mao: Mao, eu: Jogador): Carta {
-  const cartas = mao.cartasNaMao(eu).filter((c) => c !== mao.presaDe(eu)).sort(mao.comparar);
+  const cartas = mao.daMaisFraca(eu, mao.cartasNaMao(eu).filter((c) => c !== mao.presaDe(eu)));
   const naMesa = cartaNaMesa(mao, eu);
-  if (naMesa) return cartas.find((c) => mao.comparar(c, naMesa) > 0) ?? cartas[0]!;
+  if (naMesa) return cartas.find((c) => mao.compararDe(eu, c, naMesa) > 0) ?? cartas[0]!;
   return mao.vazas.length === 1 && cartas.length === 3 ? cartas[1]! : cartas[cartas.length - 1]!;
 }
 

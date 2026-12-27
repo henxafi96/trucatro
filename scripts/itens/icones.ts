@@ -148,6 +148,30 @@ export const ICONES: Record<string, string> = {
     <circle cx="24" cy="-16" r="11" fill="#9a8f80" ${C}/>
     <circle cx="2" cy="28" r="9" fill="#9a8f80" ${C}/>
     <path d="M-28,-24 L-16,-16 M18,-20 L30,-12 M-3,24 L7,32" stroke="${COURO}" stroke-width="2.5"/>`,
+  sete_leguas: `
+    <path d="M-16,-32 L10,-32 L10,8 C22,10 32,16 32,28 L-18,28 C-18,10 -16,-10 -16,-32 Z" fill="${COURO}" ${C}/>
+    <path d="M-18,28 L32,28 L32,35 L-18,35 Z" fill="${T}"/>
+    <path d="M-16,-22 L10,-22" stroke="${OURO}" stroke-width="3"/>
+    <path d="M-36,-4 L-24,-4 M-38,8 L-24,8 M-36,20 L-24,20" stroke="${T}" stroke-width="3" stroke-linecap="round"/>
+    <text x="-3" y="8" font-family="Bitter" font-weight="900" font-size="26" text-anchor="middle" fill="${PAPEL}">7</text>`,
+  bombacha_de_gala: `
+    <path d="M-20,-30 L20,-30 C32,-10 34,14 20,24 L14,34 L4,34 L0,-2 L-4,34 L-14,34 L-20,24 C-34,14 -32,-10 -20,-30 Z" fill="${AZUL}" ${C}/>
+    <rect x="-22" y="-36" width="44" height="9" rx="2" fill="${VERMELHO}" ${C}/>
+    <circle cx="0" cy="-31.5" r="4" fill="${OURO}" ${C}/>
+    ${[-14, 14].map((x) => `<path d="M${x},-20 L${x},18" stroke="${OURO}" stroke-width="2.4" stroke-dasharray="2 5" stroke-linecap="round"/>`).join('')}`,
+  poncho_de_duas_caras: `
+    <path d="M0,-32 L0,34 L-36,6 Z" fill="${T}" ${C}/>
+    <path d="M0,-32 L36,6 L0,34 Z" fill="${VERMELHO}" ${C}/>
+    <path d="M-24,-2 L0,-20 M-24,14 L0,30" stroke="${PAPEL}" stroke-width="2.5"/>
+    <path d="M0,-20 L24,-2 M0,30 L24,14" stroke="${OURO}" stroke-width="2.5"/>
+    <ellipse cx="0" cy="-6" rx="9" ry="5" fill="${PAPEL}" ${C}/>`,
+  cola_de_sapateiro: `
+    <path d="M-22,-6 L22,-6 L18,32 L-18,32 Z" fill="${PRATA}" ${C}/>
+    <ellipse cx="0" cy="-6" rx="22" ry="7" fill="${OURO}" ${C}/>
+    <path d="M6,-7 L20,-36" stroke="${COURO}" stroke-width="7" stroke-linecap="round"/>
+    <path d="M-20,-4 C-22,6 -14,6 -13,16 C-12,22 -6,20 -7,12 C-7,4 0,8 2,0 Z" fill="${OURO}" ${C}/>`,
+  sete_irmaos: `
+    ${([[-24, -18], [0, -22], [24, -18], [-12, 2], [12, 2], [-24, 22], [24, 22]] as const).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="11" fill="${VERMELHO}" ${C}/><text x="${x}" y="${y + 6}" font-family="Bitter" font-weight="900" font-size="17" text-anchor="middle" fill="${PAPEL}">7</text>`).join('')}`,
   relogio_de_bolso: `
     <path d="M0,-30 C10,-44 30,-40 34,-26" fill="none" stroke="${OURO}" stroke-width="3" stroke-dasharray="4 2"/>
     <rect x="-5" y="-34" width="10" height="7" rx="2" fill="${OURO}" ${C}/>
