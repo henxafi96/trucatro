@@ -229,8 +229,9 @@ export function calcularGloria(
   mao.vazas.forEach((vaza, i) => {
     const c = vaza.cartas[jogador];
     const outra = vaza.cartas[jogador === 0 ? 1 : 0];
-    // Empate pela força (vale também quando uma regra entrega a parda a alguém).
-    if (c?.marca === 'pedra' && outra && vaza.vencedor !== undefined && (vaza.vencedor === null || compararCartas(c, outra) === 0)) {
+    // Empate da própria carta, com as regras da mão (vale também quando uma regra entrega a parda a alguém).
+    const comparadas = c && outra ? (jogador === 0 ? (mao.comparar?.(c, outra) ?? compararCartas(c, outra)) : (mao.comparar?.(outra, c) ?? compararCartas(outra, c))) : null;
+    if (c?.marca === 'pedra' && vaza.vencedor !== undefined && comparadas === 0) {
       gana += GANA_PEDRA;
       efeitos.push({ amuleto: NOME_MARCA_PASSO.pedra, texto: `+${GANA_PEDRA} Gana` });
       passo({ origem: 'marca', nome: NOME_MARCA_PASSO.pedra, texto: `+${GANA_PEDRA} Gana`, vaza: i });

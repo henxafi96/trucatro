@@ -20,7 +20,7 @@ import {
   nomeCarta,
 } from '../regras';
 import { CORES, LARGURA, PAISAGEM, TELA_A, TELA_L, abrirPainel, foiArrasto, criarBotao, criarCarta, criarFichaAmuleto, desenharQuadro, imagemDoItem, sigla, texto, cabecalho } from './desenho';
-import { DESCRICAO_MARCA, NOME_BENZEDURA, NOME_MARCA, NOME_RARIDADE } from './textos';
+import { DESCRICAO_MARCA, NOME_BENZEDURA, NOME_MARCA, NOME_RARIDADE, RESUMO_BENZEDURA } from './textos';
 import { mostrarListaDeBotoes } from './menu';
 import { contorno, recorte } from './gravura';
 import { PALETA } from './paleta';
@@ -62,7 +62,7 @@ export function descreverEscolha(corrida: Corrida, e: EscolhaMala): { titulo: st
     case 'benzedura':
       return {
         titulo: `Benzedura: ${NOME_BENZEDURA[e.alvo]}`,
-        descricao: `Sobe para o nível ${(corrida.niveis[e.alvo] ?? 1) + 1}: +15 de Lastro e +1 de Gana por nível ${e.alvo === 'blefe' ? 'quando o adversário correr com jogo para ganhar' : 'ao vencer'}.`,
+        descricao: `Sobe para o nível ${(corrida.niveis[e.alvo] ?? 1) + corrida.passoBenzedura}. Por nível: ${RESUMO_BENZEDURA[e.alvo]}`,
       };
     case 'carta':
       return {

@@ -102,6 +102,8 @@ export interface LeituraDaMao {
   readonly cartaPresa: Carta | null;
   /** Cartas do outro lado que estão viradas na mesa: o jogador ainda não sabe quais são (Fantasma Tropeiro). */
   readonly cartasViradas: readonly Carta[];
+  /** Compara a carta do jogador com a do outro lado, com as regras desta mão (0 = empate). */
+  comparar?(minha: Carta, dele: Carta): number;
   cartasNaMao(j: Jogador): readonly Carta[];
   pontosEnvidoDe(j: Jogador): number;
   cartasEnvidoDe(j: Jogador): Carta[];

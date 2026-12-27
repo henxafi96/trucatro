@@ -613,6 +613,9 @@ export class VistaDaDupla implements LeituraDaMao {
   get minhaVez(): boolean {
     return this.dupla.decidem.includes(this.assento);
   }
+  comparar(minha: Carta, dele: Carta): number {
+    return this.dupla.comparar(this.assento, minha, dele);
+  }
   get cartaPresa(): Carta | null {
     return this.dupla.presaDe(this.assento);
   }

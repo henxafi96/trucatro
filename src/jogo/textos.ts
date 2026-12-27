@@ -35,6 +35,15 @@ const DESCRICAO_BENZEDURA: Record<Benzedura, string> = {
   carteada: '+30 de Lastro e +2 de Gana quando você vence a mão nas cartas, sem ninguém correr.',
 };
 
+/** A mesma conta em poucas palavras, para caber na mala. */
+export const RESUMO_BENZEDURA: Record<Benzedura, string> = {
+  truco: 'truco +15 de Lastro e +1 de Gana; retruco, o dobro; vale quatro, o triplo.',
+  envido: 'envido +15 de Lastro e +1 de Gana; real envido, o dobro; falta envido, o triplo.',
+  flor: 'flor +15 de Lastro e +1 de Gana; se ele também tem flor, o triplo.',
+  blefe: '+60 de Lastro e +4 de Gana quando o adversário corre com jogo para ganhar.',
+  carteada: '+30 de Lastro e +2 de Gana ao vencer a mão nas cartas.',
+};
+
 export function descricaoBenzedura(alvo: Benzedura): string {
   return `Por nível acima do 1:\n${DESCRICAO_BENZEDURA[alvo]}`;
 }

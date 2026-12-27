@@ -7,10 +7,13 @@ import {
   type DadosCorrida,
   type IdCauso,
   Mao,
+  MaoDupla,
+  VistaDaDupla,
   aleatorioComSemente,
   calcularGloria,
   carta,
   compararCartas,
+  forca,
   mesmaCarta,
 } from '../src/regras';
 
@@ -59,6 +62,35 @@ describe('Causos consertados', () => {
     expect(m.vazas[0]!.vencedor).toBeNull();
     expect(g.passos!.filter((p) => p.nome === 'Marca de Pedra')).toHaveLength(1);
     expect(g.gana).toBe(1 + 1 + 2);
+  });
+
+  it('em dupla, a parda do parceiro não paga a Pedra de quem não empatou', () => {
+    const jogar = (minha: Carta) => {
+      const cartas = [
+        [minha, carta(5, 'copas'), carta(6, 'copas')],
+        [carta(3, 'ouros'), carta(5, 'ouros'), carta(6, 'ouros')],
+        [carta(3, 'copas'), carta(5, 'paus'), carta(6, 'paus')],
+        [carta(4, 'ouros'), carta(5, 'espadas'), carta(6, 'espadas')],
+      ] as const;
+      const m = new MaoDupla({ cartas, mao: 0 });
+      cartas.forEach((x, a) => m.aplicar(a as 0 | 1 | 2 | 3, { tipo: 'jogar', carta: x[0] }));
+      expect(m.vazas[0]!.vencedor).toBeNull();
+      return calcularGloria(new VistaDaDupla(m, 0), 0).passos!.filter((p) => p.nome === 'Marca de Pedra').length;
+    };
+    expect(jogar(carta(4, 'copas', 'pedra'))).toBe(0);
+    expect(jogar(carta(2, 'copas', 'pedra'))).toBe(1);
+  });
+
+  it('a Pedra respeita a força mudada pela regra da mesa', () => {
+    const m = new Mao({
+      cartas: [[carta(4, 'copas', 'pedra'), carta(5, 'copas'), carta(6, 'copas')], [carta(5, 'ouros'), carta(6, 'ouros'), carta(7, 'copas')]],
+      mao: 0,
+      comparar: (a, b) => compararCartas(a, b, (c) => 15 - forca(c)),
+    });
+    m.aplicar({ tipo: 'jogar', carta: carta(4, 'copas') });
+    m.aplicar({ tipo: 'jogar', carta: carta(5, 'ouros') });
+    expect(m.vazas[0]!.vencedor).toBe(0);
+    expect(calcularGloria(m, 0).passos!.some((p) => p.nome === 'Marca de Pedra')).toBe(false);
   });
 
   it('Ouro dá 3 pila por a carta vir na mão, uma vez por mão, jogada ou não', () => {
