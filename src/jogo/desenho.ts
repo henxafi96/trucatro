@@ -309,6 +309,7 @@ export function criarAtalho(
   cor: number,
   acao: () => void,
   tecla?: string,
+  opcoes: { r?: number; letra?: number; largRotulo?: number; selo?: string } = {},
 ): Phaser.GameObjects.Container {
   const aoTocar = () => {
     tocar('toque');
@@ -317,6 +318,8 @@ export function criarAtalho(
   const cont = cena.add.container(x, y);
   const g = cena.add.graphics();
   const r = 26;
+  const raio = opcoes.r ?? r;
+  g.setScale(raio / r);
   const letra = Phaser.Display.Color.HexStringToColor(corDaLetra(cor)).color;
   g.fillStyle(CORES.papel).fillCircle(0, 0, r + 2);
   g.fillStyle(CORES.tinta).fillCircle(0, 0, r);
@@ -343,10 +346,18 @@ export function criarAtalho(
     g.fillRect(-3, 7, 6, 6);
   }
   cont.add(g);
-  const legenda = texto(cena, 0, r + 12, rotulo, 15, PALETA.papel);
-  encaixarRotulo(legenda, 72, 24); // não encosta na legenda do atalho vizinho
+  const letraRotulo = opcoes.letra ?? 15;
+  const legenda = texto(cena, 0, raio + letraRotulo * 0.8, rotulo, letraRotulo, PALETA.papel);
+  encaixarRotulo(legenda, opcoes.largRotulo ?? 72, letraRotulo * 1.6); // não encosta na legenda do atalho vizinho
   cont.add(legenda);
-  cont.setSize(r * 2 + 8, r * 2 + 24);
+  if (opcoes.selo) {
+    // Quantos há, num selo no canto da ficha.
+    const s = cena.add.graphics();
+    s.fillStyle(CORES.papel).fillCircle(raio * 0.75, -raio * 0.75, 19);
+    s.fillStyle(CORES.colorado).fillCircle(raio * 0.75, -raio * 0.75, 16);
+    cont.add([s, texto(cena, raio * 0.75, -raio * 0.75, opcoes.selo, LETRA_MIN, PALETA.papel, { fontStyle: 'bold' })]);
+  }
+  cont.setSize(raio * 2 + 8, raio * 2 + letraRotulo * 1.6);
   cont.setInteractive({ useHandCursor: true });
   cont.on('pointerdown', () => cont.setScale(0.92));
   cont.on('pointerout', () => cont.setScale(1));
@@ -356,7 +367,7 @@ export function criarAtalho(
   });
   if (tecla) {
     atalho(cont, [tecla], aoTocar);
-    if (temMouse()) cont.add(seloTecla(cena, r + 10, -r - 10, tecla));
+    if (temMouse()) cont.add(seloTecla(cena, raio + 10, -raio - 10, tecla));
   }
   return cont;
 }
@@ -679,6 +690,7 @@ export function criarSelo(
   valor: string,
   rotulo: string,
   corValor: string = PALETA.tinta,
+  letra = 19,
 ): Phaser.GameObjects.Container {
   const alt = 96;
   const cont = cena.add.container(x, y);
@@ -687,7 +699,9 @@ export function criarSelo(
   desenharIconeSelo(g, icone, -larg / 2 + 44, 0, 22);
   cont.add(g);
   cont.add(cabecalho(cena, -larg / 2 + 84, -12, valor, 44, corValor).setOrigin(0, 0.5));
-  cont.add(texto(cena, -larg / 2 + 86, 26, rotulo, 19, PALETA.cinza).setOrigin(0, 0.5));
+  const t = texto(cena, -larg / 2 + 86, 26, rotulo, letra, PALETA.cinza).setOrigin(0, 0.5);
+  t.setScale(Math.min(1, (larg - 92) / t.width));
+  cont.add(t);
   return cont;
 }
 
