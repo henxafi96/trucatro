@@ -1,5 +1,7 @@
-import { type Carta, compararCartas, mesmaCarta } from './cartas';
+import { type Carta, compararCartas, criarBaralho, mesmaCarta } from './cartas';
 import { type OpcoesEnvido, cartasDoEnvido, pontosEnvido, pontosFlor, temFlor } from './envido';
+
+const BARALHO_PADRAO = criarBaralho();
 
 /**
  * Uma mão de truco gaudério entre dois jogadores (0 e 1).
@@ -152,6 +154,8 @@ export interface OpcoesMao {
   presaDele?: number;
   /** Quando este jogador abre a mão, tem que sair com a carta mais fraca (Sinuelo). */
   abreComAFraca?: Jogador;
+  /** Quem abre a primeira vaza, se não for o mão (Banco de Cepo). */
+  abre?: Jogador;
   /** Este jogador não pode cantar o primeiro truco da mão (Bocal). */
   semTrucoPara?: Jogador;
   /** Este jogador pode subir o truco mesmo que tenha sido dele o último canto aceito (Fio do Bigode). */
@@ -248,7 +252,7 @@ export class Mao implements LeituraDaMao {
   readonly trucoCorridoCheio: Jogador | null;
   private saciDisponivel: Jogador | null;
   private readonly presas: [Carta | null, Carta | null];
-  private readonly abreComAFraca: Jogador | null;
+  readonly abreComAFraca: Jogador | null;
   private readonly semTrucoPara: Jogador | null;
   private readonly sempreComAPalavra: Jogador | null;
   private readonly primeiraVirada: boolean;
@@ -292,7 +296,7 @@ export class Mao implements LeituraDaMao {
     this.semTrucoPara = opcoes.semTrucoPara ?? null;
     this.sempreComAPalavra = opcoes.sempreComAPalavra ?? null;
     this.primeiraVirada = opcoes.primeiraVirada ?? false;
-    this.vez = this.primeiroSempre ?? opcoes.mao;
+    this.vez = this.primeiroSempre ?? opcoes.abre ?? opcoes.mao;
     this.vazas.push({ primeiro: this.vez, cartas: [null, null] });
   }
 
@@ -344,7 +348,12 @@ export class Mao implements LeituraDaMao {
   obrigadaDe(j: Jogador): Carta | null {
     if (this.abreComAFraca !== j || this.vazas.length > 1 || this.vazas[0]!.primeiro !== j || this.jaJogouNaPrimeira(j)) return null;
     const soltas = this.naMao[j].filter((c) => c !== this.presaDe(j));
-    return soltas.reduce((a, b) => (compararCartas(b, a) < 0 ? b : a));
+    return this.maisFracaDe(j, soltas);
+  }
+  /** A carta mais fraca de `cartas` na mão de `j`, pela comparação desta mão (lua cheia e amuletos). */
+  private maisFracaDe(j: Jogador, cartas: readonly Carta[]): Carta {
+    const perde = (c: Carta) => BARALHO_PADRAO.filter((x) => (j === 1 ? this.comparar(x, c) : -this.comparar(c, x)) > 0).length;
+    return cartas.reduce((a, b) => (perde(b) > perde(a) ? b : a));
   }
   get cartaPresa(): Carta | null {
     return this.presaDe(0);

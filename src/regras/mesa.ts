@@ -37,7 +37,7 @@ export interface OpcoesMesa {
   /** O mate completa a flor: ficando 2 cartas do mesmo naipe, a que entra é desse naipe (Muda de Flor). */
   mateDoNaipe?: boolean;
   /** Regras extras da mão vindas de amuletos. */
-  extrasMao?: Pick<OpcoesMao, 'semEnvidoPara' | 'envidoQualquerVaza' | 'primeiroSempre' | 'saci' | 'trucoCorridoCheio' | 'abreComAFraca' | 'semTrucoPara' | 'sempreComAPalavra'>;
+  extrasMao?: Pick<OpcoesMao, 'semEnvidoPara' | 'envidoQualquerVaza' | 'primeiroSempre' | 'saci' | 'trucoCorridoCheio' | 'abreComAFraca' | 'semTrucoPara' | 'sempreComAPalavra' | 'abre'>;
   /** Tentos com que o adversário começa (Tropeiro). */
   tentosIniciaisAdversario?: number;
   /** Regras de envido e flor do jogador (amuletos). */
@@ -101,6 +101,8 @@ export interface ContextoDistribuicao {
   resto: Carta[];
   /** O que sobrou do baralho do adversário (Brasa do Boitatá). Só em 1 contra 1. */
   restoDele?: Carta[];
+  /** Lua cheia nesta mão: as fracas vencem as fortes. */
+  invertida?: boolean;
 }
 
 export interface ContextoPontuacao {

@@ -288,7 +288,7 @@ export class CenaMesa extends Phaser.Scene {
     const retomada = !!this.solo;
     this.solo ??= new MesaSolo(this.corrida, Math.floor(Math.random() * 0x100000000));
     this.mesa = this.solo.mesa;
-    this.bot = botDaMesa(this.corrida.tipoMesa, this.corrida.chefeAtual, this.corrida.adversarioMedroso);
+    this.bot = botDaMesa(this.corrida.tipoMesa, this.corrida.chefeDaRegra, this.corrida.adversarioMedroso, this.corrida.adversarioOusado);
     salvarMesa(this.solo);
     if (retomada) this.retomar();
     else this.mostrarAbertura();

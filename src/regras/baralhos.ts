@@ -24,7 +24,7 @@ export const BARALHOS: Record<IdBaralho, DefinicaoBaralho> = {
     descricao: 'Sem espadas (nem o espadão) e com todas as copas em dobro. A flor vem muito mais.',
     cartas: () => {
       const b = criarBaralho();
-      return [...b.filter((c) => c.naipe !== 'espadas'), ...b.filter((c) => c.naipe === 'copas')];
+      return [...b.filter((c) => c.naipe !== 'espadas'), ...b.filter((c) => c.naipe === 'copas').map((c) => ({ ...c }))];
     },
   },
   miudo: {
@@ -32,7 +32,8 @@ export const BARALHOS: Record<IdBaralho, DefinicaoBaralho> = {
     descricao: 'Sem sota, cavalo e rei, e com os 4, 5 e 6 em dobro. Já vem com o amuleto Peonada, que ocupa uma vaga.',
     cartas: () => {
       const b = criarBaralho();
-      return [...b.filter((c) => !figura(c)), ...b.filter(miuda)];
+      // A repetida é outra carta (outro objeto): com o mesmo, a carta presa prendia as duas.
+      return [...b.filter((c) => !figura(c)), ...b.filter(miuda).map((c) => ({ ...c }))];
     },
     // Ocupa vaga de propósito: de graça na vaga (Assombrada), o Miúdo vencia 80% contra 64% do Normal no simulador.
     amuletos: [{ id: 'peonada' }],

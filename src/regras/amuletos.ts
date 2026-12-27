@@ -1,4 +1,4 @@
-import { type Aleatorio, type Carta, type Naipe, NAIPES, compararCartas, ehManilha, forca, lastro } from './cartas';
+import { type Aleatorio, type Carta, type Naipe, NAIPES, compararCartas, ehManilha, forca, lastro, mesmaCarta } from './cartas';
 import type { OpcoesEnvido } from './envido';
 import {
   GLORIA_POR_TENTO,
@@ -1584,9 +1584,14 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   // ---------- Em teste: regras, adversário e assombrações ----------
   canha_braba: {
     nome: 'Canha Braba',
-    descricao: 'O adversário fica mais ousado: aceita mais os seus trucos, retrucos e vale quatros.',
-    raridade: 'incomum', preco: 6, estilos: ['truco'], emTeste: true,
+    descricao: 'O adversário aceita mais os seus trucos, mas truco querido que você vence dá Gana ×2.',
+    raridade: 'raro', preco: 8, estilos: ['truco'], emTeste: true,
     adversarioOusado: true,
+    pontuar: (p, { mao }) => {
+      if (!mao.cantosVencidos.some((c) => c.jogador === 0 && c.querido && TRUCOS.includes(c.canto))) return null;
+      p.gana *= 2;
+      return 'Gana ×2';
+    },
   },
   caixa_de_marimbondo: {
     nome: 'Caixa de Marimbondo',
@@ -1601,7 +1606,7 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   sinuelo: {
     nome: 'Sinuelo',
     descricao: 'Quando o adversário abre a mão, ele sai com a carta mais fraca dele.',
-    raridade: 'raro', preco: 8, emTeste: true,
+    raridade: 'incomum', preco: 6, emTeste: true,
     adversarioAbreFraco: true,
   },
   bocal: {
@@ -1613,27 +1618,27 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   fio_do_bigode: {
     nome: 'Fio do Bigode',
     descricao: 'A palavra do truco é sempre sua: depois que ele aceita, você mesmo pode subir para retruco e vale quatro.',
-    raridade: 'epico', preco: 12, estilos: ['truco'], emTeste: true,
+    raridade: 'raro', preco: 8, estilos: ['truco'], emTeste: true,
     sempreComAPalavra: true,
   },
   carta_na_manga: {
     nome: 'Carta na Manga',
     descricao: 'A carta mais forte que sobrar na sua mão fica com você na mão seguinte da mesa.',
-    raridade: 'raro', preco: 9, emTeste: true,
+    raridade: 'raro', preco: 8, emTeste: true,
     guardaCarta: true,
   },
   breve_de_sao_bento: {
     nome: 'Breve de São Bento',
-    descricao: 'Quando o adversário ia fechar a mesa, ele volta para 6 tentos. Depois disso, o breve se desfaz.',
+    descricao: 'Se o adversário ia fechar a mesa e você já fez 3/4 da Glória, ele volta para 6 tentos. Depois o breve se desfaz.',
     raridade: 'raro', preco: 9, emTeste: true,
     salvaMesa: true,
   },
   saideira: {
     nome: 'Saideira',
     descricao: 'Quando você fecha a mão vencendo as duas primeiras vazas, a carta que sobrou também pontua, com Lastro e marca.',
-    raridade: 'incomum', preco: 6, emTeste: true,
+    raridade: 'comum', preco: 4, emTeste: true,
     pontuar: (p, { mao }) => {
-      if (mao.vencedor !== 0 || mao.motivoFim !== 'vazas' || mao.vazas.length !== 2) return null;
+      if (mao.vencedor !== 0 || mao.motivoFim !== 'vazas' || mao.vazas.length !== 2 || mao.vazas.some((v) => v.vencedor !== 0)) return null;
       const c = mao.cartasNaMao(0)[0];
       if (!c) return null;
       const l = lastro(c) + (c.marca === 'ferro' ? 20 : 0);
@@ -1645,22 +1650,22 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   banco_de_cepo: {
     nome: 'Banco de Cepo',
-    descricao: 'Você é sempre o mão: abre toda mão e ganha os empates.',
-    raridade: 'incomum', preco: 6, estilos: ['envido', 'parda'], emTeste: true,
+    descricao: 'Você é sempre o mão (os empates são seus), e é o adversário que abre toda mão.',
+    raridade: 'lendario', preco: 16, estilos: ['envido', 'parda'], emTeste: true,
     sempreMao: true,
   },
   cruz_missioneira: {
     nome: 'Cruz Missioneira',
     descricao: 'A regra especial dos Patrões e das Assombrações não vale na sua mesa.',
-    raridade: 'lendario', preco: 16, emTeste: true,
+    raridade: 'lendario', preco: 14, emTeste: true,
     anulaChefe: true,
   },
   fieira_de_dentes: {
     nome: 'Fieira de Dentes',
-    descricao: '+1 Gana permanente por Patrão vencido e +3 por Assombração.',
+    descricao: '+1 Gana permanente por Patrão vencido e +2 por Assombração.',
     raridade: 'raro', preco: 9, emTeste: true,
     aoVencerMesa: (eu, { chefe }) => {
-      if (chefe) eu.estado = (eu.estado ?? 0) + (chefe === 'assombracao' ? 3 : 1);
+      if (chefe) eu.estado = (eu.estado ?? 0) + (chefe === 'assombracao' ? 2 : 1);
     },
     pontuar: (p, _ctx, eu) => {
       if (!eu.estado) return null;
@@ -1672,16 +1677,18 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
     nome: 'Brasa do Boitatá',
     descricao: 'No começo de cada mão, a cobra leva a carta mais forte do adversário e ele compra outra.',
     raridade: 'lendario', preco: 18, emTeste: true,
-    aoDarCartas: ({ dele, restoDele }) => {
-      if (!restoDele?.length) return;
-      dele[maisForte(dele)] = restoDele.shift()!;
+    aoDarCartas: ({ minhas, dele, restoDele, invertida }) => {
+      const i = maisForte(dele, invertida ? -1 : 1);
+      // O chefe pode ter dado ao jogador uma carta que ainda está neste monte.
+      const k = restoDele?.findIndex((c) => !minhas.some((m) => mesmaCarta(m, c))) ?? -1;
+      if (k >= 0) dele[i] = restoDele!.splice(k, 1)[0]!;
     },
   },
   veu_da_noiva: {
     nome: 'Véu da Noiva',
     descricao: 'A carta mais forte do adversário só pode sair na última vaza.',
-    raridade: 'epico', preco: 12, emTeste: true,
-    aoDarCartas: ({ dele }) => ({ presaDele: maisForte(dele) }),
+    raridade: 'lendario', preco: 18, emTeste: true,
+    aoDarCartas: ({ dele, invertida }) => ({ presaDele: maisForte(dele, invertida ? -1 : 1) }),
   },
   convite_do_baile: {
     nome: 'Convite do Baile',
@@ -1706,9 +1713,14 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   pelo_do_lobisomem: {
     nome: 'Pelo do Lobisomem',
-    descricao: 'A primeira mão de cada mesa é de lua cheia: as cartas fracas vencem as fortes, para os dois.',
-    raridade: 'epico', preco: 12, estilos: ['miudeza'], emTeste: true,
+    descricao: 'A primeira mão de cada mesa é de lua cheia: as fracas vencem as fortes, para os dois. Vencendo essa mão, Gana ×3.',
+    raridade: 'raro', preco: 8, estilos: ['miudeza'], emTeste: true,
     luaCheia: true,
+    pontuar: (p, { mao, indiceMao }) => {
+      if (mao.vencedor !== 0 || indiceMao !== 0) return null;
+      p.gana *= 3;
+      return 'Gana ×3';
+    },
   },
 };
 export const EM_TESTE = (Object.keys(AMULETOS) as IdAmuleto[]).filter((id) => AMULETOS[id].emTeste);

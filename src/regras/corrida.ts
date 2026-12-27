@@ -446,7 +446,7 @@ export class Corrida {
     return {
       tipo,
       chefe,
-      meta: Math.round(chefe === 'agiota' ? base * 1.25 : base),
+      meta: Math.round(chefe === 'agiota' && !this.anulaChefe ? base * 1.25 : base),
       premio: this.premioDaMesa(tipo, chefe),
     };
   }
@@ -618,13 +618,15 @@ export class Corrida {
         abreComAFraca: tem('adversarioAbreFraco') ? 1 : undefined,
         semTrucoPara: tem('adversarioSemTruco') ? 1 : undefined,
         sempreComAPalavra: tem('sempreComAPalavra') ? 0 : undefined,
+        abre: tem('sempreMao') ? 1 : undefined,
       },
       sempreMao: tem('sempreMao'),
       cartaGuardada: tem('guardaCarta') ? () => guardada : undefined,
       salvar: tem('salvaMesa')
         ? (alvo) => {
             const k = this.amuletos.findIndex((a) => definicao(a.id).salvaMesa);
-            if (k < 0) return null;
+            const mesa = this._mesa;
+            if (k < 0 || (mesa && mesa.gloria < mesa.metaGloria * 0.75)) return null;
             this.amuletos.splice(k, 1);
             return Math.floor(alvo / 2);
           }
@@ -796,14 +798,20 @@ export class Corrida {
         };
         break;
     }
-    const aoDar = amuletos.map((a) => definicao(a.id).aoDarCartas).filter((f) => !!f);
+    // O Véu escolhe por último, depois de quem troca as cartas do adversário.
+    const aoDar = [...amuletos]
+      .sort((a, b) => Number(a.id === 'veu_da_noiva') - Number(b.id === 'veu_da_noiva'))
+      .map((a) => definicao(a.id).aoDarCartas)
+      .filter((f) => !!f);
     const lua = tem('luaCheia');
     if (aoDar.length || lua) {
       const doChefe = opcoes.aoDarCartas;
       opcoes.aoDarCartas = (ctx) => {
         let ajuste: AjusteDaMao = doChefe?.(ctx) ?? {};
-        for (const f of aoDar) ajuste = { ...ajuste, ...f!(ctx, () => this.aleatorio()) };
-        if (lua && ctx.indiceMao === 0) ajuste.comparar = (a, b) => compararCartas(a, b, (c) => 15 - forcaDe(c));
+        const luaAgora = lua && ctx.indiceMao === 0;
+        const invertida = luaAgora || !!ajuste.comparar;
+        for (const f of aoDar) ajuste = { ...ajuste, ...f!({ ...ctx, invertida }, () => this.aleatorio()) };
+        if (luaAgora) ajuste.comparar = (a, b) => compararCartas(a, b, (c) => 15 - forcaDe(c));
         return ajuste;
       };
     }

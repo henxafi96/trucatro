@@ -178,6 +178,11 @@ function imaginar(mao: Mao, eu: Jogador, aleatorio: Aleatorio, opcoes: OpcoesLei
       const eleVence = dele > meuEnvido || (dele === meuEnvido && mao.mao === ele);
       if (eleVence !== (sinais.venceuEnvido === ele)) return false;
     }
+    // Sinuelo: se ele abriu a mão, saiu com a mais fraca; as outras não podem ser piores.
+    if (mao.abreComAFraca === ele && mao.vazas[0]!.primeiro === ele && jogadas[0]) {
+      const piso = forcaRelativa(mao, jogadas[0]);
+      if (iniciais.slice(1).some((c) => forcaRelativa(mao, c) < piso)) return false;
+    }
     return true;
   };
   // Regras moles: o que os cantos sugerem, pesado pela desconfiança.
@@ -264,9 +269,12 @@ function valor(
   let presa = quem === eu && minhas.length > 1 ? mao.presaDe(eu) : null;
   // Véu da Noiva: a regra é pública, então a mais forte do outro fica para o fim também nas mãos imaginadas.
   if (quem !== eu && eu === 0 && minhas.length > 1 && mao.presaDe(quem)) presa = minhas.reduce((a, b) => (compararCartas(b, a) > 0 ? b : a));
+  // Sinuelo: nas mãos imaginadas, ele também abre com a mais fraca.
+  const sinuelo = quem !== eu && mao.abreComAFraca === quem && resultados.length === 0 && primeiro === quem && naMesa[quem] === null;
+  const obrigada = sinuelo ? minhas.filter((c) => c !== presa).reduce((a, b) => (forcaRelativa(mao, b) < forcaRelativa(mao, a) ? b : a)) : null;
   for (const i of indices) {
     const c = minhas[i]!;
-    if (c === presa) continue;
+    if (c === presa || (obrigada && c !== obrigada)) continue;
     const resto = minhas.filter((_, k) => k !== i);
     const novas: [Carta[], Carta[]] = quem === 0 ? [resto, cartas[1]] : [cartas[0], resto];
     const mesa: [Carta | null, Carta | null] = [naMesa[0], naMesa[1]];
