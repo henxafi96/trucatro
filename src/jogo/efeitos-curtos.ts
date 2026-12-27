@@ -56,6 +56,14 @@ export const EFEITOS_CURTOS: Partial<Record<IdAmuleto, string>> = {
   fieira_de_dentes: '+1 Gana por Patrão vencido, +2 por Assombração.',
   cruz_missioneira: 'Anula regra e meta maior de Patrão e Assombração.',
   brasa_do_boitata: 'Cada mão: a cobra leva a melhor carta dele.',
+  sete_leguas: 'Seu envido: o 7 vale como qualquer naipe.',
+  poncho_de_duas_caras: 'Sua flor aceita espadas com paus, copas com ouros.',
+  cola_de_sapateiro: 'Sua carta empata com a que está um degrau acima.',
+  sete_irmaos: 'Seus 7 de copas e de paus vencem o 3.',
+  gado_de_cria: 'Chefe vencido: +1 pila em cada mesa vencida depois.',
+  tesouro_enterrado: '+4 pila ao vencer Patrão ou Assombração.',
+  cofre_de_barro: 'Juros: 1 pila a cada 3 guardados, não 5.',
+  benzedeira_andarilha: 'Vence um chefe: a benzedura mais fraca sobe 1.',
   convite_do_baile: 'Cada mão: sua pior carta troca com uma dele.',
 };
 

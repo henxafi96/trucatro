@@ -564,9 +564,11 @@ export class CenaBolicho extends Phaser.Scene {
     const yC = yA + 16 + altA + 24;
     this.secao(add, yC, 'Causos e benzeduras', '', x0, x0 + largura);
     const altC = 108;
-    const largC = (largura - 24) / 3;
+    // Com a Vitrine de Feira são 8: quatro por fileira, para caber nas duas.
+    const colunas = consumiveis.length > 6 ? 4 : 3;
+    const largC = (largura - 12 * (colunas - 1)) / colunas;
     consumiveis.forEach(({ item, i }, k) => {
-      itens[i] = { x: x0 + (k % 3) * (largC + 12), y: yC + 16 + Math.floor(k / 3) * (altC + 12), larg: largC, alt: altC };
+      itens[i] = { x: x0 + (k % colunas) * (largC + 12), y: yC + 16 + Math.floor(k / colunas) * (altC + 12), larg: largC, alt: altC };
       this.desenharFicha(add, item, i, itens[i]!.x, itens[i]!.y, largC, altC);
     });
     // Mala de mascate e benfeitoria, lado a lado.

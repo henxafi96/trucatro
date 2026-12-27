@@ -102,6 +102,8 @@ export interface LeituraDaMao {
   readonly quemDecide: Jogador;
   /** Carta do jogador que ainda não pode sair (Noiva da Serra). */
   readonly cartaPresa: Carta | null;
+  /** Cartas do jogador que mostram só o naipe, inclusive as já jogadas (Teiniaguá). */
+  readonly semNumero: ReadonlySet<Carta>;
   /** Cartas do outro lado que estão viradas na mesa: o jogador ainda não sabe quais são (Fantasma Tropeiro). */
   readonly cartasViradas: readonly Carta[];
   /** Compara a carta do jogador com a do outro lado, com as regras desta mão (0 = empate). */
@@ -162,6 +164,8 @@ export interface OpcoesMao {
   sempreComAPalavra?: Jogador;
   /** A primeira carta do jogador 1 fica virada até o jogador 0 jogar a dele (Fantasma Tropeiro). */
   primeiraVirada?: boolean;
+  /** Posições das cartas do jogador 0 que mostram só o naipe (Teiniaguá). */
+  semNumero?: readonly number[];
 }
 
 export const VALOR_ENVIDO: Record<Exclude<CantoEnvido, 'falta_envido'>, number> = {
@@ -252,6 +256,7 @@ export class Mao implements LeituraDaMao {
   readonly trucoCorridoCheio: Jogador | null;
   private saciDisponivel: Jogador | null;
   private readonly presas: [Carta | null, Carta | null];
+  readonly semNumero = new Set<Carta>();
   readonly abreComAFraca: Jogador | null;
   private readonly semTrucoPara: Jogador | null;
   private readonly sempreComAPalavra: Jogador | null;
@@ -292,6 +297,7 @@ export class Mao implements LeituraDaMao {
     this.saciDisponivel = opcoes.saci ?? null;
     const presa = (j: Jogador, i?: number) => (i === undefined ? null : this.naMao[j][i]!);
     this.presas = [presa(0, opcoes.presa), presa(1, opcoes.presaDele)];
+    for (const i of opcoes.semNumero ?? []) this.semNumero.add(this.naMao[0][i]!);
     this.abreComAFraca = opcoes.abreComAFraca ?? null;
     this.semTrucoPara = opcoes.semTrucoPara ?? null;
     this.sempreComAPalavra = opcoes.sempreComAPalavra ?? null;
@@ -352,8 +358,16 @@ export class Mao implements LeituraDaMao {
   }
   /** A carta mais fraca de `cartas` na mão de `j`, pela comparação desta mão (lua cheia e amuletos). */
   private maisFracaDe(j: Jogador, cartas: readonly Carta[]): Carta {
-    const perde = (c: Carta) => BARALHO_PADRAO.filter((x) => (j === 1 ? this.comparar(x, c) : -this.comparar(c, x)) > 0).length;
-    return cartas.reduce((a, b) => (perde(b) > perde(a) ? b : a));
+    return this.daMaisFraca(j, cartas)[0]!;
+  }
+  /** `comparar` visto por `j`: positivo se a carta dele (`minha`) vence a do outro. */
+  compararDe(j: Jogador, minha: Carta, dele: Carta): number {
+    return j === 0 ? this.comparar(minha, dele) : -this.comparar(dele, minha);
+  }
+  /** As cartas de `j` da mais fraca para a mais forte. Há amuletos que só valem de um lado. */
+  daMaisFraca(j: Jogador, cartas: readonly Carta[]): Carta[] {
+    const perde = (c: Carta) => BARALHO_PADRAO.filter((x) => this.compararDe(j, c, x) < 0).length;
+    return [...cartas].sort((a, b) => perde(b) - perde(a));
   }
   get cartaPresa(): Carta | null {
     return this.presaDe(0);
@@ -502,6 +516,8 @@ export class Mao implements LeituraDaMao {
       this.cartasIniciais[j][ki] = entra[i]!;
       // A Noiva continua na carona: passa para a carta que entrou.
       if (peca === this.presas[j]) this.presas[j] = entra[i]!;
+      // E a carta que entra no lugar de uma sem número também não mostra o dela.
+      if (this.semNumero.has(peca)) this.semNumero.add(entra[i]!);
     }
   }
 
@@ -566,9 +582,7 @@ export class Mao implements LeituraDaMao {
       // Pito do Saci: troca pela menor carta da mão que vence.
       const minha = s === 0 ? c0 : c1;
       const dele = s === 0 ? c1 : c0;
-      const vence = this.naMao[s]
-        .filter((c) => c !== this.presas[s] && this.comparar(s === 0 ? c : dele, s === 0 ? dele : c) * (s === 0 ? 1 : -1) > 0)
-        .sort((a, b) => this.comparar(a, b));
+      const vence = this.daMaisFraca(s, this.naMao[s].filter((c) => c !== this.presas[s] && this.compararDe(s, c, dele) > 0));
       const entra = vence[0];
       if (entra) {
         this.saciDisponivel = null;

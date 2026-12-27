@@ -14,6 +14,8 @@ import { media, porcento, rodar, vencidas } from './rodar';
 
 const BUILDS: Record<string, Omit<OpcoesJogador, 'semente'>> = {
   geral: {},
+  parda: { estilo: 'parda', apego: 0.07 },
+  manilha: { estilo: 'espadao', apego: 0.07 },
   envido: { estilo: 'envido', apego: 0.07 },
   flor: { estilo: 'flor', baralho: 'florido', apego: 0.07 },
   blefe: { estilo: 'blefe', apego: 0.07 },
@@ -23,7 +25,8 @@ const BUILDS: Record<string, Omit<OpcoesJogador, 'semente'>> = {
 
 interface Resumo { semente: number; venceu: boolean; mesas: number; folga: number; maior: number; umaMao: number; finais: string[]; sanfona?: UsoDaSanfona
   pagos?: Record<number, [number, number, number, number, number[]]>;
-  truco?: [number, number, number, number] }
+  truco?: [number, number, number, number]
+  cond?: number[] }
 type Guardado = Record<string, Resumo[]>;
 
 const resumir = (c: CorridaJogada): Resumo => {
@@ -41,6 +44,7 @@ const resumir = (c: CorridaJogada): Resumo => {
       p[0] += m.gloria; p[1] += m.maos; p[2]++; p[3] += Number(m.venceu);
       return r;
     }, {}),
+    cond: c.mesas.reduce<number[]>((t, m) => (m.cond ?? []).map((x, i) => (t[i] ?? 0) + x), []),
     truco: c.mesas.reduce<NonNullable<Resumo['truco']>>((t, m) => [t[0] + m.maos, t[1] + m.trucou, t[2] + m.correu, t[3] + m.guardadas], [0, 0, 0, 0]),
   };
 };
@@ -81,6 +85,13 @@ async function main() {
     console.log(
       `${b.padEnd(15)} ${(ids || '-').padEnd(44)} Glória/mão ${(100 * (Math.exp(m) - 1)).toFixed(0).padStart(5)}% ±${(100 * erro).toFixed(0).padStart(2)}  vence ${porcento(media(cs.map((c) => Number(c.venceu))))}  mesas ${media(cs.map((c) => c.mesas)).toFixed(1)}  1 mão só ${porcento(media(cs.map((c) => c.umaMao)))}  maior mão/meta ${maiores[Math.floor(maiores.length / 2)]!.toFixed(1)}  n ${cs.length}`,
     );
+  }
+  if (process.env.COND) {
+    for (const { b, ids, cs } of linhas) {
+      const t = cs.reduce<number[]>((s, c) => (c.cond ?? []).map((x, i) => (s[i] ?? 0) + x), []);
+      const p = (i: number) => ((100 * t[i]!) / t[0]!).toFixed(1);
+      console.log(`cond ${b.padEnd(10)} ${(ids || '-').padEnd(52)} flor ${p(1)}% envido ganho ${p(2)}% pontos ${(t[3]! / t[0]!).toFixed(1)} miúdas/mão ${(t[4]! / t[0]!).toFixed(2)} parda ${p(5)}% guardadas/mão ${(t[6]! / t[0]!).toFixed(2)} 7 mata 3 ${p(7)}% bolso/mão ${(t[8]! / t[0]!).toFixed(3)}`);
+    }
   }
   if (process.env.FIM) {
     for (const { b, ids, cs } of linhas) {

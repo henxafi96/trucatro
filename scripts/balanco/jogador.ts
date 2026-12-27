@@ -27,6 +27,7 @@ import {
   forca,
   miuda,
   naipeNaFrente,
+  servePara,
   progressoNovo,
   envidoTardio,
   noTopoDoNaipe,
@@ -135,6 +136,8 @@ export interface OpcoesJogador {
 }
 
 export interface MesaJogada {
+  /** Contagens dos facilitadores em estudo (ver onde é preenchido). */
+  cond?: number[];
   pago: number;
   mesa: number;
   chefe: IdChefe | null;
@@ -486,6 +489,8 @@ export class Jogador {
     }
     c.concluirMesa();
     const maosDaMesa = mesa.historico.map((h) => h.mao);
+    const conta = (f: (m: (typeof maosDaMesa)[number]) => number) => maosDaMesa.reduce((s, m) => s + f(m), 0);
+    const envidoMeu = (m: (typeof maosDaMesa)[number]) => m.cantosVencidos.some((x) => x.jogador === 0 && x.canto.includes('envido'));
     this.mesas.push({
       trucou: maosDaMesa.filter((m) => m.eventos.some((e) => e.tipo === 'cantou' && e.jogador === 0 && e.canto === 'truco')).length,
       correu: maosDaMesa.filter((m) => m.eventos.some((e) => e.tipo === 'pontos' && e.jogador === 0 && e.motivo === 'truco_nao_querido')).length,
@@ -493,6 +498,17 @@ export class Jogador {
         .filter((h) => h.mao.eventos.some((e) => e.tipo === 'pontos' && e.jogador === 0 && e.motivo === 'truco_nao_querido'))
         .map((h) => h.gloria.gloria),
       guardadas: maosDaMesa.reduce((s, m) => s + cartasGuardadas(m, 0).length, 0),
+      // [mãos, com flor, envido vencido no quero, soma dos pontos de envido, miúdas recebidas, mãos com parda, guardadas, 7 baixo que venceu 3, guardadas a mais]
+      cond: [
+        maosDaMesa.length,
+        conta((m) => Number(m.temFlorDe(0))),
+        conta((m) => Number(envidoMeu(m))),
+        conta((m) => m.pontosEnvidoDe(0)),
+        conta((m) => m.cartasIniciais[0].filter(miuda).length),
+        conta((m) => Number(m.vazas.some((v) => v.cartas[0] && v.cartas[1] && (m.comparar?.(v.cartas[0], v.cartas[1]) ?? 1) === 0))),
+        conta((m) => cartasGuardadas(m, 0).length),
+        conta((m) => m.vazas.filter((v) => v.vencedor === 0 && v.cartas[0]?.numero === 7 && forca(v.cartas[0]) === 4 && v.cartas[1] && forca(v.cartas[1]) === 10).length),
+      ],
       ...antes, gloria: mesa.gloria, maos: mesa.historico.length, tentos: mesa.tentosAdversario, maior,
       venceu: mesa.resultado === 'vitoria', pila: c.pila,
     });
@@ -570,8 +586,9 @@ export class Jogador {
   /** Muda de Flor: as cartas de `de` que podem entrar para completar a flor (nenhuma, se ela não age). */
   private queCompletaAFlor(fica: readonly Carta[], de: readonly Carta[]): Carta[] {
     if (fica.length !== 2) return [];
-    const naipe = fica.find((c) => c.marca !== 'coringa')?.naipe ?? naipeNaFrente(de, fica)[0]?.naipe;
-    return fica.every((c) => c.naipe === naipe || c.marca === 'coringa') ? de.filter((c) => c.naipe === naipe) : [];
+    const cores = this.juiz.regras.coresNaFlor;
+    const naipe = fica.find((c) => c.marca !== 'coringa')?.naipe ?? naipeNaFrente(de, fica, cores)[0]?.naipe;
+    return naipe && fica.every((c) => servePara(c, naipe, cores)) ? de.filter((c) => servePara({ ...c, marca: undefined }, naipe, cores)) : [];
   }
 
   private usarCausosNaMao(mesa: Mesa): void {

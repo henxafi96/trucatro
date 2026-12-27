@@ -98,15 +98,15 @@ const BARALHO = criarBaralho();
  * Força da carta nesta mão, de 0 a 1: a fração do baralho que ela vence (parda conta meia).
  * Usa a comparação da própria mão, então respeita amuletos e a lua cheia do Lobisomem.
  */
-export function forcaRelativa(mao: Mao, c: Carta): number {
+export function forcaRelativa(mao: Mao, c: Carta, j: Jogador = 0): number {
   let cache = cacheForca.get(mao);
   if (!cache) cacheForca.set(mao, (cache = new Map()));
-  const chave = `${c.numero}:${c.naipe}:${c.marca ?? ''}`;
+  const chave = `${j}:${c.numero}:${c.naipe}:${c.marca ?? ''}`;
   let f = cache.get(chave);
   if (f === undefined) {
     let soma = 0;
     for (const x of BARALHO) {
-      const r = mao.comparar(c, x);
+      const r = mao.compararDe(j, c, x);
       soma += r > 0 ? 1 : r === 0 ? 0.5 : 0;
     }
     f = soma / BARALHO.length;
@@ -116,8 +116,8 @@ export function forcaRelativa(mao: Mao, c: Carta): number {
 }
 
 /** Quão boa uma mão "parece" para quem a segura, sem saber as cartas do outro (0 a 1). */
-export function forcaAparente(mao: Mao, cartas: readonly Carta[]): number {
-  const fs = cartas.map((c) => forcaRelativa(mao, c)).sort((a, b) => b - a);
+export function forcaAparente(mao: Mao, cartas: readonly Carta[], j: Jogador = 0): number {
+  const fs = cartas.map((c) => forcaRelativa(mao, c, j)).sort((a, b) => b - a);
   const pesos = [0.55, 0.3, 0.15];
   let soma = 0;
   let total = 0;
@@ -183,15 +183,15 @@ function imaginar(mao: Mao, eu: Jogador, aleatorio: Aleatorio, opcoes: OpcoesLei
     }
     // Sinuelo: se ele abriu a mão, saiu com a mais fraca; as outras não podem ser piores.
     if (mao.abreComAFraca === ele && mao.vazas[0]!.primeiro === ele && jogadas[0]) {
-      const piso = forcaRelativa(mao, jogadas[0]);
-      if (iniciais.slice(1).some((c) => forcaRelativa(mao, c) < piso)) return false;
+      const piso = forcaRelativa(mao, jogadas[0], ele);
+      if (iniciais.slice(1).some((c) => forcaRelativa(mao, c, ele) < piso)) return false;
     }
     return true;
   };
   // Regras moles: o que os cantos sugerem, pesado pela desconfiança.
   const pesar = (iniciais: Carta[]): number => {
     let peso = 1;
-    const forca = forcaAparente(mao, iniciais);
+    const forca = forcaAparente(mao, iniciais, ele);
     if (sinais.trucou >= 2 && forca < 0.6 + 0.05 * (sinais.trucou - 2)) peso *= d;
     if (sinais.quisTruco && forca < 0.5) peso *= 0.3 + 0.7 * d;
     const envido = pontosEnvido(iniciais, regras);

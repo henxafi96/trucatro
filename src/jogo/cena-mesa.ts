@@ -846,7 +846,6 @@ export class CenaMesa extends Phaser.Scene {
     this.desenharParada();
 
     // Mão do jogador.
-    const escondida = corrida.escondeCartas;
     const vezMinha = !this.ocupado && !this.painel && this.podeMexer();
     const acoes = vezMinha ? this.acoesAgora() : [];
     const podeJogar = new Set(acoes.flatMap((a) => (a.tipo === 'jogar' ? [a.carta] : [])));
@@ -874,7 +873,7 @@ export class CenaMesa extends Phaser.Scene {
       const queima = this.queima?.entra === c ? this.queima : null;
       queima?.chamas?.por(x, y, lm);
       const permuta = this.permuta?.recebida === c ? this.permuta : null;
-      const carta = add(criarCarta(this, queima && !queima.chamas ? queima.sai : (permuta?.dada ?? c), x, y, lm, { escondida, trucoNormal: this.trucoNormal }));
+      const carta = add(criarCarta(this, queima && !queima.chamas ? queima.sai : (permuta?.dada ?? c), x, y, lm, { escondida: mao.semNumero.has(c), trucoNormal: this.trucoNormal }));
       novasPosicoes.set(c, { x, y, escala: lm / 120, dele: false });
       if (this.distribuindo) this.voarDoMonte(carta, x, y, (mao.mao === 0 ? 2 * i : 2 * i + 1) * TEMPO_DAR);
       if (permuta?.dancando) carta.setVisible(false);
@@ -1388,7 +1387,7 @@ export class CenaMesa extends Phaser.Scene {
 
   /** A carta jogada desliza até a vaza: a do Fantasma flutua, e a que a Teiniaguá escondia se revela no caminho. */
   protected voarParaVaza(jogada: object, c: Carta, carta: Phaser.GameObjects.Container, origem: PosicaoCarta, ate: { x: number; y: number }, minha: boolean, angulo = 0) {
-    const revela = minha && this.corrida.escondeCartas;
+    const revela = minha && this.mao.semNumero.has(c);
     const saiu = this.animacao.voar(jogada, carta, origem, ate, angulo, this.viradasNaTela.has(c));
     if (!saiu || !revela) return;
     this.revelando = c;
@@ -1992,9 +1991,11 @@ export class CenaMesa extends Phaser.Scene {
     this.pausar(true);
     const notas: string[] = [];
     if (this.corrida.amuletosAtivos.some((a) => a.id === 'ferradura_torta')) notas.push('Ferradura Torta: os 4 empatam com os 3.');
+    if (this.corrida.amuletosAtivos.some((a) => a.id === 'sete_irmaos')) notas.push('Sete Irmãos: seus 7 de copas e de paus ficam logo acima do 3.');
+    if (this.corrida.amuletosAtivos.some((a) => a.id === 'cola_de_sapateiro')) notas.push('Cola de Sapateiro: sua carta empata com a um degrau acima.');
     if (this.mesa.avisoDaMao?.includes('Lua cheia')) notas.push('Lua cheia: nesta mão a ordem está invertida!');
     if (this.corrida.chefeDaRegra === 'juiz_de_paz') notas.push('Juiz de Paz: a parda é dele.');
-    const minhas = this.corrida.escondeCartas ? [] : this.mao.cartasNaMao(0);
+    const minhas = this.mao.cartasNaMao(0).filter((c) => !this.mao.semNumero.has(c));
     this.painel = this.add.container(0, 0); // marca que há painel aberto
     mostrarOrdemDasCartas(this, minhas, notas, () => {
       this.painel?.destroy();
@@ -2622,7 +2623,7 @@ export class CenaMesa extends Phaser.Scene {
         [`Vitória sobre ${this.adv.o.replace(/^./, (m) => m.toLowerCase())}`, r.mesa],
         ['Mates não usados', r.mates],
         ['Folga no placar', r.folga],
-        ['Juros (1 a cada 5 pila)', r.juros],
+        [`Juros (1 a cada ${c.jurosACada} pila)`, r.juros],
         ['Amuletos', r.amuletos],
         ['Cartas com marca de Ouro', r.marcas ?? 0],
         ['Multas do Bolicheiro', r.multas ?? 0],
@@ -2641,6 +2642,7 @@ export class CenaMesa extends Phaser.Scene {
       nomeRetrato: this.nomeAdv,
       tituloLista: 'Pagamento',
       linhas,
+      frase: r.ganhos?.join(' '),
       pila: { ganho: r.total, antes: c.pila - r.total, depois: c.pila },
       botao: {
         rotulo: 'Ir ao Bolicho',

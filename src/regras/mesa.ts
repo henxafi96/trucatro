@@ -1,5 +1,5 @@
 import { type Aleatorio, type Carta, NAIPES, type Naipe, criarBaralho, embaralhar, mesmaCarta } from './cartas';
-import type { OpcoesEnvido } from './envido';
+import { type OpcoesEnvido, servePara } from './envido';
 import { type Montes, type NiveisBenzedura, type ResumoGloria, calcularGloria } from './gloria';
 import { type Jogador, type LeituraDaMao, Mao, type OpcoesMao, outro } from './mao';
 
@@ -80,6 +80,8 @@ export interface AjusteDaMao {
   presa?: number;
   /** Posição da carta do adversário que só pode sair na última vaza (Véu da Noiva). */
   presaDele?: number;
+  /** Posições das cartas do jogador que mostram só o naipe (Teiniaguá). */
+  semNumero?: readonly number[];
   /** Carta que saiu da mão antes de a mão começar, e a que ficou no lugar dela (Boitatá). */
   queimada?: CartaQueimada;
   /** Cartas que trocaram de mão (Baile dos Enforcados). */
@@ -183,13 +185,15 @@ export function famaDeTrucador(trucos: readonly boolean[]): number {
  * naipe. A marca Coringa conta para todos os naipes; com 2 Coringas, vale o naipe que tem mais
  * cartas no monte. Em qualquer outro caso, o monte fica como está.
  */
-export function naipeNaFrente(monte: readonly Carta[], fica: readonly Carta[]): Carta[] {
+export function naipeNaFrente(monte: readonly Carta[], fica: readonly Carta[], cores = false): Carta[] {
   if (fica.length !== 2) return [...monte];
-  const naMao = (n: Naipe) => fica.filter((c) => c.naipe === n || c.marca === 'coringa').length;
-  const noMonte = (n: Naipe) => monte.filter((c) => c.naipe === n).length;
+  // Com o Poncho de Duas Caras, as duas cores valem como naipe.
+  const doNaipe = (c: Carta, n: Naipe) => servePara({ ...c, marca: undefined }, n, cores);
+  const naMao = (n: Naipe) => fica.filter((c) => servePara(c, n, cores)).length;
+  const noMonte = (n: Naipe) => monte.filter((c) => doNaipe(c, n)).length;
   const naipe = [...NAIPES].sort((a, b) => naMao(b) - naMao(a) || noMonte(b) - noMonte(a))[0]!;
   if (naMao(naipe) < 2) return [...monte];
-  return [...monte.filter((c) => c.naipe === naipe), ...monte.filter((c) => c.naipe !== naipe)];
+  return [...monte.filter((c) => doNaipe(c, naipe)), ...monte.filter((c) => !doNaipe(c, naipe))];
 }
 
 /** As regras da mesa que valem numa mão de 1 contra 1. */
@@ -354,6 +358,7 @@ export class Mesa {
       deveEncerrar: (_p, m) => this.tentosAdversario + this.tentosAdversarioDaMao(m) >= this.alvoAdversario,
       comparar: ajuste?.comparar ?? o.comparar,
       presa: ajuste?.presa,
+      semNumero: ajuste?.semNumero,
       presaDele: ajuste?.presaDele,
     });
     this.trocasGratis = o.trocaGratisPorMao ?? 0;
@@ -402,7 +407,7 @@ export class Mesa {
     if (this.opcoes.mateDoNaipe) {
       const fica = [...mao.cartasNaMao(0)];
       for (const c of sai) fica.splice(fica.findIndex((x) => mesmaCarta(x, c)), 1);
-      this.restoJogador = naipeNaFrente(this.restoJogador, fica);
+      this.restoJogador = naipeNaFrente(this.restoJogador, fica, this.opcoes.regrasEnvidoJogador?.coresNaFlor);
     }
     const entra = this.restoJogador.splice(0, sai.length);
     mao.trocarCartas(0, sai, entra);

@@ -139,10 +139,20 @@ export interface DefinicaoAmuleto {
   estilos?: Estilo[];
   /** Só as suas cartas: se devolver true, a sua carta vence a dele no truco. */
   vantagem?: (minha: Carta, dele: Carta) => boolean;
+  /** Sete Irmãos: os seus 7 de copas e de paus ficam logo acima do 3 e abaixo das manilhas. */
+  seteIrmaos?: boolean;
+  /** Cola de Sapateiro: a sua carta empata, em vez de perder, com a que está um degrau acima. */
+  cola?: boolean;
   /** Teto dos juros (padrão 5). */
   tetoJuros?: number;
   /** Pila a mais ao vencer uma mesa. */
-  pilaPorMesa?: (info: InfoMesaVencida) => number;
+  pilaPorMesa?: (info: InfoMesaVencida, eu: AmuletoNaCorrida) => number;
+  /** Juros: 1 pila a cada tantos guardados (padrão 5). */
+  jurosACada?: number;
+  causoPorMesa?: boolean;
+  benzeduraPorChefe?: boolean;
+  /** Vagas a mais de causos e de benzeduras no Bolicho (uma de cada). */
+  vitrine?: boolean;
   /** Chamado ao vencer uma mesa (amuletos que crescem). */
   aoVencerMesa?: (eu: AmuletoNaCorrida, info: InfoMesaVencida) => void;
   /** Todo pila ganho nas mesas vem em dobro. */
@@ -328,6 +338,11 @@ export type IdAmuleto =
   | 'garrucha'
   | 'boleadeira'
   | 'relogio_de_bolso'
+  | 'sete_leguas'
+  | 'bombacha_de_gala'
+  | 'poncho_de_duas_caras'
+  | 'cola_de_sapateiro'
+  | 'sete_irmaos'
   | 'laco_trancado'
   | 'gaita_ponteada'
   | 'gaita_de_oito_baixos'
@@ -445,7 +460,17 @@ export type IdAmuleto =
   | 'cruz_missioneira'
   | 'brasa_do_boitata'
   | 'veu_da_noiva'
-  | 'convite_do_baile';
+  | 'convite_do_baile'
+  | 'frete_do_tropeiro'
+  | 'gado_de_cria'
+  | 'tesouro_enterrado'
+  | 'moeda_de_prata'
+  | 'erveira'
+  | 'cofre_de_barro'
+  | 'chaleira_de_ferro'
+  | 'causo_de_galpao'
+  | 'benzedeira_andarilha'
+  | 'vitrine_de_feira';
 
 export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   cuia_do_vo: {
@@ -657,6 +682,46 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
     preco: 5,
     estilos: ['envido'],
     envido: { naipesVizinhos: true },
+  },
+  sete_leguas: {
+    nome: 'Sete-Léguas',
+    descricao: 'No seu envido, o 7 conta como qualquer naipe. Não vale para a flor.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['envido'],
+    envido: { seteCoringa: true },
+  },
+  bombacha_de_gala: {
+    nome: 'Bombacha de Gala',
+    descricao: 'No seu envido, sota, cavalo e rei valem 5. A flor não muda.',
+    raridade: 'comum',
+    preco: 5,
+    estilos: ['envido'],
+    envido: { figurasValem: 5 },
+  },
+  poncho_de_duas_caras: {
+    nome: 'Poncho de Duas Caras',
+    descricao: 'Para a sua flor, espadas e paus são um naipe só, e copas e ouros também. O envido não muda.',
+    raridade: 'epico',
+    preco: 12,
+    estilos: ['flor'],
+    envido: { coresNaFlor: true },
+  },
+  cola_de_sapateiro: {
+    nome: 'Cola de Sapateiro',
+    descricao: 'No truco, a sua carta empata, em vez de perder, com a que está um degrau acima na lista de cartas.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['parda'],
+    cola: true,
+  },
+  sete_irmaos: {
+    nome: 'Sete Irmãos',
+    descricao: 'Seus 7 de copas e de paus ficam logo acima do 3: vencem o 3 e tudo abaixo, e só perdem para as manilhas.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['manilha'],
+    seteIrmaos: true,
   },
   laco_trancado: {
     nome: 'Laço Trançado',
@@ -1953,6 +2018,91 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
       return { aviso: `Convite do Baile: você deu ${nomeCarta(dada)} e recebeu ${nomeCarta(recebida)}.`, permuta: { dada, recebida } };
     },
   },
+  // ---------- Uso geral: pila e recursos ----------
+  frete_do_tropeiro: {
+    nome: 'Frete do Tropeiro',
+    descricao: '+1 pila por mesa vencida.',
+    raridade: 'comum',
+    preco: 4,
+    estilos: ['pila'],
+    pilaPorMesa: () => 1,
+  },
+  gado_de_cria: {
+    nome: 'Gado de Cria',
+    descricao: 'Cada chefe vencido dá +1 pila, para sempre, a todas as mesas vencidas daí em diante.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['pila'],
+    pilaPorMesa: (info, eu) => (eu.estado ?? 0) + (info.chefe ? 1 : 0),
+    aoVencerMesa: (eu, { chefe }) => {
+      if (chefe) eu.estado = (eu.estado ?? 0) + 1;
+    },
+  },
+  tesouro_enterrado: {
+    nome: 'Tesouro Enterrado',
+    descricao: '+4 pila ao vencer a mesa de um Patrão ou de uma Assombração.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['pila'],
+    pilaPorMesa: ({ chefe }) => (chefe ? 4 : 0),
+  },
+  moeda_de_prata: {
+    nome: 'Moeda de Prata',
+    descricao: 'Ganha 1 pila por truco aceito que você vence.',
+    raridade: 'comum',
+    preco: 4,
+    estilos: ['pila'],
+    pilaPorMao: (mao) =>
+      mao.eventos.some((e) => e.tipo === 'pontos' && e.jogador === 0 && e.motivo === 'truco') ? 1 : 0,
+  },
+  erveira: {
+    nome: 'Erveira',
+    descricao: 'Cada mate que sobra na mesa vencida vale mais 1 pila.',
+    raridade: 'comum',
+    preco: 5,
+    estilos: ['pila'],
+    pilaPorMesa: ({ matesSobrando }) => matesSobrando,
+  },
+  cofre_de_barro: {
+    nome: 'Cofre de Barro',
+    descricao: 'Os juros rendem 1 pila a cada 3 guardados, em vez de 5.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['pila'],
+    jurosACada: 3,
+  },
+  chaleira_de_ferro: {
+    nome: 'Chaleira de Ferro',
+    descricao: '+2 mates por mesa.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['pila'],
+    matesExtras: 2,
+  },
+  causo_de_galpao: {
+    nome: 'Causo de Galpão',
+    descricao: 'Ao vencer uma mesa, você ouve um causo novo, se houver vaga.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['pila'],
+    causoPorMesa: true,
+  },
+  benzedeira_andarilha: {
+    nome: 'Benzedeira Andarilha',
+    descricao: 'Ao vencer um chefe, a sua benzedura mais fraca sobe 1 nível.',
+    raridade: 'raro',
+    preco: 9,
+    estilos: ['pila'],
+    benzeduraPorChefe: true,
+  },
+  vitrine_de_feira: {
+    nome: 'Vitrine de Feira',
+    descricao: 'O Bolicho oferece mais 1 causo e 1 benzedura.',
+    raridade: 'comum',
+    preco: 4,
+    estilos: ['pila'],
+    vitrine: true,
+  },
 };
 export const IDS_AMULETOS = Object.keys(AMULETOS) as IdAmuleto[];
 export const MAX_AMULETOS = 5;
@@ -2061,13 +2211,34 @@ export function forcaComAmuletos(amuletos: readonly AmuletoNaCorrida[]): (c: Car
   return (c: Carta) => mods.reduce((v, m) => m!(c, v), forca(c));
 }
 
-/** Comparação de cartas levando em conta amuletos que mudam a força (e a marca Pedra). */
-export function comparadorComAmuletos(amuletos: readonly AmuletoNaCorrida[]) {
+/** Onde o Sete Irmãos põe o 7: entre o 3 (força 10) e a menor manilha (11). */
+const FORCA_DOS_SETE_IRMAOS = 10.5;
+
+/** Força das suas cartas: a dos amuletos mais o Sete Irmãos, que não vale para o adversário. */
+export function forcaDasMinhas(amuletos: readonly AmuletoNaCorrida[]): (c: Carta) => number {
   const f = forcaComAmuletos(amuletos);
-  const vantagens = amuletos.map((a) => definicao(a.id).vantagem).filter((v) => !!v);
-  if (vantagens.length === 0) return (a: Carta, b: Carta) => compararCartas(a, b, f);
-  // `a` é sempre a carta do jogador (0) e `b` a do adversário: as vantagens são só do jogador.
-  return (a: Carta, b: Carta) => (vantagens.some((v) => v!(a, b)) ? 1 : compararCartas(a, b, f));
+  if (!amuletos.some((a) => definicao(a.id).seteIrmaos)) return f;
+  return (c: Carta) => (c.numero === 7 && forca(c) === 4 ? FORCA_DOS_SETE_IRMAOS : f(c));
+}
+
+/**
+ * Comparação de cartas levando em conta os amuletos (e a marca Pedra). `a` é sempre a carta do jogador
+ * e `b` a do adversário: Peonada, Sete Irmãos e Cola de Sapateiro são só do jogador.
+ * Na lua cheia a ordem vira (e as vantagens, como a Peonada, não valem).
+ */
+export function comparadorComAmuletos(amuletos: readonly AmuletoNaCorrida[], luaCheia = false) {
+  const virar = (f: (c: Carta) => number) => (luaCheia ? (c: Carta) => 15 - f(c) : f);
+  const minha = virar(forcaDasMinhas(amuletos));
+  const dele = virar(forcaComAmuletos(amuletos));
+  const vantagens = luaCheia ? [] : amuletos.map((a) => definicao(a.id).vantagem).filter((v) => !!v);
+  const cola = amuletos.some((a) => definicao(a.id).cola);
+  return (a: Carta, b: Carta) => {
+    if (vantagens.some((v) => v!(a, b))) return 1;
+    const r = compararCartas(a, b, minha, dele);
+    // Um degrau acima: a próxima força da lista (com o Sete Irmãos, do 7 dele para a menor manilha é um degrau).
+    const falta = dele(b) - minha(a);
+    return cola && r < 0 && falta > 0 && falta <= 1 ? 0 : r;
+  };
 }
 
 /** Regras de envido do jogador somando os amuletos. */
@@ -2078,6 +2249,9 @@ export function regrasEnvidoDosAmuletos(amuletos: readonly AmuletoNaCorrida[]): 
     if (!e) continue;
     if (e.naipesVizinhos) r.naipesVizinhos = true;
     if (e.asNaFlor) r.asNaFlor = true;
+    if (e.figurasValem) r.figurasValem = Math.max(r.figurasValem ?? 0, e.figurasValem);
+    if (e.seteCoringa) r.seteCoringa = true;
+    if (e.coresNaFlor) r.coresNaFlor = true;
     if (e.bonusEnvido) r.bonusEnvido = (r.bonusEnvido ?? 0) + e.bonusEnvido;
     if (e.florVale) r.florVale = Math.max(r.florVale ?? 3, e.florVale);
   }
