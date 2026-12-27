@@ -40,7 +40,7 @@ function escolherGeada(cena: Phaser.Scene, baralho: IdBaralho, aoEscolher: (gead
   const meio = LARGURA / 2;
   cont.add(cabecalho(cena, meio, topo + (D ? 42 : 54), 'Escolha a Geada', D ? 36 : 42, PALETA.tinta));
   const recorde = vencida === undefined ? 'ainda sem vitória' : vencida ? `já venceu a Geada ${vencida}` : 'já venceu sem Geada';
-  cont.add(texto(cena, meio, topo + (D ? 80 : 100), `As regras se somam. ${BARALHOS[baralho].nome}: ${recorde}.`, 20, PALETA.cinza));
+  cont.add(texto(cena, meio, topo + (D ? 80 : 100), `As regras se somam. ${BARALHOS[baralho].nome}: ${recorde}.`, D ? 20 : 22, PALETA.cinza));
   const larg = D ? 368 : 648;
   const alt = D ? 160 : 102;
   for (let g = 0; g <= MAIOR_GEADA; g++) {
@@ -55,13 +55,13 @@ function escolherGeada(cena: Phaser.Scene, baralho: IdBaralho, aoEscolher: (gead
     const [bx, by] = D ? [x + larg / 2, y + 44] : [x + 116, y + alt / 2];
     if (pode) {
       cont.add(
-        criarBotao(cena, bx, by, D ? larg - 60 : 200, 60, nome, g === aberta ? CORES.principal : CORES.neutro, () => {
+        criarBotao(cena, bx, by, D ? larg - 60 : 200, D ? 60 : 80, nome, g === aberta ? CORES.principal : CORES.neutro, () => {
           cont.destroy();
           aoEscolher(g);
         }, [String(g)]),
       );
     } else cont.add(texto(cena, bx, by, nome, 24, PALETA.cinza, { fontStyle: 'bold' }));
-    const t = texto(cena, D ? x + larg / 2 : x + 236, D ? y + 84 : y + alt / 2, regra, D ? 19 : 21, pode ? PALETA.tinta : PALETA.cinza, {
+    const t = texto(cena, D ? x + larg / 2 : x + 236, D ? y + 84 : y + alt / 2, regra, D ? 19 : 22, pode ? PALETA.tinta : PALETA.cinza, {
       align: D ? 'center' : 'left',
       wordWrap: { width: D ? larg - 40 : larg - 256 },
     });

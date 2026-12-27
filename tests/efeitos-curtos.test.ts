@@ -10,7 +10,7 @@ const LARGURAS: [number, string][] = [
   [17, 'N'], [17.5, 'H'], [18, 'w'], [19, '%'], [19.5, 'M'], [21, 'm'], [22.5, 'W'],
 ];
 /** A coluna do efeito na ficha em pé. */
-const COLUNA = 220;
+const COLUNA = 214;
 
 const largura = (s: string) => [...s].reduce((soma, l) => soma + (LARGURAS.find(([, letras]) => letras.includes(l))?.[0] ?? 23), 0);
 

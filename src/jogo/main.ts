@@ -18,6 +18,7 @@ import { CenaRapida } from './cena-rapida';
 import { CenaSala, CenaTorre } from './cena-versus';
 import { manterAtualizado } from './atualizar';
 import { prepararSom } from './som';
+import { vigiarFolga } from './folga';
 import { ligarTeclado } from './teclado';
 import { ligarToqueDoIphone } from './toque-iphone';
 import { definirTela, encaixarCamera, janelaDeitada, LARG_FUNDO, PAISAGEM, TELA_A, ZOOM } from './desenho';
@@ -34,6 +35,8 @@ async function carregarLetras() {
 }
 
 void carregarLetras().then(() => {
+  let conferir: (atraso?: number) => void = () => {};
+  vigiarFolga(() => conferir());
   definirTela(janelaDeitada());
   const jogo = new Phaser.Game({
     type: Phaser.AUTO,
@@ -59,7 +62,7 @@ void carregarLetras().then(() => {
 
   // Celular deitado (ou janela larga), ou mudou a proporção: ajusta o tamanho e avisa as cenas.
   let espera: ReturnType<typeof setTimeout> | undefined;
-  const conferir = (atraso = 200) => {
+  conferir = (atraso = 200) => {
     clearTimeout(espera);
     espera = setTimeout(() => {
       // O teclado do celular encolhe a janela: redesenhar agora fecharia o formulário.
@@ -70,7 +73,13 @@ void carregarLetras().then(() => {
       const zoom = ZOOM;
       const altura = TELA_A;
       definirTela(deitada);
-      if (deitada === estava && largura === LARG_FUNDO && altura === TELA_A && zoom === ZOOM) return;
+      if (deitada === estava && largura === LARG_FUNDO && altura === TELA_A && zoom === ZOOM) {
+        // Mesmo tamanho, mas a caixa pode ter mudado de lugar: centraliza de novo.
+        jogo.scale.getParentBounds();
+        jogo.scale.refresh();
+        return;
+      }
+      jogo.scale.getParentBounds();
       jogo.scale.setGameSize(LARG_FUNDO * ZOOM, TELA_A * ZOOM);
       for (const cena of jogo.scene.getScenes(true)) {
         encaixarCamera(cena);

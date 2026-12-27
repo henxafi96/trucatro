@@ -134,7 +134,7 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
     }
     cont.add(
       criarBotao(
-        cena, deitada ? x + larg / 2 : tx + tl / 2, y + alt - 42, deitada ? larg - 60 : tl, deitada ? 60 : TOQUE_MIN, 'Jogar com este', CORES.principal,
+        cena, deitada ? x + larg / 2 : tx + tl / 2, y + alt - (deitada ? 46 : 62), deitada ? larg - 60 : tl, deitada ? 60 : TOQUE_MIN, 'Jogar com este', CORES.principal,
         () => {
           cont.destroy();
           aoEscolher(id);
@@ -162,7 +162,7 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
   mala.opcoes.forEach((e, i) => {
     const y = topo + 150 + i * 270;
     const g = cena.add.graphics();
-    desenharQuadro(g, 60, y, LARGURA - 120, 250);
+    desenharQuadro(g, 60, y, LARGURA - 120, 260);
     cont.add(g);
     const ix = 140;
     const iy = y + 110;
@@ -176,7 +176,7 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
     const pode = corrida.podeEscolherDaMala(i);
     const rotulo = pode ? 'Levar' : e.tipo === 'causo' ? `Sem vaga (${corrida.maxCausos} causos)` : 'Sem vaga';
     cont.add(
-      criarBotao(cena, 430, y + 202, 300, TOQUE_MIN, rotulo, pode ? CORES.principal : CORES.apagado, () => {
+      criarBotao(cena, 430, y + 200, 300, TOQUE_MIN, rotulo, pode ? CORES.principal : CORES.apagado, () => {
         if (!corrida.podeEscolherDaMala(i)) return;
         corrida.escolherDaMala(i);
         fechar();
