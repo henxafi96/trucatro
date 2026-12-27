@@ -700,20 +700,38 @@ export const ICONES: Record<string, string> = {
     <path d="M0,-20 L0,28" stroke="${T}" stroke-width="2"/>
     ${[-12, -4, 4, 12].map((y) => `<path d="M-28,${y} L-6,${y + 2} M6,${y + 2} L28,${y}" stroke="#b09a7a" stroke-width="2"/>`).join('')}
     <path d="M22,-40 C30,-40 32,-30 26,-26 L20,-22 L22,-28 C16,-30 16,-40 22,-40 Z" fill="${PAPEL}" stroke="${T}" stroke-width="1.6"/>`,
-  causo_papagaio: `
-    <path d="M-6,34 C-22,26 -24,0 -14,-16 C-6,-30 14,-32 20,-20 C24,-12 20,-4 12,-2 C18,10 14,26 -6,34 Z" fill="#4c9a3a" ${C}/>
-    <path d="M20,-20 C28,-18 30,-8 22,-6 C24,-12 22,-16 16,-16 Z" fill="${OURO}" ${C}/>
-    <circle cx="8" cy="-18" r="4" fill="${PAPEL}" stroke="${T}" stroke-width="1.4"/><circle cx="9" cy="-18" r="1.8" fill="${T}"/>
-    <path d="M-14,4 C-8,14 -2,18 6,18" fill="none" stroke="#2f6b2a" stroke-width="3"/>
-    <path d="M-6,34 L-14,42 M-2,32 L-4,42" stroke="${VERMELHO}" stroke-width="4" stroke-linecap="round"/>`,
-  causo_chimarrao: `
-    <path d="M-22,-8 C-26,14 -18,34 0,34 C18,34 26,14 22,-8 Z" fill="${VERDE}" ${C}/>
-    <path d="M-22,-8 L22,-8" stroke="${T}" stroke-width="2.4"/>
-    <ellipse cx="0" cy="-8" rx="22" ry="5" fill="#3f6a22" ${C}/>
-    <path d="M-16,8 L16,8" stroke="${PRATA}" stroke-width="4"/>
-    <path d="M4,-6 L14,-38" stroke="${PRATA}" stroke-width="5" stroke-linecap="round"/>
-    <path d="M4,-6 L14,-38" stroke="${T}" stroke-width="1" />
-    <path d="M-16,-22 C-20,-30 -12,-32 -16,-40 M-4,-24 C-8,-32 0,-34 -4,-42" fill="none" stroke="#c9d0d6" stroke-width="2.4" stroke-linecap="round"/>`,
+  causo_compadre: `
+    <path d="M-36,-6 L-14,-6 L-4,4 L-14,16 L-36,14 Z" fill="${COURO_CLARO}" ${C}/>
+    <path d="M36,-6 L14,-6 L0,6 L14,16 L36,14 Z" fill="#8a5a32" ${C}/>
+    <path d="M-12,2 L2,-8 L14,4 L2,14 Z" fill="#e8c39a" ${C}/>
+    <path d="M-6,8 L2,14 M0,3 L8,9" stroke="${T}" stroke-width="2" stroke-linecap="round"/>
+    <path d="M0,-34 L0,-22 M-14,-28 L-8,-20 M14,-28 L8,-20" stroke="${OURO}" stroke-width="3" stroke-linecap="round"/>`,
+  causo_casamenteira: `
+    <circle cx="-11" cy="6" r="19" fill="none" stroke="${T}" stroke-width="10"/>
+    <circle cx="-11" cy="6" r="19" fill="none" stroke="${OURO}" stroke-width="5"/>
+    <circle cx="13" cy="6" r="19" fill="none" stroke="${T}" stroke-width="10"/>
+    <circle cx="13" cy="6" r="19" fill="none" stroke="${OURO}" stroke-width="5"/>
+    <path d="M1,-18 C-14,-28 -10,-40 1,-32 C12,-40 16,-28 1,-18 Z" fill="${VERMELHO}" ${C}/>`,
+  causo_aparte: `
+    ${[-30, 30].map((x) => `<rect x="${x - 4}" y="-20" width="8" height="52" fill="${COURO}" ${C}/>`).join('')}
+    <path d="M-30,-8 L-6,-16 M-30,14 L-6,6" stroke="${T}" stroke-width="8" stroke-linecap="round"/>
+    <path d="M-30,-8 L-6,-16 M-30,14 L-6,6" stroke="${COURO_CLARO}" stroke-width="4" stroke-linecap="round"/>
+    <path d="M-12,-32 L14,-32 M8,-40 L18,-32 L8,-24" fill="none" stroke="${VERMELHO}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  causo_boiada: `
+    ${([[-18, -14, 0.8], [18, -14, 0.8], [0, 12, 1.15]] as const)
+      .map(
+        ([x, y, e]) => `<g transform="translate(${x} ${y}) scale(${e})">
+      <path d="M-10,-8 C-20,-10 -22,-18 -18,-22 M10,-8 C20,-10 22,-18 18,-22" fill="none" stroke="${T}" stroke-width="4" stroke-linecap="round"/>
+      <path d="M-11,-10 L11,-10 L8,14 C4,20 -4,20 -8,14 Z" fill="${COURO_CLARO}" ${C}/>
+      <ellipse cx="0" cy="13" rx="8" ry="6" fill="${PAPEL}" stroke="${T}" stroke-width="1.6"/>
+      <circle cx="-4" cy="-1" r="2" fill="${T}"/><circle cx="4" cy="-1" r="2" fill="${T}"/></g>`,
+      )
+      .join('')}`,
+  causo_guasqueiro: `
+    <path d="M-30,24 C-40,-6 -6,-12 0,6 C6,24 -30,30 -22,4 C-16,-20 16,-34 30,-22" fill="none" stroke="${T}" stroke-width="10" stroke-linecap="round"/>
+    <path d="M-30,24 C-40,-6 -6,-12 0,6 C6,24 -30,30 -22,4 C-16,-20 16,-34 30,-22" fill="none" stroke="${COURO_CLARO}" stroke-width="5" stroke-linecap="round" stroke-dasharray="7 3"/>
+    <path d="M12,34 L34,6" stroke="${PRATA_ESCURA}" stroke-width="7" stroke-linecap="round"/>
+    <path d="M10,37 L18,27" stroke="${COURO}" stroke-width="10" stroke-linecap="round"/>`,
   causo_bombeiro: `
     <path d="M-36,0 C-26,-18 26,-18 36,0 C26,18 -26,18 -36,0 Z" fill="${PAPEL}" ${C}/>
     <circle cx="0" cy="0" r="12" fill="${AZUL}" ${C}/>
@@ -768,6 +786,28 @@ export const ICONES: Record<string, string> = {
     <path d="M-8,-28 C-20,-36 -24,-44 -16,-44 C-10,-44 -10,-36 -6,-32 M8,-28 C20,-36 24,-44 16,-44 C10,-44 10,-36 6,-32" fill="none" stroke="${T}" stroke-width="3" stroke-linecap="round"/>
     <circle cx="-4" cy="-22" r="2.2" fill="${VERMELHO}"/><circle cx="4" cy="-22" r="2.2" fill="${VERMELHO}"/>
     ${[-34, 34].map((x) => `<path d="M${x},-6 L${x},6 M${x - 6},0 L${x + 6},0" stroke="${OURO}" stroke-width="3" stroke-linecap="round"/>`).join('')}`,
+
+  causo_caa_yari: `
+    <path d="M0,36 L0,-6" stroke="#3b5a22" stroke-width="4"/>
+    ${[[-16, 26, -40], [16, 18, 40], [-18, 8, -30], [18, -2, 30]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="14" ry="6" transform="rotate(${r} ${x} ${y})" fill="#6f9a4a" ${C}/>`).join('')}
+    <path d="M-14,-12 C-18,-42 18,-42 14,-12 L20,4 L8,-6 L-8,-6 L-20,4 Z" fill="#3b2616" ${C}/>
+    <circle cx="0" cy="-20" r="10" fill="#e8c39a" ${C}/>
+    <circle cx="-3.5" cy="-21" r="1.8" fill="${T}"/><circle cx="3.5" cy="-21" r="1.8" fill="${T}"/>
+    <circle cx="10" cy="-30" r="5" fill="${PAPEL}" stroke="${T}" stroke-width="1.4"/>`,
+  causo_angoera: `
+    <path d="M-22,34 C-28,4 -22,-32 0,-36 C22,-32 28,4 22,34 L12,26 L4,36 L-4,26 L-12,36 Z" fill="#f4f0e6" ${C}/>
+    <circle cx="-8" cy="-18" r="3.4" fill="${T}"/><circle cx="8" cy="-18" r="3.4" fill="${T}"/>
+    <ellipse cx="0" cy="-6" rx="5" ry="6" fill="${T}"/>
+    <path d="M-30,6 C-30,-2 -18,-2 -18,6 C-24,8 -24,14 -18,16 C-18,24 -30,24 -30,16 C-26,14 -26,8 -30,6 Z" fill="${COURO_CLARO}" ${C}/>
+    <path d="M-24,4 L-24,-16" stroke="${T}" stroke-width="3" stroke-linecap="round"/>
+    <path d="M28,-34 L28,-18 C28,-12 18,-12 20,-18 C22,-22 28,-20 28,-18 M28,-34 L36,-28" fill="none" stroke="${OURO}" stroke-width="3" stroke-linecap="round"/>`,
+  causo_ao_ao: `
+    ${([[-22, 4, 14], [0, -10, 18], [22, 4, 14], [-10, 14, 16], [12, 14, 16]] as const).map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#d8cfb8" ${C}/>`).join('')}
+    <path d="M-18,-18 C-32,-24 -34,-36 -26,-40 M18,-18 C32,-24 34,-36 26,-40" fill="none" stroke="${T}" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="0" cy="2" rx="17" ry="21" fill="#4a4a4a" ${C}/>
+    <circle cx="-7" cy="-5" r="3.6" fill="${VERMELHO}"/><circle cx="7" cy="-5" r="3.6" fill="${VERMELHO}"/>
+    <path d="M-10,10 L-6,17 L-2,10 L2,17 L6,10 L10,17" fill="none" stroke="${PAPEL}" stroke-width="2.6" stroke-linejoin="round"/>
+    ${[-20, -6, 8, 22].map((x) => `<path d="M${x},28 L${x},38" stroke="${T}" stroke-width="5" stroke-linecap="round"/>`).join('')}`,
 
   // ---------- Benzedura ----------
   benzedura: `

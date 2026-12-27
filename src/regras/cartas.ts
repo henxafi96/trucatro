@@ -123,15 +123,18 @@ export function forca(c: Carta): number {
   }
 }
 
+/** Quantos degraus de força acima a carta com marca de Pedra ainda empata. */
+export const DEGRAUS_DA_PEDRA = 3;
+
 /**
  * Compara duas cartas no truco: positivo se `a` vence, negativo se `b` vence, 0 se parda.
- * A marca Pedra faz a carta empatar (em vez de perder) com a carta logo acima dela.
+ * A marca Pedra faz a carta empatar (em vez de perder) com as cartas até `DEGRAUS_DA_PEDRA` acima dela.
  * `forcaDe` permite que amuletos mudem a força das cartas.
  */
 export function compararCartas(a: Carta, b: Carta, forcaDe: (c: Carta) => number = forca): number {
   const d = forcaDe(a) - forcaDe(b);
-  if (d === -1 && a.marca === 'pedra') return 0;
-  if (d === 1 && b.marca === 'pedra') return 0;
+  if (d < 0 && d >= -DEGRAUS_DA_PEDRA && a.marca === 'pedra') return 0;
+  if (d > 0 && d <= DEGRAUS_DA_PEDRA && b.marca === 'pedra') return 0;
   return d;
 }
 
@@ -152,20 +155,6 @@ export function subirUmDegrau(c: Carta): Carta {
     .sort((x, y) => forca(x) - forca(y));
   const prox = doNaipe[0];
   return prox ? carta(prox.numero, c.naipe, c.marca) : c;
-}
-
-/** Próxima carta mais fraca do mesmo naipe (Causo do Payador). Devolve a própria se já for a menor. */
-export function descerUmDegrau(c: Carta): Carta {
-  const doNaipe = NUMEROS.map((n) => ({ numero: n, naipe: c.naipe }))
-    .filter((x) => forca(x) < forca(c))
-    .sort((x, y) => forca(y) - forca(x));
-  const prox = doNaipe[0];
-  return prox ? carta(prox.numero, c.naipe, c.marca) : c;
-}
-
-/** A carta já é a mais fraca do naipe (o 4) e não tem para onde descer. */
-export function noFundoDoNaipe(c: Carta): boolean {
-  return descerUmDegrau(c) === c;
 }
 
 /** Valor da carta no envido e na flor: brancas (ás a 7) valem o número, negras (sota, cavalo, rei) valem zero. */

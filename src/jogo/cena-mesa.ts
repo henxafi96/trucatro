@@ -6,6 +6,7 @@ import { FogoDoPlacar, fogoNoTotal } from './fogo-placar';
 import { Visagens, desenharVeu } from './visagens';
 import { botDaMesa } from '../ia/bot';
 import {
+  type IdCauso,
   type Acao,
   type Canto,
   type Carta,
@@ -75,7 +76,7 @@ import { registrarCorrida } from './registro';
 import { conferirNaTrilha } from './salvar-trilha';
 import { mostrarAbertos } from './trilha';
 import { type LinhaFim, mostrarTelaFim } from './fim';
-import { NOME_BENZIVEL, NOME_CANTO, NOME_MOTIVO, type NomesAdversario, descricaoAmuleto, nomesDoAdversario, rotuloAmuleto } from './textos';
+import { NOME_BENZEDURA, NOME_CONQUISTA, NOME_CANTO, NOME_MOTIVO, type NomesAdversario, descricaoAmuleto, nomesDoAdversario, rotuloAmuleto } from './textos';
 import { contorno, corDaLetra, marcaDeFogo, moeda, recorte, tento, vetores } from './gravura';
 import { PALETA } from './paleta';
 import { itemReportarBug } from './recado';
@@ -195,6 +196,22 @@ export interface BotaoMesa {
   cor: number;
   acao: () => void;
 }
+/** Por que as cartas escolhidas não servem para o causo. */
+function porQueNaoServe(id: IdCauso): string {
+  const motivos: Partial<Record<IdCauso, string>> = {
+    ferreiro: 'A mais forte do naipe não sobe. Escolha outra carta.',
+    payador: 'Só sota, cavalo e rei viram 7. Escolha outra carta.',
+    compadre: 'As duas já têm o mesmo número.',
+    casamenteira: 'Precisam ser de naipes diferentes, e o baralho não fica com menos de 20.',
+    aparte: 'O baralho não fica com menos de 20 cartas.',
+    guasqueiro: 'A primeira precisa ter uma marca que a segunda não tem.',
+    caa_yari: 'Precisam ser de naipes diferentes.',
+    angoera: 'Precisam ser de números diferentes.',
+    ao_ao: 'O baralho não fica com menos de 20 cartas.',
+  };
+  return motivos[id] ?? 'Não dá para usar o causo nessas cartas.';
+}
+
 /** Um atalho redondo (Cartas, Histórico, Causos). */
 export interface AtalhoMesa {
   rotulo: string;
@@ -602,9 +619,9 @@ export class CenaMesa extends Phaser.Scene {
     if (this.mao.terminada) return null; // no fim da mão, a contagem animada já mostra tudo
     const texto =
       motivo?.origem === 'canto' && motivo.canto
-        ? `${NOME_BENZIVEL[motivo.canto]} ganho!`
-        : motivo?.origem === 'benzedura' && motivo.canto
-          ? `Benzedura de ${NOME_BENZIVEL[motivo.canto]}!`
+        ? `${NOME_CONQUISTA[motivo.canto]} ganho!`
+        : motivo?.origem === 'benzedura' && motivo.benzedura
+          ? `Benzedura de ${NOME_BENZEDURA[motivo.benzedura]}!`
           : `${motivo?.nome ?? 'Gana'}!`;
     return { texto, gana: g0.gana };
   }
@@ -1051,13 +1068,13 @@ export class CenaMesa extends Phaser.Scene {
     // Cartas do adversário (o Rádio de Pilha mostra a primeira).
     const dele = mao.cartasNaMao(1);
     const revelada = corrida.revelaCarta ? mao.cartasIniciais[1][0] : undefined;
-    const espiada = corrida.cartaEspiada(mao);
+    const espiadas = corrida.cartasEspiadas(mao);
     // Monte: algumas cartas de costas, levemente desalinhadas.
     for (let k = 0; k < 3; k++) add(criarVerso(this, L.monte.x - k * 2, L.monte.y - k * 3, 62).setAngle(k * 3 - 3));
     dele.forEach((c, i) => {
       const x = L.centro + (i - (dele.length - 1) / 2) * L.passoDele;
       const naDanca = c === this.permuta?.dada;
-      const carta = add(!naDanca && (c === revelada || c === espiada) ? criarCarta(this, c, x, L.yDele, L.largDele, { trucoNormal: this.trucoNormal }) : criarVerso(this, x, L.yDele, L.largDele));
+      const carta = add(!naDanca && (c === revelada || espiadas.includes(c)) ? criarCarta(this, c, x, L.yDele, L.largDele, { trucoNormal: this.trucoNormal }) : criarVerso(this, x, L.yDele, L.largDele));
       novasPosicoes.set(c, { x, y: L.yDele, escala: L.largDele / 120, dele: true });
       if (naDanca && this.permuta!.dancando) carta.setVisible(false);
       if (this.distribuindo) this.voarDoMonte(carta, x, L.yDele, (mao.mao === 1 ? 2 * i : 2 * i + 1) * TEMPO_DAR);
@@ -1123,8 +1140,8 @@ export class CenaMesa extends Phaser.Scene {
   protected cartasViradas(): readonly Carta[] {
     const { mao, corrida } = this;
     const revelada = corrida.revelaCarta ? mao.cartasIniciais[1][0] : undefined;
-    const espiada = corrida.cartaEspiada(mao);
-    return mao.cartasViradas.filter((c) => c !== revelada && c !== espiada);
+    const espiadas = corrida.cartasEspiadas(mao);
+    return mao.cartasViradas.filter((c) => c !== revelada && !espiadas.includes(c));
   }
 
   /** Desenha uma carta de vaza: de costas se está virada, e virando se acabou de ser revelada. */
@@ -1381,8 +1398,7 @@ export class CenaMesa extends Phaser.Scene {
     const indices = this.indicesNaMao(sel.cartas);
     if (!this.corrida.podeUsarCauso(sel.i, indices)) {
       const id = this.corrida.causos[sel.i];
-      if (id === 'ferreiro' && sel.cartas.length) avisar(this, 'A mais forte do naipe não sobe. Escolha outra carta.');
-      else if (id === 'payador' && sel.cartas.length) avisar(this, 'O 4 não desce. Escolha outra carta.');
+      if (id && sel.cartas.length >= CAUSOS[id].minimo) avisar(this, porQueNaoServe(id));
       return;
     }
     this.selecaoCauso = null;
@@ -2196,10 +2212,10 @@ export class CenaMesa extends Phaser.Scene {
       } else if (p.origem === 'tentos') {
         this.subir(L.centro, D ? L.ySubir + 60 : 1000, p.texto, PALETA.papel, 28);
       } else if (p.origem === 'canto') {
-        const titulo = p.nome ?? NOME_BENZIVEL[p.canto!];
+        const titulo = p.nome ?? NOME_CONQUISTA[p.canto!];
         this.subir(L.centro, L.ySubir, `${titulo}!${p.texto.includes('Gana') || p.nome ? `  ${p.texto}` : ''}`, PALETA.coloradoClaro, 34);
       } else if (p.origem === 'benzedura') {
-        this.subir(L.centro, L.ySubir, `Benzedura de ${NOME_BENZIVEL[p.canto!]}\n${p.texto}`, PALETA.papel, 28);
+        this.subir(L.centro, L.ySubir, `Benzedura de ${NOME_BENZEDURA[p.benzedura!]}\n${p.texto}`, PALETA.papel, 28);
       } else {
         this.subir(L.centro, L.ySubir, `${p.nome ?? ''}: ${p.texto}`, p.origem === 'chefe' ? PALETA.coloradoClaro : PALETA.papel, 28);
       }

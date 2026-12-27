@@ -340,6 +340,18 @@ export class Mesa {
     return mao;
   }
 
+  /**
+   * Um causo mudou (ou tirou, com `null`) uma carta do baralho no meio da mão: o que ainda vai ser
+   * comprado, e o que está fora nesta mesa, acompanha.
+   */
+  trocarNoBaralho(velha: Carta, nova: Carta | null): void {
+    const listas = [this.restoJogador, ...(nova && this.opcoes.foraDoBaralho ? [this.opcoes.foraDoBaralho as Carta[]] : [])];
+    for (const lista of listas) {
+      const k = lista.indexOf(velha);
+      if (k >= 0) lista.splice(k, 1, ...(nova ? [nova] : []));
+    }
+  }
+
   podeTrocar(): boolean {
     return (
       (this.mates > 0 || this.trocasGratis > 0) &&

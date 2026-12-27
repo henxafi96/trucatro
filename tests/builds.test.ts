@@ -11,7 +11,6 @@ import {
   calcularGloria,
   carta,
   criarBaralho,
-  descerUmDegrau,
   embaralhar,
   mesmaCarta,
 } from '../src/regras';
@@ -103,10 +102,7 @@ describe('Cantador (envido)', () => {
     expect(AMULETOS.pelego.tentosAdversario!(m, m.pontos[1], [])).toBe(1);
   });
 
-  it('Causo do Payador desce a carta um degrau e não gasta o causo num 4', () => {
-    expect(descerUmDegrau(carta(12, 'copas'))).toEqual(carta(11, 'copas'));
-    expect(descerUmDegrau(carta(10, 'copas'))).toEqual(carta(7, 'copas'));
-    expect(descerUmDegrau(carta(7, 'espadas'))).toEqual(carta(3, 'espadas'));
+  it('Causo do Payador transforma uma carta negra em 7, e só ela', () => {
     const c = new Corrida(aleatorioComSemente(4));
     c.causos = ['payador'];
     const mesa = c.iniciarMesa();
@@ -114,10 +110,10 @@ describe('Cantador (envido)', () => {
     const mao = mesa.novaMao([minhas, [carta(5, 'paus'), carta(6, 'ouros'), carta(7, 'copas')]]);
     expect(c.podeUsarCauso(0, [0])).toBe(false);
     c.usarCauso(0, [1]);
-    expect(mao.cartasNaMao(0)[1]).toEqual(carta(10, 'ouros'));
-    expect(c.baralho.some((x) => mesmaCarta(x, carta(10, 'ouros')))).toBe(true);
+    expect(mao.cartasNaMao(0)[1]).toEqual(carta(7, 'ouros'));
     expect(c.causos).toHaveLength(0);
   });
+
 });
 
 describe('Florido (um naipe)', () => {

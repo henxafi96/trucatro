@@ -20,6 +20,8 @@ import {
   regrasEnvidoDosAmuletos,
 } from './amuletos';
 import {
+  NUMEROS,
+  type Naipe,
   type Aleatorio,
   aleatorioComSemente,
   type Carta,
@@ -33,13 +35,26 @@ import {
   nomeCarta,
   subirUmDegrau,
   noTopoDoNaipe,
-  descerUmDegrau,
-  noFundoDoNaipe,
 } from './cartas';
 import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_VISAGENS, MAX_CAUSOS, PRECO_CAUSO, precoVendaCauso } from './causos';
 import { CHEFES, type IdChefe, type IdNemesis, TENTOS_DO_NEMESIS, LEITOES, LEITOES_NO_COMECO, TENTOS_DA_MAE_DAGUA, TENTOS_DA_PORCA, TENTOS_DO_FANTASMA, leitoesSoltos, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
-import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, cartasGuardadas, florVencida, type PassoPontuacao, somarNosMontes } from './gloria';
+import {
+  BENZEDURAS,
+  BENZEDURA_DO_CANTO,
+  GLORIA_POR_TENTO,
+  type Benzedura,
+  CONQUISTAS,
+  type Conquista,
+  type NiveisBenzedura,
+  benzeduraDe,
+  cartasDoCantoVencido,
+  cartasGuardadas,
+  florVencida,
+  niveisAtuais,
+  type PassoPontuacao,
+  somarNosMontes,
+} from './gloria';
 import { type Jogador, type LeituraDaMao, cartaQueVenceuAMao, vazaQueVenceuAMao } from './mao';
 import { type Assento, type EventoDupla, VistaDaDupla } from './mao-dupla';
 import { MAOS_DA_FAMA, Mesa, type OpcoesMesa } from './mesa';
@@ -103,9 +118,13 @@ export const NOME_ADVERSARIO: Record<TipoMesa, string> = { peao: 'Peão', capata
 export const PREMIO_MESA: Record<TipoMesa, number> = { peao: 3, capataz: 4, patrao: 5 };
 export const PILA_INICIAL = 4;
 export const PRECO_BENZEDURA = 3;
+/** Cada nível que a benzedura já tem acima do primeiro encarece a próxima. */
+export const PRECO_POR_NIVEL = 2;
 export const CUSTO_TROCA_BASE = 5;
-/** Pila que cada carta com marca de Ouro dá ao vencer uma vaza. */
-export const PILA_OURO = 2;
+/** Pila que a marca de Ouro dá quando a carta vem na mão (uma vez por mão). */
+export const PILA_OURO = 3;
+/** Causo da Romaria: quanto multiplica a Gana da mão. */
+export const X_ROMARIA = 1.5;
 /** Chance de a carta com marca de Vidro quebrar ao vencer uma vaza. */
 export const CHANCE_VIDRO_QUEBRAR = 0.25;
 /** Multa do Bolicheiro por "não quero". */
@@ -123,6 +142,8 @@ export const VAGAS_DE_CONSUMIVEIS = 6;
 export const MINIMO_DE_CADA = 2;
 /** Serviço do Bolicho: a Ferraria grava a marca que você escolher numa carta. */
 export const PRECO_FERRARIA = 6;
+/** Visagem Caá-Yari: quantas cartas mudam de naipe. */
+export const CARTAS_DA_CAA_YARI = 5;
 /** Chance de o segundo amuleto do Bolicho (e um da mala de amuletos) combinar com o seu estilo. */
 export const CHANCE_DO_ESTILO = 0.6;
 /** Lendários só aparecem (na mala de amuletos) a partir deste pago. */
@@ -142,14 +163,14 @@ export const NOME_MALA: Record<TipoMala, string> = {
 
 export type ItemBolicho =
   | { tipo: 'amuleto'; id: IdAmuleto; preco: number; vendido?: boolean; acabamento?: Acabamento }
-  | { tipo: 'benzedura'; alvo: Benzivel; preco: number; vendido?: boolean }
+  | { tipo: 'benzedura'; alvo: Benzedura; preco: number; vendido?: boolean }
   | { tipo: 'causo'; id: IdCauso; preco: number; vendido?: boolean }
   | { tipo: 'mala'; mala: TipoMala; preco: number; vendido?: boolean };
 
 /** O que pode sair de uma mala de mascate. */
 export type EscolhaMala =
   | { tipo: 'causo'; id: IdCauso }
-  | { tipo: 'benzedura'; alvo: Benzivel }
+  | { tipo: 'benzedura'; alvo: Benzedura }
   | { tipo: 'carta'; carta: Carta }
   | { tipo: 'amuleto'; id: IdAmuleto };
 
@@ -165,7 +186,7 @@ export interface MalaAberta {
 /** Prendas oferecidas por pular a mesa do Capataz. */
 export type Prenda =
   | { tipo: 'mala'; mala: TipoMala }
-  | { tipo: 'benzedura'; alvo: Benzivel }
+  | { tipo: 'benzedura'; alvo: Benzedura }
   | { tipo: 'pila'; valor: number };
 
 export interface Recompensa {
@@ -276,13 +297,11 @@ export interface DadosCorrida {
   causos?: IdCauso[];
   malaAberta?: MalaAberta | null;
   prendas?: Prenda[];
-  vitoriasPorCanto?: Partial<Record<Benzivel, number>>;
+  vitoriasPorCanto?: Partial<Record<Conquista, number>>;
   diario?: DiarioCorrida;
   carneacoes?: number;
   benfeitorias?: IdBenfeitoria[];
   benfeitoriaAVenda?: BenfeitoriaAVenda | null;
-  ultimoCauso?: IdCauso | null;
-  ultimasConquistas?: Benzivel[];
   matesPerdidos?: number;
   baralhoDeSaida?: IdBaralho;
   /** Conta nova da Glória, em teste (saves sem o campo usam a conta de sempre). */
@@ -346,6 +365,10 @@ const CAUSO_RENOMEADO: Record<string, IdCauso> = { peregrino: 'andarilho', carne
  * (amuleto ou causo removido do jogo).
  */
 function atualizarItem<T extends ItemBolicho | EscolhaMala>(item: T): T | null {
+  if (item.tipo === 'benzedura') {
+    const alvo = benzeduraDe(item.alvo);
+    return alvo ? { ...item, alvo } : null;
+  }
   if (item.tipo === 'causo') {
     const id = CAUSO_RENOMEADO[item.id] ?? item.id;
     return id in CAUSOS ? { ...item, id } : null;
@@ -387,8 +410,8 @@ export class Corrida {
   /** Mala de mascate aberta, esperando o jogador escolher. */
   malaAberta: MalaAberta | null = null;
   prendas: Prenda[] = [];
-  /** Quantas vezes cada canto ou jogada foi vencido na corrida (Causo da Benzedeira). */
-  vitoriasPorCanto: Partial<Record<Benzivel, number>> = {};
+  /** Quantas vezes cada canto (e o blefe) foi vencido na corrida. */
+  vitoriasPorCanto: Partial<Record<Conquista, number>> = {};
   diario: DiarioCorrida = { mesas: [], acoes: [] };
   /** Quantas cartas o jogador já tirou no Bolicho (o preço sobe a cada uma). */
   /** Cartas tiradas no Bolicho desde o último Patrão vencido: é o que encarece a próxima. */
@@ -403,10 +426,6 @@ export class Corrida {
   guardada: MercadoriaGuardada | null = null;
   /** Pila devida por trancas, descontada no acerto da próxima mesa vencida. */
   trancaDevida = 0;
-  /** Último causo comum usado (Causo do Papagaio). */
-  ultimoCauso: IdCauso | null = null;
-  /** Cantos e jogadas vencidos na última mão (Causo da Benzedeira). */
-  ultimasConquistas: Benzivel[] = [];
   /** Mates por mesa perdidos para a Pisadeira. */
   matesPerdidos = 0;
   /** Corrida jogada com um parceiro (veja `CorridaDupla`): as metas são as da dupla. */
@@ -452,8 +471,8 @@ export class Corrida {
   nemesis: Nemesis | null = null;
   /** Causos da Carreira e da Romaria usados na mão em andamento. */
   private efeitosDaMao: { mao: LeituraDaMao; carreira: number; romaria: number } | null = null;
-  /** Carta do adversário espiada (Causo do Bombeiro). */
-  private espiada: { mao: LeituraDaMao; carta: Carta } | null = null;
+  /** Cartas do adversário espiadas (Causo do Bombeiro). */
+  private espiada: { mao: LeituraDaMao; cartas: Carta[] } | null = null;
   /** Maior Glória numa mão da mesa atual. */
   private maiorMaoDaMesa = 0;
 
@@ -597,6 +616,10 @@ export class Corrida {
   get maxCausos(): number {
     return MAX_CAUSOS + this.amuletos.reduce((s, a) => s + (definicao(a.id).vagasCausos ?? 0), 0);
   }
+  precoDaBenzedura(alvo: Benzedura): number {
+    return this.precoBenzedura + PRECO_POR_NIVEL * ((this.niveis[alvo] ?? 1) - 1);
+  }
+
   get precoBenzedura(): number {
     const preco = Math.min(PRECO_BENZEDURA, ...this.amuletos.map((a) => definicao(a.id).precoBenzedura ?? PRECO_BENZEDURA));
     return Math.max(1, preco - (this.tem('capela') ? 1 : 0));
@@ -655,7 +678,7 @@ export class Corrida {
     let niveis = this.niveis;
     if (tem('benzeduraMaxima')) {
       const maior = Math.max(1, ...Object.values(this.niveis).map((n) => n ?? 1));
-      niveis = Object.fromEntries(BENZIVEIS.map((b) => [b, maior]));
+      niveis = Object.fromEntries(BENZEDURAS.map((b) => [b, maior]));
     }
     const trocaBaralhos = tem('trocaBaralhos');
     /** Mãe-d'Água: cartas que afundaram nesta mesa. */
@@ -698,11 +721,6 @@ export class Corrida {
             efeitos.push({ amuleto: 'Causo da Carreira', texto: 'Lastro ×2' });
             passos.push({ origem: 'causo', nome: 'Causo da Carreira', texto: 'Lastro ×2', lastro: l, gana: g, tentos: base.tentos });
           }
-          for (let k = 0; k < causos.romaria; k++) {
-            g += 3;
-            efeitos.push({ amuleto: 'Causo da Romaria', texto: '+3 Gana' });
-            passos.push({ origem: 'causo', nome: 'Causo da Romaria', texto: '+3 Gana', lastro: l, gana: g, tentos: base.tentos });
-          }
           ajustada = { ...base, lastro: l, gana: g, efeitos, passos };
         }
         if (chefe === 'castelhano') {
@@ -718,20 +736,29 @@ export class Corrida {
           }
         }
         const daMao = aplicarAmuletos(ajustada, { ...ctx, amuletos, pila: this.pila, baralho: this.baralho, contaNova: this.contaNova });
+        // A Romaria multiplica a Gana já pronta, depois dos amuletos.
+        for (let k = 0; k < (causos?.romaria ?? 0); k++) {
+          daMao.gana = Math.round(daMao.gana * X_ROMARIA * 100) / 100;
+          daMao.gloria = Math.floor((daMao.lastro + GLORIA_POR_TENTO * daMao.tentos) * daMao.gana);
+          const texto = `×${String(X_ROMARIA).replace('.', ',')} Gana`;
+          daMao.efeitos.push({ amuleto: 'Causo da Romaria', texto });
+          daMao.passos.push({ origem: 'causo', nome: 'Causo da Romaria', texto, lastro: daMao.lastro, gana: daMao.gana, tentos: daMao.tentos });
+        }
         const resumo = this.doisMontes && ctx.montes ? somarNosMontes(ctx.montes, ctx.mao, daMao) : daMao;
         // Marcas que mexem na corrida: Ouro dá pila, Vidro pode quebrar. Não mudam a Glória.
         const aviso = (origem: 'marca' | 'pila' | 'chefe', nome: string, texto: string, vaza?: number, carta?: Pick<PassoPontuacao, 'afundou' | 'quebrou'>) => {
           resumo.efeitos.push({ amuleto: nome, texto });
           resumo.passos.push({ origem, nome, texto, vaza, ...carta, lastro: resumo.lastro, gana: resumo.gana, tentos: resumo.tentos });
         };
+        // Ouro: paga por a carta ter vindo na mão, jogada ou não, uma vez por mão.
+        if (ctx.mao.cartasIniciais[0].some((c) => c.marca === 'ouro')) {
+          this.pilaDeMarcas += PILA_OURO;
+          aviso('pila', 'Marca de Ouro', `+${PILA_OURO} pila`);
+        }
         const quebradas: Carta[] = [];
         ctx.mao.vazas.forEach((v, i) => {
           const c = v.cartas[0];
           if (v.vencedor !== 0 || !c) return;
-          if (c.marca === 'ouro') {
-            this.pilaDeMarcas += PILA_OURO;
-            aviso('pila', 'Marca de Ouro', `+${PILA_OURO} pila`, i);
-          }
           if (c.marca === 'vidro' && this.aleatorio() < CHANCE_VIDRO_QUEBRAR) {
             this.tirarDoBaralho(c);
             quebradas.push(c);
@@ -741,10 +768,6 @@ export class Corrida {
         // As cartas que ficaram na mão (mão ganha no "não quero" ou com o adversário no baralho)
         // também disparam, como se tivessem vencido vaza.
         for (const c of cartasGuardadas(ctx.mao, 0)) {
-          if (c.marca === 'ouro') {
-            this.pilaDeMarcas += PILA_OURO;
-            aviso('pila', 'Marca de Ouro', `+${PILA_OURO} pila`);
-          }
           if (c.marca === 'vidro' && !quebradas.some((q) => mesmaCarta(q, c)) && this.aleatorio() < CHANCE_VIDRO_QUEBRAR) {
             this.tirarDoBaralho(c);
             quebradas.push(c);
@@ -754,10 +777,6 @@ export class Corrida {
         // As cartas do envido (ou da flor) vencido disparam a marca de novo.
         const noCanto = florVencida(ctx.mao, 0) > 0 ? 'na flor' : 'no envido';
         for (const c of cartasDoCantoVencido(ctx.mao, 0)) {
-          if (c.marca === 'ouro') {
-            this.pilaDeMarcas += PILA_OURO;
-            aviso('pila', `Marca de Ouro ${noCanto}`, `+${PILA_OURO} pila`);
-          }
           if (c.marca === 'vidro' && !quebradas.some((q) => mesmaCarta(q, c)) && this.aleatorio() < CHANCE_VIDRO_QUEBRAR) {
             this.tirarDoBaralho(c);
             quebradas.push(c);
@@ -779,7 +798,6 @@ export class Corrida {
           }
         }
         for (const c of resumo.conquistas) this.vitoriasPorCanto[c] = (this.vitoriasPorCanto[c] ?? 0) + 1;
-        this.ultimasConquistas = [...new Set(resumo.conquistas)];
         this.registrarMao(ctx.mao, ctx.indiceMao, ctx.matesRestantes, resumo);
         this.maiorMaoDaMesa = Math.max(this.maiorMaoDaMesa, resumo.gloria);
         return resumo;
@@ -1050,7 +1068,7 @@ export class Corrida {
     this.fase = 'prenda';
     this.prendas = [
       { tipo: 'mala', mala: this.sortear(TIPOS_MALA) },
-      { tipo: 'benzedura', alvo: this.sortear(BENZIVEIS) },
+      { tipo: 'benzedura', alvo: this.sortear(BENZEDURAS) },
       { tipo: 'pila', valor: PILA_DA_PRENDA },
     ];
   }
@@ -1290,8 +1308,8 @@ export class Corrida {
     for (let i = 0; i < VAGAS_DE_CONSUMIVEIS - 2 * MINIMO_DE_CADA; i++) if (this.aleatorio() < 0.5) nCausos++;
     const nBenzeduras = VAGAS_DE_CONSUMIVEIS - nCausos;
     for (const id of this.sortearDiferentes(IDS_CAUSOS, nCausos)) oferta.push({ tipo: 'causo', id, preco: PRECO_CAUSO });
-    for (const alvo of this.sortearDiferentes(BENZIVEIS, nBenzeduras)) {
-      oferta.push({ tipo: 'benzedura', alvo, preco: this.precoBenzedura });
+    for (const alvo of this.sortearDiferentes(BENZEDURAS, nBenzeduras)) {
+      oferta.push({ tipo: 'benzedura', alvo, preco: this.precoDaBenzedura(alvo) });
     }
     const mala = this.sortear(TIPOS_MALA);
     oferta.push({ tipo: 'mala', mala, preco: PRECO_MALA[mala] });
@@ -1347,8 +1365,8 @@ export class Corrida {
     this.diario.acoes.push(`P${this.pago} ${NOME_ADVERSARIO[this.tipoMesa]}: ${texto}`);
   }
 
-  /** Sobe o nível de um canto ou jogada (2 níveis com a Igreja Matriz). */
-  private benzer(alvo: Benzivel): void {
+  /** Sobe o nível de uma benzedura (2 níveis com a Igreja Matriz). */
+  private benzer(alvo: Benzedura): void {
     this.niveis[alvo] = (this.niveis[alvo] ?? 1) + this.passoBenzedura;
   }
 
@@ -1374,7 +1392,7 @@ export class Corrida {
         opcoes = this.sortearCausosDaMala().map((id) => ({ tipo: 'causo', id }));
         break;
       case 'benzeduras':
-        opcoes = this.sortearDiferentes(BENZIVEIS, 3).map((alvo) => ({ tipo: 'benzedura', alvo }));
+        opcoes = this.sortearDiferentes(BENZEDURAS, 3).map((alvo) => ({ tipo: 'benzedura', alvo }));
         break;
       case 'cartas':
         opcoes = this.sortearDiferentes(criarBaralho(), 3).map((c) => ({
@@ -1449,28 +1467,54 @@ export class Corrida {
       if (cartas.length < def.minimo || cartas.length > def.cartas) return false;
       if (new Set(cartas).size !== cartas.length || cartas.some((k) => !mao[k])) return false;
       const escolhidas = cartas.map((k) => mao[k]!);
-      // Ferreiro e Payador não gastam o causo numa carta que já está no topo (ou no fundo) do naipe.
-      if (id === 'ferreiro' && escolhidas.some(noTopoDoNaipe)) return false;
-      if (id === 'payador' && escolhidas.some(noFundoDoNaipe)) return false;
-      if ((id === 'corpo_seco' || id === 'boiuna') && this.baralho.length <= BARALHO_MINIMO) return false;
-      if (id === 'curupira' && mao.length < 2) return false;
-      return true;
+      return this.alvosServem(id, escolhidas, mao);
     }
     switch (id) {
-      case 'benzedeira':
-        return this.ultimasConquistas.length > 0;
       case 'tropeiro':
         return this.amuletos.length > 0;
       case 'andarilho':
         return this.cabeAmuleto;
-      case 'papagaio':
-        return !!this.ultimoCauso;
       case 'caipora':
-        return this.amuletos.some((a) => !a.acabamento);
+        // Precisa de dois: o da direita ganha, o da esquerda some.
+        return this.amuletos.length >= 2 && !this.amuletos.at(-1)!.acabamento;
       case 'pisadeira':
         return this.amuletos.some((a) => a.acabamento !== 'assombrado');
       case 'bombeiro':
         return !this.espiada || this.espiada.mao !== this._mesa?.maoAtual;
+    }
+    return true;
+  }
+
+  /** As cartas escolhidas servem para este causo de mão? Ninguém gasta um causo à toa. */
+  private alvosServem(id: IdCauso, escolhidas: readonly Carta[], mao: readonly Carta[]): boolean {
+    const [a, b] = escolhidas as [Carta, Carta];
+    const sobra = this.baralho.length - BARALHO_MINIMO;
+    switch (id) {
+      case 'ferreiro':
+        return !escolhidas.some(noTopoDoNaipe);
+      case 'payador':
+        return escolhidas.every((c) => c.numero >= 10);
+      case 'corpo_seco':
+      case 'boiuna':
+        return sobra > 0;
+      case 'curupira':
+        return mao.length >= 2;
+      case 'compadre':
+        return a.numero !== b.numero;
+      case 'casamenteira':
+        return a.naipe !== b.naipe && sobra > 0 && this.indiceNoBaralho(b) >= 0;
+      case 'aparte':
+        return sobra >= escolhidas.length && escolhidas.every((c) => this.indiceNoBaralho(c) >= 0);
+      case 'guasqueiro':
+        return !!a.marca && a.marca !== b.marca;
+      case 'caa_yari':
+        return a.naipe !== b.naipe && this.baralho.some((c) => c.naipe === a.naipe);
+      case 'angoera':
+        return a.numero !== b.numero && this.baralho.some((c) => c.numero === a.numero);
+      case 'ao_ao': {
+        const n = this.baralho.filter((c) => c.numero === a.numero).length;
+        return n > 0 && n <= sobra;
+      }
     }
     return true;
   }
@@ -1488,12 +1532,63 @@ export class Corrida {
     this._mesa!.maoAtual!.trocarCartas(0, [c], [nova]);
   }
 
+  /**
+   * Muda cartas do baralho, pela posição. As que estão na mão mudam junto, e o que ainda
+   * vai ser comprado nesta mão também.
+   */
+  private mudarNoBaralho(posicoes: readonly number[], muda: (c: Carta) => Carta): void {
+    const mao = this._mesa!.maoAtual!;
+    const minhas = [...mao.cartasNaMao(0)];
+    const naMao = new Map<number, Carta>();
+    // Primeiro a mesma peça; depois uma igual, com a mesma marca.
+    for (const c of minhas) {
+      const k = this.baralho.indexOf(c);
+      if (k >= 0) naMao.set(k, c);
+    }
+    for (const c of minhas) {
+      if (this.baralho.includes(c)) continue;
+      const k = this.baralho.findIndex((x, i) => !naMao.has(i) && mesmaCarta(x, c) && x.marca === c.marca);
+      if (k >= 0) naMao.set(k, c);
+    }
+    for (const k of posicoes) {
+      const velha = this.baralho[k]!;
+      const nova = muda(velha);
+      this.baralho[k] = nova;
+      const minha = naMao.get(k);
+      if (minha) mao.trocarCartas(0, [minha], [nova]);
+      this._mesa!.trocarNoBaralho(velha, nova);
+    }
+  }
+
+  /** Posições no baralho das cartas que passam no filtro. */
+  private posicoesNoBaralho(filtro: (c: Carta) => boolean): number[] {
+    return this.baralho.flatMap((c, k) => (filtro(c) ? [k] : []));
+  }
+
+  /** Tira do baralho estas cartas dele. Se alguma está na mão, ainda se joga nesta mão. */
+  private apartar(cartas: readonly Carta[]): void {
+    for (const c of cartas) {
+      const k = this.indiceNoBaralho(c);
+      if (k < 0) continue;
+      const [fora] = this.baralho.splice(k, 1);
+      this._mesa?.trocarNoBaralho(fora!, null);
+    }
+  }
+
+  /** A benzedura de nível mais alto; no empate, a do jeito que o jogador mais venceu. */
+  get benzeduraMaisAlta(): Benzedura {
+    const vezes = (b: Benzedura) =>
+      CONQUISTAS.reduce((s, c) => s + ((c === 'blefe' ? 'blefe' : BENZEDURA_DO_CANTO[c]) === b ? (this.vitoriasPorCanto[c] ?? 0) : 0), 0);
+    const nivel = (b: Benzedura) => this.niveis[b] ?? 1;
+    return BENZEDURAS.reduce((m, b) => (nivel(b) > nivel(m) || (nivel(b) === nivel(m) && vezes(b) > vezes(m)) ? b : m));
+  }
+
   /** Destrói uma carta ao acaso do baralho, menos as da lista. Devolve a carta. */
   private destruirAoAcaso(poupar: readonly Carta[]): Carta | null {
     const livres = this.baralho.filter((c) => !poupar.includes(c));
     if (!livres.length) return null;
     const c = this.sortear(livres);
-    this.baralho.splice(this.baralho.indexOf(c), 1);
+    this.apartar([c]);
     return c;
   }
 
@@ -1506,7 +1601,6 @@ export class Corrida {
     const escolhidas = cartas.map((k) => mao[k]!);
     this.causos.splice(i, 1);
     this.anotar(`usou ${def.nome}`);
-    if (!def.visagem && id !== 'papagaio') this.ultimoCauso = id;
     const marcar = (m: Marca) => {
       for (const c of escolhidas) this.mudarNaMao(c, carta(c.numero, c.naipe, m));
       return `${escolhidas.map(nomeCarta).join(' e ')}: marca ${m}.`;
@@ -1514,7 +1608,7 @@ export class Corrida {
     switch (id) {
       case 'ferreiro':
       case 'payador': {
-        const novas = escolhidas.map((c) => (id === 'ferreiro' ? subirUmDegrau(c) : descerUmDegrau(c)));
+        const novas = escolhidas.map((c) => (id === 'ferreiro' ? subirUmDegrau(c) : carta(7, c.naipe, c.marca)));
         escolhidas.forEach((c, k) => this.mudarNaMao(c, novas[k]!));
         return novas.map(nomeCarta).join(', ');
       }
@@ -1540,10 +1634,56 @@ export class Corrida {
         return marcar('vidro');
       case 'mascarado':
         return marcar('coringa');
+      case 'compadre': {
+        const [modelo, muda] = escolhidas as [Carta, Carta];
+        const nova = carta(modelo.numero, muda.naipe, muda.marca);
+        this.mudarNaMao(muda, nova);
+        return `${nomeCarta(muda)} virou ${nomeCarta(nova)}.`;
+      }
+      case 'casamenteira': {
+        const [fica, sai] = escolhidas as [Carta, Carta];
+        const nova = carta(fica.numero, sai.naipe, fica.marca);
+        this.mudarNaMao(fica, nova);
+        this.apartar([sai]);
+        return `${nomeCarta(fica)} virou ${nomeCarta(nova)}; ${nomeCarta(sai)} sai do baralho.`;
+      }
+      case 'aparte':
+        this.apartar(escolhidas);
+        return `${escolhidas.map(nomeCarta).join(' e ')} ${escolhidas.length > 1 ? 'saem' : 'sai'} do baralho.`;
+      case 'boiada': {
+        const naipe = escolhidas[0]!.naipe;
+        const novas = [0, 1, 2].map(() => carta(this.sortear(NUMEROS), naipe));
+        this.baralho.push(...novas);
+        return `Entraram no baralho: ${novas.map(nomeCarta).join(', ')}.`;
+      }
+      case 'guasqueiro': {
+        const [modelo, recebe] = escolhidas as [Carta, Carta];
+        this.mudarNaMao(recebe, carta(recebe.numero, recebe.naipe, modelo.marca));
+        return `${nomeCarta(recebe)}: marca ${modelo.marca}.`;
+      }
+      case 'caa_yari': {
+        const [de, para] = escolhidas.map((c) => c.naipe) as [Naipe, Naipe];
+        const alvos = this.sortearDiferentes(this.posicoesNoBaralho((c) => c.naipe === de), CARTAS_DA_CAA_YARI);
+        this.mudarNoBaralho(alvos, (c) => carta(c.numero, para, c.marca));
+        return `${alvos.length} carta${alvos.length > 1 ? 's' : ''} de ${de} ${alvos.length > 1 ? 'viraram' : 'virou'} ${para}.`;
+      }
+      case 'angoera': {
+        const [de, para] = escolhidas as [Carta, Carta];
+        const alvos = this.posicoesNoBaralho((c) => c.numero === de.numero);
+        this.mudarNoBaralho(alvos, (c) => carta(para.numero, c.naipe, c.marca));
+        this.pila -= Math.floor(this.pila / 2);
+        return `${alvos.length} carta${alvos.length > 1 ? 's mudaram' : ' mudou'} de número. Metade do pila sumiu.`;
+      }
+      case 'ao_ao': {
+        const numero = escolhidas[0]!.numero;
+        const mortas = this.baralho.filter((c) => c.numero === numero);
+        this.apartar(mortas);
+        return `${mortas.length} carta${mortas.length > 1 ? 's sumiram' : ' sumiu'} do baralho.`;
+      }
       case 'benzedeira': {
-        const alvo = [...this.ultimasConquistas].sort((a, b) => (this.niveis[b] ?? 1) - (this.niveis[a] ?? 1))[0]!;
+        const alvo = this.benzeduraMaisAlta;
         this.niveis[alvo] = (this.niveis[alvo] ?? 1) + 1;
-        return `${alvo} subiu para o nível ${this.niveis[alvo]}.`;
+        return `Benzedura de ${alvo} subiu para o nível ${this.niveis[alvo]}.`;
       }
       case 'contrabandista': {
         const ganho = Math.min(20, this.pila);
@@ -1571,28 +1711,19 @@ export class Corrida {
         this.amuletos.push({ id: novo });
         return `Achou ${AMULETOS[novo].nome}.`;
       }
-      case 'papagaio': {
-        const copia = this.ultimoCauso!;
-        this.causos.splice(i, 0, copia);
-        return `Virou ${CAUSOS[copia].nome}.`;
-      }
-      case 'chimarrao':
-        this._mesa!.mates += 2;
-        return '+2 mates nesta mesa.';
       case 'bombeiro': {
         const m = this._mesa!.maoAtual!;
-        const dele = m.cartasNaMao(1);
+        const dele = [...m.cartasNaMao(1)];
         if (!dele.length) return 'Ele não tem mais cartas.';
-        const c = this.sortear(dele);
-        this.espiada = { mao: m, carta: c };
-        return `Ele tem ${nomeCarta(c)}.`;
+        this.espiada = { mao: m, cartas: dele };
+        return `Ele tem ${dele.map(nomeCarta).join(', ')}.`;
       }
       case 'carreira':
       case 'romaria': {
         const m = this._mesa!.maoAtual!;
         if (this.efeitosDaMao?.mao !== m) this.efeitosDaMao = { mao: m, carreira: 0, romaria: 0 };
         this.efeitosDaMao[id]++;
-        return id === 'carreira' ? 'Lastro em dobro nesta mão.' : '+3 de Gana nesta mão.';
+        return id === 'carreira' ? 'Lastro em dobro nesta mão.' : 'Gana ×1,5 nesta mão.';
       }
       case 'corpo_seco': {
         const c = escolhidas[0]!;
@@ -1608,16 +1739,10 @@ export class Corrida {
         return `${nomeCarta(some)} sumiu; mais 2 ${nomeCarta(copia)}.`;
       }
       case 'caipora': {
-        const alvo = this.sortear(this.amuletos.filter((a) => !a.acabamento));
+        const alvo = this.amuletos.at(-1)!;
         alvo.acabamento = this.sortear(['prateado', 'dourado', 'encantado'] as const);
-        const outros = this.amuletos.filter((a) => a !== alvo);
-        let texto = `${AMULETOS[alvo.id].nome} ficou ${NOME_ACABAMENTO[alvo.acabamento].toLowerCase()}`;
-        if (outros.length) {
-          const morto = this.sortear(outros);
-          this.amuletos.splice(this.amuletos.indexOf(morto), 1);
-          texto += `; ${AMULETOS[morto.id].nome} sumiu`;
-        }
-        return `${texto}.`;
+        const [morto] = this.amuletos.splice(0, 1);
+        return `${AMULETOS[alvo.id].nome} ficou ${NOME_ACABAMENTO[alvo.acabamento].toLowerCase()}; ${AMULETOS[morto!.id].nome} sumiu.`;
       }
       case 'curupira': {
         const modelo = escolhidas[0]!;
@@ -1632,28 +1757,14 @@ export class Corrida {
         return `${AMULETOS[alvo.id].nome} ficou assombrado; -1 mate por mesa.`;
       }
       case 'anhanga':
-        for (const b of BENZIVEIS) this.niveis[b] = (this.niveis[b] ?? 1) + 1;
-        return 'Todos os cantos e jogadas subiram 1 nível.';
+        for (const b of BENZEDURAS) this.niveis[b] = (this.niveis[b] ?? 1) + 1;
+        return 'As 5 benzeduras subiram 1 nível.';
     }
   }
 
-  /** Carta do adversário espiada pelo Causo do Bombeiro nesta mão. */
-  cartaEspiada(mao: LeituraDaMao): Carta | undefined {
-    return this.espiada?.mao === mao ? this.espiada.carta : undefined;
-  }
-
-  /** O canto ou jogada que o jogador mais venceu na corrida (truco, se ainda não venceu nenhum). */
-  cantoMaisVencido(): Benzivel {
-    let melhor: Benzivel = 'truco';
-    let n = 0;
-    for (const b of BENZIVEIS) {
-      const v = this.vitoriasPorCanto[b] ?? 0;
-      if (v > n) {
-        melhor = b;
-        n = v;
-      }
-    }
-    return melhor;
+  /** Cartas do adversário espiadas pelo Causo do Bombeiro nesta mão. */
+  cartasEspiadas(mao: LeituraDaMao): readonly Carta[] {
+    return this.espiada?.mao === mao ? this.espiada.cartas : [];
   }
 
   precoVenda(i: number): number {
@@ -1812,8 +1923,6 @@ export class Corrida {
       carneacoes: this.carneacoes,
       benfeitorias: this.benfeitorias,
       benfeitoriaAVenda: this.benfeitoriaAVenda,
-      ultimoCauso: this.ultimoCauso,
-      ultimasConquistas: this.ultimasConquistas,
       matesPerdidos: this.matesPerdidos,
       baralhoDeSaida: this.baralhoDeSaida,
       pessoas: this.pessoas,
@@ -1848,7 +1957,7 @@ export class Corrida {
     c.mesaIndice = dados.mesaIndice;
     c.pila = dados.pila;
     c.amuletos = dados.amuletos.filter((a) => a.id in AMULETOS);
-    c.niveis = dados.niveis;
+    c.niveis = niveisAtuais(dados.niveis);
     c.baralho = dados.baralho;
     c.fase = dados.fase;
     c.oferta = dados.oferta.map(atualizarItem).filter((i): i is ItemBolicho => !!i);
@@ -1862,7 +1971,7 @@ export class Corrida {
       const opcoes = dados.malaAberta.opcoes.map(atualizarItem).filter((e): e is EscolhaMala => !!e);
       c.malaAberta = opcoes.length ? { ...dados.malaAberta, opcoes } : null;
     } else c.malaAberta = null;
-    c.prendas = dados.prendas ?? [];
+    c.prendas = (dados.prendas ?? []).map((p) => (p.tipo === 'benzedura' ? { ...p, alvo: benzeduraDe(p.alvo)! } : p));
     c.vitoriasPorCanto = dados.vitoriasPorCanto ?? {};
     c.estreados = dados.estreados ?? [];
     c.vazasMiudas = dados.vazasMiudas ?? 0;
@@ -1877,8 +1986,6 @@ export class Corrida {
     c.diario = dados.diario ?? { mesas: [], acoes: [] };
     c.carneacoes = dados.carneacoes ?? 0;
     c.benfeitorias = (dados.benfeitorias ?? []).filter((id) => id in BENFEITORIAS);
-    c.ultimoCauso = dados.ultimoCauso && dados.ultimoCauso in CAUSOS ? dados.ultimoCauso : null;
-    c.ultimasConquistas = dados.ultimasConquistas ?? [];
     c.matesPerdidos = dados.matesPerdidos ?? 0;
     c.pessoas = dados.pessoas ?? (dados.emDupla ? 2 : 1);
     c.benfeitoriaAVenda = dados.benfeitoriaAVenda && dados.benfeitoriaAVenda.id in BENFEITORIAS ? dados.benfeitoriaAVenda : null;

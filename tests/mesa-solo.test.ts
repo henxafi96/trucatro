@@ -40,7 +40,7 @@ function retrato(m: MesaSolo) {
         vez: mao.quemDecide,
         acoes: mao.acoesValidas(),
         presa: mao.cartaPresa,
-        espiada: corrida.cartaEspiada(mao),
+        espiada: corrida.cartasEspiadas(mao),
       },
     }),
   );
@@ -74,7 +74,6 @@ function corridaMaluca(semente: number, chefe?: IdChefe): Corrida {
   c.amuletos = [...new Set(Array.from({ length: 5 }, () => um(IDS_AMULETOS)))].map((id: IdAmuleto) => ({ id }));
   c.causos = Array.from({ length: 6 }, () => um<IdCauso>(rnd() < 0.3 ? IDS_VISAGENS : IDS_CAUSOS));
   c.pila = 17;
-  c.ultimasConquistas = ['envido'];
   for (const marca of [undefined, ...MARCAS]) for (let k = 0; k < 3; k++) c.baralho.push(carta(1, 'espadas', marca), carta(4, 'copas', marca));
   return c;
 }

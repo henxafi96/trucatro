@@ -29,7 +29,7 @@ import { acompanharDupla, itemSairDaDupla, situacaoDoParceiro } from './dupla';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import type { SessaoDupla } from '../rede/sessao-dupla';
 import { registrarCorrida } from './registro';
-import { NOME_BENZIVEL, descricaoAmuleto, descricaoBenzedura, ondeUsarCauso, rotuloAmuleto } from './textos';
+import { NOME_BENZEDURA, descricaoAmuleto, descricaoBenzedura, ondeUsarCauso, rotuloAmuleto } from './textos';
 import { moeda, placa, recorte, tracejado } from './gravura';
 import { PALETA } from './paleta';
 import { itemReportarBug } from './recado';
@@ -257,7 +257,7 @@ export class CenaBolicho extends Phaser.Scene {
 
     const niveis = Object.entries(c.niveis)
       .filter(([, n]) => (n ?? 1) > 1)
-      .map(([k, n]) => `${NOME_BENZIVEL[k as keyof typeof NOME_BENZIVEL]} ${n}`)
+      .map(([k, n]) => `${NOME_BENZEDURA[k as keyof typeof NOME_BENZEDURA]} ${n}`)
       .join(' · ');
     const meioCol = (col.x0 + col.x1) / 2;
     if (niveis) add(texto(this, meioCol, D ? 598 : 1150, `Benzeduras: ${niveis}`, D ? 18 : 20, PALETA.tinta, { align: 'center', wordWrap: { width: col.x1 - col.x0 } }));
@@ -369,8 +369,8 @@ export class CenaBolicho extends Phaser.Scene {
     }
     if (item.tipo === 'benzedura') {
       return {
-        titulo: `Benzedura: ${NOME_BENZIVEL[item.alvo]}`,
-        curto: NOME_BENZIVEL[item.alvo],
+        titulo: `Benzedura: ${NOME_BENZEDURA[item.alvo]}`,
+        curto: NOME_BENZEDURA[item.alvo],
         subtitulo: `Benzedura · sobe para o nível ${(c.niveis[item.alvo] ?? 1) + c.passoBenzedura}`,
         descricao: descricaoBenzedura(item.alvo),
         cor: CORES.apoio,

@@ -24,7 +24,7 @@ import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostr
 import { mostrarMala, mostrarOrdemDasCartas } from './paineis';
 import { registrarCorrida } from './registro';
 import { apagarCorrida, salvarCorrida } from './salvar';
-import { NOME_BENZIVEL } from './textos';
+import { NOME_BENZEDURA } from './textos';
 import { contorno, recorte } from './gravura';
 import { PALETA } from './paleta';
 import { itemReportarBug } from './recado';
@@ -353,7 +353,7 @@ export class CenaCaminho extends Phaser.Scene {
         p.tipo === 'mala'
           ? [`${NOME_MALA[p.mala]} de graça`, 'Abra e escolha 1 de 3']
           : p.tipo === 'benzedura'
-            ? [`Benzedura: ${NOME_BENZIVEL[p.alvo]}`, `Sobe para o nível ${(c.niveis[p.alvo] ?? 1) + 1}`]
+            ? [`Benzedura: ${NOME_BENZEDURA[p.alvo]}`, `Sobe para o nível ${(c.niveis[p.alvo] ?? 1) + c.passoBenzedura}`]
             : [`+${p.valor} pila`, 'Dinheiro na guaiaca'];
       cont.add(
         criarBotao(this, LARGURA / 2, y, 520, 86, titulo, p.tipo === 'pila' ? CORES.apoio : CORES.neutro, () => {

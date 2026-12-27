@@ -115,11 +115,11 @@ describe('Marcas da corrida no envido', () => {
     // Depois do envido, o jogador 0 vai ao baralho: perde a mão, mas venceu o envido.
     m.aplicar({ tipo: 'ir_ao_baralho' });
     const r = mesa.encerrarMao();
-    expect(r.efeitos?.map((e) => e.amuleto)).toEqual(expect.arrayContaining(['Marca de Ouro no envido', 'Marca de Vidro no envido']));
+    expect(r.efeitos?.map((e) => e.amuleto)).toEqual(expect.arrayContaining(['Marca de Ouro', 'Marca de Vidro no envido']));
     expect(c.baralho).not.toContain(vidro);
     expect(r.passos!.filter((p) => p.quebrou)).toMatchObject([{ quebrou: vidro, nome: 'Marca de Vidro no envido' }]);
     mesa.gloria = mesa.metaGloria;
     c.concluirMesa();
-    expect(c.ultimaRecompensa?.marcas).toBe(2);
+    expect(c.ultimaRecompensa?.marcas).toBe(3);
   });
 });

@@ -26,12 +26,14 @@ import {
   PATROES,
   ASSOMBRACOES,
   PRECO_BENZEDURA,
+  PRECO_POR_NIVEL,
   PRECO_CAUSO,
   PRECO_MALA,
   TIPOS_MALA,
   TOTAL_PAGOS,
 } from '../regras';
-import { DESCRICAO_MARCA, NOME_MARCA, NOME_RARIDADE } from './textos';
+import { BENZEDURAS } from '../regras';
+import { DESCRICAO_MARCA, NOME_BENZEDURA, NOME_MARCA, NOME_RARIDADE, descricaoBenzedura } from './textos';
 
 /**
  * Conteúdo do "Como jogar". Cada tema é uma lista de parágrafos; a tela divide em páginas
@@ -158,10 +160,8 @@ export const GUIA: TemaGuia[] = [
       'Os tentos que você marcou na mão (truco, envido, flor...). Cada um vale 20.',
       '## Gana',
       `O multiplicador. Começa em 1, ganha +1 se você vencer a mão e sobe com cada canto que você vence (querido, corrido ou flor): envido e truco +${G.envido}; real envido, retruco e flor +${G.flor}; falta envido, contraflor e vale quatro +${G.vale_quatro}.`,
-      '## Jogadas especiais',
-      'Vaza seca: vencer a mão nas duas primeiras vazas. Parda vencida: vencer a mão com alguma vaza parda. Elas contam para as benzeduras.',
       '## Blefe',
-      `Quando o adversário corre do seu truco ou do seu envido, mas ganharia se pagasse para ver, é blefe: +${GANA_BLEFE} de Gana. No truco, vale o que aconteceria com as cartas abertas e todos jogando o melhor possível; no envido, valem os pontos. O jogo só conta o blefe no fim da mão, para não entregar as cartas dele. O Blefe também pode ser benzido.`,
+      `Quando o adversário corre do seu truco ou do seu envido, mas ganharia se pagasse para ver, é blefe: +${GANA_BLEFE} de Gana. No truco, vale o que aconteceria com as cartas abertas e todos jogando o melhor possível; no envido, valem os pontos. O jogo só conta o blefe no fim da mão, para não entregar as cartas dele. O Blefe tem a sua benzedura.`,
       'Exemplo: você venceu com espadão e um 3 (lastro 34) e ganhou o envido com 30 (+30 de lastro), fez 5 tentos e venceu envido, retruco e a mão (Gana 1 + 1 de vencer a mão + 1 do envido + 2 do retruco = 5). Glória = (64 + 5 × 20) × 5 = 820.',
       'Durante a mão, o placar mostra "nesta mão: ~X", uma prévia sem os amuletos.',
     ],
@@ -204,7 +204,8 @@ export const GUIA: TemaGuia[] = [
       'Estilos: muitos amuletos pertencem a um estilo de jogo (envido, flor, truco, naipe ou miudeza). O segundo e o quarto amuleto do Bolicho costumam combinar com o estilo dos que você já tem, para as peças de uma build aparecerem juntas.',
       'Acabamentos: de vez em quando um amuleto do Bolicho vem com acabamento, que custa um pouco mais e soma ao efeito dele. Prateado dá +30 de Lastro, Dourado +2 de Gana e Encantado Gana ×1,5 em toda mão. O raro Assombrado não ocupa vaga.',
       '## Benzeduras',
-      `Por ${PRECO_BENZEDURA} pila, um canto ou jogada sobe de nível. Cada nível acima do 1 dá +15 de Lastro e +1 de Gana toda vez que você vencer aquele canto.`,
+      `Por ${PRECO_BENZEDURA} pila, uma das 5 benzeduras sobe de nível e fica assim até o fim da corrida. Cada nível que ela já tem acima do primeiro encarece a próxima em ${PRECO_POR_NIVEL} pila. Cada uma é de um jeito de jogar:`,
+      ...BENZEDURAS.map((b) => `${NOME_BENZEDURA[b]}. ${descricaoBenzedura(b).replace('\n', ' ')}`),
       '## Causos',
       `Por ${PRECO_CAUSO} pila. Uso único. Você guarda até ${MAX_CAUSOS}. Os que mudam cartas se usam na mesa, pelo botão Causos, no começo de uma mão: escolha cartas da sua mão, e elas mudam na hora e ficam assim no baralho. Para abrir vaga, toque num causo no Bolicho e venda (1 pila, ou 2 por uma visagem), ou descarte na mesa, pelo botão Causos, sem ganhar nada. Veja a lista em Causos.`,
       '## Malas de mascate',
@@ -240,7 +241,7 @@ export const GUIA: TemaGuia[] = [
   {
     titulo: 'Marcas nas cartas',
     paragrafos: [
-      'Marcas são melhorias gravadas em cartas do seu baralho. Aparecem como um selo colorido com a inicial no canto da carta. Vêm de malas de cartas, da Ferraria e dos causos de marca (Ferrador, Garimpeiro, Padre, Pedreiro, Vidraceiro e Mascarado).',
+      'Marcas são melhorias gravadas em cartas do seu baralho. Aparecem como um selo colorido com a inicial no canto da carta. Vêm de malas de cartas, da Ferraria e dos causos de marca (Ferrador, Garimpeiro, Padre, Pedreiro, Vidraceiro e Mascarado). O Causo do Guasqueiro copia uma marca para outra carta.',
       ...(Object.keys(NOME_MARCA) as (keyof typeof NOME_MARCA)[]).map((m) => `${NOME_MARCA[m]} (${m[0]!.toUpperCase()}): ${DESCRICAO_MARCA[m]}`),
       'Quando você vence um envido querido, as marcas das cartas que fizeram os pontos (as duas do naipe, ou a carta sozinha) disparam outra vez. Na flor vencida, disparam as três. Uma carta pode disparar na vaza e no envido na mesma mão.',
     ],

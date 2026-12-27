@@ -166,7 +166,7 @@ export interface DefinicaoAmuleto {
   trocaBaralhos?: boolean;
   /** Tentos a mais que o adversário precisa para fechar a mesa. */
   alvoExtra?: number;
-  /** Todo canto vencido usa o seu maior nível de benzedura. */
+  /** Toda benzedura vale o nível da mais alta. */
   benzeduraMaxima?: boolean;
   /** Pito do Saci. */
   saci?: boolean;
@@ -1079,7 +1079,7 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   terco_da_vo: {
     nome: 'Terço da Vó',
-    descricao: 'Benzeduras custam 2 pila em vez de 3.',
+    descricao: 'Benzeduras custam 1 pila a menos.',
     raridade: 'incomum',
     preco: 5,
     precoBenzedura: 2,
@@ -1528,7 +1528,7 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   benzedeira_de_mao_cheia: {
     nome: 'Benzedeira de Mão Cheia',
-    descricao: 'Todo canto e jogada que você vence usa o seu maior nível de benzedura.',
+    descricao: 'Todas as suas benzeduras valem o nível da mais alta.',
     raridade: 'lendario',
     preco: 16,
     benzeduraMaxima: true,

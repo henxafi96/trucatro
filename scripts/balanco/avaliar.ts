@@ -3,7 +3,7 @@
 
 import {
   type AmuletoNaCorrida,
-  type Benzivel,
+  type Benzedura,
   type Carta,
   type ContextoPontuacao,
   Corrida,
@@ -284,6 +284,6 @@ export function naipePrincipal(baralho: readonly Carta[]): Carta['naipe'] {
   return [...NAIPES4].sort((a, b) => baralho.filter((c) => c.naipe === b).length - baralho.filter((c) => c.naipe === a).length)[0]!;
 }
 
-export function subirNivel(n: NiveisBenzedura, alvo: Benzivel, passo: number): NiveisBenzedura {
+export function subirNivel(n: NiveisBenzedura, alvo: Benzedura, passo: number): NiveisBenzedura {
   return { ...n, [alvo]: (n[alvo] ?? 1) + passo };
 }
