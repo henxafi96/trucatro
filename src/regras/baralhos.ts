@@ -1,5 +1,5 @@
 import { type AmuletoNaCorrida, figura, miuda } from './amuletos';
-import { type Carta, criarBaralho } from './cartas';
+import { type Carta, criarBaralho, ehManilha } from './cartas';
 
 /** Baralho de saída: com que cartas (e amuletos) a corrida começa. O jogador escolhe antes da primeira mesa. */
 export type IdBaralho = 'normal' | 'florido' | 'miudo';
@@ -24,11 +24,13 @@ export const BARALHOS: Record<IdBaralho, DefinicaoBaralho> = {
   },
   florido: {
     nome: 'Baralho Florido',
-    descricao: 'Sem espadas (nem o espadão) e com todas as copas em dobro. A flor vem muito mais.',
+    descricao: 'Sem espadas nem manilhas, e com as copas em dobro. Já vem com o amuleto Laço Trançado, que ocupa uma vaga.',
     cartas: () => {
       const b = criarBaralho();
-      return [...b.filter((c) => c.naipe !== 'espadas'), ...copias(b.filter((c) => c.naipe === 'copas'))];
+      return [...b.filter((c) => c.naipe !== 'espadas' && !ehManilha(c)), ...copias(b.filter((c) => c.naipe === 'copas'))];
     },
+    // O Laço paga com as manilhas: com o pauzão e o 7 de ouros, o Florido vencia 70% contra 64% sem eles no simulador (Miúdo 62%).
+    amuletos: [{ id: 'laco_trancado' }],
   },
   miudo: {
     nome: 'Baralho Miúdo',
