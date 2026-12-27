@@ -270,8 +270,16 @@ describe('Chefes', () => {
     expect(m.comparar(carta(4, 'copas'), carta(1, 'espadas'))).toBeGreaterThan(0);
   });
 
-  it('Teiniaguá esconde as cartas', () => {
-    expect(corridaNoPatrao('teiniagua').escondeCartas).toBe(true);
+  it('Teiniaguá esconde o número de duas das três cartas, e a que entra no lugar também', () => {
+    const c = corridaNoPatrao('teiniagua');
+    expect(c.escondeCartas).toBe(true);
+    const mesa = c.iniciarMesa();
+    const m = mesa.novaMao();
+    const [a, b, d] = m.cartasNaMao(0);
+    expect([a, b, d].map((x) => m.semNumero.has(x!))).toEqual([false, true, true]);
+    const entra = carta(4, 'copas');
+    m.trocarCartas(0, [b!], [entra]);
+    expect(m.semNumero.has(entra)).toBe(true);
   });
 
   it('Charlatão truca logo de cara; Comadre foge do envido que perde', () => {

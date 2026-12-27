@@ -591,7 +591,7 @@ export class Corrida {
   get revelaCarta(): boolean {
     return this.amuletosAtivos.some((a) => definicao(a.id).revelaCarta);
   }
-  /** Teiniaguá: as cartas do jogador mostram só o naipe. */
+  /** Teiniaguá: cartas do jogador mostram só o naipe (quais, a mão diz em `semNumero`). */
   get escondeCartas(): boolean {
     return this.chefeDaRegra === 'teiniagua';
   }
@@ -870,6 +870,10 @@ export class Corrida {
           minhas[k] = entra;
           return { aviso: `O Boitatá levou o seu ${nomeCarta(levada)}!`, queimada: { sai: levada, entra } };
         };
+        break;
+      case 'teiniagua':
+        // A ordem das cartas já é sorteada: basta rodar o lugar da que fica à mostra.
+        opcoes.aoDarCartas = ({ indiceMao }) => ({ semNumero: [0, 1, 2].filter((i) => i !== indiceMao % 3) });
         break;
       case 'lobisomem':
         opcoes.aoDarCartas = ({ indiceMao }) => {

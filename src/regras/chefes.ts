@@ -58,7 +58,7 @@ export const CHEFES: Record<IdChefe, DefinicaoChefe> = {
   },
   teiniagua: {
     nome: 'A Teiniaguá',
-    regra: 'Suas cartas mostram só o naipe até serem jogadas.',
+    regra: 'Em cada mão, duas das suas cartas mostram só o naipe até serem jogadas.',
     assombracao: true,
   },
   lobisomem: {

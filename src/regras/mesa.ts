@@ -80,6 +80,8 @@ export interface AjusteDaMao {
   presa?: number;
   /** Posição da carta do adversário que só pode sair na última vaza (Véu da Noiva). */
   presaDele?: number;
+  /** Posições das cartas do jogador que mostram só o naipe (Teiniaguá). */
+  semNumero?: readonly number[];
   /** Carta que saiu da mão antes de a mão começar, e a que ficou no lugar dela (Boitatá). */
   queimada?: CartaQueimada;
   /** Cartas que trocaram de mão (Baile dos Enforcados). */
@@ -354,6 +356,7 @@ export class Mesa {
       deveEncerrar: (_p, m) => this.tentosAdversario + this.tentosAdversarioDaMao(m) >= this.alvoAdversario,
       comparar: ajuste?.comparar ?? o.comparar,
       presa: ajuste?.presa,
+      semNumero: ajuste?.semNumero,
       presaDele: ajuste?.presaDele,
     });
     this.trocasGratis = o.trocaGratisPorMao ?? 0;

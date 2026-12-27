@@ -99,6 +99,8 @@ const escondida = (): Carta => ({ numero: 4, naipe: 'copas' });
  * mesmo objeto, e cada carta conhecida é sempre a mesma peça, para as animações a seguirem.
  */
 export class MaoContada implements LeituraDaMao {
+  /** No rankeado não há Teiniaguá. */
+  readonly semNumero: ReadonlySet<Carta> = new Set();
   private v: VistaDaMao;
   private readonly pecas = new Map<string, Carta>();
   private readonly fechadas = [escondida(), escondida(), escondida()];

@@ -102,6 +102,8 @@ export interface LeituraDaMao {
   readonly quemDecide: Jogador;
   /** Carta do jogador que ainda não pode sair (Noiva da Serra). */
   readonly cartaPresa: Carta | null;
+  /** Cartas do jogador que mostram só o naipe, inclusive as já jogadas (Teiniaguá). */
+  readonly semNumero: ReadonlySet<Carta>;
   /** Cartas do outro lado que estão viradas na mesa: o jogador ainda não sabe quais são (Fantasma Tropeiro). */
   readonly cartasViradas: readonly Carta[];
   /** Compara a carta do jogador com a do outro lado, com as regras desta mão (0 = empate). */
@@ -162,6 +164,8 @@ export interface OpcoesMao {
   sempreComAPalavra?: Jogador;
   /** A primeira carta do jogador 1 fica virada até o jogador 0 jogar a dele (Fantasma Tropeiro). */
   primeiraVirada?: boolean;
+  /** Posições das cartas do jogador 0 que mostram só o naipe (Teiniaguá). */
+  semNumero?: readonly number[];
 }
 
 export const VALOR_ENVIDO: Record<Exclude<CantoEnvido, 'falta_envido'>, number> = {
@@ -252,6 +256,7 @@ export class Mao implements LeituraDaMao {
   readonly trucoCorridoCheio: Jogador | null;
   private saciDisponivel: Jogador | null;
   private readonly presas: [Carta | null, Carta | null];
+  readonly semNumero = new Set<Carta>();
   readonly abreComAFraca: Jogador | null;
   private readonly semTrucoPara: Jogador | null;
   private readonly sempreComAPalavra: Jogador | null;
@@ -292,6 +297,7 @@ export class Mao implements LeituraDaMao {
     this.saciDisponivel = opcoes.saci ?? null;
     const presa = (j: Jogador, i?: number) => (i === undefined ? null : this.naMao[j][i]!);
     this.presas = [presa(0, opcoes.presa), presa(1, opcoes.presaDele)];
+    for (const i of opcoes.semNumero ?? []) this.semNumero.add(this.naMao[0][i]!);
     this.abreComAFraca = opcoes.abreComAFraca ?? null;
     this.semTrucoPara = opcoes.semTrucoPara ?? null;
     this.sempreComAPalavra = opcoes.sempreComAPalavra ?? null;
@@ -502,6 +508,8 @@ export class Mao implements LeituraDaMao {
       this.cartasIniciais[j][ki] = entra[i]!;
       // A Noiva continua na carona: passa para a carta que entrou.
       if (peca === this.presas[j]) this.presas[j] = entra[i]!;
+      // E a carta que entra no lugar de uma sem número também não mostra o dela.
+      if (this.semNumero.has(peca)) this.semNumero.add(entra[i]!);
     }
   }
 
