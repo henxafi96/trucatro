@@ -17,7 +17,7 @@ import { CenaBolicho } from './cena-bolicho';
 import { type AtalhoMesa, type BotaoMesa, CenaMesa, type LayoutMesa, layoutMesa } from './cena-mesa';
 import { fundoFixo } from './cenario';
 import { esperaBot, fatorEspera } from './configuracoes';
-import { ALTURA, CORES, LARGURA, LARG_FUNDO, PAISAGEM, TELA_A, TELA_L, abrirPainel, aoGirar, cabecalho, criarBotao, criarVerso, desenharFolha, texto } from './desenho';
+import { ALTURA, CORES, LARGURA, LARG_FUNDO, PAISAGEM, TELA_A, TELA_L, TOQUE_MIN, abrirPainel, aoGirar, cabecalho, criarBotao, criarVerso, desenharFolha, entre, texto } from './desenho';
 import { contorno, recorte, tento } from './gravura';
 import { mostrarComoJogar, mostrarListaDeBotoes } from './menu';
 import { PALETA } from './paleta';
@@ -48,6 +48,7 @@ function criarCaixa(
   fala: string,
   erro: string,
   botoes: { rotulo: string; acao: () => void }[],
+  medidas: { letra?: number; botao?: number } = {},
 ): Phaser.GameObjects.Container {
   const { x, y, larg } = onde;
   const cont = cena.add.container(0, 0);
@@ -63,11 +64,11 @@ function criarCaixa(
   const tx = estreita ? x + 18 : x + lado + 32;
   const ty = estreita ? y + lado + 26 : y + 16;
   const lt = x + larg - 18 - tx;
-  const t = texto(cena, tx, ty, erro || fala, estreita ? 20 : 23, erro ? PALETA.coloradoEscuro : PALETA.tinta, { wordWrap: { width: lt }, lineSpacing: 2, fontStyle: erro ? 'bold' : 'normal' }).setOrigin(0, 0);
+  const t = texto(cena, tx, ty, erro || fala, medidas.letra ?? (estreita ? 20 : 23), erro ? PALETA.coloradoEscuro : PALETA.tinta, { wordWrap: { width: lt }, lineSpacing: 2, fontStyle: erro ? 'bold' : 'normal' }).setOrigin(0, 0);
   cont.add(t);
   let fim = Math.max(ty + t.height, y + 16 + lado) + 16;
   if (botoes.length) {
-    const alt = 58;
+    const alt = medidas.botao ?? 58;
     if (estreita) {
       botoes.forEach((b, i) => cont.add(criarBotao(cena, x + larg / 2, fim + alt / 2 + i * (alt + 12), larg - 40, alt, b.rotulo, botoes.length > 1 ? CORES.neutro : CORES.principal, b.acao)));
       fim += botoes.length * (alt + 12) + 8;
@@ -212,24 +213,58 @@ export class CenaAula extends CenaMesa {
         info: { x: 896, y: 470, origem: 0, larg: 112 },
       };
     }
+    // Em pé, o placar é mais baixo e a mão um pouco menor, para a fala do mestre caber em cima.
+    const em = {
+      ...L.em,
+      cab: { yTit: entre(44, 52), yGloria: entre(102, 116), yBarra: entre(118, 136), altBarra: 22, yTentos: entre(160, 184), fim: entre(182, 210) },
+    };
+    const largMinha = Math.min(L.largMinha, entre(150, 204));
+    const altMao = Math.round(largMinha * 1.45);
+    const topoMao = em.baseMao - altMao;
+    const yDele = entre(568, 636);
+    const largDele = Math.min(84, entre(60, 76));
+    const de = yDele + Math.round(largDele * 0.73) + 12;
+    const ate = topoMao - 80;
+    const largVaza = Math.max(68, Math.min(116, Math.floor((ate - de - 22) / 2.9)));
+    const meio = Math.round((de + ate) / 2);
+    const dy = 11 + largVaza * 0.725;
+    const tamRetrato = Math.min(121, entre(96, 112));
     return {
       ...L,
-      monte: { x: 640, y: 420 },
-      yDele: 410,
-      largDele: 50,
-      passoDele: 62,
-      retrato: { x: 74, y: 418 },
-      largVaza: 92,
-      yVazaDele: 508,
-      yVazaMinha: 662,
-      yRotuloVaza: 585,
-      vale: { x: 74, y: 540 },
-      gana: { x: 74, y: 634 },
-      yBalao: [830, 470],
-      amuleto: () => ({ x: 654, y: 524, r: 34 }),
-      ySubirAmuleto: 594,
-      atalho: () => ({ x: 654, y: 640 }),
-      info: { ...L.info, y: 762 },
+      em,
+      largMinha,
+      passoMinha: largMinha + 18,
+      yMinha: em.baseMao - altMao / 2,
+      monte: { x: 390, y: yDele },
+      largMonte: 56,
+      yDele,
+      largDele,
+      passoDele: largDele + 12,
+      centroDele: LARGURA - 22 - (largDele + 12) - largDele / 2,
+      retrato: { x: 29 + tamRetrato / 2, y: yDele },
+      tamRetrato,
+      largVaza,
+      yVazaDele: meio - dy,
+      yVazaMinha: meio + dy,
+      yRotuloVaza: meio,
+      yAviso: topoMao - 6,
+      vale: { x: 90, y: meio - 94 },
+      gana: { x: 90, y: meio },
+      rGana: Math.min(72, entre(60, 68)),
+      yBalao: [topoMao - 80, yDele + 90],
+      yFlutuar: [meio + dy + 40, meio - dy],
+      ySubir: meio,
+      yGanaSubir: meio - 40,
+      yAvisoMao: meio,
+      total: { x: LARGURA / 2, y: meio },
+      lua: { ...L.lua, y: meio - 50, horizonte: topoMao + 80 },
+      corredor: { ...L.corredor, y: topoMao - 6 },
+      gloriaHud: { x: LARGURA - 130, y: em.cab.yGloria },
+      barraHud: { x: LARGURA / 2, y: em.cab.yBarra + 11, l: LARGURA - 58 },
+      amuleto: () => ({ x: 650, y: meio - 62, r: 36 }),
+      ySubirAmuleto: meio,
+      atalho: () => ({ x: 650, y: meio + 30 }),
+      info: { ...L.info, y: topoMao - 6 },
     };
   }
 
@@ -318,8 +353,9 @@ export class CenaAula extends CenaMesa {
         : p.tipo === 'pergunta'
           ? p.opcoes.map((rotulo, i) => ({ rotulo, acao: () => (i === p.certa ? this.proximo() : this.corrigir(p.seErrar)) }))
           : [];
-    const yTopo = PAISAGEM ? 276 : 164;
-    this.caixa = criarCaixa(this, this.aula.curso, PAISAGEM ? { x: 14, y: yTopo, larg: 300 } : { x: 16, y: yTopo, larg: 688 }, p.texto, this.erro, botoes).setDepth(70);
+    const yTopo = PAISAGEM ? 276 : this.L.em.cab.fim + 14;
+    const medidas = PAISAGEM ? { botao: 60 } : { letra: 25, botao: TOQUE_MIN };
+    this.caixa = criarCaixa(this, this.aula.curso, PAISAGEM ? { x: 14, y: yTopo, larg: 300 } : { x: 16, y: yTopo, larg: 688 }, p.texto, this.erro, botoes, medidas).setDepth(70);
   }
 
   /** O aluno tentou outra coisa: o mestre explica, e a resposta certa fica destacada. */
@@ -431,19 +467,21 @@ export class CenaAula extends CenaMesa {
     this.quadroNestaMao = null;
     const D = PAISAGEM;
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => this.por(o);
-    const g = add(this.add.graphics());
-    add(texto(this, D ? 20 : 30, D ? 32 : 30, `Aula: ${this.aula.titulo}`, 22, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    add(criarBotao(this, D ? 228 : LARGURA - 62, D ? 82 : 30, 104, 50, 'Menu', CORES.neutro, () => this.abrirMenu()));
+    const { cab } = this.L.em;
+    const g = this.fundoDoPlacar();
+    const tTitulo = add(texto(this, D ? 20 : 29, D ? 32 : cab.yTit, `Aula: ${this.aula.titulo}`, D ? 22 : 31, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    if (!D) tTitulo.setScale(Math.min(1, (LARGURA - 220) / tTitulo.width));
+    this.botaoMenu();
     const alvo = this.mesa.alvoAdversario;
     const linhas = [
       { nome: 'Você', pontos: this.andamento.tentos, cor: CORES.papel },
       { nome: this.adv.curto, pontos: this.mesa.tentosAdversarioAoVivo, cor: CORES.colorado },
     ];
     linhas.forEach(({ nome, pontos, cor }, i) => {
-      const y = D ? 142 + i * 66 : 88 + i * 44;
-      add(texto(this, D ? 20 : 30, y, nome, 22, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-      add(texto(this, D ? 284 : 690, y, `${Math.min(alvo, pontos)}`, 28, PALETA.papel, { fontStyle: 'bold' }).setOrigin(1, 0.5));
-      for (let k = 0; k < alvo; k++) tento(g, D ? 29 + k * 22 : 150 + k * 40, D ? y + 30 : y, D ? 9 : 12, k < pontos, true, cor);
+      const y = D ? 142 + i * 66 : cab.yGloria + i * (cab.yTentos - cab.yGloria);
+      add(texto(this, D ? 20 : 29, y, nome, D ? 22 : 28, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+      add(texto(this, D ? 284 : 691, y, `${Math.min(alvo, pontos)}`, D ? 28 : 37, PALETA.papel, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+      for (let k = 0; k < alvo; k++) tento(g, D ? 29 + k * 22 : 184 + k * 38, D ? y + 30 : y, D ? 9 : 12, k < pontos, true, cor);
     });
   }
 
@@ -467,10 +505,10 @@ export class CenaAula extends CenaMesa {
     if (p?.tipo === 'ver_lista') {
       // O botão redondo com a legenda embaixo.
       const { x, y } = this.L.atalho(0, 1);
-      return { x: x - 42, y: y - 38, larg: 84, alt: 94 };
+      return PAISAGEM ? { x: x - 42, y: y - 38, larg: 84, alt: 94 } : { x: x - 52, y: y - 48, larg: 104, alt: 122 };
     }
     if (p?.tipo === 'mate') {
-      if (!this.selecaoTroca) return this.areaDoBotao('Mate (3)');
+      if (!this.selecaoTroca) return this.areaDoBotao(PAISAGEM ? 'Mate (3)' : 'Mate');
       const falta = p.sai.map(cartaDaAula).find((s) => !this.selecaoTroca!.some((c) => mesmaCarta(c, s)));
       return falta ? this.areaDaCarta(falta) : this.areaDoBotao(`Trocar ${this.selecaoTroca.length}`);
     }
@@ -516,18 +554,22 @@ export class CenaAula extends CenaMesa {
         return { x: L.xVaza(i) - L.largVaza / 2 - 14, y: topo, larg: L.largVaza + 28, alt: L.yVazaMinha + L.largVaza * 0.725 + 12 - topo };
       }
       case 'info':
-        return D ? { x: L.info.x - 8, y: L.info.y - 6, larg: 128, alt: 100 } : { x: 130, y: L.info.y - 20, larg: 460, alt: 40 };
+        return D ? { x: L.info.x - 8, y: L.info.y - 6, larg: 128, alt: 100 } : { x: 110, y: L.info.y - 74, larg: 500, alt: 78 };
       case 'gana':
-        return roda(L.gana, 62);
+        return roda(L.gana, L.rGana + 8);
       case 'vale':
-        return { x: L.vale.x - 62, y: L.vale.y - 30, larg: 124, alt: 60 };
+        return D ? { x: L.vale.x - 62, y: L.vale.y - 30, larg: 124, alt: 60 } : { x: L.vale.x - 76, y: L.vale.y - 34, larg: 152, alt: 68 };
       case 'amuletos':
         return roda(L.amuleto(0, 1), L.amuleto(0, 1).r + 10);
-      case 'gloria':
-        return D ? { x: 10, y: 118, larg: 284, alt: 60 } : { x: 18, y: 56, larg: 684, alt: 64 };
-      case 'tentos':
-        if (this.deTruco) return D ? { x: 10, y: 122, larg: 286, alt: 66 } : { x: 18, y: 66, larg: 684, alt: 42 };
-        return D ? { x: 10, y: 206, larg: 284, alt: 64 } : { x: 18, y: 120, larg: 684, alt: 34 };
+      case 'gloria': {
+        const { yGloria, yBarra, altBarra } = L.em.cab;
+        return D ? { x: 10, y: 118, larg: 284, alt: 60 } : { x: 18, y: yGloria - 20, larg: 684, alt: yBarra + altBarra - yGloria + 24 };
+      }
+      case 'tentos': {
+        const { yGloria, yTentos } = L.em.cab;
+        if (this.deTruco) return D ? { x: 10, y: 122, larg: 286, alt: 66 } : { x: 18, y: yGloria - 24, larg: 684, alt: yTentos - yGloria + 48 };
+        return D ? { x: 10, y: 206, larg: 284, alt: 64 } : { x: 18, y: yTentos - 17, larg: 684, alt: 36 };
+      }
       default:
         return null;
     }

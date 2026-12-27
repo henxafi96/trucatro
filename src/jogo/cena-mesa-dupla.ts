@@ -24,9 +24,9 @@ import {
   rodaDesde,
   testaDe,
 } from '../regras';
-import { type AtalhoMesa, type BotaoMesa, CenaMesa, type PosicaoCarta, TEMPO_DAR } from './cena-mesa';
+import { type AtalhoMesa, type BotaoMesa, CenaMesa, type PosicaoCarta, TEMPO_DAR, layoutMesa, medidasEmPe } from './cena-mesa';
 import { esperaBot, fatorEspera } from './configuracoes';
-import { CORES, LARGURA, PAISAGEM, criarCarta, criarVerso, texto } from './desenho';
+import { CORES, LARGURA, LETRA_MIN, PAISAGEM, TELA_A, criarCarta, criarVerso, entre, texto } from './desenho';
 import { acompanharDupla, irParaATelaDaDupla, itemSairDaDupla, nomeDoParceiro, quemCaiu } from './dupla';
 import { Conversa, abaDeFalas, abaDeRecados } from './falas';
 import { type ItemMenu, confirmar } from './menu';
@@ -68,7 +68,13 @@ interface Disposicao {
 /** Na dupla o parceiro senta sempre à esquerda. */
 const soUm = (l: LugarNaMesa) => ({ esquerda: l, direita: l });
 const PARCEIRO_DEITADA = soUm({ x: 362, y: 456, cartas: { x: 432, y: 462, passo: 26, larg: 36 }, balao: { x: 470, y: 400 } });
-const PARCEIRO_EM_PE = soUm({ x: 60, y: 744, cartas: { x: 128, y: 750, passo: 28, larg: 40 }, balao: { x: 200, y: 680 } });
+
+/** Em pé, a altura dos retratos de cima e dos parceiros, que ficam logo acima da minha mão. */
+function alturasEmPe() {
+  const yAdv = entre(382, 480);
+  const { topoMao } = medidasEmPe();
+  return { yAdv, yPar: topoMao - 74, topoMao };
+}
 
 export function disposicao(deitada: boolean, trio: boolean): Disposicao {
   if (trio && deitada) {
@@ -86,21 +92,6 @@ export function disposicao(deitada: boolean, trio: boolean): Disposicao {
       info: { x: 650, y: 486, larg: 290 },
     };
   }
-  if (trio) {
-    const dele = (x: number): LugarNaMesa => ({ x, y: 300, cartas: { x: x + 58, y: 306, passo: 28, larg: 46 }, balao: { x: x + 60, y: 400 } });
-    return {
-      adversarios: { esquerda: dele(48), meio: dele(286), direita: dele(524) },
-      parceiros: {
-        esquerda: { x: 54, y: 744, cartas: { x: 118, y: 750, passo: 28, larg: 40 }, balao: { x: 180, y: 680 } },
-        direita: { x: 666, y: 744, cartas: { x: 602, y: 750, passo: -28, larg: 40 }, balao: { x: 540, y: 680 } },
-      },
-      raioAdversario: 34,
-      raiva: { x: 652, y: 392 },
-      meuBalao: { x: 360, y: 822 },
-      passoVaza: 60,
-      info: { x: 360, y: 760, larg: 316 },
-    };
-  }
   if (deitada) {
     return {
       adversarios: {
@@ -115,17 +106,30 @@ export function disposicao(deitada: boolean, trio: boolean): Disposicao {
       info: { x: 740, y: 486, larg: 460 },
     };
   }
+  const { yAdv, yPar, topoMao } = alturasEmPe();
+  const parceiro = (x: number, lado: 1 | -1): LugarNaMesa => ({ x, y: yPar, cartas: { x: x + lado * 68, y: yPar + 6, passo: lado * 28, larg: 44 }, balao: { x: x + lado * 140, y: yPar - 66 } });
+  if (trio) {
+    const dele = (x: number): LugarNaMesa => ({ x, y: yAdv, cartas: { x: x + 58, y: yAdv + 4, passo: 28, larg: 52 }, balao: { x: x + 60, y: yAdv + 100 } });
+    return {
+      adversarios: { esquerda: dele(48), meio: dele(286), direita: dele(524) },
+      parceiros: { esquerda: parceiro(54, 1), direita: parceiro(666, -1) },
+      raioAdversario: 34,
+      raiva: { x: 664, y: yAdv + 90 },
+      meuBalao: { x: 360, y: topoMao - 10 },
+      passoVaza: 60,
+      /** Em pé, o pé do bloco de textos. */
+      info: { x: 360, y: topoMao - 8, larg: 320 },
+    };
+  }
+  const adversario = (x: number, lado: 1 | -1): LugarNaMesa => ({ x, y: yAdv, cartas: { x: x + lado * 76, y: yAdv + 4, passo: lado * 40, larg: 64 }, balao: { x: x + lado * 124, y: yAdv + 100 } });
   return {
-    adversarios: {
-      esquerda: { x: 66, y: 304, cartas: { x: 142, y: 306, passo: 44, larg: 58 }, balao: { x: 190, y: 402 } },
-      direita: { x: 654, y: 304, cartas: { x: 578, y: 306, passo: -44, larg: 58 }, balao: { x: 530, y: 402 } },
-    },
-    parceiros: PARCEIRO_EM_PE,
+    adversarios: { esquerda: adversario(66, 1), direita: adversario(654, -1) },
+    parceiros: soUm(parceiro(60, 1)),
     raioAdversario: 42,
-    raiva: { x: 304, y: 300 },
-    meuBalao: { x: 400, y: 822 },
+    raiva: { x: 312, y: yAdv - 6 },
+    meuBalao: { x: 400, y: topoMao - 10 },
     passoVaza: 80,
-    info: { x: 470, y: 756, larg: 460 },
+    info: { x: 460, y: topoMao - 8, larg: 440 },
   };
 }
 
@@ -154,19 +158,59 @@ export class CenaMesaDupla extends CenaMesa {
   }
 
   protected override layout() {
-    const L = super.layout();
+    // Na testa em pé, os duelos dos parceiros ficam embaixo dos botões.
+    const L = layoutMesa(PAISAGEM, this.naTesta && !PAISAGEM ? 100 : 0);
     // Deitada, as vazas da testa se apertam para dar lugar aos duelos dos parceiros.
     if (this.naTesta) return PAISAGEM ? { ...L, xVaza: (i: number) => 460 + i * 168, yAviso: 492 } : L;
-    if (this.trio) {
-      const mudancas = PAISAGEM
+    if (PAISAGEM) {
+      const mudancas = this.trio
         ? { xVaza: (i: number) => 442 + i * 208, monte: { x: 990, y: 66 }, yVazaDele: 204, yVazaMinha: 364, yRotuloVaza: 284, largVaza: 66, dxMinha: 0, vale: { x: 378, y: 130 }, yAviso: 446 }
-        : { xVaza: (i: number) => 126 + i * 210, monte: { x: 684, y: 546 }, yVazaDele: 470, yVazaMinha: 626, yRotuloVaza: 548, largVaza: 68, dxMinha: 0, vale: { x: 70, y: 392 }, gana: { x: 642, y: 906 }, centroMinha: 286, passoMinha: 180, yAviso: 712 };
+        : { xVaza: (i: number) => 484 + i * 166, monte: { x: 700, y: 66 }, yVazaDele: 212, yVazaMinha: 368, yRotuloVaza: 290, largVaza: 76, dxMinha: 38, vale: { x: 362, y: 180 }, yAviso: 446 };
       return { ...L, ...mudancas };
     }
-    const mudancas = PAISAGEM
-      ? { xVaza: (i: number) => 484 + i * 166, monte: { x: 700, y: 66 }, yVazaDele: 212, yVazaMinha: 368, yRotuloVaza: 290, largVaza: 76, dxMinha: 38, vale: { x: 362, y: 180 }, yAviso: 446 }
-      : { xVaza: (i: number) => 206 + i * 180, monte: { x: 410, y: 306 }, yVazaDele: 456, yVazaMinha: 636, yRotuloVaza: 546, largVaza: 88, dxMinha: 40, vale: { x: 60, y: 440 }, gana: { x: 58, y: 560 }, yAviso: 712 };
-    return { ...L, ...mudancas };
+    // Em pé: os adversários em cima, o parceiro logo acima da minha mão e as vazas no meio.
+    const { yAdv, yPar } = alturasEmPe();
+    const trio = this.trio;
+    const de = yAdv + (trio ? 122 : 74);
+    const ate = yPar - 46;
+    const largVaza = Math.max(trio ? 66 : 80, Math.min(trio ? 76 : 96, Math.floor((ate - de - 30) / 2.9)));
+    const meio = Math.round((de + ate) / 2);
+    const vao = Math.max(30, Math.min(64, ate - de - largVaza * 2.9));
+    const dy = vao / 2 + largVaza * 0.725;
+    const comum = {
+      yVazaDele: meio - dy,
+      yVazaMinha: meio + dy,
+      yRotuloVaza: meio,
+      largVaza,
+      yBalao: [L.yBalao[0], yAdv + 100] as readonly [number, number],
+      yFlutuar: [meio + dy + 40, meio - dy] as const,
+      ySubir: meio,
+      yGanaSubir: meio - 40,
+      yAvisoMao: meio,
+      total: { x: LARGURA / 2, y: meio },
+      lua: { ...L.lua, y: meio - 50 },
+      largMonte: 66,
+      rGana: 60,
+    };
+    if (!trio) {
+      return { ...L, ...comum, xVaza: (i: number) => 224 + i * 170, monte: { x: 420, y: yAdv }, dxMinha: 40, vale: { x: 66, y: meio - 96 }, gana: { x: 66, y: meio }, parada: { x: 88, y: meio + 112 } };
+    }
+    // No trio a Gana vai para o lado da mão, que encosta na esquerda.
+    const largMinha = Math.min(168, L.largMinha);
+    const gana = { x: 650, y: L.yMinha };
+    return {
+      ...L,
+      ...comum,
+      xVaza: (i: number) => 122 + i * 208,
+      monte: { x: 684, y: meio },
+      dxMinha: 0,
+      vale: { x: 76, y: yAdv + 92 },
+      gana,
+      parada: { x: 636, y: gana.y + 112 },
+      centroMinha: 290,
+      largMinha,
+      passoMinha: largMinha + 12,
+    };
   }
 
   private get dupla(): MaoDupla {
@@ -590,7 +634,7 @@ export class CenaMesaDupla extends CenaMesa {
     }
     const { corrida, L, onde } = this;
     const m = this.dupla;
-    for (let k = 0; k < 3; k++) this.por(criarVerso(this, L.monte.x - k * 2, L.monte.y - k * 3, 50).setAngle(k * 3 - 3));
+    for (let k = 0; k < 3; k++) this.por(criarVerso(this, L.monte.x - k * 2, L.monte.y - k * 3, PAISAGEM ? 50 : L.largMonte).setAngle(k * 3 - 3));
     const revelada = corrida.revelaCarta ? this.mao.cartasIniciais[1][0] : undefined;
     const espiadas = corrida.cartasEspiadas(this.mao);
     const naVez = m.terminada || this.sessao.preparando ? [] : m.decidem;
@@ -612,10 +656,12 @@ export class CenaMesaDupla extends CenaMesa {
       else this.chapeu(x, y, raio, a);
       this.argola(x, y, raio, naVez.includes(a));
       const nome = `${this.nomeDe(a)}${m.mao === a ? ' · mão' : ''}`;
-      const t = this.por(texto(this, x, y + raio + (dele ? 14 : 10), nome, dele && !this.trio ? 17 : 16, PALETA.papel, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
+      const t = this.por(texto(this, x, y + raio + (PAISAGEM ? (dele ? 14 : 10) : 18), nome, PAISAGEM ? 18 : LETRA_MIN, PALETA.papel, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
+      // Em trio os nomes são vizinhos: o comprido encolhe.
+      if (this.trio && !PAISAGEM) t.setScale(Math.min(1, 226 / t.width));
       // Nomes compridos nos cantos não saem do feltro.
       const margem = PAISAGEM ? 322 : 14;
-      t.x = Phaser.Math.Clamp(x, margem + t.width / 2, (PAISAGEM ? 978 : LARGURA - 14) - t.width / 2);
+      t.x = Phaser.Math.Clamp(x, margem + t.displayWidth / 2, (PAISAGEM ? 978 : LARGURA - 14) - t.displayWidth / 2);
     }
     this.desenharRaiva(onde.raiva.x, onde.raiva.y);
   }
@@ -639,7 +685,7 @@ export class CenaMesaDupla extends CenaMesa {
   /** Na testa, onde fica o resumo do duelo do parceiro `a`. */
   private lugarDoDuelo(a: Assento): { x: number; y: number } {
     const k = this.coluna(a) === 1 ? 1 : 0;
-    return PAISAGEM ? { x: 948, y: 250 + k * 124 } : { x: 100 + k * 340, y: 1236 };
+    return PAISAGEM ? { x: 948, y: 250 + k * 124 } : { x: 46 + k * 354, y: TELA_A - 68 };
   }
   /** Como vão os duelos dos parceiros: as vazas de cada um e, no fim, os tentos. */
   private desenharOutrosDuelos() {
@@ -647,24 +693,26 @@ export class CenaMesaDupla extends CenaMesa {
     const testa = m?.testaAtual ?? m?.historico[m.historico.length - 1];
     if (!(testa instanceof Testa)) return;
     if (this.viMeuDuelo && !testa.terminada) {
-      const [px, py] = PAISAGEM ? [1141, 360] : [this.L.centro, 1140];
-      this.por(texto(this, px, py, 'Seu duelo acabou. Esperando os parceiros…', 22, PAISAGEM ? PALETA.cinzaClaro : PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: PAISAGEM ? 240 : 640 } }));
+      const [px, py] = PAISAGEM ? [1141, 360] : [this.L.centro, this.L.em.yBotoes];
+      this.por(texto(this, px, py, 'Seu duelo acabou. Esperando os parceiros…', PAISAGEM ? 22 : 27, PAISAGEM ? PALETA.cinzaClaro : PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: PAISAGEM ? 240 : 640 } }));
     }
     for (const a of this.sessao.lugaresDosParceiros) {
       const d = testa.dueloDe(a);
       const { x, y } = this.lugarDoDuelo(a);
       // Em pé, uma faixa embaixo dos botões; deitada, um quadro estreito ao lado das vazas.
       if (PAISAGEM) recorte(this.por(this.add.graphics()), CORES.papel, x - 64, y - 54, 128, 108);
-      else recorte(this.por(this.add.graphics()), CORES.papel, x - 34, y - 34, 300, 68);
+      else recorte(this.por(this.add.graphics()), CORES.papel, x - 34, y - 44, 340, 88);
       if (PAISAGEM) this.chapeu(x - 32, y - 24, 22, a);
-      else this.chapeu(x, y, 26, a);
+      else this.chapeu(x, y, 28, a);
       const [nossos, deles] = d.pontos;
       const situacao = this.sessao.semConexao.includes(a) ? 'sem conexão' : d.terminada ? `fez ${nossos}, levou ${deles}` : d.nivelTruco > 1 ? `jogando · vale ${d.nivelTruco}` : 'jogando';
       const xTexto = PAISAGEM ? x - 56 : x + 38;
-      const nome = texto(this, xTexto, PAISAGEM ? y + 14 : y - 14, this.nomeDe(a), 17, PALETA.tinta, { fontStyle: 'bold' });
+      const nome = texto(this, xTexto, PAISAGEM ? y + 12 : y - 18, this.nomeDe(a), PAISAGEM ? 18 : LETRA_MIN, PALETA.tinta, { fontStyle: 'bold' });
       this.por(nome.setOrigin(0, 0.5));
-      this.por(texto(this, xTexto, PAISAGEM ? y + 36 : y + 12, situacao, PAISAGEM ? 15 : 16, PALETA.tinta).setOrigin(0, 0.5));
-      const marcas = PAISAGEM ? { x: x + 10, y: y - 24 } : { x: nome.x + nome.width + 14, y: y - 14 };
+      nome.setScale(Math.min(1, (PAISAGEM ? 116 : 190) / nome.width));
+      const tSit = this.por(texto(this, xTexto, PAISAGEM ? y + 36 : y + 18, situacao, PAISAGEM ? 18 : LETRA_MIN, PALETA.tinta).setOrigin(0, 0.5));
+      tSit.setScale(Math.min(1, (PAISAGEM ? 116 : 260) / tSit.width));
+      const marcas = PAISAGEM ? { x: x + 10, y: y - 24 } : { x: x + 250, y: y - 18 };
       const g = this.por(this.add.graphics());
       d.vazas.forEach((v, i) => {
         if (v.vencedor === undefined) return;
@@ -726,7 +774,7 @@ export class CenaMesaDupla extends CenaMesa {
       if (!resolvida) return;
       const marca = vaza.vencedor === null ? 'parda' : vaza.vencedor === 0 ? this.textos.vazaSua : 'deles';
       const cor = vaza.vencedor === 0 ? PALETA.papel : vaza.vencedor === 1 ? PALETA.coloradoClaro : PALETA.cinzaClaro;
-      const rotulo = this.por(texto(this, L.xVaza(i), L.yRotuloVaza, marca, 19, cor, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
+      const rotulo = this.por(texto(this, L.xVaza(i), L.yRotuloVaza, marca, PAISAGEM ? 19 : 26, cor, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
       if (nova) {
         rotulo.setScale(0);
         this.animacao.destacar(rotulo, { scale: 1 }, { delay: 350, duration: 220, ease: 'Back.easeOut' });
@@ -734,18 +782,16 @@ export class CenaMesaDupla extends CenaMesa {
     });
   }
 
-  protected override get botoesApertados() {
-    return this.naTesta;
-  }
   protected override get lugarDaDica() {
     return this.naTesta ? super.lugarDaDica : this.onde.info;
   }
   protected override desenharInfo() {
     if (this.naTesta) return super.desenharInfo();
     if (this.queima || this.permuta) return;
+    const D = PAISAGEM;
     // Em pé, a dica da troca (ou do causo) toma o lugar destas linhas.
-    if (!PAISAGEM && (this.selecaoTroca ?? this.selecaoCauso) && this.podeMexer()) return;
-    const { L, corrida } = this;
+    if (!D && (this.selecaoTroca ?? this.selecaoCauso) && this.podeMexer()) return;
+    const { corrida } = this;
     const m = this.dupla;
     const eu = this.eu;
     const pontos = (n: number) => (corrida.escondeCartas ? '?' : n);
@@ -755,14 +801,20 @@ export class CenaMesaDupla extends CenaMesa {
     const minhaVez = !m.terminada && this.vista.minhaVez && !this.sessao.preparando;
     const { x, y: yInfo, larg } = this.onde.info;
     const aviso = this.avisoDoChefe();
-    const linhaInfo = this.por(texto(this, x, yInfo, info, 21, minhaVez ? PALETA.papel : PALETA.cinzaClaro, { align: 'center', fontStyle: minhaVez ? 'bold' : 'normal' }));
+    const linhaInfo = this.por(texto(this, x, yInfo, info, D ? 21 : LETRA_MIN, minhaVez ? PALETA.papel : PALETA.cinzaClaro, { align: 'center', fontStyle: minhaVez ? 'bold' : 'normal', ...(D ? {} : { stroke: PALETA.tinta, strokeThickness: 4 }) }));
+    if (!D) linhaInfo.setOrigin(0.5, 1);
     if (aviso) {
       // O aviso toma o lugar da linha, que sobe: embaixo dela ele ficaria atrás das cartas da mão.
-      // Em trio o vão é estreito, e o aviso quebra em linhas em vez de encolher.
-      const linha = this.por(texto(this, x, yInfo, aviso, this.trio ? 16 : 17, PALETA.coloradoClaro, { fontStyle: 'bold', align: 'center', ...(this.trio ? { wordWrap: { width: larg } } : {}) }));
+      // Em trio (e em pé) o vão é estreito, e o aviso quebra em linhas em vez de encolher.
+      const linha = this.por(texto(this, x, yInfo, aviso, D ? 18 : LETRA_MIN, PALETA.coloradoClaro, { fontStyle: 'bold', align: 'center', ...(this.trio || !D ? { wordWrap: { width: larg } } : {}) }));
       linha.setScale(Math.min(1, larg / linha.width));
-      linha.setY(yInfo + 15 - linha.displayHeight / 2);
-      linhaInfo.setY(linha.y - linha.displayHeight / 2 - 4 - linhaInfo.height / 2);
+      if (D) {
+        linha.setY(yInfo + 15 - linha.displayHeight / 2);
+        linhaInfo.setY(linha.y - linha.displayHeight / 2 - 4 - linhaInfo.height / 2);
+      } else {
+        linha.setOrigin(0.5, 1);
+        linhaInfo.setY(yInfo - linha.displayHeight);
+      }
     }
   }
 
