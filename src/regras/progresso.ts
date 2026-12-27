@@ -39,12 +39,12 @@ const venceu = (c: Corrida) => c.fase === 'vitoria';
 
 /** Lendários de cada Geada: sempre que dá, um que ajuda na regra da Geada seguinte. */
 const LENDARIOS_DA_GEADA: readonly (readonly IdAmuleto[])[] = [
-  ['tento_de_ouro'],
+  ['tento_de_ouro', 'cruz_missioneira'],
   ['mae_do_ouro'],
-  ['arca_do_tropeiro'],
+  ['arca_do_tropeiro', 'brasa_do_boitata'],
   ['pala_invisivel'],
-  ['salamanca_do_jarau'],
-  ['porteira_aberta'],
+  ['salamanca_do_jarau', 'veu_da_noiva'],
+  ['porteira_aberta', 'convite_do_baile'],
   ['vela_do_negrinho', 'pito_do_saci'],
   ['benzedeira_de_mao_cheia', 'troca_de_baralhos'],
 ];

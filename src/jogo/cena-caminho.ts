@@ -24,7 +24,7 @@ import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostr
 import { mostrarMala, mostrarOrdemDasCartas } from './paineis';
 import { registrarCorrida } from './registro';
 import { apagarCorrida, salvarCorrida } from './salvar';
-import { NOME_BENZEDURA } from './textos';
+import { NOME_BENZEDURA, regraDoChefe } from './textos';
 import { contorno, recorte } from './gravura';
 import { PALETA } from './paleta';
 import { itemReportarBug } from './recado';
@@ -183,7 +183,7 @@ export class CenaCaminho extends Phaser.Scene {
       const topoQuadro = apertada ? topo + 262 : topo + 178;
       const estilo = { fontStyle: 'bold', align: 'center', wordWrap: { width: coluna ? larg - 56 : larg - 70 } };
       const frase = texto(this, meio, 0, `${def.nemesis}.`, coluna ? 17 : 20, PALETA.tinta, estilo).setOrigin(0.5, 0);
-      const regra = texto(this, meio, 0, def.regra, coluna ? 17 : 20, PALETA.coloradoEscuro, estilo).setOrigin(0.5, 0);
+      const regra = texto(this, meio, 0, regraDoChefe(c, info.chefe!), coluna ? 17 : 20, PALETA.coloradoEscuro, estilo).setOrigin(0.5, 0);
       const altura = frase.height + regra.height + 16;
       desenharQuadro(g, esq + 20, topoQuadro, larg - 40, altura, CORES.colorado);
       cont.add(frase.setY(topoQuadro + 8));
@@ -197,7 +197,7 @@ export class CenaCaminho extends Phaser.Scene {
       const yr = coluna ? topo + 388 : topo + 214;
       const hr = coluna ? 92 : 68;
       desenharQuadro(g, esq + 20, yr - hr / 2, larg - 40, hr, CORES.colorado);
-      cont.add(texto(this, meio, yr, CHEFES[info.chefe].regra, coluna ? 18 : 20, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 80 } }));
+      cont.add(texto(this, meio, yr, regraDoChefe(c, info.chefe), coluna ? 18 : 20, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 80 } }));
     }
 
     // Selo de situação no canto.

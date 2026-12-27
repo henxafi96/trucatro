@@ -330,6 +330,8 @@ function horaDeBlefar(mao: Mao, eu: Jogador): number {
 
 /** Escolhe a carta que dá mais chance de vencer a mão; no empate, guarda as fortes e joga a mais fraca. */
 function escolherCarta(mao: Mao, eu: Jogador, perfil: PerfilBot, imaginar: () => Mundo[], aleatorio: Aleatorio): Acao {
+  const obrigada = mao.obrigadaDe(eu);
+  if (obrigada) return { tipo: 'jogar', carta: obrigada };
   if (aleatorio() < perfil.distracao) return { tipo: 'jogar', carta: cartaNoAutomatico(mao, eu) };
   const opcoes = chancePorCarta(mao, eu, imaginar());
   const melhor = Math.max(...opcoes.map((o) => o.chance));

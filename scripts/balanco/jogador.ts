@@ -311,11 +311,11 @@ export class Jogador {
       p.blefe = Math.max(p.blefe, 0.5);
       p.blefeEnvido = Math.max(p.blefeEnvido, 0.4);
     }
-    if (tem('chapeu_tapeado') || tem('cara_de_pau') || tem('chapeu_de_aba_larga')) {
+    if (tem('chapeu_tapeado') || tem('cara_de_pau') || tem('chapeu_de_aba_larga') || tem('caixa_de_marimbondo')) {
       p.blefe = Math.max(p.blefe, 0.5);
       p.truco -= 0.1;
     }
-    if (tem('trovao_de_agosto') || tem('galo_de_briga') || tem('lanca_de_lanceiro') || tem('mandinga')) {
+    if (tem('trovao_de_agosto') || tem('galo_de_briga') || tem('lanca_de_lanceiro') || tem('mandinga') || tem('fio_do_bigode')) {
       p.retruco -= 0.05;
       p.valeQuatro -= 0.05;
     }
@@ -442,7 +442,7 @@ export class Jogador {
       this.botComCandeeiro(criarBot(perfil, { espiada: espia }), exato, perfil.blefeEnvido),
       this.botComCandeeiro(criarBot({ ...perfil, blefeEnvido: 0 }, { espiada: espia }), exato, 0),
     );
-    const ele = botDaMesa(c.tipoMesa, c.chefeAtual, c.adversarioMedroso);
+    const ele = botDaMesa(c.tipoMesa, c.chefeDaRegra, c.adversarioMedroso);
     const antes = { pago: c.pago, mesa: c.mesaIndice, chefe: c.chefeAtual, meta: mesa.metaGloria };
     let maior = 0;
     let guarda = 0;
@@ -480,7 +480,7 @@ export class Jogador {
       this.contarSanfona(mao);
       this.vistas.push({
         mao, indiceMao: mesa.historico.length, matesRestantes: mesa.mates, matesPorMesa: mesa.matesPorMesa,
-        tentosAdversario: mesa.tentosAdversario, anteriores: mesa.historico.map((h) => h.mao),
+        tentosAdversario: mesa.tentosAdversario, anteriores: mesa.historico.map((h) => h.mao), raiva: mesa.raiva,
       });
       maior = Math.max(maior, mesa.encerrarMao().gloria);
     }

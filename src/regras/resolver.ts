@@ -35,10 +35,15 @@ function valor(
   const minhas = cartas[quem];
   const indices = forcada ? [indiceDaCarta(minhas, forcada)] : minhas.map((_, i) => i);
   let melhor = quem === eu ? -1 : 2;
-  const presa = quem === eu && minhas.length > 1 ? mao.presaDe(eu) : null;
+  let presa = quem === eu && minhas.length > 1 ? mao.presaDe(eu) : null;
+  // Véu da Noiva: a regra é pública, então a mais forte do outro fica para o fim também nas mãos imaginadas.
+  if (quem !== eu && eu === 0 && minhas.length > 1 && mao.presaDe(quem)) presa = minhas.reduce((a, b) => (mao.comparar(b, a) > 0 ? b : a));
+  // Sinuelo: nas mãos imaginadas, ele também abre com a mais fraca.
+  const sinuelo = quem !== eu && mao.abreComAFraca === quem && resultados.length === 0 && primeiro === quem && naMesa[quem] === null;
+  const obrigada = sinuelo ? minhas.filter((c) => c !== presa).reduce((a, b) => (mao.comparar(b, a) < 0 ? b : a)) : null;
   for (const i of indices) {
     const c = minhas[i]!;
-    if (c === presa) continue;
+    if (c === presa || (obrigada && c !== obrigada)) continue;
     const resto = minhas.filter((_, k) => k !== i);
     const novas: [Carta[], Carta[]] = quem === 0 ? [resto, cartas[1]] : [cartas[0], resto];
     const mesa: [Carta | null, Carta | null] = [naMesa[0], naMesa[1]];

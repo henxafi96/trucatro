@@ -1,5 +1,7 @@
-import { type Carta, compararCartas, mesmaCarta } from './cartas';
+import { type Carta, compararCartas, criarBaralho, mesmaCarta } from './cartas';
 import { type OpcoesEnvido, cartasDoEnvido, pontosEnvido, pontosFlor, temFlor } from './envido';
+
+const BARALHO_PADRAO = criarBaralho();
 
 /**
  * Uma mão de truco gaudério entre dois jogadores (0 e 1).
@@ -150,6 +152,14 @@ export interface OpcoesMao {
   valorResto?: () => number;
   /** Posição da carta do jogador 0 que só pode sair na última vaza (Noiva da Serra). */
   presa?: number;
+  /** Posição da carta do jogador 1 que só pode sair na última vaza (Véu da Noiva). */
+  presaDele?: number;
+  /** Quando este jogador abre a mão, tem que sair com a carta mais fraca (Sinuelo). */
+  abreComAFraca?: Jogador;
+  /** Este jogador não pode cantar o primeiro truco da mão (Bocal). */
+  semTrucoPara?: Jogador;
+  /** Este jogador pode subir o truco mesmo que tenha sido dele o último canto aceito (Fio do Bigode). */
+  sempreComAPalavra?: Jogador;
   /** A primeira carta do jogador 1 fica virada até o jogador 0 jogar a dele (Fantasma Tropeiro). */
   primeiraVirada?: boolean;
 }
@@ -241,7 +251,10 @@ export class Mao implements LeituraDaMao {
   readonly primeiroSempre: Jogador | null;
   readonly trucoCorridoCheio: Jogador | null;
   private saciDisponivel: Jogador | null;
-  private presa: Carta | null;
+  private readonly presas: [Carta | null, Carta | null];
+  readonly abreComAFraca: Jogador | null;
+  private readonly semTrucoPara: Jogador | null;
+  private readonly sempreComAPalavra: Jogador | null;
   private readonly primeiraVirada: boolean;
 
   private vez: Jogador;
@@ -277,7 +290,11 @@ export class Mao implements LeituraDaMao {
     this.primeiroSempre = opcoes.primeiroSempre ?? null;
     this.trucoCorridoCheio = opcoes.trucoCorridoCheio ?? null;
     this.saciDisponivel = opcoes.saci ?? null;
-    this.presa = opcoes.presa === undefined ? null : this.naMao[0][opcoes.presa]!;
+    const presa = (j: Jogador, i?: number) => (i === undefined ? null : this.naMao[j][i]!);
+    this.presas = [presa(0, opcoes.presa), presa(1, opcoes.presaDele)];
+    this.abreComAFraca = opcoes.abreComAFraca ?? null;
+    this.semTrucoPara = opcoes.semTrucoPara ?? null;
+    this.sempreComAPalavra = opcoes.sempreComAPalavra ?? null;
     this.primeiraVirada = opcoes.primeiraVirada ?? false;
     this.vez = this.primeiroSempre ?? opcoes.mao;
     this.vazas.push({ primeiro: this.vez, cartas: [null, null] });
@@ -325,7 +342,18 @@ export class Mao implements LeituraDaMao {
 
   /** Carta de `j` que ainda não pode sair. A última carta da mão sempre pode. */
   presaDe(j: Jogador): Carta | null {
-    return j === 0 && this.naMao[0].length > 1 ? this.presa : null;
+    return this.naMao[j].length > 1 ? this.presas[j] : null;
+  }
+  /** A única carta que `j` pode jogar agora, se alguma regra manda nele (Sinuelo). */
+  obrigadaDe(j: Jogador): Carta | null {
+    if (this.abreComAFraca !== j || this.vazas.length > 1 || this.vazas[0]!.primeiro !== j || this.jaJogouNaPrimeira(j)) return null;
+    const soltas = this.naMao[j].filter((c) => c !== this.presaDe(j));
+    return this.maisFracaDe(j, soltas);
+  }
+  /** A carta mais fraca de `cartas` na mão de `j`, pela comparação desta mão (lua cheia e amuletos). */
+  private maisFracaDe(j: Jogador, cartas: readonly Carta[]): Carta {
+    const perde = (c: Carta) => BARALHO_PADRAO.filter((x) => (j === 1 ? this.comparar(x, c) : -this.comparar(c, x)) > 0).length;
+    return cartas.reduce((a, b) => (perde(b) > perde(a) ? b : a));
   }
   get cartaPresa(): Carta | null {
     return this.presaDe(0);
@@ -380,9 +408,11 @@ export class Mao implements LeituraDaMao {
     const p = this._pendente;
 
     if (p === null) {
-      for (const carta of this.naMao[j]) if (carta !== this.presaDe(j)) acoes.push({ tipo: 'jogar', carta });
-      if (this._nivelTruco === 1) cantar('truco');
-      else if (this.palavraTruco === j && this._nivelTruco < 4 && this.naoSobeTruco !== j) {
+      const obrigada = this.obrigadaDe(j);
+      for (const carta of this.naMao[j]) if (carta !== this.presaDe(j) && (!obrigada || carta === obrigada)) acoes.push({ tipo: 'jogar', carta });
+      if (this._nivelTruco === 1) {
+        if (this.semTrucoPara !== j) cantar('truco');
+      } else if ((this.palavraTruco === j || this.sempreComAPalavra === j) && this._nivelTruco < 4 && this.naoSobeTruco !== j) {
         cantar(CANTO_TRUCO_POR_NIVEL[(this._nivelTruco + 1) as 3 | 4]);
       }
       if (this.janelaEnvidoAberta(j) && !this.semEnvido) {
@@ -471,7 +501,7 @@ export class Mao implements LeituraDaMao {
       const ki = indiceDaCarta(this.cartasIniciais[j], c);
       this.cartasIniciais[j][ki] = entra[i]!;
       // A Noiva continua na carona: passa para a carta que entrou.
-      if (j === 0 && peca === this.presa) this.presa = entra[i]!;
+      if (peca === this.presas[j]) this.presas[j] = entra[i]!;
     }
   }
 
@@ -537,7 +567,7 @@ export class Mao implements LeituraDaMao {
       const minha = s === 0 ? c0 : c1;
       const dele = s === 0 ? c1 : c0;
       const vence = this.naMao[s]
-        .filter((c) => c !== this.presa && this.comparar(s === 0 ? c : dele, s === 0 ? dele : c) * (s === 0 ? 1 : -1) > 0)
+        .filter((c) => c !== this.presas[s] && this.comparar(s === 0 ? c : dele, s === 0 ? dele : c) * (s === 0 ? 1 : -1) > 0)
         .sort((a, b) => this.comparar(a, b));
       const entra = vence[0];
       if (entra) {

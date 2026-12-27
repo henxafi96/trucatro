@@ -181,6 +181,11 @@ function imaginar(mao: Mao, eu: Jogador, aleatorio: Aleatorio, opcoes: OpcoesLei
       const eleVence = dele > meuEnvido || (dele === meuEnvido && mao.mao === ele);
       if (eleVence !== (sinais.venceuEnvido === ele)) return false;
     }
+    // Sinuelo: se ele abriu a mão, saiu com a mais fraca; as outras não podem ser piores.
+    if (mao.abreComAFraca === ele && mao.vazas[0]!.primeiro === ele && jogadas[0]) {
+      const piso = forcaRelativa(mao, jogadas[0]);
+      if (iniciais.slice(1).some((c) => forcaRelativa(mao, c) < piso)) return false;
+    }
     return true;
   };
   // Regras moles: o que os cantos sugerem, pesado pela desconfiança.

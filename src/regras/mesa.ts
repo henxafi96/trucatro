@@ -39,9 +39,13 @@ export interface OpcoesMesa {
   /** O mate completa a flor: ficando 2 cartas do mesmo naipe, a que entra é desse naipe (Muda de Flor). */
   mateDoNaipe?: boolean;
   /** Regras extras da mão vindas de amuletos. */
-  extrasMao?: Pick<OpcoesMao, 'semEnvidoPara' | 'envidoQualquerVaza' | 'primeiroSempre' | 'saci' | 'trucoCorridoCheio'>;
+  extrasMao?: Pick<OpcoesMao, 'semEnvidoPara' | 'envidoQualquerVaza' | 'primeiroSempre' | 'saci' | 'trucoCorridoCheio' | 'abreComAFraca' | 'semTrucoPara' | 'sempreComAPalavra'>;
   /** Mates que voltam ao fim da mão, sem passar do total da mesa (Cuia Cheia). */
   matesDeVolta?: (mao: LeituraDaMao) => number;
+  /** Carta que o jogador guardou da mão anterior: ele a recebe de novo e compra só as outras (Carta na Manga). */
+  cartaGuardada?: () => Carta | null;
+  /** O adversário ia fechar a mesa: se devolver um placar, ele fica com esses tentos e a mesa segue (Breve de São Bento). */
+  salvar?: (alvo: number) => { tentos: number; amuleto: string } | null;
   /** Tentos com que o adversário começa (Tropeiro). */
   tentosIniciaisAdversario?: number;
   /** Regras de envido e flor do jogador (amuletos). */
@@ -74,6 +78,8 @@ export interface AjusteDaMao {
   aviso?: string;
   /** Posição da carta do jogador que só pode sair na última vaza (Noiva da Serra). */
   presa?: number;
+  /** Posição da carta do adversário que só pode sair na última vaza (Véu da Noiva). */
+  presaDele?: number;
   /** Carta que saiu da mão antes de a mão começar, e a que ficou no lugar dela (Boitatá). */
   queimada?: CartaQueimada;
   /** Cartas que trocaram de mão (Baile dos Enforcados). */
@@ -97,6 +103,10 @@ export interface ContextoDistribuicao {
   dele: Carta[];
   /** O que sobrou do baralho do jogador, na ordem em que ele vai comprar. */
   resto: Carta[];
+  /** O que sobrou do baralho do adversário (Brasa do Boitatá). Só em 1 contra 1. */
+  restoDele?: Carta[];
+  /** A comparação de cartas que vale nesta mão (a do jogador é sempre a primeira). */
+  comparar?: (a: Carta, b: Carta) => number;
 }
 
 export interface ContextoPontuacao {
@@ -109,6 +119,8 @@ export interface ContextoPontuacao {
   tentosAdversario?: number;
   /** Mãos já fechadas nesta mesa, da primeira à última. */
   anteriores?: readonly LeituraDaMao[];
+  /** Raiva do adversário no fim da mão. */
+  raiva?: number;
   /** Os montes da mesa antes desta mão (conta Dois montes). */
   montes?: Montes;
 }
@@ -307,13 +319,15 @@ export class Mesa {
     // Uma carta nunca aparece duas vezes na mesa: o adversário não recebe cartas que
     // estão com o jogador, e o jogador não compra (nos mates) cartas que estão com o adversário.
     let distribuicao = cartas;
+    let baralhoDele: Carta[] = [];
     const meu = embaralhar(baralhoDaMesa(this.baralhoJogador, this.opcoes.foraDoBaralho), this.aleatorio);
     if (!distribuicao) {
+      const guardada = this.opcoes.cartaGuardada?.();
+      const k = guardada ? meu.indexOf(guardada) : -1;
+      if (k >= 0) meu.unshift(...meu.splice(k, 1));
       const minhas = meu.slice(0, 3);
-      const dele = embaralhar(this.opcoes.baralhoAdversario ?? criarBaralho(), this.aleatorio)
-        .filter((c) => !minhas.some((m) => mesmaCarta(m, c)))
-        .slice(0, 3);
-      distribuicao = [minhas, dele];
+      baralhoDele = embaralhar(this.opcoes.baralhoAdversario ?? criarBaralho(), this.aleatorio).filter((c) => !minhas.some((m) => mesmaCarta(m, c)));
+      distribuicao = [minhas, baralhoDele.splice(0, 3)];
     }
     const naMesa = [...distribuicao[0], ...distribuicao[1]];
     this.restoJogador = meu.filter((c) => !naMesa.some((m) => mesmaCarta(m, c)));
@@ -324,7 +338,10 @@ export class Mesa {
       minhas,
       dele,
       resto: this.restoJogador,
+      restoDele: baralhoDele,
     });
+    // Se o adversário comprou outra carta, ela sai do baralho do jogador.
+    this.restoJogador = this.restoJogador.filter((c) => !dele.some((m) => mesmaCarta(m, c)));
     this.avisoDaMao = ajuste?.aviso ?? null;
     this.cartaQueimada = ajuste?.queimada ?? null;
     this.permuta = ajuste?.permuta ?? null;
@@ -337,6 +354,7 @@ export class Mesa {
       deveEncerrar: (_p, m) => this.tentosAdversario + this.tentosAdversarioDaMao(m) >= this.alvoAdversario,
       comparar: ajuste?.comparar ?? o.comparar,
       presa: ajuste?.presa,
+      presaDele: ajuste?.presaDele,
     });
     this.trocasGratis = o.trocaGratisPorMao ?? 0;
     this._maoAtual = mao;
@@ -413,11 +431,19 @@ export class Mesa {
           tentosAdversario: this.tentosAdversario,
           anteriores: this.historico.map((h) => h.mao),
           montes: this.montes,
+          raiva: this.raiva,
         })
       : base;
     this.gloria += resumo.gloria;
     if (resumo.montes) this.montes = resumo.montes.depois;
-    this.tentosAdversario += this.tentosAdversarioDaMao(mao);
+    this.tentosAdversario = Math.max(0, this.tentosAdversario + this.tentosAdversarioDaMao(mao));
+    const salvo = this.gloria < this.metaGloria && this.tentosAdversario >= this.alvoAdversario ? this.opcoes.salvar?.(this.alvoAdversario) : null;
+    if (salvo) {
+      this.tentosAdversario = salvo.tentos;
+      const texto = `O adversário volta para ${salvo.tentos} tentos`;
+      (resumo.efeitos ??= []).push({ amuleto: salvo.amuleto, texto });
+      resumo.passos?.push({ origem: 'amuleto', nome: salvo.amuleto, texto, lastro: resumo.lastro, gana: resumo.gana, tentos: resumo.tentos });
+    }
     this.devolverMates(mao);
     this.historico.push({ mao, gloria: resumo });
     this._maoAtual = null;

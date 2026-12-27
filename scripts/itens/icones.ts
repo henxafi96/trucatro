@@ -720,6 +720,71 @@ export const ICONES: Record<string, string> = {
     <g transform="translate(30 0) rotate(38)"><path d="M-4,-12 L4,-12 L3,-5 L-3,-5 Z" fill="${VERMELHO}" ${C}/><rect x="-8" y="-5" width="16" height="30" rx="4" fill="${PAPEL}" ${C}/><path d="M-8,8 L8,8 M-8,16 L8,16" stroke="${T}" stroke-width="2.2"/></g>
     <path d="M-36,2 L-42,18" stroke="${T}" stroke-width="3" stroke-linecap="round"/>`,
 
+  // ---------- Regras, adversário e assombrações ----------
+  saideira: `
+    <path d="M-18,-18 L18,-18 L13,30 L-13,30 Z" fill="${PAPEL}" ${C}/>
+    <path d="M-15,2 L15,2 L12,27 L-12,27 Z" fill="${OURO}"/>
+    <path d="M-20,-18 L20,-18" stroke="${T}" stroke-width="4" stroke-linecap="round"/>
+    <path d="M20,-6 C34,-6 34,16 15,16" fill="none" stroke="${T}" stroke-width="5"/>
+    <path d="M-6,-24 C-10,-32 0,-32 -4,-40 M8,-24 C4,-32 14,-32 10,-40" fill="none" stroke="#9aa5ad" stroke-width="3" stroke-linecap="round"/>`,
+  caixa_de_marimbondo: `
+    <path d="M0,-38 L0,-26" stroke="${T}" stroke-width="4"/>
+    <path d="M-24,-10 C-24,-30 24,-30 24,-10 C28,14 14,30 0,34 C-14,30 -28,14 -24,-10 Z" fill="${COURO_CLARO}" ${C}/>
+    <path d="M-23,-12 C-8,-6 8,-6 23,-12 M-25,2 C-8,9 8,9 25,2 M-19,17 C-6,23 6,23 19,17" fill="none" stroke="${T}" stroke-width="2.4"/>
+    <ellipse cy="24" rx="7" ry="5" fill="${T}"/>
+    ${([[30, -26, 20], [-34, 18, -30]] as const).map(([x, y, a]) => `<g transform="translate(${x} ${y}) rotate(${a})"><ellipse rx="8" ry="5" fill="${OURO}" ${C}/><path d="M-1,-5 L-1,5 M3,-4 L3,4" stroke="${T}" stroke-width="2"/><ellipse cx="-2" cy="-8" rx="4" ry="5" fill="${PAPEL}" ${C}/></g>`).join('')}`,
+  sinuelo: `
+    <path d="M-14,-12 C-32,-14 -40,-30 -34,-36 C-32,-26 -20,-22 -10,-22 M14,-12 C32,-14 40,-30 34,-36 C32,-26 20,-22 10,-22" fill="${PAPEL}" ${C}/>
+    <path d="M-18,-22 C-6,-28 6,-28 18,-22 L12,14 C8,30 -8,30 -12,14 Z" fill="${COURO}" ${C}/>
+    <ellipse cy="14" rx="12" ry="11" fill="${COURO_CLARO}" ${C}/>
+    <circle cx="-8" cy="-8" r="2.8" fill="${T}"/><circle cx="8" cy="-8" r="2.8" fill="${T}"/>
+    <circle cx="-4" cy="13" r="2" fill="${T}"/><circle cx="4" cy="13" r="2" fill="${T}"/>
+    <path d="M-8,30 L8,30 L11,40 L-11,40 Z" fill="${OURO}" ${C}/>`,
+  bocal: `
+    <path d="M-28,-22 C-10,-34 26,-30 28,-6 C30,20 4,34 -14,26 C-30,18 -26,0 -10,-2 C4,-4 10,10 0,14" fill="none" stroke="${T}" stroke-width="10" stroke-linecap="round"/>
+    <path d="M-28,-22 C-10,-34 26,-30 28,-6 C30,20 4,34 -14,26 C-30,18 -26,0 -10,-2 C4,-4 10,10 0,14" fill="none" stroke="${COURO_CLARO}" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="-28" cy="-22" r="7" fill="${PRATA}" ${C}/>`,
+  fio_do_bigode: `
+    <path d="M0,-6 C10,-20 26,-10 30,2 C34,12 42,8 40,-2 C44,22 22,24 10,14 C4,10 2,8 0,8 C-2,8 -4,10 -10,14 C-22,24 -44,22 -40,-2 C-42,8 -34,12 -30,2 C-26,-10 -10,-20 0,-6 Z" fill="${T}" ${C}/>
+    <path d="M-30,30 L30,30" stroke="${OURO}" stroke-width="3" stroke-linecap="round"/>`,
+  carta_na_manga: `
+    <g transform="rotate(-18 10 -14)"><rect x="-4" y="-38" width="28" height="42" rx="3" fill="${PAPEL}" ${C}/><path d="M10,-30 C18,-20 18,-16 10,-16 C2,-16 2,-20 10,-30 Z M10,-17 L10,-11" fill="${T}" stroke="${T}" stroke-width="2"/></g>
+    <path d="M-40,2 L14,-6 L20,28 L-36,36 Z" fill="${AZUL}" ${C}/>
+    <path d="M14,-6 L26,-8 L32,26 L20,28 Z" fill="${PAPEL}" ${C}/>
+    <circle cx="23" cy="10" r="3" fill="${OURO}" ${C}/>`,
+  leitao_de_barro: `
+    <ellipse cx="0" cy="6" rx="30" ry="22" fill="#b4643a" ${C}/>
+    <path d="M-22,-10 L-26,-30 L-8,-16 Z M22,-10 L26,-30 L8,-16 Z" fill="#b4643a" ${C}/>
+    <ellipse cy="10" rx="13" ry="10" fill="#d08a5c" ${C}/>
+    <circle cx="-4" cy="10" r="2.6" fill="${T}"/><circle cx="5" cy="10" r="2.6" fill="${T}"/>
+    <circle cx="-13" cy="-4" r="3" fill="${T}"/><circle cx="13" cy="-4" r="3" fill="${T}"/>
+    <path d="M-20,24 L-20,34 M20,24 L20,34" stroke="${T}" stroke-width="7" stroke-linecap="round"/>`,
+  breve_de_sao_bento: `
+    <path d="M-20,-18 C-24,-40 24,-40 20,-18" fill="none" stroke="${T}" stroke-width="3"/>
+    <path d="M-24,-18 L24,-18 L24,22 L0,36 L-24,22 Z" fill="${VERMELHO}" ${C}/>
+    <path d="M0,-10 L0,24 M-13,2 L13,2" stroke="${PAPEL}" stroke-width="6"/>
+    <path d="M-19,-13 L19,-13" stroke="${OURO}" stroke-width="2.4" stroke-dasharray="4 4"/>`,
+  fieira_de_dentes: `
+    <path d="M-38,-24 C-22,6 22,6 38,-24" fill="none" stroke="${COURO}" stroke-width="4"/>
+    ${([[-24, -8, 24], [-10, 0, 10], [4, 2, -4], [18, -3, -16], [30, -14, -30]] as const).map(([x, y, a]) => `<path transform="translate(${x} ${y}) rotate(${a})" d="M-6,0 L6,0 C6,12 2,22 0,30 C-2,22 -6,12 -6,0 Z" fill="${PAPEL}" ${C}/>`).join('')}`,
+  cruz_missioneira: `
+    <path d="M-6,-40 L6,-40 L6,-24 L22,-24 L22,-13 L6,-13 L6,-4 L30,-4 L30,8 L6,8 L6,38 L-6,38 L-6,8 L-30,8 L-30,-4 L-6,-4 L-6,-13 L-22,-13 L-22,-24 L-6,-24 Z" fill="${PRATA}" ${C}/>
+    <circle cy="2" r="5" fill="${VERMELHO}" ${C}/>`,
+  brasa_do_boitata: `
+    <path d="M0,-40 C6,-22 26,-18 26,6 C26,26 14,36 0,36 C-14,36 -28,26 -26,4 C-24,-8 -16,-10 -14,-20 C-8,-12 -8,-6 -4,-4 C-10,-18 -4,-30 0,-40 Z" fill="${VERMELHO}" ${C}/>
+    <path d="M0,-6 C12,4 16,14 12,24 C8,34 -10,34 -13,22 C-15,12 -6,8 0,-6 Z" fill="${OURO}"/>
+    <circle cx="-5" cy="20" r="3" fill="${T}"/><circle cx="6" cy="20" r="3" fill="${T}"/>`,
+  veu_da_noiva: `
+    <path d="M0,-32 C26,-30 30,4 38,32 C24,26 16,34 0,28 C-16,34 -24,26 -38,32 C-30,4 -26,-30 0,-32 Z" fill="${PAPEL}" ${C}/>
+    <path d="M-12,-14 C-16,4 -18,18 -22,26 M12,-14 C16,4 18,18 22,26" fill="none" stroke="#9aa5ad" stroke-width="2.4"/>
+    ${[-16, -8, 0, 8, 16].map((x, i) => `<circle cx="${x}" cy="${-26 - (i === 2 ? 4 : i % 2 ? 2 : 0)}" r="5" fill="${i % 2 ? OURO : PAPEL}" ${C}/>`).join('')}`,
+  convite_do_baile: `
+    <rect x="-34" y="-22" width="68" height="46" rx="3" fill="${PAPEL}" ${C}/>
+    <path d="M-34,-22 L0,6 L34,-22" fill="none" ${C}/>
+    <circle cy="6" r="9" fill="${VERMELHO}" ${C}/>
+    <path d="M-24,-32 L-24,-42 C-18,-44 -14,-40 -14,-40 M22,-30 L22,-40" fill="none" stroke="${T}" stroke-width="3"/>
+    <ellipse cx="-28" cy="-31" rx="5" ry="3.5" fill="${T}"/><ellipse cx="18" cy="-29" rx="5" ry="3.5" fill="${T}"/>`,
+
   // ---------- Causos ----------
   causo_ferreiro: `
     <path d="M-30,6 L26,6 C26,14 14,16 10,16 L10,26 L20,34 L-20,34 L-10,26 L-10,16 L-24,16 C-30,14 -34,10 -30,6 Z" fill="#4a4a4a" ${C}/>

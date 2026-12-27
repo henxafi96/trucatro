@@ -76,7 +76,7 @@ import { registrarCorrida } from './registro';
 import { conferirNaTrilha } from './salvar-trilha';
 import { mostrarAbertos } from './trilha';
 import { type LinhaFim, mostrarTelaFim } from './fim';
-import { NOME_BENZEDURA, NOME_CONQUISTA, NOME_CANTO, NOME_MOTIVO, type NomesAdversario, descricaoAmuleto, nomesDoAdversario, rotuloAmuleto } from './textos';
+import { NOME_BENZEDURA, NOME_CONQUISTA, NOME_CANTO, NOME_MOTIVO, type NomesAdversario, descricaoAmuleto, nomesDoAdversario, rotuloAmuleto, regraDoChefe } from './textos';
 import { contorno, corDaLetra, marcaDeFogo, moeda, recorte, tento, vetores } from './gravura';
 import { PALETA } from './paleta';
 import { itemReportarBug } from './recado';
@@ -344,7 +344,7 @@ export class CenaMesa extends Phaser.Scene {
     const retomada = !!this.solo;
     this.solo ??= new MesaSolo(this.corrida, Math.floor(Math.random() * 0x100000000));
     this.mesa = this.solo.mesa;
-    this.bot = botDaMesa(this.corrida.tipoMesa, this.corrida.chefeAtual, this.corrida.adversarioMedroso);
+    this.bot = botDaMesa(this.corrida.tipoMesa, this.corrida.chefeDaRegra, this.corrida.adversarioMedroso);
     salvarMesa(this.solo);
     if (retomada) this.retomar();
     else this.mostrarAbertura();
@@ -465,7 +465,7 @@ export class CenaMesa extends Phaser.Scene {
       this.ocupado = true;
       // O par do Baile dança no meio da mesa: o aviso espera ele acabar.
       // Com o Lobisomem, ele espera a lua subir, para não tapar o bicho.
-      const lobisomem = this.corrida.chefeAtual === 'lobisomem';
+      const lobisomem = this.corrida.chefeDaRegra === 'lobisomem' && !!avisoDaMao.includes('Lua cheia');
       if (this.permuta) this.dancarPar(aviso);
       else if (lobisomem) this.time.delayedCall(700 * fatorEspera(), aviso);
       else aviso();
@@ -487,6 +487,11 @@ export class CenaMesa extends Phaser.Scene {
   private queimarCarta() {
     const { queima } = this;
     if (!queima) return;
+    // Trocada pelo Convite, a carta comprada não está na mão: sem fogo.
+    if (!this.mao.cartasNaMao(0).includes(queima.entra)) {
+      this.queima = null;
+      return;
+    }
     queima.chamas = new CartaEmChamas(this, queima.sai, this.L.largMinha);
     queima.chamas.queimar(1250 * fatorEspera(), () => {
       this.queima = null;
@@ -564,7 +569,7 @@ export class CenaMesa extends Phaser.Scene {
       this.reagir(e);
       somDoEvento(e, this.foiMeu(e), this.chaveRetrato());
     }
-    const { chefeAtual } = this.corrida;
+    const chefeAtual = this.corrida.chefeDaRegra;
     if (chefeAtual === 'porca_dos_sete_leitoes' && novos.some((e) => e.tipo === 'vaza' && e.vencedor === 1)) this.soltarLeitao();
     if (chefeAtual === 'mula_sem_cabeca' && novos.some((e) => e.tipo === 'pontos' && e.jogador === 1)) this.passarMula();
     const ganhou = this.cantoQueSubiuAGana();
@@ -1193,7 +1198,7 @@ export class CenaMesa extends Phaser.Scene {
   /** O que o chefe fez nesta mão ou, com a Porca, quantos leitões já estão soltos. */
   protected avisoDoChefe(): string | null {
     const { mesa, mao, corrida } = this;
-    if (corrida.chefeAtual === 'porca_dos_sete_leitoes') {
+    if (corrida.chefeDaRegra === 'porca_dos_sete_leitoes') {
       return `Leitões soltos: ${(LEITOES_NO_COMECO + leitoesSoltos(mesa.maosDoChefe)) % LEITOES} de ${LEITOES}`;
     }
     return mesa.maoAtual === mao ? mesa.avisoDaMao : null;
@@ -1623,7 +1628,7 @@ export class CenaMesa extends Phaser.Scene {
     const chefe = corrida.chefeAtual;
     if (chefe) tocar('chefe');
     // Textos que mudam de tamanho (regra do chefe, "Texto maior") medidos antes de montar o painel.
-    const tRegra = chefe ? texto(this, LARGURA / 2, 0, CHEFES[chefe].regra, 24, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: LARGURA - 180 } }) : null;
+    const tRegra = chefe ? texto(this, LARGURA / 2, 0, regraDoChefe(corrida, chefe), 24, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: LARGURA - 180 } }) : null;
     const tRaiva = texto(this, LARGURA / 2, 0, 'Cada vez que corre do seu canto, fica mais brabo e passa a querer com jogo pior. Quando quer, desabafa.', 20, PALETA.cinza, {
       
       align: 'center',
@@ -1834,7 +1839,7 @@ export class CenaMesa extends Phaser.Scene {
     const notas: string[] = [];
     if (this.corrida.amuletosAtivos.some((a) => a.id === 'ferradura_torta')) notas.push('Ferradura Torta: os 4 empatam com os 3.');
     if (this.mesa.avisoDaMao?.includes('Lua cheia')) notas.push('Lua cheia: nesta mão a ordem está invertida!');
-    if (this.corrida.chefeAtual === 'juiz_de_paz') notas.push('Juiz de Paz: a parda é dele.');
+    if (this.corrida.chefeDaRegra === 'juiz_de_paz') notas.push('Juiz de Paz: a parda é dele.');
     const minhas = this.corrida.escondeCartas ? [] : this.mao.cartasNaMao(0);
     this.painel = this.add.container(0, 0); // marca que há painel aberto
     mostrarOrdemDasCartas(this, minhas, notas, () => {
@@ -1921,7 +1926,7 @@ export class CenaMesa extends Phaser.Scene {
     const { cont, topo } = this.abrir(400 + extra);
     cont.add(cabecalho(this, LARGURA / 2, topo + 80, CHEFES[chefe].nome, 42, PALETA.tinta));
     if (frase) cont.add(texto(this, LARGURA / 2, topo + 134, `Seu nêmesis. ${frase}.`, 22, PALETA.tinta, { fontStyle: 'bold' }));
-    cont.add(texto(this, LARGURA / 2, topo + 180 + extra, CHEFES[chefe].regra, 28, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: 560 } }));
+    cont.add(texto(this, LARGURA / 2, topo + 180 + extra, regraDoChefe(this.corrida, chefe), 28, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: 560 } }));
     cont.add(
       criarBotao(this, LARGURA / 2, topo + 320 + extra, 240, 76, 'Fechar', CORES.neutro, () => {
         this.fecharPainel();
@@ -2233,9 +2238,14 @@ export class CenaMesa extends Phaser.Scene {
       } else if (p.origem === 'amuleto') {
         const i = this.corrida.amuletos.findIndex((a) => a.id === p.idAmuleto);
         const pa = L.amuleto(Math.max(0, i), this.corrida.amuletos.length);
-        origem = { x: pa.x, y: pa.y };
-        this.brilhar(pa.x, pa.y, pa.r * 2.5, pa.r * 2.5, true);
-        this.subir(Math.max(170, Math.min(TELA_L - 170, pa.x)), L.ySubirAmuleto, `${p.nome}: ${p.texto}`, PALETA.papel, 26);
+        if (i < 0) {
+          // Amuleto que já se desfez (Breve): o aviso sobe no meio.
+          this.subir(L.centro, L.ySubir, `${p.nome}: ${p.texto}`, PALETA.papel, 26);
+        } else {
+          origem = { x: pa.x, y: pa.y };
+          this.brilhar(pa.x, pa.y, pa.r * 2.5, pa.r * 2.5, true);
+          this.subir(Math.max(170, Math.min(TELA_L - 170, pa.x)), L.ySubirAmuleto, `${p.nome}: ${p.texto}`, PALETA.papel, 26);
+        }
       } else if (p.origem === 'vitoria') {
         this.subir(L.centro, L.ySubir, `Mão vencida!  ${p.texto}`, PALETA.papel, 34);
       } else if (p.origem === 'tentos') {
