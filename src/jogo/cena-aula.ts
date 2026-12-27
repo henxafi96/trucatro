@@ -17,7 +17,7 @@ import { CenaBolicho } from './cena-bolicho';
 import { type AtalhoMesa, type BotaoMesa, CenaMesa, type LayoutMesa, layoutMesa } from './cena-mesa';
 import { fundoFixo } from './cenario';
 import { esperaBot, fatorEspera } from './configuracoes';
-import { CORES, LARGURA, LARG_FUNDO, PAISAGEM, TELA_A, TELA_L, abrirPainel, aoGirar, cabecalho, criarBotao, criarVerso, desenharFolha, texto } from './desenho';
+import { ALTURA, CORES, LARGURA, LARG_FUNDO, PAISAGEM, TELA_A, TELA_L, abrirPainel, aoGirar, cabecalho, criarBotao, criarVerso, desenharFolha, texto } from './desenho';
 import { contorno, recorte, tento } from './gravura';
 import { mostrarComoJogar, mostrarListaDeBotoes } from './menu';
 import { PALETA } from './paleta';
@@ -607,13 +607,24 @@ export class CenaAulaBolicho extends CenaBolicho {
       });
       guia.add(vidro);
       registrarPainel(guia);
-      const menu = criarBotao(this, TELA_L - 62, 38, 112, 54, 'Menu', CORES.neutro, () => menuDaAula(this, this.andamento.aula, () => this.mostrarPasso()));
+      const m = this.areas.menu;
+      const menu = criarBotao(this, m.x + m.larg / 2, m.y + m.alt / 2, m.larg, m.alt, 'Menu', CORES.neutro, () => menuDaAula(this, this.andamento.aula, () => this.mostrarPasso()));
       guia.add(menu);
       if (area) guia.add(criarDestaque(this, area));
     }
     const botoes = p.tipo === 'fala' ? [{ rotulo: 'Continuar', acao: () => this.avancar() }] : [];
-    const onde = comprando ? (D ? { x: 976, y: 60, larg: 290 } : { x: 40, y: 940, larg: 640 }) : D ? { x: 712, y: 314, larg: 550 } : { x: 30, y: 790, larg: 660 };
-    guia.add(criarCaixa(this, this.andamento.aula.curso, onde, p.texto, this.erro, botoes));
+    const onde = D ? (comprando ? { x: 976, y: 60, larg: 290 } : { x: 712, y: 314, larg: 550 }) : { x: 30, y: 0, larg: 660 };
+    const caixa = criarCaixa(this, this.andamento.aula.curso, onde, p.texto, this.erro, botoes);
+    if (!D) caixa.setY(this.yDaFala(caixa.getBounds().height, comprando ? null : area));
+    guia.add(caixa);
+  }
+
+  /** Em pé: a fala fica embaixo do que ela aponta; sem lugar, em cima. Na compra, abaixo do painel. */
+  private yDaFala(alt: number, area: Area | null): number {
+    const pe = TELA_A - alt - 16;
+    if (!area) return Math.min(pe, (TELA_A - ALTURA) / 2 + 940);
+    const abaixo = area.y + area.alt + 20;
+    return abaixo <= pe ? abaixo : Math.max(8, area.y - alt - 20);
   }
 
   private avancar() {
@@ -635,20 +646,16 @@ export class CenaAulaBolicho extends CenaBolicho {
   }
 
   private areaDoPasso(): Area | null {
-    const D = PAISAGEM;
     const p = this.andamento.passo;
-    if (p?.tipo === 'abrir_item') return { x: 24 + p.item * 168, y: D ? 132 : 170, larg: 168, alt: D ? 150 : 164 };
-    if (p?.tipo === 'seguir_viagem') return D ? { x: 780, y: 622, larg: 414, alt: 88 } : { x: 134, y: 1174, larg: 456, alt: 96 };
+    if (p?.tipo === 'abrir_item') return this.areas.itens[p.item] ?? null;
+    if (p?.tipo === 'seguir_viagem') return this.areas.seguir;
     if (p?.tipo !== 'fala') return null;
     switch (p.alvo) {
       case 'pila':
-        return { x: TELA_L - 242, y: 10, larg: 116, alt: 56 };
       case 'venda':
-        return { x: 22, y: D ? 104 : 142, larg: 676, alt: D ? 180 : 194 };
       case 'consumiveis':
-        return { x: 22, y: D ? 280 : 340, larg: 676, alt: D ? 262 : 280 };
       case 'mala':
-        return D ? { x: 712, y: 122, larg: 546, alt: 166 } : { x: 22, y: 624, larg: 676, alt: 156 };
+        return this.areas[p.alvo];
       default:
         return null;
     }

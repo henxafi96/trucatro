@@ -19,7 +19,7 @@ import {
   lastro,
   nomeCarta,
 } from '../regras';
-import { CORES, LARGURA, PAISAGEM, TELA_A, TELA_L, abrirPainel, foiArrasto, criarBotao, criarCarta, criarFichaAmuleto, desenharQuadro, imagemDoItem, sigla, texto, cabecalho } from './desenho';
+import { CORES, LARGURA, LETRA_MIN, PAISAGEM, TELA_A, TELA_L, TOQUE_MIN, abrirPainel, foiArrasto, criarBotao, criarCarta, criarFichaAmuleto, desenharQuadro, imagemDoItem, sigla, texto, cabecalho } from './desenho';
 import { DESCRICAO_MARCA, NOME_BENZEDURA, NOME_MARCA, NOME_RARIDADE, RESUMO_BENZEDURA } from './textos';
 import { mostrarListaDeBotoes } from './menu';
 import { contorno, recorte } from './gravura';
@@ -92,7 +92,7 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
   const { cont, topo, esquerda } = deitada ? abrirPainel(cena, 684, 1200) : abrirPainel(cena, 1200, LARGURA - 24);
   const meio = LARGURA / 2;
   cont.add(cabecalho(cena, meio, topo + (deitada ? 42 : 54), 'Escolha o baralho', deitada ? 36 : 42, PALETA.tinta));
-  if (aviso) cont.add(texto(cena, meio, topo + (deitada ? 76 : 98), aviso, 20, PALETA.cinza));
+  if (aviso) cont.add(texto(cena, meio, topo + (deitada ? 76 : 98), aviso, LETRA_MIN, PALETA.cinza));
   const larg = deitada ? 368 : 648;
   const alt = deitada ? 488 : 306;
   IDS_BARALHOS.forEach((id, i) => {
@@ -118,15 +118,15 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
       return t;
     };
     linha(d.nome, 26, PALETA.tinta, true);
-    linha(d.descricao, 19, PALETA.tinta);
+    linha(d.descricao, deitada ? 19 : LETRA_MIN, PALETA.tinta);
     for (const a of d.amuletos ?? []) {
       const def = AMULETOS[a.id];
-      const t = linha(`${def.nome}: ${def.descricao[0]!.toLowerCase()}${def.descricao.slice(1)}`, 18, PALETA.cinza, false, 50);
+      const t = linha(`${def.nome}: ${def.descricao[0]!.toLowerCase()}${def.descricao.slice(1)}`, deitada ? 18 : LETRA_MIN, PALETA.cinza, false, 50);
       cont.add(criarFichaAmuleto(cena, tx + 20, t.y + t.height / 2, 20, def.nome, def.raridade));
     }
     const e = estatisticasBaralho(d.cartas(), regrasEnvidoDosAmuletos(d.amuletos ?? []));
     const flor = `Flor em ${Math.round(e.chanceFlor * 100)}% das mãos · ${e.manilhas} manilhas`;
-    cont.add(texto(cena, deitada ? x + larg / 2 : lx, y + alt - (deitada ? 92 : 78), deitada ? flor : flor.replace(' · ', '\n'), 17, PALETA.cinza, { align: 'center' }));
+    cont.add(texto(cena, deitada ? x + larg / 2 : lx, y + alt - (deitada ? 92 : 78), deitada ? flor : flor.replace(' · ', '\n'), deitada ? 18 : LETRA_MIN, PALETA.cinza, { align: 'center' }));
     const comoAbrir = trancados[id];
     if (comoAbrir) {
       cont.add(texto(cena, deitada ? x + larg / 2 : tx + tl / 2, y + alt - 42, comoAbrir, 20, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: tl } }));
@@ -134,7 +134,7 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
     }
     cont.add(
       criarBotao(
-        cena, deitada ? x + larg / 2 : tx + tl / 2, y + alt - 42, deitada ? larg - 60 : tl, 60, 'Jogar com este', CORES.principal,
+        cena, deitada ? x + larg / 2 : tx + tl / 2, y + alt - 42, deitada ? larg - 60 : tl, deitada ? 60 : TOQUE_MIN, 'Jogar com este', CORES.principal,
         () => {
           cont.destroy();
           aoEscolher(id);
@@ -143,7 +143,7 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
       ),
     );
   });
-  cont.add(criarBotao(cena, meio, topo + (deitada ? 634 : 1138), 240, deitada ? 60 : 70, 'Voltar', CORES.neutro, () => (cont.destroy(), aoVoltar())));
+  cont.add(criarBotao(cena, meio, topo + (deitada ? 634 : 1138), 240, deitada ? 60 : TOQUE_MIN, 'Voltar', CORES.neutro, () => (cont.destroy(), aoVoltar())));
 }
 
 /** Painel da mala de mascate aberta: escolha 1 de 3, ou nenhuma. */
@@ -172,11 +172,11 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
     else cont.add(imagemDoItem(cena, 'benzedura', ix, iy, 100) ?? cena.add.star(ix, iy, 5, 22, 48, CORES.apoio));
     const { titulo, descricao } = descreverEscolha(corrida, e);
     cont.add(texto(cena, 230, y + 28, titulo, 26, PALETA.tinta, { fontStyle: 'bold', wordWrap: { width: 400 } }).setOrigin(0, 0));
-    cont.add(texto(cena, 230, y + 66, descricao, 21, PALETA.tinta, { wordWrap: { width: 400 } }).setOrigin(0, 0));
+    cont.add(texto(cena, 230, y + 66, descricao, LETRA_MIN, PALETA.tinta, { wordWrap: { width: 400 } }).setOrigin(0, 0));
     const pode = corrida.podeEscolherDaMala(i);
     const rotulo = pode ? 'Levar' : e.tipo === 'causo' ? `Sem vaga (${corrida.maxCausos} causos)` : 'Sem vaga';
     cont.add(
-      criarBotao(cena, 430, y + 205, 300, 58, rotulo, pode ? CORES.principal : CORES.apagado, () => {
+      criarBotao(cena, 430, y + 202, 300, TOQUE_MIN, rotulo, pode ? CORES.principal : CORES.apagado, () => {
         if (!corrida.podeEscolherDaMala(i)) return;
         corrida.escolherDaMala(i);
         fechar();
@@ -185,19 +185,19 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
   });
   if (temCarta) {
     cont.add(
-      criarBotao(cena, LARGURA / 2, topo + 1000, 560, 70, `Ver baralho (${corrida.baralho.length})`, CORES.neutro, () => {
+      criarBotao(cena, LARGURA / 2, topo + 996, 560, TOQUE_MIN, `Ver baralho (${corrida.baralho.length})`, CORES.neutro, () => {
         // Um painel de cada vez: deitada, os dois rolariam juntos.
         cont.destroy();
         mostrarBaralho(cena, corrida, null, () => mostrarMala(cena, corrida, aoFechar));
       }),
     );
   }
-  const yPe = topo + (temCarta ? 1086 : 1000);
+  const yPe = topo + (temCarta ? 1096 : 1000);
   const preco = corrida.precoTrocaPremio;
   if (preco !== null) {
     // Prêmio do Patrão: dá para trocar as 3 cartas, de graça na primeira vez e 1 pila a mais a cada troca.
     cont.add(
-      criarBotao(cena, LARGURA / 2 - 145, yPe, 270, 70, preco === 0 ? 'Trocar (grátis)' : `Trocar (${preco} pila)`, corrida.podeTrocarPremio() ? CORES.apoio : CORES.apagado, () => {
+      criarBotao(cena, LARGURA / 2 - 145, yPe, 270, TOQUE_MIN, preco === 0 ? 'Trocar (grátis)' : `Trocar (${preco} pila)`, corrida.podeTrocarPremio() ? CORES.apoio : CORES.apagado, () => {
         if (!corrida.podeTrocarPremio()) return;
         corrida.trocarPremio();
         cont.destroy();
@@ -206,7 +206,7 @@ export function mostrarMala(cena: Phaser.Scene, corrida: Corrida, aoFechar: () =
     );
   }
   cont.add(
-    criarBotao(cena, preco !== null ? LARGURA / 2 + 145 : LARGURA / 2, yPe, preco !== null ? 270 : 320, 70, 'Não levar nada', CORES.neutro, () => {
+    criarBotao(cena, preco !== null ? LARGURA / 2 + 145 : LARGURA / 2, yPe, preco !== null ? 270 : 320, TOQUE_MIN, 'Não levar nada', CORES.neutro, () => {
       corrida.escolherDaMala();
       fechar();
     }),
@@ -271,7 +271,7 @@ export function mostrarBaralho(
   });
   cont.add(titulo);
   // O que esperar de uma mão: chance de flor, envido médio e manilhas.
-  const resumo = texto(cena, LARGURA / 2, topo + 80, '', 19, PALETA.cinza, { align: 'center', wordWrap: { width: 660 } });
+  const resumo = texto(cena, LARGURA / 2, topo + 80, '', LETRA_MIN, PALETA.cinza, { align: 'center', wordWrap: { width: 660 } });
   if (!selecao) cont.add(resumo);
   const atualizarResumo = () => {
     const e = estatisticasBaralho(baralho, regrasEnvidoDosAmuletos(corrida.amuletos));
@@ -285,7 +285,7 @@ export function mostrarBaralho(
   const dicaInicial = servicos
     ? `Toque numa carta: tirar custa ${corrida.precoTirarCarta} pila (volta a ${PRECO_TIRAR_CARTA} ao vencer o Patrão) e gravar uma marca custa ${corrida.precoFerraria}.`
     : 'Toque numa carta com marca para ver o que ela faz.';
-  const info = texto(cena, LARGURA / 2, topo + 1050, dicaInicial, 20, PALETA.cinza, {
+  const info = texto(cena, LARGURA / 2, topo + 1050, dicaInicial, LETRA_MIN, PALETA.cinza, {
     align: 'center',
     wordWrap: { width: 640 },
   });
@@ -338,18 +338,18 @@ export function mostrarBaralho(
     if (selecao) {
       const pronto = escolhidas.length >= selecao.minimo;
       botoes.add(
-        criarBotao(cena, LARGURA / 2 - 150, yb, 270, 76, `${selecao.confirmar} (${escolhidas.length})`, pronto ? CORES.principal : CORES.apagado, () => {
+        criarBotao(cena, LARGURA / 2 - 150, yb, 270, TOQUE_MIN, `${selecao.confirmar} (${escolhidas.length})`, pronto ? CORES.principal : CORES.apagado, () => {
           if (escolhidas.length < selecao.minimo) return;
           cont.destroy();
           selecao.aoConfirmar([...escolhidas]);
         }),
       );
-      botoes.add(criarBotao(cena, LARGURA / 2 + 150, yb, 270, 76, 'Cancelar', CORES.neutro, fechar));
+      botoes.add(criarBotao(cena, LARGURA / 2 + 150, yb, 270, TOQUE_MIN, 'Cancelar', CORES.neutro, fechar));
     } else if (servicos && alvo !== null) {
       const k = alvo;
       const podeTirar = corrida.podeTirarCarta(k);
       botoes.add(
-        criarBotao(cena, LARGURA / 2 - 220, yb, 200, 76, `Tirar · ${corrida.precoTirarCarta}`, podeTirar ? CORES.colorado : CORES.apagado, () => {
+        criarBotao(cena, LARGURA / 2 - 220, yb, 200, TOQUE_MIN, `Tirar · ${corrida.precoTirarCarta}`, podeTirar ? CORES.colorado : CORES.apagado, () => {
           if (!podeTirar) {
             info.setText(corrida.baralho.length <= 20 ? 'O baralho não pode ficar com menos de 20 cartas.' : 'Pila insuficiente.');
             return;
@@ -365,7 +365,7 @@ export function mostrarBaralho(
       );
       const podeMarcar = corrida.pila >= corrida.precoFerraria;
       botoes.add(
-        criarBotao(cena, LARGURA / 2, yb, 200, 76, `Marca · ${corrida.precoFerraria}`, podeMarcar ? CORES.apoio : CORES.apagado, () => {
+        criarBotao(cena, LARGURA / 2, yb, 200, TOQUE_MIN, `Marca · ${corrida.precoFerraria}`, podeMarcar ? CORES.apoio : CORES.apagado, () => {
           if (!podeMarcar) {
             info.setText('Pila insuficiente.');
             return;
@@ -390,9 +390,9 @@ export function mostrarBaralho(
           );
         }),
       );
-      botoes.add(criarBotao(cena, LARGURA / 2 + 220, yb, 200, 76, 'Fechar', CORES.neutro, fechar));
+      botoes.add(criarBotao(cena, LARGURA / 2 + 220, yb, 200, TOQUE_MIN, 'Fechar', CORES.neutro, fechar));
     } else {
-      botoes.add(criarBotao(cena, LARGURA / 2, yb, 280, 76, 'Fechar', CORES.neutro, fechar));
+      botoes.add(criarBotao(cena, LARGURA / 2, yb, 280, TOQUE_MIN, 'Fechar', CORES.neutro, fechar));
     }
   };
   desenhar();
@@ -423,7 +423,7 @@ const NOME_NIVEL: Record<number, string> = {
 export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Carta[], notas: string[], aoFechar: () => void, trucoNormal = false) {
   const { cont, topo } = abrirPainel(cena, 1270, LARGURA - 24);
   cont.add(cabecalho(cena, LARGURA / 2, topo + 40, 'Lista de cartas', 36, PALETA.tinta));
-  cont.add(texto(cena, LARGURA / 2, topo + 76, `Da mais forte (em cima) para a mais fraca${trucoNormal ? '' : ' · número à direita = lastro'}`, 18, PALETA.cinza));
+  cont.add(texto(cena, LARGURA / 2, topo + 80, `Da mais forte (em cima) para a mais fraca${trucoNormal ? '' : '\nNúmero à direita = lastro'}`, LETRA_MIN, PALETA.cinza, { align: 'center', lineSpacing: -6 }));
   const porNivel = new Map<number, Carta[]>();
   for (const naipe of NAIPES) {
     for (const numero of [1, 2, 3, 4, 5, 6, 7, 10, 11, 12] as const) {
@@ -432,9 +432,9 @@ export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Car
       porNivel.set(f, [...(porNivel.get(f) ?? []), c]);
     }
   }
-  const linhaAlt = 70;
+  const linhaAlt = 69;
   for (let f = 14; f >= 1; f--) {
-    const y = topo + 128 + (14 - f) * linhaAlt;
+    const y = topo + 142 + (14 - f) * linhaAlt;
     const cartas = porNivel.get(f)!;
     const g = cena.add.graphics();
     if (f % 2 === 0) g.fillStyle(CORES.papelSombra).fillRect(30, y - linhaAlt / 2, LARGURA - 60, linhaAlt);
@@ -451,13 +451,13 @@ export function mostrarOrdemDasCartas(cena: Phaser.Scene, destaque: readonly Car
       }
     });
     cont.add(texto(cena, 350, y, NOME_NIVEL[f]!, 23, PALETA.tinta, { fontStyle: f >= 11 ? 'bold' : 'normal' }).setOrigin(0, 0.5));
-    if (f >= 11) cont.add(texto(cena, LARGURA - (trucoNormal ? 50 : 110), y, 'manilha', 17, PALETA.tinta).setOrigin(1, 0.5));
+    if (f >= 11) cont.add(texto(cena, LARGURA - (trucoNormal ? 50 : 110), y, 'manilha', LETRA_MIN, PALETA.tinta).setOrigin(1, 0.5));
     if (!trucoNormal) cont.add(texto(cena, LARGURA - 60, y, String(lastro(cartas[0]!)), 22, PALETA.cinza).setOrigin(1, 0.5));
   }
   const rodape = [destaque.length ? 'Borda vermelha: cartas na sua mão.' : '', 'Mesma força = parda (empate).', ...notas].filter(Boolean).join('  ');
-  cont.add(texto(cena, LARGURA / 2, topo + 1128, rodape, 19, PALETA.coloradoEscuro, { align: 'center', wordWrap: { width: 640 } }));
+  cont.add(texto(cena, LARGURA / 2, topo + 1128, rodape, LETRA_MIN, PALETA.coloradoEscuro, { align: 'center', wordWrap: { width: 640 } }));
   cont.add(
-    criarBotao(cena, LARGURA / 2, topo + 1215, 240, 70, 'Fechar', CORES.neutro, () => {
+    criarBotao(cena, LARGURA / 2, topo + 1215, 240, TOQUE_MIN, 'Fechar', CORES.neutro, () => {
       cont.destroy();
       aoFechar();
     }),
