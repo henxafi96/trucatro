@@ -183,7 +183,7 @@ export class CenaCaminho extends Phaser.Scene {
       const topoQuadro = apertada ? topo + 262 : topo + 178;
       const estilo = { fontStyle: 'bold', align: 'center', wordWrap: { width: coluna ? larg - 56 : larg - 70 } };
       const frase = texto(this, meio, 0, `${def.nemesis}.`, coluna ? 17 : 20, PALETA.tinta, estilo).setOrigin(0.5, 0);
-      const regra = texto(this, meio, 0, regraDoChefe(c, nemesis), coluna ? 17 : 20, PALETA.coloradoEscuro, estilo).setOrigin(0.5, 0);
+      const regra = texto(this, meio, 0, regraDoChefe(c, info.chefe!), coluna ? 17 : 20, PALETA.coloradoEscuro, estilo).setOrigin(0.5, 0);
       const altura = frase.height + regra.height + 16;
       desenharQuadro(g, esq + 20, topoQuadro, larg - 40, altura, CORES.colorado);
       cont.add(frase.setY(topoQuadro + 8));
