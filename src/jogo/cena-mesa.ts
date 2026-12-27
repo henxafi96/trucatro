@@ -957,7 +957,9 @@ export class CenaMesa extends Phaser.Scene {
     };
     rolar(caixas.lastro, antes.lastro, depois.lastro, (v) => String(Math.round(v)));
     rolar(caixas.gana, Math.max(1, antes.gana), Math.max(1, depois.gana), comVirgula);
-    tocar('conta', { qual: SONS.conta - 1 });
+    // Um tique por ponto, no compasso dos números, com o mesmo atraso deles.
+    const maior = Math.max(Math.abs(depois.lastro - antes.lastro), Math.abs(depois.gana - antes.gana));
+    this.tiquesDaConta(this.acelerar ? 80 : 700 * fatorEspera(), this.acelerar ? 1 : Math.min(8, Math.ceil(maior)), this.acelerar ? 0 : 450 * fatorEspera());
     if (perdida > 0) {
       const t = texto(this, 0, 0, `Parada perdida:${D ? '\n' : ' '}−${comVirgula(perdida)} de Gana`, D ? 19 : 24, PALETA.papel, { fontStyle: 'bold', align: 'center' });
       const larg = D ? 240 : t.width + 40;
