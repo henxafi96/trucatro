@@ -7,7 +7,7 @@ export interface OuvinteSessao extends OuvinteDuelo {
   aoEstado(estado: EstadoSala, motivo?: MotivoFechada): void;
 }
 
-const SURDO: OuvinteSessao = { aoTrocarLuta() {}, aoLance() {}, aoMudar() {}, aoEstado() {} };
+const SURDO: OuvinteSessao = { aoTrocarLuta() {}, aoLance() {}, aoMudar() {}, aoFala() {}, aoEstado() {} };
 
 /** Uma partida entre dois aparelhos: a sala, o duelo e o que fica salvo. Sobrevive à troca de cenas. */
 export class SessaoOnline {
@@ -26,6 +26,7 @@ export class SessaoOnline {
         aoTrocarLuta: () => (this.guardar(), this.ouvinte.aoTrocarLuta()),
         aoLance: () => (this.guardar(), this.ouvinte.aoLance()),
         aoMudar: () => (this.guardar(), this.ouvinte.aoMudar()),
+        aoFala: (i) => this.ouvinte.aoFala(i),
       },
       () => crypto.getRandomValues(new Uint32Array(1))[0]!,
       salva?.estado,

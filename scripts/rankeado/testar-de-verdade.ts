@@ -39,6 +39,10 @@ await recusa('jogar fora da vez', 'jogar', { chave: chaves[fora], partida, versa
 await recusa('jogar a carta do outro', 'jogar', { chave: chaves[vez], partida, versao: daVez.versao, acao: { tipo: 'jogar', carta: deFora.maos[0]!.minhas[0] } }, 'lance');
 await recusa('inventar um lance', 'jogar', { chave: chaves[vez], partida, versao: daVez.versao, acao: { tipo: 'ganhar', pontos: 12 } }, 'lance');
 
+ok((await pedir<{ ok: boolean }>('falar', { chave: a, partida, i: 0 })).ok, 'fala pronta repassada');
+await recusa('texto livre no lugar da fala', 'falar', { chave: a, partida, i: 'oi' }, 'pedido');
+await recusa('terceiro não fala na partida', 'falar', { chave: c, partida, i: 0 }, 'partida');
+
 let vazou = false;
 let lances = 0;
 let repetiu = true;

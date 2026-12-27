@@ -21,7 +21,9 @@ export type MensagemDuelo =
   | { t: 'estado'; estado: EstadoDuelo }
   /** `luta` é a semente: um lance atrasado da luta anterior não entra na nova. */
   | { t: 'lance'; luta: number; i: number; acao: Acao }
-  | { t: 'revanche' };
+  | { t: 'revanche' }
+  /** Uma das `FALAS`; não fica guardada. */
+  | { t: 'fala'; i: number };
 
 export interface OuvinteDuelo {
   /** Uma luta começou ou foi trocada pela do outro: desenhe tudo de novo. */
@@ -30,6 +32,8 @@ export interface OuvinteDuelo {
   aoLance(): void;
   /** Mudou o nome do outro ou o pedido de revanche. */
   aoMudar(): void;
+  /** O outro mandou a fala `i`, ainda sem conferir. */
+  aoFala(i: number): void;
 }
 
 /** O nome de quem não escolheu nenhum. */
@@ -85,6 +89,10 @@ export class Duelo {
     this.enviar({ t: 'lance', luta: l.semente, i: l.lances.length - 1, acao });
   }
 
+  falar(i: number): void {
+    this.enviar({ t: 'fala', i });
+  }
+
   pedirRevanche(): void {
     if (this.luta?.vencedor == null || this.querRevanche[this.eu]) return;
     this.querRevanche[this.eu] = true;
@@ -108,6 +116,9 @@ export class Duelo {
         return;
       case 'lance':
         this.receberLance(m);
+        return;
+      case 'fala':
+        this.ouvinte.aoFala(m.i);
         return;
       case 'revanche':
         if (this.luta?.vencedor == null) return;
