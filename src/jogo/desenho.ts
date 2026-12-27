@@ -25,7 +25,7 @@ export function texto(
   extra: Phaser.Types.GameObjects.Text.TextStyle = {},
 ): Phaser.GameObjects.Text {
   // "Texto maior": aumenta os textos pequenos, que são os difíceis de ler no celular.
-  if (config.textoMaior && tamanho < 28) tamanho = Math.round(tamanho * 1.18);
+  if (config.textoMaior && tamanho < LETRA_MIN) tamanho = Math.round(tamanho * 1.18);
   return cena.add
     .text(x, y, conteudo, { fontFamily: FONTE, fontSize: `${tamanho}px`, color: cor, resolution: res(), ...extra, fontStyle: extra.fontStyle === 'bold' ? '800' : '600' })
     .setOrigin(0.5);
@@ -255,6 +255,33 @@ export function criarBotao(
   return cont;
 }
 
+/** Botão com o nome em cima e, embaixo, uma linha menor que explica ou conta alguma coisa. */
+export function criarBotaoExplicado(
+  cena: Phaser.Scene,
+  x: number,
+  y: number,
+  larg: number,
+  alt: number,
+  nome: string,
+  frase: string,
+  cor: number,
+  acao: () => void,
+  teclas: string[] = teclasDoRotulo(nome),
+  tamanhos: [nome: number, frase: number] = [32, LETRA_MIN],
+): Phaser.GameObjects.Container {
+  const b = criarBotao(cena, x, y, larg, alt, '', cor, acao, teclas);
+  const n = texto(cena, 0, 0, nome, tamanhos[0], corDaLetra(cor), { fontStyle: 'bold' });
+  const f = texto(cena, 0, 0, frase, tamanhos[1], corDaLetra(cor));
+  for (const linha of [n, f]) linha.setScale(Math.min(1, (larg - 16) / linha.width));
+  // As duas linhas juntas ficam no meio do botão; a Bitter tem folga em cima e embaixo da letra.
+  const vao = -6;
+  const total = n.displayHeight + vao + f.displayHeight;
+  n.setY(-total / 2 + n.displayHeight / 2);
+  f.setY(total / 2 - f.displayHeight / 2);
+  b.add([n, f]);
+  return b;
+}
+
 /**
  * O rótulo cabe no botão: se quebrou em duas linhas, tenta caber em uma com a letra até 20%
  * menor; se ainda assim passa da altura (ou da largura), diminui até caber.
@@ -354,9 +381,15 @@ export function desenharBarra(
 export const LARGURA = 720;
 export const ALTURA = 1280;
 
+/** Menor letra das telas em pé: 12 pontos no celular (o desenho de 720 cabe em uns 393). */
+export const LETRA_MIN = 22;
+/** Menor altura de um botão nas telas em pé: 44 pontos no celular, o tamanho de um dedo. */
+export const TOQUE_MIN = 80;
+
 /**
- * Tamanho real da tela de jogo: 720×1280 em pé ou 1280×720 deitada. As cenas usam
- * estes valores; os painéis continuam em 720×1280 e são centralizados (ou rolam).
+ * Tamanho real da tela de jogo: 720 de largura em pé, com a altura do aparelho (de 1280 a 1600),
+ * ou 1280×720 deitada. As cenas usam estes valores; os painéis continuam em 720×1280 e são
+ * centralizados (ou rolam).
  */
 export let TELA_L = LARGURA;
 export let TELA_A = ALTURA;
@@ -384,8 +417,25 @@ export function larguraDeitada(): number {
   return Math.max(ALTURA, Math.min(LARGURA * 3.4, l));
 }
 
+/** Altura de jogo para a janela atual (em pé): celular comprido ganha tela, em vez de faixa vazia. */
+function alturaEmPe(): number {
+  // O `#jogo` já desconta as folgas do recorte do iPhone.
+  const caixa = typeof document === 'undefined' ? null : document.getElementById('jogo');
+  if (!caixa?.clientWidth) return ALTURA;
+  const a = Math.floor((LARGURA * caixa.clientHeight) / caixa.clientWidth / 8) * 8;
+  return Math.max(ALTURA, Math.min(1600, a));
+}
+
 /**
- * As cenas são desenhadas em 1280×720 (ou 720×1280), mas num monitor grande ou num celular
+ * Medida que acompanha a altura da tela em pé: `curta` na tela de 1280, `comprida` na de 1456 (o
+ * iPhone comum). Mais alta que isso, a conta segue até 1600. Serve para posições e para vãos.
+ */
+export function entre(curta: number, comprida: number): number {
+  return Math.round(curta + ((comprida - curta) * (TELA_A - ALTURA)) / 176);
+}
+
+/**
+ * As cenas são desenhadas em 1280×720 (ou 720 em pé), mas num monitor grande ou num celular
  * de tela fina isso seria esticado e ficaria borrado. `ZOOM` é quantos pixels de verdade
  * cabem em cada unidade de desenho: o jogo é criado `ZOOM` vezes maior e a câmera amplia.
  */
@@ -401,7 +451,7 @@ export function zoomDaJanela(larg: number, alt: number): number {
 export function definirTela(deitada: boolean, largura = deitada ? larguraDeitada() : LARGURA) {
   PAISAGEM = deitada;
   TELA_L = deitada ? ALTURA : LARGURA;
-  TELA_A = deitada ? LARGURA : ALTURA;
+  TELA_A = deitada ? LARGURA : alturaEmPe();
   LARG_FUNDO = Math.max(TELA_L, largura);
   SOBRA_X = (LARG_FUNDO - TELA_L) / 2;
   ZOOM = zoomDaJanela(LARG_FUNDO, TELA_A);

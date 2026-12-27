@@ -62,12 +62,15 @@ void carregarLetras().then(() => {
   const conferir = () => {
     clearTimeout(espera);
     espera = setTimeout(() => {
+      // O teclado do celular encolhe a janela: redesenhar agora fecharia o formulário.
+      if (document.activeElement?.matches('input:not([type=checkbox]), textarea')) return;
       const deitada = janelaDeitada();
       const largura = LARG_FUNDO;
       const estava = PAISAGEM;
       const zoom = ZOOM;
+      const altura = TELA_A;
       definirTela(deitada);
-      if (deitada === estava && largura === LARG_FUNDO && zoom === ZOOM) return;
+      if (deitada === estava && largura === LARG_FUNDO && altura === TELA_A && zoom === ZOOM) return;
       jogo.scale.setGameSize(LARG_FUNDO * ZOOM, TELA_A * ZOOM);
       for (const cena of jogo.scene.getScenes(true)) {
         encaixarCamera(cena);
@@ -77,6 +80,7 @@ void carregarLetras().then(() => {
   };
   window.addEventListener('resize', conferir);
   window.addEventListener('orientationchange', conferir);
+  window.addEventListener('focusout', conferir);
 
   ligarTeclado();
   prepararSom();
