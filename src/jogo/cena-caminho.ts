@@ -91,8 +91,8 @@ export class CenaCaminho extends Phaser.Scene {
     this.aviso = texto(this, aoLado ? 505 : TELA_L / 2, PAISAGEM ? (this.sessao ? 92 : 104) : c.podeVoltarAoBolicho ? 148 : 126, this.sessao ? situacaoDoParceiro(this.sessao) : `${CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão'}${c.geada ? ` · Geada ${c.geada}` : ''}${c.contaNova ? ' · Conta nova' : c.doisMontes ? ' · Dois montes' : ''}`, this.sessao ? letra(20) : 24, PALETA.papel, {
       align: 'center',
       ...(aoLado ? { wordWrap: { width: 390 } } : {}),
-      // O que os parceiros fazem muda a toda hora: a faixa escura não deixa sumir na frente da lua.
-      ...(this.sessao ? { backgroundColor: PALETA.tinta, padding: { x: 10, y: 3 } } : { stroke: PALETA.tinta, strokeThickness: 4 }),
+      // O que os parceiros fazem muda a toda hora, e ao lado do botão de voltar fica a lua: a faixa escura não deixa sumir.
+      ...(this.sessao || aoLado ? { backgroundColor: PALETA.tinta, padding: { x: 10, y: 3 } } : { stroke: PALETA.tinta, strokeThickness: 4 }),
     });
   }
 
@@ -258,7 +258,7 @@ export class CenaCaminho extends Phaser.Scene {
       } else if (nemesis && c.podePular) {
         cont.add(criarBotao(this, meio - 115, yb - 12, 310, 80, 'Enfrentar o nêmesis', CORES.colorado, () => this.jogar()));
         cont.add(criarBotao(this, meio + 175, yb - 12, 210, 80, 'Pular', CORES.apoio, () => this.pular()));
-        cont.add(texto(this, meio + 175, yb + 42, 'ganha uma prenda', letra(16), PALETA.cinza));
+        cont.add(texto(this, meio + 175, yb + 48, 'ganha uma prenda', letra(16), PALETA.cinza));
       } else if (c.podePular && coluna) {
         cont.add(criarBotao(this, meio, yb - 74, 300, 76, 'Sentar à mesa', CORES.principal, () => this.jogar()));
         cont.add(criarBotao(this, meio, yb + 12, 300, 60, 'Pular · ganha prenda', CORES.apoio, () => this.pular()));
@@ -266,7 +266,7 @@ export class CenaCaminho extends Phaser.Scene {
         // A legenda do "Pular" fica entre o botão e a borda do cartão.
         cont.add(criarBotao(this, LARGURA / 2 - 140, yb - 12, 250, 80, 'Sentar à mesa', CORES.principal, () => this.jogar()));
         cont.add(criarBotao(this, LARGURA / 2 + 140, yb - 12, 250, 80, 'Pular', CORES.apoio, () => this.pular()));
-        cont.add(texto(this, LARGURA / 2 + 140, yb + 42, 'ganha uma prenda', letra(16), PALETA.cinza));
+        cont.add(texto(this, LARGURA / 2 + 140, yb + 48, 'ganha uma prenda', letra(16), PALETA.cinza));
       } else {
         cont.add(criarBotao(this, meio, yb, nemesis ? 340 : coluna ? 300 : 320, 80, nemesis ? 'Enfrentar o nêmesis' : def ? (def.assombracao ? 'Enfrentar o chefe' : 'Enfrentar o Patrão') : 'Sentar à mesa', info.chefe ? CORES.colorado : CORES.principal, () => this.jogar()));
       }
