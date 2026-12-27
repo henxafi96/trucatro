@@ -413,6 +413,9 @@ export class CenaAula extends CenaMesa {
     return super.atalhosDaMesa().slice(0, 1);
   }
   protected override desenharRaiva() {}
+  protected override get fama(): number {
+    return 0;
+  }
   /** O mate é do modo roguelike: no curso de truco ele não aparece. */
   protected override ajustarBotoes(botoes: BotaoMesa[]): BotaoMesa[] {
     return this.deTruco ? botoes.filter((b) => !b.rotulo.startsWith('Mate')) : botoes;
@@ -564,6 +567,14 @@ export class CenaAulaBolicho extends CenaBolicho {
       if (this.andamento.passo?.tipo === 'comprar') this.andamento.voltar();
       this.scene.restart({ andamento: this.andamento });
     });
+  }
+
+  protected override get comTranca(): boolean {
+    return false;
+  }
+
+  protected override get comVoltarAoInicio(): boolean {
+    return false;
   }
 
   /** Tudo o que muda no Bolicho redesenha a tela: é aqui que a aula percebe a compra. */

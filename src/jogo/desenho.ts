@@ -140,7 +140,7 @@ export function carregarIconesDosItens(cena: Phaser.Scene) {
 
 /** Retratos dos adversários e dos jogadores (public/retratos), na ordem em que aparecem na escolha do perfil. */
 export const IDS_RETRATO = [
-  ...['peao', 'capataz', 'tropeiro', 'castelhano', 'domador', 'posteiro', 'delegado', 'bolicheiro', 'juiz_de_paz', 'charlatao', 'agiota'],
+  ...['peao', 'capataz', 'tropeiro', 'castelhano', 'domador', 'posteiro', 'delegado', 'bolicheiro', 'juiz_de_paz', 'charlatao', 'agiota', 'escrivao', 'capinador', 'sao_tome', 'adagueiro', 'estancieiro'],
   ...['comadre', 'prenda', 'tropeira', 'campeira', 'benzedeira', 'lavadeira', 'professora'],
   ...['cavalo', 'cusco', 'quero_quero', 'capivara', 'touro', 'ovelha', 'graxaim', 'coruja'],
   ...['boitata', 'teiniagua', 'lobisomem', 'mula_sem_cabeca', 'noiva_da_serra', 'fantasma_tropeiro', 'baile_dos_enforcados', 'mae_dagua', 'porca_dos_sete_leitoes'],

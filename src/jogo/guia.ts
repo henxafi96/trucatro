@@ -1,12 +1,18 @@
 import {
   PRECO_FERRARIA,
   PRECO_TIRAR_CARTA,
+  PRECO_TRANCA,
   AMULETOS,
   BARALHOS,
   CAUSOS,
   CHEFES,
+  NEMESES,
+  PAGO_DA_VOLTA,
+  PAGO_DO_NEMESIS,
+  FATOR_META_NEMESIS,
   GEADAS,
   PAGOS_ASSOMBRADOS,
+  GANA_BLEFE,
   GANA_POR_CANTO,
   IDS_AMULETOS,
   IDS_BARALHOS,
@@ -16,16 +22,22 @@ import {
   MAX_CAUSOS,
   METAS,
   METAS_ASSOMBRACAO,
+  PARTE_PAGOU_PARA_VER,
+  FATOR_META_PAGOU,
   NOME_MALA,
   PATROES,
   ASSOMBRACOES,
   PRECO_BENZEDURA,
+  PRECO_POR_NIVEL,
   PRECO_CAUSO,
   PRECO_MALA,
   TIPOS_MALA,
   TOTAL_PAGOS,
 } from '../regras';
-import { DESCRICAO_MARCA, NOME_MARCA, NOME_RARIDADE } from './textos';
+import { BENZEDURAS } from '../regras';
+import { DESCRICAO_MARCA, NOME_BENZEDURA, NOME_MARCA, NOME_RARIDADE, descricaoBenzedura } from './textos';
+
+const metaDaMesa = (base: number) => Math.round(base * FATOR_META_PAGOU);
 
 /**
  * Conteúdo do "Como jogar". Cada tema é uma lista de parágrafos; a tela divide em páginas
@@ -93,6 +105,9 @@ export const GUIA: TemaGuia[] = [
       'Quando o adversário corre do seu canto, você venceu: o canto conta para a Gana, para o Lastro do envido e para os amuletos, no nível que já estava aceito. Envido corrido conta envido; real envido corrido em cima de envido conta só o envido; truco corrido conta truco; vale quatro corrido conta retruco. Só as marcas do envido ficam para o envido querido.',
       '## Raiva do adversário',
       'Cada vez que o adversário corre de um canto seu, ele fica mais brabo (até 3) e passa a querer com jogo pior. Cada vez que ele quer, desabafa e a raiva baixa um. A raiva aparece ao lado do retrato dele e zera a cada mesa.',
+      '## Fama de trucador',
+      'Quem canta truco, retruco ou vale quatro em quase toda mão fica falado. Contam as últimas 20 mãos: com 18 trucadas a fama é 1, com 19 é 2 e com 20 é 3. No começo da corrida, ela aparece depois de 5 mãos trucadas seguidas. Com fama, o adversário acredita menos no seu truco, paga mais para ver e retruca mais. Trucando menos, a fama baixa.',
+      'Ela aparece ao lado do retrato dele, passa de uma mesa para a outra e só vale na corrida sozinho.',
       '## Subir',
       'Em vez de responder, cantar algo mais alto. Isso aceita o canto anterior e devolve a decisão ao outro.',
     ],
@@ -149,9 +164,11 @@ export const GUIA: TemaGuia[] = [
       'Os tentos que você marcou na mão (truco, envido, flor...). Cada um vale 20.',
       '## Gana',
       `O multiplicador. Começa em 1, ganha +1 se você vencer a mão e sobe com cada canto que você vence (querido, corrido ou flor): envido e truco +${G.envido}; real envido, retruco e flor +${G.flor}; falta envido, contraflor e vale quatro +${G.vale_quatro}.`,
-      '## Jogadas especiais',
-      'Vaza seca: vencer a mão nas duas primeiras vazas. Parda vencida: vencer a mão com alguma vaza parda. Elas contam para as benzeduras.',
-      'Exemplo: você venceu com espadão e um 3 (lastro 34) e ganhou o envido com 30 (+30 de lastro), fez 5 tentos e venceu envido, retruco e a mão (Gana 1 + 1 de vencer a mão + 1 do envido + 2 do retruco = 5). Glória = (64 + 5 × 20) × 5 = 820.',
+      '## Pagou para ver',
+      `Canto aceito e vencido por você (o adversário disse "quero", ou você disse, e você levou) ainda multiplica a Gana por ${String(1 + PARTE_PAGOU_PARA_VER).replace('.', ',')}, depois dos amuletos. Vale para truco, retruco, vale quatro, envido, real envido, falta envido, flor contra flor e contraflor. Dois na mesma mão dão ×${1 + 2 * PARTE_PAGOU_PARA_VER}. Canto corrido (também quando ele quer e depois vai ao baralho) e flor sem resposta não contam.`,
+      '## Blefe',
+      `Quando o adversário corre do seu truco ou do seu envido, mas ganharia se pagasse para ver, é blefe: +${GANA_BLEFE} de Gana. No truco, vale o que aconteceria com as cartas abertas e todos jogando o melhor possível; no envido, valem os pontos. O jogo só conta o blefe no fim da mão, para não entregar as cartas dele. O Blefe tem a sua benzedura.`,
+      'Exemplo: você venceu com espadão e um 3 (lastro 34) e ganhou o envido com 30 (+30 de lastro), fez 5 tentos e venceu envido, retruco e a mão, os dois cantos aceitos (Gana 1 + 1 de vencer a mão + 1 do envido + 2 do retruco = 5, vezes 2 do Pagou para ver = 10). Glória = (64 + 5 × 20) × 10 = 1640.',
       'Durante a mão, o placar mostra "nesta mão: ~X", uma prévia sem os amuletos.',
     ],
   },
@@ -159,7 +176,7 @@ export const GUIA: TemaGuia[] = [
     titulo: 'A corrida e os pagos',
     paragrafos: [
       '## Pago',
-      `Cada etapa da corrida. São ${TOTAL_PAGOS}, e as metas sobem a cada um: o primeiro pede ${METAS[0]!.join(', ')} de Glória; o último, ${[...METAS[TOTAL_PAGOS - 1]!.slice(0, 2), METAS_ASSOMBRACAO[TOTAL_PAGOS]].join(', ')}. As Assombrações pedem mais que um Patrão.`,
+      `Cada etapa da corrida. São ${TOTAL_PAGOS}, e as metas sobem a cada um: o primeiro pede ${METAS[0]!.map(metaDaMesa).join(', ')} de Glória; o último, ${[...METAS[TOTAL_PAGOS - 1]!.slice(0, 2), METAS_ASSOMBRACAO[TOTAL_PAGOS]!].map(metaDaMesa).join(', ')}. As Assombrações pedem mais que um Patrão.`,
       '## Peão, Capataz e Patrão',
       'O Peão é honesto e quase não blefa. O Capataz blefa bastante. O Patrão joga bem e é o chefe do pago, com uma regra especial.',
       '## Pila',
@@ -180,6 +197,8 @@ export const GUIA: TemaGuia[] = [
       'A venda entre as mesas. Cada visita oferece 4 amuletos, 6 causos e benzeduras (pelo menos 2 de cada) e 1 mala de mascate. Toque num item para ler o que ele faz e comprar.',
       '## Benfeitorias',
       'Ao lado da mala fica uma benfeitoria: uma melhoria que vale até o fim da corrida, por 10 pila. Aparece uma por visita, e trocar a mercadoria não muda. Cada uma tem uma versão melhorada, que só aparece depois que você tem a primeira: Prateleira Nova e Cheia (mais amuletos à venda), Poço d\'Água e Açude (mais mates), Livro-Caixa e Cofre de Ferro (teto dos juros), Mascate Amigo e Compadre Mascate (troca de mercadoria mais barata), Capela e Igreja Matriz (benzeduras), Forja Própria e Ferreiro da Casa (serviços do baralho), Sesmaria e Sesmaria Grande (raros e épicos) e Mangueira e Mangueira de Pedra (vagas de amuleto).',
+      '## Tranca',
+      `"Trancar" guarda a mercadoria para a próxima visita, com os mesmos preços, e o que você já comprou continua vendido. Custa ${PRECO_TRANCA} pila, descontados no acerto da próxima mesa vencida. Dá para destrancar de graça até sentar à mesa, e trocar a mercadoria desfaz a tranca.`,
       '## Serviços',
       `No "Ver baralho" do Bolicho, toque numa carta para tirá-la do baralho (${PRECO_TIRAR_CARTA} pila na primeira vez, e 2 a mais a cada carta tirada; ao vencer o Patrão, volta ao preço do começo; o baralho não fica com menos de 20) ou para gravar nela a marca que você escolher na Ferraria (${PRECO_FERRARIA} pila). O topo mostra a chance de vir flor, o envido médio e as manilhas do baralho.`,
       '## Prêmio do Patrão',
@@ -191,7 +210,8 @@ export const GUIA: TemaGuia[] = [
       'Estilos: muitos amuletos pertencem a um estilo de jogo (envido, flor, truco, naipe ou miudeza). O segundo e o quarto amuleto do Bolicho costumam combinar com o estilo dos que você já tem, para as peças de uma build aparecerem juntas.',
       'Acabamentos: de vez em quando um amuleto do Bolicho vem com acabamento, que custa um pouco mais e soma ao efeito dele. Prateado dá +30 de Lastro, Dourado +2 de Gana e Encantado Gana ×1,5 em toda mão. O raro Assombrado não ocupa vaga.',
       '## Benzeduras',
-      `Por ${PRECO_BENZEDURA} pila, um canto ou jogada sobe de nível. Cada nível acima do 1 dá +15 de Lastro e +1 de Gana toda vez que você vencer aquele canto.`,
+      `Por ${PRECO_BENZEDURA} pila, uma das 5 benzeduras sobe de nível e fica assim até o fim da corrida. Cada nível que ela já tem acima do primeiro encarece a próxima em ${PRECO_POR_NIVEL} pila. Cada uma é de um jeito de jogar:`,
+      ...BENZEDURAS.map((b) => `${NOME_BENZEDURA[b]}. ${descricaoBenzedura(b).replace('\n', ' ')}`),
       '## Causos',
       `Por ${PRECO_CAUSO} pila. Uso único. Você guarda até ${MAX_CAUSOS}. Os que mudam cartas se usam na mesa, pelo botão Causos, no começo de uma mão: escolha cartas da sua mão, e elas mudam na hora e ficam assim no baralho. Para abrir vaga, toque num causo no Bolicho e venda (1 pila, ou 2 por uma visagem), ou descarte na mesa, pelo botão Causos, sem ganhar nada. Veja a lista em Causos.`,
       '## Malas de mascate',
@@ -227,7 +247,7 @@ export const GUIA: TemaGuia[] = [
   {
     titulo: 'Marcas nas cartas',
     paragrafos: [
-      'Marcas são melhorias gravadas em cartas do seu baralho. Aparecem como um selo colorido com a inicial no canto da carta. Vêm de malas de cartas, da Ferraria e dos causos de marca (Ferrador, Garimpeiro, Padre, Pedreiro, Vidraceiro e Mascarado).',
+      'Marcas são melhorias gravadas em cartas do seu baralho. Aparecem como um selo colorido com a inicial no canto da carta. Vêm de malas de cartas, da Ferraria e dos causos de marca (Ferrador, Garimpeiro, Padre, Pedreiro, Vidraceiro e Mascarado). O Causo do Guasqueiro copia uma marca para outra carta.',
       ...(Object.keys(NOME_MARCA) as (keyof typeof NOME_MARCA)[]).map((m) => `${NOME_MARCA[m]} (${m[0]!.toUpperCase()}): ${DESCRICAO_MARCA[m]}`),
       'Quando você vence um envido querido, as marcas das cartas que fizeram os pontos (as duas do naipe, ou a carta sozinha) disparam outra vez. Na flor vencida, disparam as três. Uma carta pode disparar na vaza e no envido na mesma mão.',
     ],
@@ -250,6 +270,17 @@ export const GUIA: TemaGuia[] = [
       ...PATROES.map((id) => `${CHEFES[id].nome}: ${CHEFES[id].regra}`),
       '## Assombrações',
       ...ASSOMBRACOES.map((id) => `${CHEFES[id].nome}: ${CHEFES[id].regra}`),
+    ],
+  },
+  {
+    titulo: 'Nêmesis',
+    paragrafos: [
+      `Uma vez por corrida, jogando sozinho, um rival que reparou na sua build toma o lugar do Capataz no pago ${PAGO_DO_NEMESIS}. Ele já aparece no caminho quando você chega ao pago.`,
+      'Quem vem depende do lado mais forte da sua build: amuletos, baralho, benzeduras e os cantos que você mais venceu. Nenhum deles desliga amuleto nem corta Glória.',
+      `A meta é ${Math.round((FATOR_META_NEMESIS - 1) * 100)}% maior que a do Capataz, e o prêmio da mesa é em dobro.`,
+      `Dá para fugir (pular) uma vez: ele volta no pago ${PAGO_DA_VOLTA}, no lugar do Capataz, e aí não dá para pular.`,
+      '## Quem pode vir',
+      ...NEMESES.map((id) => `${CHEFES[id].nome}: ${CHEFES[id].regra}`),
     ],
   },
   {

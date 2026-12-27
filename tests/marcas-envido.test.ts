@@ -52,9 +52,9 @@ describe('Marcas disparam no envido vencido', () => {
     const m = envidoEPerde([carta(7, 'copas', 'ferro'), carta(6, 'copas', 'benta'), carta(4, 'ouros')]);
     expect(m.vazas.every((v) => v.vencedor !== 0)).toBe(true);
     const g = calcularGloria(m, 0);
-    // Envido de 33: +33 Lastro; Ferro +20; envido +1 Gana; Benta +2 Gana.
+    // Envido de 33: +33 Lastro; Ferro +20; envido +1 Gana; Benta +2 Gana; envido aceito ×1,5.
     expect(g.lastro).toBe(33 + 20);
-    expect(g.gana).toBe(1 + 1 + 2);
+    expect(g.gana).toBe((1 + 1 + 2) * 1.5);
     expect(g.passos!.filter((p) => p.origem === 'marca').map((p) => p.nome)).toEqual([
       'Marca de Ferro no envido',
       'Marca Benta no envido',
@@ -70,8 +70,8 @@ describe('Marcas disparam no envido vencido', () => {
   it('Vidro dobra a Gana no fim', () => {
     const m = envidoEPerde([carta(7, 'copas', 'vidro'), carta(6, 'copas'), carta(4, 'ouros')]);
     const g = calcularGloria(m, 0);
-    expect(g.gana).toBe((1 + 1) * 2);
-    expect(g.passos!.at(-1)).toMatchObject({ origem: 'marca', nome: 'Marca de Vidro no envido', texto: '×2 Gana' });
+    expect(g.gana).toBe((1 + 1) * 2 * 1.5);
+    expect(g.passos!.at(-2)).toMatchObject({ origem: 'marca', nome: 'Marca de Vidro no envido', texto: '×2 Gana' });
   });
 
   it('envido não querido ou perdido não dispara', () => {
@@ -115,10 +115,11 @@ describe('Marcas da corrida no envido', () => {
     // Depois do envido, o jogador 0 vai ao baralho: perde a mão, mas venceu o envido.
     m.aplicar({ tipo: 'ir_ao_baralho' });
     const r = mesa.encerrarMao();
-    expect(r.efeitos?.map((e) => e.amuleto)).toEqual(expect.arrayContaining(['Marca de Ouro no envido', 'Marca de Vidro no envido']));
+    expect(r.efeitos?.map((e) => e.amuleto)).toEqual(expect.arrayContaining(['Marca de Ouro', 'Marca de Vidro no envido']));
     expect(c.baralho).not.toContain(vidro);
+    expect(r.passos!.filter((p) => p.quebrou)).toMatchObject([{ quebrou: vidro, nome: 'Marca de Vidro no envido' }]);
     mesa.gloria = mesa.metaGloria;
     c.concluirMesa();
-    expect(c.ultimaRecompensa?.marcas).toBe(2);
+    expect(c.ultimaRecompensa?.marcas).toBe(3);
   });
 });

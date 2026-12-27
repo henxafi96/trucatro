@@ -23,6 +23,13 @@ export interface Configuracoes {
    * era uma opção aberta a todos: não volte a usar, porque há aparelhos com ele ligado.
    */
   ferramentasDeTeste: boolean;
+  /** Teste: as próximas corridas sozinho usam a conta nova da Glória. Só vale com o modo de teste ligado. */
+  contaNova: boolean;
+  /**
+   * Teste: as próximas corridas sozinho usam a conta Dois montes da Glória. Só vale com o modo de teste ligado,
+   * e nunca junto com a conta nova (o menu troca entre as três contas).
+   */
+  doisMontes: boolean;
 }
 
 const CHAVE = 'trucatro.config.v1';
@@ -38,6 +45,8 @@ const PADRAO: Configuracoes = {
   minhaVoz: 'feminina',
   vibrar: true,
   ferramentasDeTeste: false,
+  contaNova: false,
+  doisMontes: false,
 };
 
 function carregar(): Configuracoes {

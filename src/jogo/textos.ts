@@ -1,5 +1,5 @@
 import { type Acabamento, type DefinicaoCauso, DESCRICAO_ACABAMENTO, NOME_ACABAMENTO } from '../regras';
-import { type Benzivel, type Canto, CHEFES, type Corrida, type Marca, type MotivoPontos, NOME_ADVERSARIO } from '../regras';
+import { type Benzedura, type Canto, type Conquista, CHEFES, type Corrida, type Marca, type MotivoPontos, NOME_ADVERSARIO } from '../regras';
 
 export const NOME_CANTO: Record<Canto, string> = {
   envido: 'Envido',
@@ -13,11 +13,40 @@ export const NOME_CANTO: Record<Canto, string> = {
   vale_quatro: 'Vale quatro',
 };
 
-export const NOME_BENZIVEL: Record<Benzivel, string> = {
+export const NOME_CONQUISTA: Record<Conquista, string> = {
   ...NOME_CANTO,
-  vaza_seca: 'Vaza seca',
-  parda_vencida: 'Parda vencida',
+  blefe: 'Blefe',
 };
+
+export const NOME_BENZEDURA: Record<Benzedura, string> = {
+  truco: 'Truco',
+  envido: 'Envido',
+  flor: 'Flor',
+  blefe: 'Blefe',
+  carteada: 'Carteada',
+};
+
+/** O que cada nível acima do 1 dá, em cada benzedura. */
+const DESCRICAO_BENZEDURA: Record<Benzedura, string> = {
+  truco: 'Quando você vence: truco +15 de Lastro e +1 de Gana; retruco +30 e +2; vale quatro +45 e +3.',
+  envido: 'Quando você vence: envido +15 de Lastro e +1 de Gana; real envido +30 e +2; falta envido +45 e +3.',
+  flor: 'Quando você vence: flor sem resposta +15 de Lastro e +1 de Gana; flor contra flor, contraflor e contraflor e o resto +45 e +3.',
+  blefe: '+60 de Lastro e +4 de Gana quando o adversário corre do seu truco ou envido tendo jogo para ganhar de você.',
+  carteada: '+30 de Lastro e +2 de Gana quando você vence a mão nas cartas, sem ninguém correr.',
+};
+
+/** A mesma conta em poucas palavras, para caber na mala. */
+export const RESUMO_BENZEDURA: Record<Benzedura, string> = {
+  truco: 'truco +15 de Lastro e +1 de Gana; retruco, o dobro; vale quatro, o triplo.',
+  envido: 'envido +15 de Lastro e +1 de Gana; real envido, o dobro; falta envido, o triplo.',
+  flor: 'flor +15 de Lastro e +1 de Gana; se ele também tem flor, o triplo.',
+  blefe: '+60 de Lastro e +4 de Gana quando o adversário corre com jogo para ganhar.',
+  carteada: '+30 de Lastro e +2 de Gana ao vencer a mão nas cartas.',
+};
+
+export function descricaoBenzedura(alvo: Benzedura): string {
+  return `Por nível acima do 1:\n${DESCRICAO_BENZEDURA[alvo]}`;
+}
 
 export const NOME_MOTIVO: Record<MotivoPontos, string> = {
   envido: 'envido',
@@ -44,9 +73,9 @@ export const NOME_MARCA: Record<Marca, string> = {
 
 export const DESCRICAO_MARCA: Record<Marca, string> = {
   ferro: '+20 de Lastro ao vencer vaza ou envido/flor com ela.',
-  ouro: '+2 pila ao vencer vaza ou envido/flor com ela.',
+  ouro: '3 pila quando a carta vem na sua mão, uma vez por mão.',
   benta: '+2 de Gana ao vencer vaza ou envido/flor com ela.',
-  pedra: 'Empata (em vez de perder) com a carta logo acima.',
+  pedra: 'Empata (em vez de perder) com as cartas até 3 degraus acima, e cada empate dá +2 de Gana.',
   coringa: 'Conta como qualquer naipe no envido e na flor.',
   vidro: '×2 de Gana ao vencer vaza ou envido/flor com ela, mas pode quebrar (1 em 4).',
 };

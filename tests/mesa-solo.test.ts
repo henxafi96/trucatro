@@ -31,7 +31,7 @@ function retrato(m: MesaSolo) {
   return JSON.parse(
     JSON.stringify({
       corrida: corrida.paraDados(),
-      placar: [mesa.gloria, mesa.tentosAdversario, mesa.tentosAdversarioAoVivo, mesa.mates, mesa.trocasGratis, mesa.raiva, mesa.avisoDaMao, mesa.resultado],
+      placar: [mesa.gloria, mesa.tentosAdversario, mesa.tentosAdversarioAoVivo, mesa.mates, mesa.trocasGratis, mesa.raiva, mesa.fama, mesa.avisoDaMao, mesa.resultado],
       maos: mesa.historico.map((h) => h.gloria),
       mao: mao && {
         cartas: [mao.cartasNaMao(0), mao.cartasNaMao(1), mao.cartasIniciais],
@@ -40,7 +40,7 @@ function retrato(m: MesaSolo) {
         vez: mao.quemDecide,
         acoes: mao.acoesValidas(),
         presa: mao.cartaPresa,
-        espiada: corrida.cartaEspiada(mao),
+        espiada: corrida.cartasEspiadas(mao),
       },
     }),
   );
@@ -52,14 +52,14 @@ function passo(m: MesaSolo, rnd: () => number) {
   const mao = mesa.maoAtual;
   if (!mao) return void m.darCartas();
   if (mao.terminada) return void m.encerrarMao();
-  if (mao.quemDecide === 1) return m.aplicar(botDaMesa(corrida.tipoMesa, corrida.chefeAtual, corrida.adversarioMedroso)(m.mao, m.sorteioDoBot(), { raiva: mesa.raiva }));
+  if (mao.quemDecide === 1) return m.aplicar(botDaMesa(corrida.tipoMesa, corrida.chefeAtual, corrida.adversarioMedroso)(m.mao, m.sorteioDoBot(), { raiva: mesa.raiva, fama: mesa.fama, correu: mesa.correuDoUltimoTruco }));
   for (let i = 0; i < corrida.causos.length; i++) {
     for (const ks of [[], [0], [1, 0], [2, 0, 1]]) {
       if (rnd() < 0.4 && corrida.podeUsarCauso(i, ks)) return void m.usarCauso(i, ks);
     }
   }
   if (corrida.podeDescartarCauso(0) && rnd() < 0.05) return void m.descartarCauso(0);
-  if (mesa.podeTrocar() && rnd() < 0.4) return m.trocarCartas(mao.cartasNaMao(0).slice(0, rnd() < 0.5 ? 1 : 2));
+  if (mesa.podeTrocar() && rnd() < 0.4) return m.trocarCartas(mao.cartasNaMao(0).slice(0, Math.min(mesa.limiteTroca, rnd() < 0.5 ? 1 : 2)));
   m.aplicar(botPeao(m.mao, rnd));
 }
 
@@ -74,7 +74,6 @@ function corridaMaluca(semente: number, chefe?: IdChefe): Corrida {
   c.amuletos = [...new Set(Array.from({ length: 5 }, () => um(IDS_AMULETOS)))].map((id: IdAmuleto) => ({ id }));
   c.causos = Array.from({ length: 6 }, () => um<IdCauso>(rnd() < 0.3 ? IDS_VISAGENS : IDS_CAUSOS));
   c.pila = 17;
-  c.ultimasConquistas = ['envido'];
   for (const marca of [undefined, ...MARCAS]) for (let k = 0; k < 3; k++) c.baralho.push(carta(1, 'espadas', marca), carta(4, 'copas', marca));
   return c;
 }

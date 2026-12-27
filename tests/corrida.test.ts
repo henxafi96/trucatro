@@ -21,7 +21,7 @@ describe('Corrida', () => {
     const c = new Corrida();
     expect(c.pago).toBe(1);
     expect(c.nomeAdversario).toBe('Peão');
-    expect(c.meta).toBe(210);
+    expect(c.meta).toBe(231);
     expect(c.pila).toBe(4);
   });
 
@@ -62,7 +62,7 @@ describe('Corrida', () => {
     expect(c.custoTroca).toBe(6);
     c.seguir();
     expect(c.nomeAdversario).toBe('Capataz');
-    expect(c.meta).toBe(METAS[0]![1]);
+    expect(c.meta).toBe(Math.round(METAS[0]![1] * 1.1));
   });
 
   it('volta ao Bolicho depois de seguir, com a mesma mercadoria, até sentar à mesa', () => {
@@ -191,5 +191,15 @@ describe('Diário da corrida', () => {
     c.escolherPrenda(2);
     expect(c.diario.mesas.at(-1)?.resultado).toBe('pulada');
     expect(c.diario.acoes.at(-1)).toContain('prenda: 10 pila');
+  });
+});
+
+describe('preço da benzedura', () => {
+  it('sobe 2 pila por nível que ela já tem, sem encarecer as outras', () => {
+    const c = new Corrida(aleatorioComSemente(1));
+    expect(c.precoDaBenzedura('truco')).toBe(3);
+    c.niveis.truco = 3;
+    expect(c.precoDaBenzedura('truco')).toBe(7);
+    expect(c.precoDaBenzedura('flor')).toBe(3);
   });
 });

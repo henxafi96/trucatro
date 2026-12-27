@@ -1,4 +1,4 @@
-import { type Aleatorio, type Carta, type Naipe, NAIPES, compararCartas, ehManilha, forca, lastro, mesmaCarta } from './cartas';
+import { type Aleatorio, type Carta, type Naipe, NAIPES, compararCartas, criarBaralho, ehManilha, forca, lastro, mesmaCarta, nomeCarta } from './cartas';
 import type { OpcoesEnvido } from './envido';
 import {
   GLORIA_POR_TENTO,
@@ -7,9 +7,11 @@ import {
   cartasGuardadas,
   envidoVencido,
   florVencida,
+  NOME_PAGOU_PARA_VER,
 } from './gloria';
 import type { Canto, LeituraDaMao, MotivoPontos } from './mao';
 import type { AjusteDaMao, ContextoDistribuicao, ContextoPontuacao } from './mesa';
+import { type EventoDupla, VistaDaDupla } from './mao-dupla';
 
 /**
  * Comum: efeito simples, para qualquer baralho. Incomum: efeito com condição ou ajuste pequeno de regra.
@@ -99,6 +101,8 @@ export interface ContextoAmuleto extends ContextoPontuacao {
   pila?: number;
   /** Baralho do jogador. */
   baralho?: readonly Carta[];
+  /** Conta nova da Glória, em teste (só a corrida sozinho). */
+  contaNova?: boolean;
 }
 
 /** Como terminou uma mesa vencida (amuletos que pagam ou crescem no fim da mesa). */
@@ -106,6 +110,7 @@ export interface InfoMesaVencida {
   tentosAdversario: number;
   matesSobrando: number;
   matesPorMesa: number;
+  /** Que chefe foi vencido, se a mesa era de um. */
   chefe?: 'patrao' | 'assombracao' | null;
 }
 
@@ -165,23 +170,22 @@ export interface DefinicaoAmuleto {
   trocaBaralhos?: boolean;
   /** Tentos a mais que o adversário precisa para fechar a mesa. */
   alvoExtra?: number;
-  /** Todo canto vencido usa o seu maior nível de benzedura. */
+  /** Toda benzedura vale o nível da mais alta. */
   benzeduraMaxima?: boolean;
   /** Pito do Saci. */
   saci?: boolean;
+  /** Mates que voltam ao fim da mão, sem passar do total da mesa (Cuia Cheia). */
+  matesDaMao?: (mao: LeituraDaMao) => number;
   /** Truco corrido vale o canto recusado, não o anterior. */
   trucoCorridoCheio?: boolean;
-  /** Ainda em teste: não aparece no Bolicho nem nas malas. */
-  emTeste?: boolean;
-  adversarioOusado?: boolean;
+  /** Regra que ainda não existe na mesa em dupla e trio: lá o Bolicho não oferece. */
+  soSozinho?: boolean;
   adversarioAbreFraco?: boolean;
   adversarioSemTruco?: boolean;
   sempreComAPalavra?: boolean;
   guardaCarta?: boolean;
   salvaMesa?: boolean;
-  sempreMao?: boolean;
   anulaChefe?: boolean;
-  luaCheia?: boolean;
   /** Mexe nas cartas ao dar cada mão, depois do chefe. */
   aoDarCartas?: (ctx: ContextoDistribuicao, sorteio: Aleatorio) => AjusteDaMao | void;
   /** Como mostrar o estado acumulado na ficha (padrão "+N"). */
@@ -233,16 +237,76 @@ function naipeMaisComum(baralho: readonly Carta[]): Naipe {
   return melhor;
 }
 
-/** Valores em teste, trocados pelo simulador (`PARAMS_TESTE.raiva = 2`). */
-export const PARAMS_TESTE: Record<string, number> = {};
-const PARAM = (k: string, padrao: number) => PARAMS_TESTE[k] ?? padrao;
-const maisForte = (cs: readonly Carta[], sinal = 1) => cs.reduce((m, c, i) => (sinal * (forca(c) - forca(cs[m]!)) > 0 ? i : m), 0);
+const BARALHO_PADRAO = criarBaralho();
+type Comparar = (minha: Carta, dele: Carta) => number;
+/** A carta mais forte da mão do adversário: a que ganha de mais cartas do jogador. */
+function maisForteDele(cs: readonly Carta[], comparar: Comparar = compararCartas): number {
+  const n = cs.map((c) => BARALHO_PADRAO.filter((x) => comparar(x, c) < 0).length);
+  return n.indexOf(Math.max(...n));
+}
+/** A carta mais fraca da mão do jogador: a que ganha de menos cartas. */
+function minhaMaisFraca(cs: readonly Carta[], comparar: Comparar = compararCartas): number {
+  const n = cs.map((c) => BARALHO_PADRAO.filter((x) => comparar(c, x) > 0).length);
+  return n.indexOf(Math.min(...n));
+}
 
 const arred = (x: number) => Math.round(x * 100) / 100;
 
 function cantosDoJogador(mao: LeituraDaMao): Canto[] {
   return mao.cantosVencidos.filter((c) => c.jogador === 0).map((c) => c.canto);
 }
+
+/** Venceu o envido, querido ou não, mesmo com um envido de 0 pontos. */
+const venceuEnvido = (mao: LeituraDaMao) => cantosDoJogador(mao).some((c) => ENVIDOS.includes(c));
+
+/** O adversário não quis o seu truco (no retruco e no vale quatro também). Ir ao baralho não conta. */
+const correuDoTruco = (mao: LeituraDaMao) => mao.eventos.some((e) => e.tipo === 'pontos' && e.jogador === 0 && e.motivo === 'truco_nao_querido');
+
+/** Você cantou o truco antes de jogar a sua primeira carta (em dupla, vale o seu canto e a sua carta). */
+function trucoNoEscuro(mao: LeituraDaMao): boolean {
+  const eu = mao instanceof VistaDaDupla ? mao.assento : null;
+  for (const e of mao.eventos as readonly EventoDupla[]) {
+    const meu = 'jogador' in e && (eu === null ? e.jogador === 0 : e.assento === eu);
+    if (!meu) continue;
+    if (e.tipo === 'jogou') return false;
+    if (e.tipo === 'cantou' && e.canto === 'truco') return true;
+  }
+  return false;
+}
+
+/** O primeiro canto de envido da mão saiu depois da primeira vaza (só a Sanfona Encantada deixa). */
+export function envidoTardio(mao: LeituraDaMao): boolean {
+  let houveVaza = false;
+  for (const e of mao.eventos) {
+    if (e.tipo === 'vaza') houveVaza = true;
+    else if (e.tipo === 'cantou' && ENVIDOS.includes(e.canto)) return houveVaza;
+  }
+  return false;
+}
+
+const numero = (x: number) => String(arred(x)).replace('.', ',');
+
+/** Multiplica a Gana por `x` (1 = não fez nada). */
+function multiplicar(p: PontuacaoEmAndamento, x: number): string | null {
+  if (x === 1) return null;
+  p.gana *= x;
+  return `×${numero(x)} Gana`;
+}
+function somarGana(p: PontuacaoEmAndamento, x: number): string | null {
+  if (!x) return null;
+  p.gana += x;
+  return `+${numero(x)} Gana`;
+}
+function somarLastro(p: PontuacaoEmAndamento, x: number): string | null {
+  if (!x) return null;
+  p.lastro += x;
+  return `+${numero(x)} Lastro`;
+}
+/** Soma ao estado dos amuletos que crescem e devolve o total (já contando esta mão). */
+const crescer = (eu: AmuletoNaCorrida, mais: number) => {
+  if (mais) eu.estado = (eu.estado ?? 0) + mais;
+  return eu.estado ?? 0;
+};
 
 export type IdAmuleto =
   | 'cuia_do_vo'
@@ -352,22 +416,36 @@ export type IdAmuleto =
   | 'benzedeira_de_mao_cheia'
   | 'porteira_aberta'
   | 'arca_do_tropeiro'
-  | 'canha_braba'
+  | 'trova_de_desafio'
+  | 'caderneta_de_versos'
+  | 'cuia_cheia'
+  | 'laco_de_tentos'
+  | 'canteiro_da_vo'
+  | 'flor_prensada'
+  | 'ramo_de_arruda'
+  | 'flor_grauda'
+  | 'truco_no_escuro'
+  | 'conversa_mole'
+  | 'mascara_de_couro'
+  | 'guampa_lavrada'
+  | 'surrao_de_couro'
+  | 'funda_de_couro'
+  | 'formigueiro'
+  | 'piquete'
+  | 'cria_guaxa'
+  | 'saideira'
   | 'caixa_de_marimbondo'
   | 'sinuelo'
   | 'bocal'
   | 'fio_do_bigode'
   | 'carta_na_manga'
+  | 'leitao_de_barro'
   | 'breve_de_sao_bento'
-  | 'saideira'
-  | 'banco_de_cepo'
-  | 'cruz_missioneira'
   | 'fieira_de_dentes'
+  | 'cruz_missioneira'
   | 'brasa_do_boitata'
   | 'veu_da_noiva'
-  | 'convite_do_baile'
-  | 'leitao_de_barro'
-  | 'pelo_do_lobisomem';
+  | 'convite_do_baile';
 
 export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   cuia_do_vo: {
@@ -1112,7 +1190,7 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   terco_da_vo: {
     nome: 'Terço da Vó',
-    descricao: 'Benzeduras custam 2 pila em vez de 3.',
+    descricao: 'Benzeduras custam 1 pila a menos.',
     raridade: 'incomum',
     preco: 5,
     precoBenzedura: 2,
@@ -1354,11 +1432,13 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   sanfona_encantada: {
     nome: 'Sanfona Encantada',
-    descricao: 'Você pode cantar envido em qualquer vaza, antes de jogar a sua carta, mesmo com truco aceito.',
+    descricao:
+      'Você pode cantar envido em qualquer vaza, antes de jogar a sua carta, mesmo com truco aceito. Envido vencido depois da primeira vaza dá Gana ×4.',
     raridade: 'epico',
     preco: 12,
     estilos: ['envido'],
     envidoQualquerVaza: true,
+    pontuar: (p, { mao }) => multiplicar(p, venceuEnvido(mao) && envidoTardio(mao) ? 4 : 1),
   },
   flor_do_pampa: {
     nome: 'Flor do Pampa',
@@ -1561,7 +1641,7 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   benzedeira_de_mao_cheia: {
     nome: 'Benzedeira de Mão Cheia',
-    descricao: 'Todo canto e jogada que você vence usa o seu maior nível de benzedura.',
+    descricao: 'Todas as suas benzeduras valem o nível da mais alta.',
     raridade: 'lendario',
     preco: 16,
     benzeduraMaxima: true,
@@ -1581,149 +1661,297 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
     vagasAmuletos: 2,
   },
 
-  // ---------- Em teste: regras, adversário e assombrações ----------
-  canha_braba: {
-    nome: 'Canha Braba',
-    descricao: 'O adversário aceita mais os seus trucos, mas truco querido que você vence dá Gana ×2.',
-    raridade: 'raro', preco: 8, estilos: ['truco'], emTeste: true,
-    adversarioOusado: true,
+  // ---------- Builds: envido ----------
+  trova_de_desafio: {
+    nome: 'Trova de Desafio',
+    descricao: 'Vencer o envido com 27 pontos ou mais dá Gana ×3.',
+    raridade: 'epico',
+    preco: 12,
+    estilos: ['envido'],
+    pontuar: (p, { mao }) => multiplicar(p, envidoVencido(mao, 0) >= 27 ? 3 : 1),
+  },
+  caderneta_de_versos: {
+    nome: 'Caderneta de Versos',
+    descricao: 'Cada envido que você vence dá +0,8 Gana permanente.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['envido'],
+    mostrarEstado: (n) => `+${numero(n * 0.8)}`,
+    pontuar: (p, { mao }, eu) => somarGana(p, arred(crescer(eu, venceuEnvido(mao) ? 1 : 0) * 0.8)),
+  },
+  cuia_cheia: {
+    nome: 'Cuia Cheia',
+    descricao: 'Vencer o envido devolve 1 mate, sem passar do total da mesa.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['envido'],
+    matesDaMao: (mao) => (venceuEnvido(mao) ? 1 : 0),
+    // Só avisa na contagem: quem devolve o mate é a mesa.
+    pontuar: (_p, { mao, matesRestantes, matesPorMesa }) => (venceuEnvido(mao) && matesRestantes < matesPorMesa ? '+1 mate' : null),
+  },
+  laco_de_tentos: {
+    nome: 'Laço de Tentos',
+    descricao: 'Cada envido que você vence dá +6 de Lastro permanente.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['envido'],
+    mostrarEstado: (n) => `+${n * 6}`,
+    pontuar: (p, { mao }, eu) => somarLastro(p, crescer(eu, venceuEnvido(mao) ? 1 : 0) * 6),
+  },
+
+  // ---------- Builds: flor ----------
+  canteiro_da_vo: {
+    nome: 'Canteiro da Vó',
+    descricao: 'Cada flor que você vence dá +0,3 Gana permanente.',
+    raridade: 'raro',
+    preco: 9,
+    estilos: ['flor'],
+    mostrarEstado: (n) => `+${numero(n * 0.3)}`,
+    pontuar: (p, { mao }, eu) => somarGana(p, arred(crescer(eu, florVencida(mao, 0) ? 1 : 0) * 0.3)),
+  },
+  flor_prensada: {
+    nome: 'Flor Prensada',
+    descricao: 'Cada flor que você vence dá +10 de Lastro permanente.',
+    raridade: 'raro',
+    preco: 9,
+    estilos: ['flor'],
+    mostrarEstado: (n) => `+${n * 10}`,
+    pontuar: (p, { mao }, eu) => somarLastro(p, crescer(eu, florVencida(mao, 0) ? 1 : 0) * 10),
+  },
+  ramo_de_arruda: {
+    nome: 'Ramo de Arruda',
+    descricao: 'Cada sota, cavalo ou rei na flor que você vence dá +2 Gana.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['flor'],
+    pontuar: (p, { mao }) => somarGana(p, florVencida(mao, 0) ? 2 * mao.cartasIniciais[0].filter(figura).length : 0),
+  },
+  flor_grauda: {
+    nome: 'Flor Graúda',
+    descricao: 'Vencer a flor com 30 pontos ou mais dá +8 Gana.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['flor'],
+    pontuar: (p, { mao }) => somarGana(p, florVencida(mao, 0) >= 30 ? 8 : 0),
+  },
+
+  // ---------- Builds: blefe ----------
+  truco_no_escuro: {
+    nome: 'Truco no Escuro',
+    descricao: 'Cantar truco antes de jogar a sua primeira carta e vencer a mão dá Gana ×2.',
+    raridade: 'epico',
+    preco: 13,
+    estilos: ['truco'],
+    pontuar: (p, { mao }) => multiplicar(p, mao.vencedor === 0 && trucoNoEscuro(mao) ? 2 : 1),
+  },
+  conversa_mole: {
+    nome: 'Conversa Mole',
+    descricao: 'Cada vez que o adversário corre do seu truco, +0,8 Gana permanente.',
+    raridade: 'raro',
+    preco: 9,
+    estilos: ['truco'],
+    mostrarEstado: (n) => `+${numero(n * 0.8)}`,
+    pontuar: (p, { mao }, eu) => somarGana(p, arred(crescer(eu, correuDoTruco(mao) ? 1 : 0) * 0.8)),
+  },
+  mascara_de_couro: {
+    nome: 'Máscara de Couro',
+    descricao: 'Se o adversário correu do seu truco e você não tinha manilha nem 3, Gana ×3.',
+    raridade: 'raro',
+    preco: 9,
+    estilos: ['truco'],
+    pontuar: (p, { mao }) => multiplicar(p, correuDoTruco(mao) && mao.cartasIniciais[0].every((c) => !ehManilha(c) && c.numero !== 3) ? 3 : 1),
+  },
+
+  // ---------- Builds: cartas guardadas ----------
+  guampa_lavrada: {
+    nome: 'Guampa Lavrada',
+    descricao: 'Começa em Gana ×1, e cada carta guardada (na mão quando o outro corre) soma 0,02 a esse multiplicador, permanente.',
+    raridade: 'epico',
+    preco: 13,
+    estilos: ['truco'],
+    mostrarEstado: (n) => `×${numero(1 + n * 0.02)}`,
+    pontuar: (p, { mao }, eu) => multiplicar(p, arred(1 + crescer(eu, cartasGuardadas(mao, 0).length) * 0.02)),
+  },
+  surrao_de_couro: {
+    nome: 'Surrão de Couro',
+    descricao: 'Cada carta guardada (na mão quando o outro corre) dá +3 de Lastro permanente.',
+    raridade: 'raro',
+    preco: 9,
+    estilos: ['truco'],
+    mostrarEstado: (n) => `+${n * 3}`,
+    pontuar: (p, { mao }, eu) => somarLastro(p, crescer(eu, cartasGuardadas(mao, 0).length) * 3),
+  },
+
+  // ---------- Builds: miudeza ----------
+  funda_de_couro: {
+    nome: 'Funda de Couro',
+    descricao: 'Cada 4, 5 ou 6 que veio na sua mão dá Gana ×1,5, jogado ou não.',
+    raridade: 'epico',
+    preco: 13,
+    estilos: ['miudeza'],
+    pontuar: (p, { mao }) => multiplicar(p, 1.5 ** mao.cartasIniciais[0].filter(miuda).length),
+  },
+  formigueiro: {
+    nome: 'Formigueiro',
+    descricao: 'Cada 4, 5 ou 6 que você joga dá +0,5 Gana permanente.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['miudeza'],
+    mostrarEstado: (n) => `+${numero(n * 0.5)}`,
+    pontuar: (p, { mao }, eu) => somarGana(p, crescer(eu, cartasJogadas(mao).filter(miuda).length) * 0.5),
+  },
+  piquete: {
+    nome: 'Piquete',
+    descricao: 'Dois ou mais 4, 5 e 6 na sua mão dão +5 Gana.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['miudeza'],
+    pontuar: (p, { mao }) => somarGana(p, mao.cartasIniciais[0].filter(miuda).length >= 2 ? 5 : 0),
+  },
+  cria_guaxa: {
+    nome: 'Cria Guaxa',
+    descricao: 'Cada 4, 5 ou 6 guardado (na mão quando o outro corre) dá +20 de Lastro e +2 Gana.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['miudeza'],
     pontuar: (p, { mao }) => {
-      if (!mao.cantosVencidos.some((c) => c.jogador === 0 && c.querido && TRUCOS.includes(c.canto))) return null;
-      p.gana *= 2;
-      return 'Gana ×2';
+      const n = cartasGuardadas(mao, 0).filter(miuda).length;
+      if (!n) return null;
+      p.lastro += 20 * n;
+      p.gana += 2 * n;
+      return `+${20 * n} Lastro, +${2 * n} Gana`;
+    },
+  },
+
+  // ---------- Regras, adversário e assombrações ----------
+  saideira: {
+    nome: 'Saideira',
+    descricao: 'Fechando a mão com as duas primeiras vazas, a carta que sobrou também dá o Lastro dela.',
+    raridade: 'comum',
+    preco: 4,
+    pontuar: (p, { mao }) => {
+      if (mao.vencedor !== 0 || mao.motivoFim !== 'vazas' || mao.vazas.length !== 2 || mao.vazas.some((v) => v.vencedor !== 0)) return null;
+      const c = mao.cartasNaMao(0)[0];
+      return c ? somarLastro(p, lastro(c)) : null;
     },
   },
   caixa_de_marimbondo: {
     nome: 'Caixa de Marimbondo',
     descricao: '+1 Gana por nível de raiva do adversário (até +3).',
-    raridade: 'incomum', preco: 6, estilos: ['truco'], emTeste: true,
-    pontuar: (p, { raiva }) => {
-      if (!raiva) return null;
-      p.gana += PARAM('raiva', 1) * raiva;
-      return `+${PARAM('raiva', 1) * raiva} Gana`;
-    },
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['truco'],
+    soSozinho: true,
+    pontuar: (p, { raiva }) => somarGana(p, raiva ?? 0),
   },
   sinuelo: {
     nome: 'Sinuelo',
     descricao: 'Quando o adversário abre a mão, ele sai com a carta mais fraca dele.',
-    raridade: 'incomum', preco: 6, emTeste: true,
+    raridade: 'incomum',
+    preco: 6,
+    soSozinho: true,
     adversarioAbreFraco: true,
   },
   bocal: {
     nome: 'Bocal',
     descricao: 'Só você pode cantar o primeiro truco da mão.',
-    raridade: 'incomum', preco: 6, estilos: ['truco'], emTeste: true,
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['truco'],
+    soSozinho: true,
     adversarioSemTruco: true,
   },
   fio_do_bigode: {
     nome: 'Fio do Bigode',
-    descricao: 'A palavra do truco é sempre sua: depois que ele aceita, você mesmo pode subir para retruco e vale quatro.',
-    raridade: 'raro', preco: 8, estilos: ['truco'], emTeste: true,
+    descricao: 'Depois que ele aceita o seu truco, você mesmo pode subir para retruco e vale quatro.',
+    raridade: 'incomum',
+    preco: 7,
+    estilos: ['truco'],
+    soSozinho: true,
     sempreComAPalavra: true,
   },
   carta_na_manga: {
     nome: 'Carta na Manga',
     descricao: 'A carta mais forte que sobrar na sua mão fica com você na mão seguinte da mesa.',
-    raridade: 'raro', preco: 8, emTeste: true,
+    raridade: 'raro',
+    preco: 8,
+    soSozinho: true,
     guardaCarta: true,
+  },
+  leitao_de_barro: {
+    nome: 'Leitão de Barro',
+    descricao: 'A cada 2 vazas que você vence na mesa, o adversário perde 1 tento.',
+    raridade: 'raro',
+    preco: 8,
+    tentosAdversario: (mao, tentos, anteriores) => {
+      const vazas = (ms: readonly LeituraDaMao[]) => ms.reduce((s, m) => s + cartasVencedoras(m).length, 0);
+      return tentos - (Math.floor(vazas([...anteriores, mao]) / 2) - Math.floor(vazas(anteriores) / 2));
+    },
   },
   breve_de_sao_bento: {
     nome: 'Breve de São Bento',
-    descricao: 'Se o adversário ia fechar a mesa e você já fez 3/4 da Glória, ele volta para 6 tentos. Depois o breve se desfaz.',
-    raridade: 'raro', preco: 9, emTeste: true,
+    descricao: 'Se o adversário ia fechar a mesa e você já fez 3/4 da Glória, ele volta para a metade dos tentos. Depois o breve se desfaz.',
+    raridade: 'raro',
+    preco: 9,
+    soSozinho: true,
     salvaMesa: true,
-  },
-  saideira: {
-    nome: 'Saideira',
-    descricao: 'Quando você fecha a mão vencendo as duas primeiras vazas, a carta que sobrou também pontua, com Lastro e marca.',
-    raridade: 'comum', preco: 4, emTeste: true,
-    pontuar: (p, { mao }) => {
-      if (mao.vencedor !== 0 || mao.motivoFim !== 'vazas' || mao.vazas.length !== 2 || mao.vazas.some((v) => v.vencedor !== 0)) return null;
-      const c = mao.cartasNaMao(0)[0];
-      if (!c) return null;
-      const l = lastro(c) + (c.marca === 'ferro' ? 20 : 0);
-      p.lastro += l;
-      if (c.marca === 'benta') p.gana += 2;
-      if (c.marca === 'vidro') p.gana *= 2;
-      return `+${l} Lastro`;
-    },
-  },
-  banco_de_cepo: {
-    nome: 'Banco de Cepo',
-    descricao: 'Você é sempre o mão (os empates são seus), e é o adversário que abre toda mão.',
-    raridade: 'lendario', preco: 16, estilos: ['envido', 'parda'], emTeste: true,
-    sempreMao: true,
-  },
-  cruz_missioneira: {
-    nome: 'Cruz Missioneira',
-    descricao: 'A regra especial dos Patrões e das Assombrações não vale na sua mesa.',
-    raridade: 'lendario', preco: 14, emTeste: true,
-    anulaChefe: true,
   },
   fieira_de_dentes: {
     nome: 'Fieira de Dentes',
     descricao: '+1 Gana permanente por Patrão vencido e +2 por Assombração.',
-    raridade: 'raro', preco: 9, emTeste: true,
+    raridade: 'raro',
+    preco: 9,
     aoVencerMesa: (eu, { chefe }) => {
       if (chefe) eu.estado = (eu.estado ?? 0) + (chefe === 'assombracao' ? 2 : 1);
     },
-    pontuar: (p, _ctx, eu) => {
-      if (!eu.estado) return null;
-      p.gana += eu.estado;
-      return `+${eu.estado} Gana`;
-    },
+    pontuar: (p, _ctx, eu) => somarGana(p, eu.estado ?? 0),
+  },
+  cruz_missioneira: {
+    nome: 'Cruz Missioneira',
+    descricao: 'A regra especial dos Patrões e das Assombrações não vale na sua mesa.',
+    raridade: 'lendario',
+    preco: 16,
+    soSozinho: true,
+    anulaChefe: true,
   },
   brasa_do_boitata: {
     nome: 'Brasa do Boitatá',
     descricao: 'No começo de cada mão, a cobra leva a carta mais forte do adversário e ele compra outra.',
-    raridade: 'lendario', preco: 18, emTeste: true,
-    aoDarCartas: ({ minhas, dele, restoDele, invertida }) => {
-      const i = maisForte(dele, invertida ? -1 : 1);
+    raridade: 'lendario',
+    preco: 18,
+    soSozinho: true,
+    aoDarCartas: ({ minhas, dele, restoDele, comparar }) => {
       // O chefe pode ter dado ao jogador uma carta que ainda está neste monte.
       const k = restoDele?.findIndex((c) => !minhas.some((m) => mesmaCarta(m, c))) ?? -1;
-      if (k >= 0) dele[i] = restoDele!.splice(k, 1)[0]!;
+      if (k < 0) return;
+      dele[maisForteDele(dele, comparar)] = restoDele!.splice(k, 1)[0]!;
+      return { aviso: 'A Brasa levou a melhor carta dele!' };
     },
   },
   veu_da_noiva: {
     nome: 'Véu da Noiva',
     descricao: 'A carta mais forte do adversário só pode sair na última vaza.',
-    raridade: 'lendario', preco: 18, emTeste: true,
-    aoDarCartas: ({ dele, invertida }) => ({ presaDele: maisForte(dele, invertida ? -1 : 1) }),
+    raridade: 'lendario',
+    preco: 18,
+    soSozinho: true,
+    aoDarCartas: ({ dele, comparar }) => ({ presaDele: maisForteDele(dele, comparar) }),
   },
   convite_do_baile: {
     nome: 'Convite do Baile',
     descricao: 'No começo de cada mão, a sua carta mais fraca troca de lugar com uma carta sorteada do adversário.',
-    raridade: 'lendario', preco: 18, emTeste: true,
-    aoDarCartas: ({ indiceMao, minhas, dele }, sorteio) => {
-      if (PARAM('baile', 1) === 2 && indiceMao % 2 !== 0) return;
-      const i = maisForte(minhas, -1);
+    raridade: 'lendario',
+    preco: 18,
+    soSozinho: true,
+    aoDarCartas: ({ minhas, dele, comparar }, sorteio) => {
+      const i = minhaMaisFraca(minhas, comparar);
       const k = Math.floor(sorteio() * dele.length);
-      [minhas[i], dele[k]] = [dele[k]!, minhas[i]!];
-    },
-  },
-  leitao_de_barro: {
-    nome: 'Leitão de Barro',
-    descricao: 'A cada 2 vazas que você vence na mesa, o adversário perde 1 tento.',
-    raridade: 'raro', preco: 8, emTeste: true,
-    tentosAdversario: (mao, tentos, anteriores) => {
-      const n = (ms: readonly LeituraDaMao[]) => ms.reduce((s, m) => s + cartasVencedoras(m).length, 0);
-      const cada = PARAM('leitao', 2);
-      return tentos - (Math.floor(n([...anteriores, mao]) / cada) - Math.floor(n(anteriores) / cada));
-    },
-  },
-  pelo_do_lobisomem: {
-    nome: 'Pelo do Lobisomem',
-    descricao: 'A primeira mão de cada mesa é de lua cheia: as fracas vencem as fortes, para os dois. Vencendo essa mão, Gana ×3.',
-    raridade: 'raro', preco: 8, estilos: ['miudeza'], emTeste: true,
-    luaCheia: true,
-    pontuar: (p, { mao, indiceMao }) => {
-      if (mao.vencedor !== 0 || indiceMao !== 0) return null;
-      p.gana *= 3;
-      return 'Gana ×3';
+      const [dada, recebida] = [minhas[i]!, dele[k]!];
+      minhas[i] = recebida;
+      dele[k] = dada;
+      return { aviso: `Convite do Baile: você deu ${nomeCarta(dada)} e recebeu ${nomeCarta(recebida)}.`, permuta: { dada, recebida } };
     },
   },
 };
-export const EM_TESTE = (Object.keys(AMULETOS) as IdAmuleto[]).filter((id) => AMULETOS[id].emTeste);
 export const IDS_AMULETOS = Object.keys(AMULETOS) as IdAmuleto[];
 export const MAX_AMULETOS = 5;
 
@@ -1743,12 +1971,35 @@ export function aplicarAmuletos(
   base: ResumoGloria,
   ctx: ContextoAmuleto,
 ): ResumoGloria & { efeitos: PontuacaoEmAndamento['efeitos']; passos: PassoPontuacao[] } {
-  const p: PontuacaoEmAndamento = { lastro: base.lastro, gana: base.gana, efeitos: [...(base.efeitos ?? [])] };
-  const passos: PassoPontuacao[] = [...(base.passos ?? [])];
+  // O Pagou para ver vale depois dos amuletos: sai da base e volta no fim.
+  const { pagou } = base;
+  const p: PontuacaoEmAndamento = { lastro: base.lastro, gana: pagou?.ganaAntes ?? base.gana, efeitos: [...(base.efeitos ?? [])] };
+  let passos: PassoPontuacao[] = [...(base.passos ?? [])];
+  const ondePagou = passos.findIndex((x) => x.origem === 'pagou');
+  if (pagou && ondePagou >= 0) {
+    passos = [...passos.slice(0, ondePagou), ...passos.slice(ondePagou + 1).map((x) => ({ ...x, gana: pagou.ganaAntes }))];
+  }
+  const vezes = (x: number) => `×${String(arred(x)).replace('.', ',')} Gana`;
+  const passoDaConta = (nome: string, texto: string) => {
+    p.efeitos.push({ amuleto: nome, texto });
+    passos.push({ origem: 'conta', nome, texto, lastro: p.lastro, gana: Math.round(p.gana * 100) / 100, tentos: base.tentos });
+  };
+  // Conta nova: os × dos amuletos não multiplicam um ao outro; juntam (x − 1) e entram de uma vez no fim.
+  let somaDosX = 1;
+  const guardarX = (antes: number, texto: string | null) => {
+    if (!ctx.contaNova || !texto?.includes('×')) return texto;
+    somaDosX += p.gana / antes - 1;
+    p.gana = antes;
+    return texto;
+  };
   for (const a of ctx.amuletos) {
     const def = definicao(a.id);
-    const textos = [def.pontuar?.(p, ctx, a), aplicarAcabamento(p, a)];
-    for (const texto of textos) {
+    let antes = p.gana;
+    const doAmuleto = guardarX(antes, def.pontuar?.(p, ctx, a) ?? null);
+    const ganaDoAmuleto = p.gana;
+    antes = p.gana;
+    const doAcabamento = guardarX(antes, aplicarAcabamento(p, a));
+    for (const [texto, gana] of [[doAmuleto, ganaDoAmuleto], [doAcabamento, p.gana]] as const) {
       if (!texto) continue;
       p.efeitos.push({ amuleto: def.nome, texto });
       passos.push({
@@ -1757,10 +2008,30 @@ export function aplicarAmuletos(
         idAmuleto: a.id,
         texto,
         lastro: p.lastro,
-        gana: Math.round(p.gana * 100) / 100,
+        gana: Math.round((ctx.contaNova ? gana : p.gana) * 100) / 100,
         tentos: base.tentos,
       });
     }
+  }
+  if (somaDosX !== 1) {
+    p.gana *= somaDosX;
+    passoDaConta('Soma dos ×', vezes(somaDosX));
+  }
+  if (ctx.contaNova && ctx.mao.vencedor === 0) {
+    const queridos = ctx.mao.cantosVencidos.filter((c) => c.jogador === 0 && c.querido);
+    const truco = X_TRUCO_ACEITO.find(([canto]) => queridos.some((c) => c.canto === canto));
+    if (truco) {
+      p.gana *= truco[1];
+      passoDaConta(truco[2], vezes(truco[1]));
+    }
+  }
+  let ganaAntesDePagar = 0;
+  if (pagou) {
+    ganaAntesDePagar = Math.round(p.gana * 100) / 100;
+    p.gana *= pagou.vezes;
+    const texto = vezes(pagou.vezes);
+    p.efeitos.push({ amuleto: NOME_PAGOU_PARA_VER, texto });
+    passos.push({ origem: 'pagou', nome: NOME_PAGOU_PARA_VER, texto, lastro: p.lastro, gana: Math.round(p.gana * 100) / 100, tentos: base.tentos });
   }
   const gana = Math.round(p.gana * 100) / 100;
   return {
@@ -1770,8 +2041,16 @@ export function aplicarAmuletos(
     gloria: Math.floor((p.lastro + GLORIA_POR_TENTO * base.tentos) * gana),
     efeitos: p.efeitos,
     passos,
+    ...(pagou ? { pagou: { vezes: pagou.vezes, ganaAntes: ganaAntesDePagar } } : {}),
   };
 }
+
+/** Conta nova da Glória: quanto cada truco aceito e vencido multiplica a Gana (vale só o maior). */
+export const X_TRUCO_ACEITO = [
+  ['vale_quatro', 3, 'Vale quatro aceito'],
+  ['retruco', 2, 'Retruco aceito'],
+  ['truco', 1.5, 'Truco aceito'],
+] as const;
 
 /** Força das cartas levando em conta amuletos que mudam a hierarquia. */
 export function forcaComAmuletos(amuletos: readonly AmuletoNaCorrida[]): (c: Carta) => number {

@@ -3,7 +3,7 @@
 
 import {
   type AmuletoNaCorrida,
-  type Benzivel,
+  type Benzedura,
   type Carta,
   type ContextoPontuacao,
   Corrida,
@@ -14,6 +14,7 @@ import {
   aleatorioComSemente,
   aplicarAmuletos,
   calcularGloria,
+  cartasGuardadas,
   comparadorComAmuletos,
   criarBaralho,
   ehManilha,
@@ -43,7 +44,7 @@ export const GANHO_FIXO: Partial<Record<IdAmuleto, number>> = {
   polaina: 0.07, sino_de_capela: 0.04, mala_de_garupa: 0.04, gaveta_do_bolicheiro: 0.1, terco_da_vo: 0.02, bruaca: 0.1,
   rede_de_pesca: 0.01, sanfona_encantada: 0.05, lobisomem_manso: 0.03, corte_real: 0.12, pito_do_saci: 0.15,
   vela_do_negrinho: 0.1, mae_do_ouro: 0.5, troca_de_baralhos: -1, pala_invisivel: 0.15, porteira_aberta: 0.2,
-  muda_de_flor: 0.3, peonada: 0.12, arca_do_tropeiro: 0.3, chapeu_de_aba_larga: 0.1, espelho_da_teiniagua: 0.02, benzedeira_de_mao_cheia: 0.2,
+  muda_de_flor: 0.3, peonada: 0.12, arca_do_tropeiro: 0.3, cuia_cheia: 0.12, ['sabugo' as IdAmuleto]: 0.03, chapeu_de_aba_larga: 0.1, espelho_da_teiniagua: 0.02, benzedeira_de_mao_cheia: 0.2,
 };
 
 /** Mãos comuns, jogadas sem amuletos, para o começo da corrida (quando ainda há poucas mãos vistas). */
@@ -90,6 +91,16 @@ function estadoProjetado(a: AmuletoNaCorrida, mesasFaltando: number, vistas: rea
     case 'faixa_de_campeao': return e + (0.5 * 0.6 * mesasFaltando) / 2;
     case 'fieira_de_dentes': return e + (1.25 * mesasFaltando) / 3 / 2;
     case 'pago_prometido': return e + (0.5 * 1.5 * mesasFaltando) / 2;
+    // Amuletos em estudo (novos.ts).
+    case 'caderneta_de_versos': return e + maos * media((v) => Number(envidoVencido(v.mao, 0) > 0));
+    case 'canteiro_da_vo': return e + maos * media((v) => Number(florVencida(v.mao, 0) > 0));
+    case 'conversa_mole': return e + maos * media((v) => Number(v.mao.cantosVencidos.some((c) => c.jogador === 0 && c.corrido && c.canto === 'truco')));
+    case 'formigueiro': return e + maos * media((v) => v.mao.vazas.filter((x) => x.cartas[0] && miuda(x.cartas[0])).length);
+    case 'laco_de_tentos': return e + maos * media((v) => Number(envidoVencido(v.mao, 0) > 0));
+    case 'flor_prensada': return e + maos * media((v) => Number(florVencida(v.mao, 0) > 0));
+    case 'pe_de_meia' as IdAmuleto:
+    case 'surrao_de_couro':
+    case 'guampa_lavrada': return e + maos * media((v) => cartasGuardadas(v.mao, 0).length);
     default: return a.estado;
   }
 }
@@ -100,22 +111,26 @@ export interface Situacao {
   baralho: readonly Carta[];
   pila: number;
   mesasFaltando: number;
+  /** A corrida usa a conta nova da Glória: o juiz julga pela mesma conta. */
+  contaNova?: boolean;
+  /** Conta em teste (conta nova ou Dois montes): sem o Pagou para ver. */
+  contaEmTeste?: boolean;
 }
 
 /** A Glória base de cada mão já vista, para não refazer a conta a cada amuleto avaliado. */
 const basesVistas = new WeakMap<object, { niveis: string; base: ResumoGloria }>();
-function baseDe(v: MaoVista, niveis: NiveisBenzedura): ResumoGloria {
-  const chave = JSON.stringify(niveis);
+function baseDe(v: MaoVista, niveis: NiveisBenzedura, emTeste = false): ResumoGloria {
+  const chave = JSON.stringify(niveis) + emTeste;
   const guardada = basesVistas.get(v);
   if (guardada?.niveis === chave) return guardada.base;
-  const { passos: _passos, efeitos: _efeitos, ...base } = calcularGloria(v.mao, 0, niveis);
+  const { passos: _passos, efeitos: _efeitos, ...base } = calcularGloria(v.mao, 0, niveis, !emTeste);
   basesVistas.set(v, { niveis: chave, base });
   return base;
 }
 
 function gloriaDe(v: MaoVista, s: Situacao, amuletos: readonly AmuletoNaCorrida[]): number {
-  const base = baseDe(v, s.niveis);
-  return aplicarAmuletos(base, { ...v, amuletos: amuletos.map((a) => ({ ...a })), pila: s.pila, baralho: s.baralho }).gloria;
+  const base = baseDe(v, s.niveis, s.contaEmTeste);
+  return aplicarAmuletos(base, { ...v, amuletos: amuletos.map((a) => ({ ...a })), pila: s.pila, baralho: s.baralho, contaNova: s.contaNova }).gloria;
 }
 
 const projetar = (s: Situacao, vistas: readonly MaoVista[]) =>
@@ -152,7 +167,7 @@ export function medirPesos(s: Situacao, vistas: readonly MaoVista[]): Pesos {
   let gana = 0;
   let base = 0;
   for (const v of vistas) {
-    const r = aplicarAmuletos(baseDe(v, s.niveis), { ...v, amuletos: am.map((a) => ({ ...a })), pila: s.pila, baralho: s.baralho });
+    const r = aplicarAmuletos(baseDe(v, s.niveis, s.contaEmTeste), { ...v, amuletos: am.map((a) => ({ ...a })), pila: s.pila, baralho: s.baralho, contaNova: s.contaNova });
     gana += r.gana;
     base += r.lastro + 20 * r.tentos;
   }
@@ -256,6 +271,7 @@ export class Juiz {
         l += 25;
         g += 1;
       }
+      if (miuda(c) && this.tem('formigueiro')) g += 0.5;
       if (figura(c) && (this.tem('corte_pequena') || this.tem('pala_de_la'))) l += 9;
       if (c.naipe === 'paus' && this.tem('fumo_de_corda')) l += 10;
       if (c.naipe === 'espadas' && this.tem('arreio_de_prata')) l += 10;
@@ -265,6 +281,10 @@ export class Juiz {
     }
     if (this.tem('facao_de_prata') && cartas.every((c) => forca(c) <= 7)) v += chance;
     if (this.tem('bandeira_farroupilha') && cartas.every((c) => c.naipe === cartas[0]!.naipe)) v += 2 * chance;
+    if (canto < 0 && this.tem('coroa_de_flores' as IdAmuleto)) v += chance;
+    if (canto < 0 && this.tem('ramo_de_arruda')) v += (2 * cartas.filter(figura).length) / p.gana;
+    // Funda, Piquete e Tropa Miúda ficam fora daqui de propósito: correndo atrás das miúdas por causa deles,
+    // o jogador virtual perdia mais mãos (e corridas) do que sem o amuleto. Ele fica só com o gosto da build.
     return v + this.gosto(cartas);
   }
 
@@ -284,6 +304,6 @@ export function naipePrincipal(baralho: readonly Carta[]): Carta['naipe'] {
   return [...NAIPES4].sort((a, b) => baralho.filter((c) => c.naipe === b).length - baralho.filter((c) => c.naipe === a).length)[0]!;
 }
 
-export function subirNivel(n: NiveisBenzedura, alvo: Benzivel, passo: number): NiveisBenzedura {
+export function subirNivel(n: NiveisBenzedura, alvo: Benzedura, passo: number): NiveisBenzedura {
   return { ...n, [alvo]: (n[alvo] ?? 1) + passo };
 }

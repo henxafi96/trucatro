@@ -1,7 +1,7 @@
 import type { Aleatorio, Carta } from '../regras/cartas';
 import type { IdChefe } from '../regras/chefes';
 import type { TipoMesa } from '../regras/corrida';
-import { PARAMS_TESTE, type Acao, type Canto, type Jogador, type Mao, chaveAcao, outro } from '../regras';
+import { type Acao, type Canto, FAMA_MAXIMA, type Jogador, type Mao, chaveAcao, outro } from '../regras';
 import {
   type Mundo,
   cartaNaMesa,
@@ -28,10 +28,32 @@ export interface ContextoBot {
   progressoDoJogador?: number;
   /** Raiva do bot nesta mesa (0 a `RAIVA_MAXIMA`): quanto mais correu dos seus cantos, mais aceita. */
   raiva?: number;
+  /** Fama de trucador do jogador (0 a `FAMA_MAXIMA`): o bot acredita menos nos trucos dele, paga mais para ver e retruca mais. */
+  fama?: number;
+  /** O bot correu do último truco do jogador nesta mesa. */
+  correu?: boolean;
 }
 
 /** Quanto cada nível de raiva baixa a chance que o bot exige para querer envido, flor e truco. */
 export const RAIVA_POR_NIVEL = 0.08;
+
+/** Com a fama no máximo, quanto cai a chance que o bot exige para aceitar o truco e para retrucar... */
+const FAMA_ACEITA = 0.1;
+const FAMA_RETRUCA = 0.06;
+/** ...e quanto do que ele ainda acreditava nos seus cantos se perde. */
+const FAMA_DESCONFIA = 0.5;
+
+/** O perfil do bot contra quem tem fama de trucador. */
+function comFama(p: PerfilBot, nivel: number): PerfilBot {
+  if (!nivel) return p;
+  const f = nivel / FAMA_MAXIMA;
+  return {
+    ...p,
+    desconfianca: p.desconfianca + (1 - p.desconfianca) * FAMA_DESCONFIA * f,
+    aceita: p.aceita - FAMA_ACEITA * f,
+    retruco: p.retruco - FAMA_RETRUCA * f,
+  };
+}
 
 /**
  * Personalidade de um bot. As chances são de 0 a 1 e vêm da "leitura": o bot imagina
@@ -68,6 +90,10 @@ export interface PerfilBot {
   negaVaza?: boolean;
   /** Truca e retruca sempre, com jogo ou sem (o Charlatão). */
   sempreTruca?: boolean;
+  /** Nunca corre do envido e sempre sobe para real envido (o Escrivão). */
+  sempreEnvida?: boolean;
+  /** Depois de correr de um truco, paga o próximo com qualquer jogo (o São Tomé). */
+  pagaDepoisDeCorrer?: boolean;
 }
 
 export const PERFIS = {
@@ -159,6 +185,10 @@ export const JUIZ_DE_PAZ: PerfilBot = { ...PERFIS.patrao, leitura: 8, distracao:
 /** O Bolicheiro cobra cada "não quero" seu, então canta um pouco mais para te fazer pagar. */
 export const BOLICHEIRO: PerfilBot = { ...PERFIS.patrao, blefe: 0.14 };
 
+/** O nêmesis joga como Patrão, com o contra-ataque dele (os outros três estão nas regras da mesa). */
+export const ESCRIVAO: PerfilBot = { ...PERFIS.patrao, sempreEnvida: true };
+export const SAO_TOME: PerfilBot = { ...PERFIS.patrao, pagaDepoisDeCorrer: true };
+
 export interface OpcoesBot {
   /** Quanto espia as cartas do adversário, de 0 a 1 (a Comadre). */
   espiada?: number;
@@ -170,8 +200,9 @@ const LEITURA_ENVIDO = 80;
 export type Bot = (mao: Mao, aleatorio?: Aleatorio, contexto?: ContextoBot) => Acao;
 
 /** Cria um bot com a personalidade dada. Ele só olha as próprias cartas e o que já está na mesa. */
-export function criarBot(perfil: PerfilBot, opcoes: OpcoesBot = {}): Bot {
+export function criarBot(base: PerfilBot, opcoes: OpcoesBot = {}): Bot {
   return (mao: Mao, aleatorio: Aleatorio = Math.random, contexto: ContextoBot = {}): Acao => {
+    const perfil = comFama(base, contexto.fama ?? 0);
     const eu = mao.quemDecide;
     const acoes = mao.acoesValidas();
     const tem = (canto: Canto) => acoes.some((x) => chaveAcao(x) === `cantar:${canto}`);
@@ -227,6 +258,7 @@ export function criarBot(perfil: PerfilBot, opcoes: OpcoesBot = {}): Bot {
     if (p?.tipo === 'envido') {
       const chance = chanceNoEnvido(mao, eu, imaginarEnvido());
       const temFalta = p.cadeia.includes('falta_envido');
+      if (perfil.sempreEnvida) return tem('real_envido') && !p.cadeia.includes('real_envido') ? cantar('real_envido') : quero;
       if (!temFalta) {
         if (vaiDeFalta(chance) && tem('falta_envido')) return cantar('falta_envido');
         if (chance >= perfil.realEnvido && tem('real_envido')) return cantar('real_envido');
@@ -250,7 +282,7 @@ export function criarBot(perfil: PerfilBot, opcoes: OpcoesBot = {}): Bot {
       if (chance >= limite && tem(proximo)) return cantar(proximo);
       // Quanto mais alto o canto, mais vale pagar para ver: correr do retruco já entrega 2 tentos.
       const exige = perfil.aceita - 0.05 * (p.nivel - 2) - (apertado ? 0.1 : 0) - raiva;
-      return chance >= exige ? quero : naoQuero;
+      return chance >= exige || (perfil.pagaDepoisDeCorrer && contexto.correu) ? quero : naoQuero;
     }
 
     // Vez de jogar: primeiro o envido, que só vale antes da primeira carta.
@@ -325,27 +357,30 @@ export const botPatrao = criarBot(PERFIS.patrao);
 
 /** Quanto o Rebenque aumenta a chance que o bot exige para aceitar o seu truco. */
 export const MEDO_DO_REBENQUE = 0.12;
-/** Quanto a Canha Braba baixa essa chance. */
-export const OUSADIA_DA_CANHA = 0.15;
 
 /**
  * Personalidade dos adversários de uma mesa: vem do tipo de mesa e, na do Patrão, do chefe.
  * `medroso` (Rebenque) faz o bot exigir mais para aceitar o truco.
  */
-export function perfilDaMesa(tipo: TipoMesa, chefe: IdChefe | null, medroso = false, ousado = false): { perfil: PerfilBot; espiada?: number } {
+export function perfilDaMesa(tipo: TipoMesa, chefe: IdChefe | null, medroso = false): { perfil: PerfilBot; espiada?: number } {
   const doChefe: Partial<Record<IdChefe, PerfilBot>> = {
     charlatao: CHARLATAO,
     comadre: COMADRE,
     juiz_de_paz: JUIZ_DE_PAZ,
     bolicheiro: BOLICHEIRO,
+    escrivao: ESCRIVAO,
+    sao_tome: SAO_TOME,
+    capinador: PERFIS.patrao,
+    adagueiro: PERFIS.patrao,
+    estancieiro: PERFIS.patrao,
   };
   const base = (chefe && doChefe[chefe]) || PERFIS[tipo];
-  const perfil = { ...base, aceita: base.aceita + (medroso ? MEDO_DO_REBENQUE : 0) - (ousado ? (PARAMS_TESTE.ousadia ?? OUSADIA_DA_CANHA) : 0) };
+  const perfil = medroso ? { ...base, aceita: base.aceita + MEDO_DO_REBENQUE } : base;
   return chefe === 'comadre' ? { perfil, espiada: ESPIADA_DA_COMADRE } : { perfil };
 }
 
 /** Bot da mesa de 1 contra 1. */
-export function botDaMesa(tipo: TipoMesa, chefe: IdChefe | null, medroso = false, ousado = false): Bot {
-  const { perfil, espiada } = perfilDaMesa(tipo, chefe, medroso, ousado);
+export function botDaMesa(tipo: TipoMesa, chefe: IdChefe | null, medroso = false): Bot {
+  const { perfil, espiada } = perfilDaMesa(tipo, chefe, medroso);
   return criarBot(perfil, { espiada });
 }

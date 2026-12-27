@@ -20,7 +20,7 @@ import {
   nomeCarta,
 } from '../regras';
 import { CORES, LARGURA, PAISAGEM, TELA_A, TELA_L, abrirPainel, foiArrasto, criarBotao, criarCarta, criarFichaAmuleto, desenharQuadro, imagemDoItem, sigla, texto, cabecalho } from './desenho';
-import { DESCRICAO_MARCA, NOME_BENZIVEL, NOME_MARCA, NOME_RARIDADE } from './textos';
+import { DESCRICAO_MARCA, NOME_BENZEDURA, NOME_MARCA, NOME_RARIDADE, RESUMO_BENZEDURA } from './textos';
 import { mostrarListaDeBotoes } from './menu';
 import { contorno, recorte } from './gravura';
 import { PALETA } from './paleta';
@@ -61,8 +61,8 @@ export function descreverEscolha(corrida: Corrida, e: EscolhaMala): { titulo: st
       return { titulo: CAUSOS[e.id].visagem ? `${CAUSOS[e.id].nome} (Visagem)` : CAUSOS[e.id].nome, descricao: CAUSOS[e.id].descricao };
     case 'benzedura':
       return {
-        titulo: `Benzedura: ${NOME_BENZIVEL[e.alvo]}`,
-        descricao: `Sobe para o nível ${(corrida.niveis[e.alvo] ?? 1) + 1}: +15 de Lastro e +1 de Gana por nível ao vencer.`,
+        titulo: `Benzedura: ${NOME_BENZEDURA[e.alvo]}`,
+        descricao: `Sobe para o nível ${(corrida.niveis[e.alvo] ?? 1) + corrida.passoBenzedura}. Por nível: ${RESUMO_BENZEDURA[e.alvo]}`,
       };
     case 'carta':
       return {
@@ -124,7 +124,7 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
       const t = linha(`${def.nome}: ${def.descricao[0]!.toLowerCase()}${def.descricao.slice(1)}`, 18, PALETA.cinza, false, 50);
       cont.add(criarFichaAmuleto(cena, tx + 20, t.y + t.height / 2, 20, def.nome, def.raridade));
     }
-    const e = estatisticasBaralho(d.cartas());
+    const e = estatisticasBaralho(d.cartas(), regrasEnvidoDosAmuletos(d.amuletos ?? []));
     const flor = `Flor em ${Math.round(e.chanceFlor * 100)}% das mãos · ${e.manilhas} manilhas`;
     cont.add(texto(cena, deitada ? x + larg / 2 : lx, y + alt - (deitada ? 92 : 78), deitada ? flor : flor.replace(' · ', '\n'), 17, PALETA.cinza, { align: 'center' }));
     const comoAbrir = trancados[id];

@@ -13,6 +13,7 @@ import {
   NOME_ADVERSARIO,
   NOME_ACABAMENTO,
   NOME_MALA,
+  PRECO_TRANCA,
   TIPOS_MESA,
   definicao,
   precoVendaCauso,
@@ -28,7 +29,7 @@ import { acompanharDupla, itemSairDaDupla, situacaoDoParceiro } from './dupla';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import type { SessaoDupla } from '../rede/sessao-dupla';
 import { registrarCorrida } from './registro';
-import { NOME_BENZIVEL, descricaoAmuleto, ondeUsarCauso, rotuloAmuleto } from './textos';
+import { NOME_BENZEDURA, descricaoAmuleto, descricaoBenzedura, ondeUsarCauso, rotuloAmuleto } from './textos';
 import { moeda, placa, recorte, tracejado } from './gravura';
 import { PALETA } from './paleta';
 import { itemReportarBug } from './recado';
@@ -102,6 +103,16 @@ export class CenaBolicho extends Phaser.Scene {
     });
   }
 
+  /** A aula não fala de tranca (veja `CenaAulaBolicho`). */
+  protected get comTranca(): boolean {
+    return true;
+  }
+
+  /** Só a corrida solo tem "Voltar ao início" no menu (a aula não, veja `CenaAulaBolicho`). */
+  protected get comVoltarAoInicio(): boolean {
+    return !this.corrida.emDupla;
+  }
+
   protected desenhar() {
     this.camada.removeAll(true);
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => {
@@ -120,13 +131,16 @@ export class CenaBolicho extends Phaser.Scene {
       }),
     );
     const prox = this.proximaMesa();
-    add(texto(this, D ? 250 : 30, D ? 36 : 84, `Próxima mesa: ${prox.nome}  ·  pago ${prox.pago}  ·  meta ${prox.meta}`, 21, PALETA.cinzaClaro).setOrigin(0, 0.5));
-    const chefe = c.proximoChefe;
+    // Se a próxima mesa é a do nêmesis, é dele que se avisa; senão, do chefe do pago.
+    const nemesis = this.nemesisNaProxima();
+    // Em pé, o aviso dele ocupa duas linhas: tudo sobe um pouco para não cair na borda do cabeçalho.
+    add(texto(this, D ? 250 : 30, D ? 36 : nemesis ? 78 : 84, `Próxima mesa: ${prox.nome}  ·  pago ${prox.pago}  ·  meta ${prox.meta}`, 21, PALETA.cinzaClaro).setOrigin(0, 0.5));
+    const chefe = nemesis ? { pago: c.pago, id: nemesis } : c.proximoChefe;
     if (chefe) {
       const def = CHEFES[chefe.id];
       add(
         // Deitada e com parceiros, o fim da linha é do que eles estão fazendo.
-        texto(this, 30, D ? (c.emDupla ? 67 : 71) : 114, `Chefe do pago ${chefe.pago}: ${def.nome}. ${def.regra}`, D && c.emDupla ? 15 : 18, PALETA.coloradoClaro, {
+        texto(this, 30, D ? (c.emDupla ? 67 : 71) : nemesis ? 107 : 114, nemesis ? `Seu nêmesis. ${def.regra}` : `Chefe do pago ${chefe.pago}: ${def.nome}. ${def.regra}`, D && c.emDupla ? 15 : nemesis ? 16 : 18, PALETA.coloradoClaro, {
           wordWrap: { width: D && c.emDupla ? 640 : TELA_L - 60 },
         }).setOrigin(0, 0.5),
       );
@@ -161,15 +175,30 @@ export class CenaBolicho extends Phaser.Scene {
     });
     this.desenharCartao(add, 'benfeitoria', xM + largM + 12, yM, largM, altM);
 
+    // Três botões lado a lado; sem a tranca (aula, ou antes do último Patrão), dois.
+    const tranca = this.comTranca && c.podeTrancar;
+    const largB = tranca ? 212 : 320;
+    const xB = tranca ? [136, 360, 584] : [190, 190, 530];
+    const yB = D ? 650 : 812;
     add(
-      criarBotao(this, 190, D ? 650 : 812, 320, 64, `Trocar mercadoria (${c.custoTroca})`, c.pila >= c.custoTroca ? CORES.neutro : CORES.apagado, () => {
+      criarBotao(this, xB[0]!, yB, largB, 64, tranca ? `Trocar (${c.custoTroca})` : `Trocar mercadoria (${c.custoTroca})`, c.pila >= c.custoTroca ? CORES.neutro : CORES.apagado, () => {
         if (this.ocupado || c.pila < c.custoTroca) return;
         c.trocarMercadoria();
         this.salvarERedesenhar();
       }),
     );
+    if (tranca) {
+      add(
+        criarBotao(this, xB[1]!, yB, largB, 64, c.trancado ? 'Destrancar' : `Trancar (${PRECO_TRANCA})`, c.trancado ? CORES.apoio : CORES.neutro, () => {
+          if (this.ocupado) return;
+          c.alternarTranca();
+          this.salvarERedesenhar();
+          if (c.trancado) avisar(this, `Bolicho trancado: esta mercadoria volta na próxima visita. Os ${PRECO_TRANCA} pila saem do próximo acerto.`, undefined, 3200);
+        }),
+      );
+    }
     add(
-      criarBotao(this, 530, D ? 650 : 812, 320, 64, `Ver baralho (${c.baralho.length})`, CORES.neutro, () => {
+      criarBotao(this, xB[2]!, yB, largB, 64, `Ver baralho (${c.baralho.length})`, CORES.neutro, () => {
         if (this.ocupado) return;
         this.ocupado = true;
         mostrarBaralho(this, c, null, () => {
@@ -228,7 +257,7 @@ export class CenaBolicho extends Phaser.Scene {
 
     const niveis = Object.entries(c.niveis)
       .filter(([, n]) => (n ?? 1) > 1)
-      .map(([k, n]) => `${NOME_BENZIVEL[k as keyof typeof NOME_BENZIVEL]} ${n}`)
+      .map(([k, n]) => `${NOME_BENZEDURA[k as keyof typeof NOME_BENZEDURA]} ${n}`)
       .join(' · ');
     const meioCol = (col.x0 + col.x1) / 2;
     if (niveis) add(texto(this, meioCol, D ? 598 : 1150, `Benzeduras: ${niveis}`, D ? 18 : 20, PALETA.tinta, { align: 'center', wordWrap: { width: col.x1 - col.x0 } }));
@@ -261,6 +290,7 @@ export class CenaBolicho extends Phaser.Scene {
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
       itemReportarBug(this, reabrir),
+      ...(this.comVoltarAoInicio ? [{ rotulo: 'Voltar ao início', acao: () => this.scene.start('inicio') }] : []),
     ];
     if (config.ferramentasDeTeste && !c.emDupla) {
       itens.push(
@@ -303,12 +333,21 @@ export class CenaBolicho extends Phaser.Scene {
     mostrarListaDeBotoes(this, 'Menu', itens);
   }
 
+  private nemesisNaProxima() {
+    const c = this.corrida;
+    const indice = c.mesaIndice + 1;
+    return TIPOS_MESA[indice] === 'capataz' ? c.infoMesa(indice).chefe : null;
+  }
+
   private proximaMesa() {
     const c = this.corrida;
     const indice = c.mesaIndice + 1;
-    if (indice < TIPOS_MESA.length) return { pago: c.pago, nome: NOME_ADVERSARIO[TIPOS_MESA[indice]!], meta: c.infoMesa(indice).meta };
+    if (indice < TIPOS_MESA.length) {
+      const nemesis = this.nemesisNaProxima();
+      return { pago: c.pago, nome: nemesis ? CHEFES[nemesis].nome : NOME_ADVERSARIO[TIPOS_MESA[indice]!], meta: c.infoMesa(indice).meta };
+    }
     const pago = c.pago + 1;
-    return { pago, nome: NOME_ADVERSARIO[TIPOS_MESA[0]!], meta: Math.round((METAS[pago - 1]?.[0] ?? 0) * fatorDaMeta(c.pessoas, pago)) };
+    return { pago, nome: NOME_ADVERSARIO[TIPOS_MESA[0]!], meta: Math.round((METAS[pago - 1]?.[0] ?? 0) * fatorDaMeta(c.pessoas, pago) * c.fatorMetaDaConta(pago)) };
   }
 
   /** Dados de um item à venda, para a ficha e para o painel de detalhes. */
@@ -330,10 +369,10 @@ export class CenaBolicho extends Phaser.Scene {
     }
     if (item.tipo === 'benzedura') {
       return {
-        titulo: `Benzedura: ${NOME_BENZIVEL[item.alvo]}`,
-        curto: NOME_BENZIVEL[item.alvo],
+        titulo: `Benzedura: ${NOME_BENZEDURA[item.alvo]}`,
+        curto: NOME_BENZEDURA[item.alvo],
         subtitulo: `Benzedura · sobe para o nível ${(c.niveis[item.alvo] ?? 1) + c.passoBenzedura}`,
-        descricao: '+15 de Lastro e +1 de Gana por nível acima do 1, cada vez que você vencer este canto ou jogada.',
+        descricao: descricaoBenzedura(item.alvo),
         cor: CORES.apoio,
       };
     }

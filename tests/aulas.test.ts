@@ -78,7 +78,7 @@ describe('aulas', () => {
     expect(envido[1]!.mao.pontosEnvidoDe(0)).toBe(4);
     expect(envido[2]?.mao.pontosEnvidoDe(0) ?? 33).toBe(33);
     const gloria = jogar('gloria').mesa.historico.map((h) => [h.gloria.lastro, h.gloria.tentos, h.gloria.gana]);
-    expect(gloria).toEqual([[23, 1, 2], [36, 2, 3]]);
+    expect(gloria).toEqual([[23, 1, 2], [36, 2, 4.5]]);
     const bolicho = jogar('bolicho').mesa.historico[0]!.gloria;
     expect([(bolicho.lastro + 20 * bolicho.tentos) * (bolicho.gana - 1), bolicho.gloria]).toEqual([98, 147]);
   });

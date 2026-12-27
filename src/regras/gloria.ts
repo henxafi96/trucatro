@@ -1,22 +1,76 @@
-import { type Carta, lastro as lastroDaCarta, nomeCarta } from './cartas';
+import { blefesDe } from './blefe';
+import { type Carta, compararCartas, lastro as lastroDaCarta, nomeCarta } from './cartas';
 import type { Canto, Jogador, LeituraDaMao } from './mao';
 
-/** Jogadas sem canto que também podem ser benzidas (ganhar nível). */
-export type JogadaEspecial = 'vaza_seca' | 'parda_vencida';
-export type Benzivel = Canto | JogadaEspecial;
+/** O que o jogador vence numa mão e fica contado na corrida: um canto ou um blefe que deu certo. */
+export type Conquista = Canto | 'blefe';
 
-export const BENZIVEIS: Benzivel[] = [
+export const CONQUISTAS: Conquista[] = [
   'envido',
   'real_envido',
   'falta_envido',
   'flor',
   'contraflor',
+  'contraflor_resto',
   'truco',
   'retruco',
   'vale_quatro',
-  'vaza_seca',
-  'parda_vencida',
+  'blefe',
 ];
+
+/** As benzeduras: uma por jeito de jogar. */
+export type Benzedura = 'truco' | 'envido' | 'flor' | 'blefe' | 'carteada';
+export const BENZEDURAS: Benzedura[] = ['truco', 'envido', 'flor', 'blefe', 'carteada'];
+
+/** Que benzedura cada canto usa. */
+export const BENZEDURA_DO_CANTO: Record<Canto, Benzedura> = {
+  envido: 'envido',
+  real_envido: 'envido',
+  falta_envido: 'envido',
+  flor: 'flor',
+  contraflor: 'flor',
+  contraflor_resto: 'flor',
+  truco: 'truco',
+  retruco: 'truco',
+  vale_quatro: 'truco',
+};
+
+/**
+ * Quanto cada jogada pesa na sua benzedura: cada nível acima do 1 soma `peso × LASTRO_POR_NIVEL`
+ * de Lastro e `peso` de Gana. Subir o canto paga mais.
+ */
+export const PESO_DO_CANTO: Record<Canto, number> = {
+  envido: 1,
+  real_envido: 2,
+  falta_envido: 3,
+  flor: 1,
+  contraflor: 3,
+  contraflor_resto: 3,
+  truco: 1,
+  retruco: 2,
+  vale_quatro: 3,
+};
+/** Flor disputada (flor contra flor ou contraflor, aceita ou corrida). */
+export const PESO_FLOR_DISPUTADA = 3;
+export const PESO_DO_BLEFE = 4;
+/** Carteada: vencer a mão nas cartas, sem ninguém correr. */
+export const PESO_DA_CARTEADA = 2;
+
+/** Nomes das benzeduras antigas (uma por canto), para saves antigos. */
+const BENZEDURA_ANTIGA: Record<string, Benzedura> = { ...BENZEDURA_DO_CANTO, blefe: 'blefe', carteada: 'carteada', vaza_seca: 'carteada', parda_vencida: 'carteada' };
+
+/** A benzedura de hoje para um nome de save antigo (ou de hoje). */
+export const benzeduraDe = (nome: string): Benzedura | null => BENZEDURA_ANTIGA[nome] ?? null;
+
+/** Níveis de um save antigo: cada benzedura herda o maior nível das que ela junta. */
+export function niveisAtuais(niveis: Record<string, number | undefined> = {}): NiveisBenzedura {
+  const saida: NiveisBenzedura = {};
+  for (const [nome, n] of Object.entries(niveis)) {
+    const b = benzeduraDe(nome);
+    if (b && n !== undefined) saida[b] = Math.max(saida[b] ?? 1, n);
+  }
+  return saida;
+}
 
 /** Quanto cada canto vencido soma ao multiplicador (Gana). */
 export const GANA_POR_CANTO: Record<Canto, number> = {
@@ -31,8 +85,8 @@ export const GANA_POR_CANTO: Record<Canto, number> = {
   vale_quatro: 3,
 };
 
-/** Níveis de benzedura por canto/jogada. Ausente = nível 1. */
-export type NiveisBenzedura = Partial<Record<Benzivel, number>>;
+/** Nível de cada benzedura. Ausente = nível 1. */
+export type NiveisBenzedura = Partial<Record<Benzedura, number>>;
 
 export interface ResumoGloria {
   lastro: number;
@@ -40,22 +94,80 @@ export interface ResumoGloria {
   gana: number;
   /** (lastro + GLORIA_POR_TENTO × tentos) × gana */
   gloria: number;
-  /** Cantos e jogadas que contaram, para mostrar na tela. */
-  conquistas: Benzivel[];
+  /** Cantos e blefes que contaram, para mostrar na tela. */
+  conquistas: Conquista[];
   /** O que cada amuleto fez nesta mão (quando há amuletos). */
   efeitos?: { amuleto: string; texto: string }[];
   /** Cada passo da conta, em ordem, para animar. */
   passos?: PassoPontuacao[];
+  /** Algum canto aceito e vencido multiplicou a Gana: por quanto, e a Gana antes disso. */
+  pagou?: { vezes: number; ganaAntes: number };
+  /** Só na conta Dois montes: `gloria` é quanto a Glória da mesa mudou, e pode ser negativa. */
+  montes?: ContaDosMontes;
 }
+
+/** Conta Dois montes (em teste): o Lastro e a Gana juntados na mesa toda. */
+export interface Montes {
+  lastro: number;
+  gana: number;
+}
+
+/** Como a mão mexeu nos montes. */
+export interface ContaDosMontes {
+  antes: Montes;
+  depois: Montes;
+  /** Gana que a parada levou: o truco foi querido e você perdeu a mão. */
+  perdida: number;
+}
+
+/** Parte do monte de Gana que vai embora por nível de truco querido e perdido. */
+export const PARADA_POR_NIVEL = 0.2;
+
+const duasCasas = (x: number) => Math.round(x * 100) / 100;
+
+/** A Glória da mesa na conta Dois montes: um monte vezes o outro (a Gana vale pelo menos 1). */
+export const gloriaDosMontes = (m: Montes): number => Math.floor(duasCasas(m.lastro * Math.max(1, m.gana)));
+
+/** Quanto da Gana se perde com o truco querido neste nível (0 se ninguém quis truco): 20%, 40% ou 60%. */
+export const parteDaParada = (nivelTruco: number): number => PARADA_POR_NIVEL * Math.max(0, nivelTruco - 1);
+
+/**
+ * Conta Dois montes: o Lastro da mão (com 20 por tento) e a Gana que ela rendeu (sem o 1 com que toda
+ * mão começa) vão para os montes da mesa. Perdeu a mão com truco querido, a parada leva parte da Gana.
+ */
+export function somarNosMontes<T extends ResumoGloria>(antes: Montes, mao: Pick<LeituraDaMao, 'vencedor' | 'nivelTruco'>, r: T): T & { montes: ContaDosMontes } {
+  const cheia = antes.gana + r.gana - 1;
+  const perdida = mao.vencedor === 1 ? duasCasas(cheia * parteDaParada(mao.nivelTruco)) : 0;
+  const depois = { lastro: antes.lastro + r.lastro + GLORIA_POR_TENTO * r.tentos, gana: duasCasas(cheia - perdida) };
+  return { ...r, gloria: gloriaDosMontes(depois) - gloriaDosMontes(antes), montes: { antes, depois, perdida } };
+}
+
+/**
+ * "Pagou para ver": cada canto aceito (querido) e vencido soma esta metade ao × da Gana
+ * (um: ×1,5; dois na mesma mão: ×2). Canto corrido e flor sem resposta não contam.
+ * Não vale nas contas em teste (conta nova e Dois montes).
+ */
+export const PARTE_PAGOU_PARA_VER = 0.5;
+export const NOME_PAGOU_PARA_VER = 'Pagou para ver';
+/** Quanto as metas da corrida sobem por causa do Pagou para ver. */
+export const FATOR_META_PAGOU = 1.1;
+
+/** Por quanto a Gana de `jogador` é multiplicada nesta mão pelos cantos aceitos e vencidos (1 = nada). */
+export const vezesPagouParaVer = (mao: Pick<LeituraDaMao, 'cantosVencidos'>, jogador: Jogador): number =>
+  1 + PARTE_PAGOU_PARA_VER * mao.cantosVencidos.filter((c) => c.jogador === jogador && c.querido).length;
 
 export const LASTRO_POR_NIVEL = 15;
 /** Quanto cada tento vale na Glória. */
 export const GLORIA_POR_TENTO = 20;
 /** Gana extra por vencer a mão. */
 export const GANA_MAO_VENCIDA = 1;
+/** Gana extra por blefe que deu certo: o outro correu, mas ganharia se pagasse para ver. */
+export const GANA_BLEFE = 1;
 /** Marcas nas cartas, ao vencer uma vaza. */
 export const LASTRO_FERRO = 20;
 export const GANA_BENTA = 2;
+/** Marca de Pedra: cada empate da carta numa vaza. */
+export const GANA_PEDRA = 2;
 /** Lastro por ponto de envido (ou de flor) quando você vence o envido (ou a flor). */
 export const LASTRO_POR_PONTO = 1;
 
@@ -89,21 +201,40 @@ export function cartasDoCantoVencido(mao: LeituraDaMao, jogador: Jogador): reado
 }
 
 /**
+ * O que, numa mão, usa cada benzedura, com o peso de cada vez. Flor disputada (aceita ou corrida)
+ * pesa mais que a flor que ninguém respondeu.
+ */
+export function jogadasBenzidas(mao: LeituraDaMao, jogador: Jogador): { benzedura: Benzedura; peso: number }[] {
+  const saida: { benzedura: Benzedura; peso: number }[] = [];
+  for (const cv of mao.cantosVencidos) {
+    if (cv.jogador !== jogador) continue;
+    const disputada = cv.canto === 'flor' && (cv.querido || cv.corrido);
+    saida.push({ benzedura: BENZEDURA_DO_CANTO[cv.canto], peso: disputada ? PESO_FLOR_DISPUTADA : PESO_DO_CANTO[cv.canto] });
+  }
+  for (const _ of blefesDe(mao, jogador)) saida.push({ benzedura: 'blefe', peso: PESO_DO_BLEFE });
+  if (mao.vencedor === jogador && mao.motivoFim === 'vazas') saida.push({ benzedura: 'carteada', peso: PESO_DA_CARTEADA });
+  return saida;
+}
+
+/**
  * Um passo da pontuação, na ordem em que acontece, para a tela animar.
  * `lastro`, `gana` e `tentos` são os valores depois do passo.
  */
 export interface PassoPontuacao {
-  origem: 'carta' | 'marca' | 'tentos' | 'vitoria' | 'canto' | 'benzedura' | 'chefe' | 'amuleto' | 'pila' | 'causo';
+  origem: 'carta' | 'marca' | 'tentos' | 'vitoria' | 'canto' | 'benzedura' | 'pagou' | 'chefe' | 'amuleto' | 'pila' | 'causo' | 'conta';
   /** O que mudou, em texto curto: "+17 Lastro", "×2 Gana". */
   texto: string;
   /** Nome de quem agiu (amuleto, marca, chefe). */
   nome?: string;
   /** Vaza da carta que pontuou (cartas e marcas). */
   vaza?: number;
-  canto?: Benzivel;
+  canto?: Conquista;
+  benzedura?: Benzedura;
   idAmuleto?: string;
   /** Carta que a Mãe-d'Água afundou. */
   afundou?: Carta;
+  /** Carta de Vidro que quebrou e saiu do baralho. */
+  quebrou?: Carta;
   lastro: number;
   gana: number;
   tentos: number;
@@ -121,14 +252,17 @@ const NOME_CANTO: Record<Canto, string> = {
   vale_quatro: 'Vale quatro',
 };
 
-const NOME_MARCA_PASSO = { ferro: 'Marca de Ferro', benta: 'Marca Benta', vidro: 'Marca de Vidro' } as const;
+const NOME_MARCA_PASSO = { ferro: 'Marca de Ferro', benta: 'Marca Benta', vidro: 'Marca de Vidro', pedra: 'Marca de Pedra' } as const;
 
 /**
  * Glória que `jogador` marcou numa mão terminada:
- * Glória = (Lastro + 20 × Tentos) × Gana. Vencer a mão dá +1 de Gana.
+ * Glória = (Lastro + 20 × Tentos) × Gana. Vencer a mão dá +1 de Gana,
+ * e cada blefe que deu certo também.
  * Envido e flor vencidos somam os pontos feitos ao Lastro.
  * Também devolve os passos, na ordem: cartas (e suas marcas), tentos, cantos (e as marcas das
- * cartas do envido ou da flor vencidos), benzeduras e vidros.
+ * cartas do envido ou da flor vencidos), blefes, benzeduras e vidros. A marca de Pedra conta em
+ * toda vaza que a carta empatou. Por último, o Pagou para ver multiplica a Gana (`pagaParaVer`
+ * desligado nas contas em teste); os amuletos entram antes dele (`aplicarAmuletos`).
  */
 /** Cartas que ficaram na mão de quem venceu por "não quero" ou porque o outro foi ao baralho. */
 export function cartasGuardadas(mao: LeituraDaMao, jogador: Jogador): readonly Carta[] {
@@ -141,6 +275,7 @@ export function calcularGloria(
   mao: LeituraDaMao,
   jogador: Jogador,
   niveis: NiveisBenzedura = {},
+  pagaParaVer = true,
 ): ResumoGloria {
   let lastro = 0;
   let gana = 1;
@@ -151,6 +286,14 @@ export function calcularGloria(
 
   mao.vazas.forEach((vaza, i) => {
     const c = vaza.cartas[jogador];
+    const outra = vaza.cartas[jogador === 0 ? 1 : 0];
+    // Empate da própria carta, com as regras da mão (vale também quando uma regra entrega a parda a alguém).
+    const comparadas = c && outra ? (jogador === 0 ? (mao.comparar?.(c, outra) ?? compararCartas(c, outra)) : (mao.comparar?.(outra, c) ?? compararCartas(outra, c))) : null;
+    if (c?.marca === 'pedra' && vaza.vencedor !== undefined && comparadas === 0) {
+      gana += GANA_PEDRA;
+      efeitos.push({ amuleto: NOME_MARCA_PASSO.pedra, texto: `+${GANA_PEDRA} Gana` });
+      passo({ origem: 'marca', nome: NOME_MARCA_PASSO.pedra, texto: `+${GANA_PEDRA} Gana`, vaza: i });
+    }
     if (vaza.vencedor !== jogador || !c) return;
     const l = lastroDaCarta(c);
     lastro += l;
@@ -197,7 +340,7 @@ export function calcularGloria(
     passo({ origem: 'vitoria', texto: `+${GANA_MAO_VENCIDA} Gana` });
   }
 
-  const conquistas: Benzivel[] = [];
+  const conquistas: Conquista[] = [];
   for (const cv of mao.cantosVencidos) {
     if (cv.jogador !== jogador) continue;
     gana += GANA_POR_CANTO[cv.canto];
@@ -240,24 +383,19 @@ export function calcularGloria(
     }
   }
 
-  if (mao.vencedor === jogador) {
-    const resultados = mao.vazas.map((v) => v.vencedor);
-    if (resultados.length === 2 && resultados.every((r) => r === jogador)) {
-      conquistas.push('vaza_seca');
-      passo({ origem: 'canto', canto: 'vaza_seca', texto: 'Vaza seca' });
-    }
-    if (resultados.some((r) => r === null)) {
-      conquistas.push('parda_vencida');
-      passo({ origem: 'canto', canto: 'parda_vencida', texto: 'Parda vencida' });
-    }
+  // O outro correu com jogo para ganhar. No envido e no truco da mesma mão, conta duas vezes.
+  for (const _ of blefesDe(mao, jogador)) {
+    gana += GANA_BLEFE;
+    conquistas.push('blefe');
+    passo({ origem: 'canto', canto: 'blefe', texto: `+${GANA_BLEFE} Gana` });
   }
 
-  for (const c of conquistas) {
-    const extra = Math.max(0, (niveis[c] ?? 1) - 1);
+  for (const { benzedura, peso } of jogadasBenzidas(mao, jogador)) {
+    const extra = Math.max(0, (niveis[benzedura] ?? 1) - 1) * peso;
     if (!extra) continue;
     lastro += extra * LASTRO_POR_NIVEL;
     gana += extra;
-    passo({ origem: 'benzedura', canto: c, texto: `+${extra * LASTRO_POR_NIVEL} Lastro, +${extra} Gana` });
+    passo({ origem: 'benzedura', benzedura, texto: `+${extra * LASTRO_POR_NIVEL} Lastro, +${extra} Gana` });
   }
 
   mao.vazas.forEach((vaza, i) => {
@@ -277,7 +415,15 @@ export function calcularGloria(
     passo({ origem: 'marca', nome: `${NOME_MARCA_PASSO.vidro} ${noCanto}`, texto: '×2 Gana' });
   }
 
-  const resumo: ResumoGloria = { lastro, tentos, gana, gloria: (lastro + GLORIA_POR_TENTO * tentos) * gana, conquistas, passos };
+  const vezesPagou = pagaParaVer ? vezesPagouParaVer(mao, jogador) : 1;
+  const ganaAntes = gana;
+  if (vezesPagou > 1) {
+    gana *= vezesPagou;
+    passo({ origem: 'pagou', nome: NOME_PAGOU_PARA_VER, texto: `×${String(vezesPagou).replace('.', ',')} Gana` });
+  }
+
+  const resumo: ResumoGloria = { lastro, tentos, gana, gloria: Math.floor((lastro + GLORIA_POR_TENTO * tentos) * gana), conquistas, passos };
+  if (vezesPagou > 1) resumo.pagou = { vezes: vezesPagou, ganaAntes };
   if (efeitos.length) resumo.efeitos = efeitos;
   return resumo;
 }

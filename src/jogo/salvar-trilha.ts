@@ -26,8 +26,9 @@ export function abrirTrilha(salva: Corrida | null): Progresso {
   } catch {
     // dado estragado ou sem armazenamento: refaz pelo histórico
   }
-  const antigas = carregarRegistro().map((r) => ({ venceu: r.resultado === 'vitoria', pago: r.pago, baralho: r.baralho }));
-  const emAndamento = [salva?.pago, carregarDupla(2)?.dados.jogadores[0].corrida.pago, carregarDupla(3)?.dados.jogadores[0].corrida.pago];
+  // As corridas de teste (conta nova ou dois montes da Glória) não contam.
+  const antigas = carregarRegistro().filter((r) => !r.contaNova && !r.doisMontes).map((r) => ({ venceu: r.resultado === 'vitoria', pago: r.pago, baralho: r.baralho }));
+  const emAndamento = [salva?.contaEmTeste ? undefined : salva?.pago, carregarDupla(2)?.dados.jogadores[0].corrida.pago, carregarDupla(3)?.dados.jogadores[0].corrida.pago];
   for (const pago of emAndamento) if (pago) antigas.push({ venceu: false, pago, baralho: undefined });
   guardar(progressoDoHistorico(antigas));
   return atual!;

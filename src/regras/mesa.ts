@@ -1,6 +1,6 @@
 import { type Aleatorio, type Carta, NAIPES, type Naipe, criarBaralho, embaralhar, mesmaCarta } from './cartas';
 import type { OpcoesEnvido } from './envido';
-import { type NiveisBenzedura, type ResumoGloria, calcularGloria } from './gloria';
+import { type Montes, type NiveisBenzedura, type ResumoGloria, calcularGloria } from './gloria';
 import { type Jogador, type LeituraDaMao, Mao, type OpcoesMao, outro } from './mao';
 
 /**
@@ -10,6 +10,8 @@ import { type Jogador, type LeituraDaMao, Mao, type OpcoesMao, outro } from './m
  */
 export interface OpcoesMesa {
   metaGloria: number;
+  /** Conta da Glória em teste (conta nova ou Dois montes): sem o Pagou para ver. */
+  contaEmTeste?: boolean;
   /** Tentos que o adversário precisa para vencer a mesa. Padrão 12. */
   alvoAdversario?: number;
   /** Quanto de `alvoAdversario` vem de amuletos (em dupla, os dos dois jogadores somam). */
@@ -37,7 +39,13 @@ export interface OpcoesMesa {
   /** O mate completa a flor: ficando 2 cartas do mesmo naipe, a que entra é desse naipe (Muda de Flor). */
   mateDoNaipe?: boolean;
   /** Regras extras da mão vindas de amuletos. */
-  extrasMao?: Pick<OpcoesMao, 'semEnvidoPara' | 'envidoQualquerVaza' | 'primeiroSempre' | 'saci' | 'trucoCorridoCheio' | 'abreComAFraca' | 'semTrucoPara' | 'sempreComAPalavra' | 'abre'>;
+  extrasMao?: Pick<OpcoesMao, 'semEnvidoPara' | 'envidoQualquerVaza' | 'primeiroSempre' | 'saci' | 'trucoCorridoCheio' | 'abreComAFraca' | 'semTrucoPara' | 'sempreComAPalavra'>;
+  /** Mates que voltam ao fim da mão, sem passar do total da mesa (Cuia Cheia). */
+  matesDeVolta?: (mao: LeituraDaMao) => number;
+  /** Carta que o jogador guardou da mão anterior: ele a recebe de novo e compra só as outras (Carta na Manga). */
+  cartaGuardada?: () => Carta | null;
+  /** O adversário ia fechar a mesa: se devolver um placar, ele fica com esses tentos e a mesa segue (Breve de São Bento). */
+  salvar?: (alvo: number) => { tentos: number; amuleto: string } | null;
   /** Tentos com que o adversário começa (Tropeiro). */
   tentosIniciaisAdversario?: number;
   /** Regras de envido e flor do jogador (amuletos). */
@@ -58,14 +66,10 @@ export interface OpcoesMesa {
   primeiraVirada?: boolean;
   /** Cartas do baralho do jogador que não voltam nesta mesa. A lista pode crescer durante a mesa (Mãe-d'Água). */
   foraDoBaralho?: readonly Carta[];
+  /** Se o jogador trucou em cada uma das últimas mãos da corrida, antes desta mesa (fama de trucador). */
+  trucosAnteriores?: readonly boolean[];
   /** Tentos que o adversário ganha quando a mão termina, além dos que venceu nela (Porca dos Sete Leitões). */
   tentosNoFimDaMao?: (mao: LeituraDaMao, anteriores: readonly LeituraDaMao[]) => number;
-  /** O jogador é mão em todas as mãos (Banco de Cepo). */
-  sempreMao?: boolean;
-  /** Carta que o jogador guardou da mão anterior: ele a recebe de novo e compra só as outras (Carta na Manga). */
-  cartaGuardada?: () => Carta | null;
-  /** O adversário ia fechar a mesa: se devolver um placar, ele fica com esses tentos e a mesa segue (Breve de São Bento). */
-  salvar?: (alvo: number) => number | null;
 }
 
 /** O que as Assombrações mudam numa mão, ao dar as cartas. */
@@ -101,8 +105,8 @@ export interface ContextoDistribuicao {
   resto: Carta[];
   /** O que sobrou do baralho do adversário (Brasa do Boitatá). Só em 1 contra 1. */
   restoDele?: Carta[];
-  /** Lua cheia nesta mão: as fracas vencem as fortes. */
-  invertida?: boolean;
+  /** A comparação de cartas que vale nesta mão (a do jogador é sempre a primeira). */
+  comparar?: (a: Carta, b: Carta) => number;
 }
 
 export interface ContextoPontuacao {
@@ -117,6 +121,8 @@ export interface ContextoPontuacao {
   anteriores?: readonly LeituraDaMao[];
   /** Raiva do adversário no fim da mão. */
   raiva?: number;
+  /** Os montes da mesa antes desta mão (conta Dois montes). */
+  montes?: Montes;
 }
 
 /** O baralho sem as cartas que estão fora nesta mesa. */
@@ -142,6 +148,34 @@ export function raivaDoAdversario(maos: readonly Pick<LeituraDaMao, 'eventos'>[]
     }
   }
   return raiva;
+}
+
+/** Quantas mãos os adversários lembram: quem muda de jeito perde a fama. */
+export const MAOS_DA_FAMA = 20;
+/** Até onde vai a fama de trucador. */
+export const FAMA_MAXIMA = 3;
+/** Fração das mãos (com as de base) em que a fama começa e em que chega ao máximo. */
+const TRUCA_MUITO = 0.84;
+const TRUCA_SEMPRE = 0.93;
+/** Mãos comuns somadas à conta: no começo da corrida, a fama só vem depois de 5 mãos trucadas seguidas. */
+const MAOS_DE_BASE = 6;
+const TRUCOS_DE_BASE = 4.5;
+
+/** O jogador cantou truco, retruco ou vale quatro nesta mão. */
+export const trucouNaMao = (mao: Pick<LeituraDaMao, 'eventos'>): boolean =>
+  mao.eventos.some((e) => e.tipo === 'cantou' && e.jogador === 0 && (e.canto === 'truco' || e.canto === 'retruco' || e.canto === 'vale_quatro'));
+
+/**
+ * Fama de trucador, de 0 a `FAMA_MAXIMA`: quem truca quase toda mão fica falado no pago, e o
+ * adversário paga mais para ver e retruca mais. `trucos` diz, mão a mão, se o jogador trucou;
+ * só valem as últimas `MAOS_DA_FAMA`, que são coisas que o adversário viu na mesa.
+ * Com 20 mãos: 18 trucadas dão fama 1, 19 dão 2 e 20 dão 3.
+ */
+export function famaDeTrucador(trucos: readonly boolean[]): number {
+  const maos = trucos.slice(-MAOS_DA_FAMA);
+  const taxa = (maos.filter(Boolean).length + TRUCOS_DE_BASE) / (maos.length + MAOS_DE_BASE);
+  const fama = Math.round((FAMA_MAXIMA * (taxa - TRUCA_MUITO)) / (TRUCA_SEMPRE - TRUCA_MUITO));
+  return Math.min(FAMA_MAXIMA, Math.max(0, fama));
 }
 
 /**
@@ -174,6 +208,8 @@ export class Mesa {
   readonly alvoAdversario: number;
   readonly matesPorMesa: number;
   gloria = 0;
+  /** Conta Dois montes: o Lastro e a Gana juntados até aqui (nas outras contas, ficam em zero). */
+  montes: Montes = { lastro: 0, gana: 0 };
   tentosAdversario = 0;
   mates: number;
   readonly historico: { mao: LeituraDaMao; gloria: ResumoGloria }[] = [];
@@ -199,7 +235,7 @@ export class Mesa {
     this.metaGloria = opcoes.metaGloria;
     this.alvoAdversario = opcoes.alvoAdversario ?? 12;
     this.niveis = opcoes.niveis ?? {};
-    this.proximoMao = opcoes.sempreMao ? 0 : (opcoes.primeiroMao ?? 0);
+    this.proximoMao = opcoes.primeiroMao ?? 0;
     this.aleatorio = opcoes.aleatorio ?? Math.random;
     this.baralhoJogador = opcoes.baralhoJogador ?? criarBaralho();
     this.matesPorMesa = opcoes.mates ?? 3;
@@ -240,6 +276,31 @@ export class Mesa {
     const maos = this.historico.map((h) => h.mao);
     if (this._maoAtual && !maos.includes(this._maoAtual)) maos.push(this._maoAtual);
     return raivaDoAdversario(maos);
+  }
+
+  /** Se o jogador trucou em cada mão já fechada, as de antes desta mesa e as dela. */
+  get trucos(): boolean[] {
+    return [...(this.opcoes.trucosAnteriores ?? []), ...this.historico.map((h) => trucouNaMao(h.mao))];
+  }
+
+  /** Fama de trucador do jogador (veja `famaDeTrucador`). Só muda quando uma mão termina. */
+  get fama(): number {
+    return famaDeTrucador(this.trucos);
+  }
+
+  /** O adversário correu do último truco que o jogador cantou nesta mesa (o São Tomé paga o próximo). */
+  get correuDoUltimoTruco(): boolean {
+    const maos = this.historico.map((h) => h.mao);
+    if (this._maoAtual && !maos.includes(this._maoAtual)) maos.push(this._maoAtual);
+    let correu = false;
+    for (const m of maos) {
+      let truco = false;
+      for (const e of m.eventos) {
+        if (e.tipo === 'cantou') truco = e.jogador === 0 && (e.canto === 'truco' || e.canto === 'retruco' || e.canto === 'vale_quatro');
+        else if (truco && (e.tipo === 'quis' || e.tipo === 'nao_quis') && e.jogador === 1) correu = e.tipo === 'nao_quis';
+      }
+    }
+    return correu;
   }
 
   /** Placar do adversário contando a mão em andamento. */
@@ -297,8 +358,20 @@ export class Mesa {
     });
     this.trocasGratis = o.trocaGratisPorMao ?? 0;
     this._maoAtual = mao;
-    this.proximoMao = o.sempreMao ? 0 : outro(this.proximoMao);
+    this.proximoMao = outro(this.proximoMao);
     return mao;
+  }
+
+  /**
+   * Um causo mudou (ou tirou, com `null`) uma carta do baralho no meio da mão: o que ainda vai ser
+   * comprado, e o que está fora nesta mesa, acompanha.
+   */
+  trocarNoBaralho(velha: Carta, nova: Carta | null): void {
+    const listas = [this.restoJogador, ...(nova && this.opcoes.foraDoBaralho ? [this.opcoes.foraDoBaralho as Carta[]] : [])];
+    for (const lista of listas) {
+      const k = lista.indexOf(velha);
+      if (k >= 0) lista.splice(k, 1, ...(nova ? [nova] : []));
+    }
   }
 
   podeTrocar(): boolean {
@@ -338,11 +411,17 @@ export class Mesa {
     return entra;
   }
 
+  /** Devolve os mates que os amuletos dão por esta mão, até o total da mesa (depois de ela pontuar). */
+  protected devolverMates(mao: LeituraDaMao): void {
+    const voltam = this.opcoes.matesDeVolta?.(mao) ?? 0;
+    if (voltam) this.mates = Math.max(this.mates, Math.min(this.matesPorMesa, this.mates + voltam));
+  }
+
   /** Fecha a mão: converte os tentos do jogador em Glória e soma os do adversário. */
   encerrarMao(): ResumoGloria {
     const mao = this._maoAtual;
     if (!mao || !mao.terminada) throw new Error('Não há mão terminada para encerrar.');
-    const base = calcularGloria(mao, 0, this.niveis);
+    const base = calcularGloria(mao, 0, this.niveis, !this.opcoes.contaEmTeste);
     const resumo = this.opcoes.pontuar
       ? this.opcoes.pontuar(base, {
           mao,
@@ -351,14 +430,21 @@ export class Mesa {
           matesPorMesa: this.matesPorMesa,
           tentosAdversario: this.tentosAdversario,
           anteriores: this.historico.map((h) => h.mao),
+          montes: this.montes,
           raiva: this.raiva,
         })
       : base;
     this.gloria += resumo.gloria;
+    if (resumo.montes) this.montes = resumo.montes.depois;
     this.tentosAdversario = Math.max(0, this.tentosAdversario + this.tentosAdversarioDaMao(mao));
-    if (this.gloria < this.metaGloria && this.tentosAdversario >= this.alvoAdversario) {
-      this.tentosAdversario = this.opcoes.salvar?.(this.alvoAdversario) ?? this.tentosAdversario;
+    const salvo = this.gloria < this.metaGloria && this.tentosAdversario >= this.alvoAdversario ? this.opcoes.salvar?.(this.alvoAdversario) : null;
+    if (salvo) {
+      this.tentosAdversario = salvo.tentos;
+      const texto = `O adversário volta para ${salvo.tentos} tentos`;
+      (resumo.efeitos ??= []).push({ amuleto: salvo.amuleto, texto });
+      resumo.passos?.push({ origem: 'amuleto', nome: salvo.amuleto, texto, lastro: resumo.lastro, gana: resumo.gana, tentos: resumo.tentos });
     }
+    this.devolverMates(mao);
     this.historico.push({ mao, gloria: resumo });
     this._maoAtual = null;
     return resumo;

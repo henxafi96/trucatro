@@ -102,6 +102,15 @@ export const TORRE: readonly Lutador[] = [
   },
 ];
 
+/**
+ * Adversário do jogo rápido de quem espera na fila: um da torre que não espia as cartas, sem repetir
+ * o último.
+ */
+export function sortearTreino(sorteio: number, anterior?: string): Lutador {
+  const podem = TORRE.filter((l) => !l.espiada && l.id !== anterior);
+  return podem[Math.floor(sorteio * podem.length)]!;
+}
+
 export function botDoLutador(l: Lutador): Bot {
   return criarBot(l.perfil, { espiada: l.espiada });
 }

@@ -8,7 +8,7 @@ import { ehManilha } from '../regras';
 import { config } from './configuracoes';
 
 /** Quantas variações cada som tem. Na conta da Glória, elas vão subindo de nota. */
-export const SONS = { toque: 1, dar: 3, carta: 3, manilha: 1, envido: 1, truco: 1, vale4: 1, quero: 1, naoquero: 1, vaza: 1, conta: 8, meta: 1, derrota: 1, compra: 1, chefe: 1, fogo: 1, fundo: 1 } as const;
+export const SONS = { toque: 1, dar: 3, carta: 3, manilha: 1, envido: 1, truco: 1, vale4: 1, quero: 1, naoquero: 1, vaza: 1, conta: 7, ponto: 4, fecho: 1, meta: 1, derrota: 1, compra: 1, chefe: 1, fogo: 1, fundo: 1 } as const;
 export type NomeSom = keyof typeof SONS;
 /** Segundos de cada volta do som de fundo (o arquivo tem uma sobra no fim, para a emenda). */
 export const VOLTA_FUNDO = 16;
@@ -41,7 +41,6 @@ let fundo: { fonte: AudioBufferSourceNode; volume: GainNode } | null = null;
 /** Baixa os sons e fica à espera do primeiro toque. Chamado uma vez, quando o jogo abre. */
 export function prepararSom() {
   if (!('AudioContext' in window)) return;
-  void baixar();
   // Fora da captura de um toque, o navegador não deixa o som começar (nem voltar de uma ligação).
   for (const ev of ['pointerup', 'touchend', 'keydown']) window.addEventListener(ev, acordar, true);
   document.addEventListener('visibilitychange', () => {
@@ -59,7 +58,9 @@ export function arquivosDeSom(): string[] {
   ];
 }
 
-async function baixar() {
+/** Chamada depois que a arte chegou: os sons não disputam a internet com a abertura. */
+export async function baixarSons() {
+  if (!('AudioContext' in window)) return;
   const decodificador = new OfflineAudioContext(1, 1, 44100);
   const fila = arquivosDeSom();
   const buscar = async () => {

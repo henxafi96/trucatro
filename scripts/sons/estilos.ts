@@ -3,9 +3,35 @@ import { type NomeSom, VOLTA_FUNDO } from '../../src/jogo/som';
 import { ambiente, aoContrario, apertar, corda, corpo, emVolta, filtrar, gaita, juntar, moldar, nota, queda, rasgueado, ruido, sorteio, type Som, tambor, TAXA, uivo, vazio, vento } from './sintese';
 
 export type Momento = Exclude<NomeSom, 'fundo'>;
-/** Um momento pode ter variações, para não repetir sempre o mesmo som (na conta, elas vão subindo). */
+/** Um momento pode ter variações, para não repetir sempre o mesmo som (na conta, elas descem em roda). */
 export type Estilo = Record<Momento, () => Som[]> & { fundo: () => Som };
 const VOLTA = VOLTA_FUNDO;
+
+// ---------- Contagem da Glória (escolha do dono, dez/2026: sino e violão) ----------
+
+/**
+ * Tom de Shepard: a mesma nota em todas as oitavas, com um volume em sino sobre a altura.
+ * A oitava de cima some enquanto uma nova nasce embaixo, e a escala desce sem chegar ao fundo.
+ */
+function shepard(grau: number, seg: number, meia: number, centro: number): Som {
+  const r = vazio(seg);
+  const morre = queda(meia, 0.004);
+  for (let oitava = 0; oitava < 9; oitava++) {
+    const f = nota(24 + oitava * 12 + grau);
+    if (f > 9000) break;
+    const a = Math.exp(-0.5 * (Math.log2(f / centro) / 1.15) ** 2);
+    if (a < 0.01) continue;
+    // As oitavas morrem juntas: se as agudas morressem antes, a ilusão se desfaz.
+    for (let i = 0; i < r.length; i++) r[i]! += a * Math.sin((2 * Math.PI * f * i) / TAXA) * morre(i / TAXA);
+  }
+  return r.map((x, i) => x * Math.min(1, (r.length - i) / (TAXA * 0.03)));
+}
+/** Um degrau por efeito que acende: lá menor descendo (graus a partir de dó). O jogo os toca em roda. */
+const escadaDeSino = (): Som[] => [9, 7, 5, 4, 2, 0, -1].map((g) => ambiente(juntar([[shepard(g, 0.75, 0.17, 880), 0, 1], [shepard(g + 7, 0.5, 0.08, 1400), 0, 0.18]]), 0.5, 0.12, 3600));
+/** O tique dos números subindo. */
+const dedilhos = (): Som[] => [69, 72, 76, 81].map((n, i) => corda(nota(n), 0.22, 840 + i, { abafada: true, forca: 0.7, brilho: 0.8 }));
+/** O acorde quando o total para. */
+const acordeDoTotal = (): Som[] => [ambiente(juntar([57, 64, 69, 72].map((n, i): [Som, number, number] => [corda(nota(n), 1, 850 + i), i * 0.012, i < 2 ? 0.8 : 0.9])), 0.3, 0.14, 3200)];
 
 // ---------- Galpão: madeira, papel, moeda e fogo ----------
 
@@ -41,6 +67,8 @@ const cartaQueimando = (): Som => {
 };
 
 export const galpao: Estilo = {
+  ponto: dedilhos,
+  fecho: acordeDoTotal,
   fogo: () => [cartaQueimando()],
   toque: () => [madeira(2.1, 0.3, 11)],
   dar: () => [21, 22, 23].map((s) => juntar([[papel(s, 0.085), 0, 1], [estaloPapel(s + 40), 0.07, 0.35]])),
@@ -106,6 +134,8 @@ const LA = [45, 52, 57, 61, 64];
 const bombo = (s: number, tom = 1): Som => juntar([[tambor(74 * tom, 0.7, s, 0.2), 0], [corpo([[410, 0.2, 0.012]], 0.1), 0]]);
 
 export const cordas: Estilo = {
+  ponto: dedilhos,
+  fecho: acordeDoTotal,
   fogo: galpao.fogo,
   toque: () => [v(69, 0.18, 201, { abafada: true, forca: 0.8 })],
   dar: () => [64, 67, 69].map((n, i) => juntar([[papel(210 + i, 0.08), 0, 0.5], [v(n, 0.2, 215 + i, { abafada: true, forca: 0.6 }), 0.05, 0.8]])),
@@ -171,6 +201,8 @@ const surdo = (s: number, tom = 1): Som => tambor(52 * tom, 1.1, s, 0.08);
 const puxada = (seg: number, s: number): Som => moldar(vento(seg, s, (t) => 300 + 900 * (t / seg) ** 2, 2.5), (t) => (t / seg) ** 2.2 * Math.min(1, (seg - t) / 0.02));
 
 export const assombracao: Estilo = {
+  ponto: dedilhos,
+  fecho: acordeDoTotal,
   fogo: galpao.fogo,
   toque: () => [osso(76)],
   dar: () => [601, 602, 603].map((s) => campo(papel(s, 0.12, 1200, 3000), 0.35, 0.9)),
@@ -184,7 +216,7 @@ export const assombracao: Estilo = {
   quero: () => [campo(juntar([[surdo(651, 1.3), 0, 0.8], [sino(64, 1.4), 0.02, 0.5], [osso(64), 0, 0.5]]))],
   naoquero: () => [campo(juntar([[moldar(vento(0.8, 661, (t) => 950 - 750 * t, 4), (t) => Math.sin((Math.PI * t) / 0.8)), 0, 3], [osso(52), 0.45, 0.5]]))],
   vaza: () => [campo(juntar([[osso(64), 0, 0.6], [osso(69), 0.07, 0.7], [osso(76), 0.14, 0.7]]), 0.5, 1.4)],
-  conta: () => [57, 59, 60, 62, 64, 65, 68, 69].map((n) => campo(juntar([[osso(n + 12), 0, 0.8], [sino(n + 12, 0.7), 0, 0.22]]), 0.3, 1)),
+  conta: escadaDeSino,
   meta: () => [campo(juntar([[surdo(671), 0, 1], [sino(57, 3), 0, 0.5], [sino(64, 3), 0.28, 0.45], [sino(69, 3), 0.56, 0.45], [sino(73, 3), 0.84, 0.5], [surdo(672), 0.84, 1], [sino(81, 2.4), 1.05, 0.25]]), 0.6)],
   derrota: () => [campo(juntar([[sino(45, 3), 0, 0.6], [surdo(681, 0.85), 0, 0.9], [uivo(2.4, 390, 682), 0.45, 0.35], [moldar(vento(3, 683, (t) => 500 - 90 * t, 5), (t) => Math.sin((Math.PI * t) / 3)), 0.2, 2.2], [sino(44, 2.6), 1.5, 0.5]]), 0.7)],
   compra: () => [campo(juntar([[moedas(3, 691, 0.12), 0, 0.3], [sino(76, 1.2), 0.08, 0.5], [osso(81), 0.08, 0.4]]), 0.35, 1.2)],
@@ -205,10 +237,10 @@ export const ESTILOS = { galpao, cordas, assombracao };
 /** Escolha do dono (dez/2026): madeira e papel no que toca toda hora, música nos momentos especiais. */
 export const MISTURA: Record<NomeSom, keyof typeof ESTILOS> = {
   toque: 'galpao', dar: 'galpao', carta: 'galpao', manilha: 'galpao', truco: 'galpao', vale4: 'galpao', quero: 'galpao', naoquero: 'galpao', vaza: 'galpao', compra: 'galpao', fogo: 'galpao', fundo: 'galpao',
-  envido: 'cordas', conta: 'cordas', meta: 'cordas', derrota: 'cordas',
-  chefe: 'assombracao',
+  envido: 'cordas', ponto: 'cordas', fecho: 'cordas', meta: 'cordas', derrota: 'cordas',
+  chefe: 'assombracao', conta: 'assombracao',
 };
 /** Momentos com batida grave, que precisam de reforço no alto-falante do celular. */
 export const COM_GRAVE: readonly Momento[] = ['carta', 'manilha', 'envido', 'truco', 'vale4', 'quero', 'meta', 'derrota', 'chefe'];
 /** Volume de cada momento: o truco manda, o toque de botão quase some. */
-export const VOLUME: Record<Momento, number> = { toque: 0.3, dar: 0.35, carta: 0.62, manilha: 0.85, envido: 0.68, truco: 0.95, vale4: 0.98, quero: 0.7, naoquero: 0.6, vaza: 0.5, conta: 0.45, meta: 0.85, derrota: 0.75, compra: 0.55, chefe: 0.85, fogo: 0.6 };
+export const VOLUME: Record<Momento, number> = { toque: 0.3, dar: 0.35, carta: 0.62, manilha: 0.85, envido: 0.68, truco: 0.95, vale4: 0.98, quero: 0.7, naoquero: 0.6, vaza: 0.5, conta: 0.55, ponto: 0.3, fecho: 0.7, meta: 0.85, derrota: 0.75, compra: 0.55, chefe: 0.85, fogo: 0.6 };

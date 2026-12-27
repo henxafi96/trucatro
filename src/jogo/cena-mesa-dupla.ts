@@ -211,6 +211,7 @@ export class CenaMesaDupla extends CenaMesa {
     // Voltou no meio da mesa (queda, jogo fechado): retoma de onde a corrida está.
     this.pegarMao((this.lugar.maoAtual ?? anterior!.mao) as MaoDoLugar);
     this.eventosLidos = this.mao.eventos.length;
+    this.jaViAGana();
     this.vazasDestacadas = this.mao.vazas.length;
     if (this.naTesta && this.lugar.maoAtual) this.viMeuDuelo = this.mao.terminada;
     else if (!this.lugar.maoAtual || this.mao.terminada) sessao.seguir();
@@ -591,7 +592,7 @@ export class CenaMesaDupla extends CenaMesa {
     const m = this.dupla;
     for (let k = 0; k < 3; k++) this.por(criarVerso(this, L.monte.x - k * 2, L.monte.y - k * 3, 50).setAngle(k * 3 - 3));
     const revelada = corrida.revelaCarta ? this.mao.cartasIniciais[1][0] : undefined;
-    const espiada = corrida.cartaEspiada(this.mao);
+    const espiadas = corrida.cartasEspiadas(this.mao);
     const naVez = m.terminada || this.sessao.preparando ? [] : m.decidem;
     for (const a of rodaDesde(this.eu, m.n).slice(1)) {
       const lugar = this.lugarDe(a);
@@ -600,7 +601,7 @@ export class CenaMesaDupla extends CenaMesa {
       m.cartasNaMao(a).forEach((c, i) => {
         const cx = cartas.x + i * cartas.passo;
         const naDanca = c === this.permuta?.dada;
-        const aberta = dele && !naDanca && (c === revelada || c === espiada);
+        const aberta = dele && !naDanca && (c === revelada || espiadas.includes(c));
         const carta = this.por(aberta ? criarCarta(this, c, cx, cartas.y, cartas.larg) : criarVerso(this, cx, cartas.y, cartas.larg));
         novasPosicoes.set(c, { x: cx, y: cartas.y, escala: cartas.larg / 120, dele: true });
         if (naDanca && this.permuta!.dancando) carta.setVisible(false);
@@ -617,6 +618,11 @@ export class CenaMesaDupla extends CenaMesa {
       t.x = Phaser.Math.Clamp(x, margem + t.width / 2, (PAISAGEM ? 978 : LARGURA - 14) - t.width / 2);
     }
     this.desenharRaiva(onde.raiva.x, onde.raiva.y);
+  }
+
+  /** A fama de trucador é só da corrida sozinho. */
+  protected override get fama(): number {
+    return 0;
   }
 
   private retratoDoAdversario(a: Assento, x: number, y: number, raio: number) {

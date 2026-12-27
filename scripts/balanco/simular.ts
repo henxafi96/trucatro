@@ -9,9 +9,14 @@
 //   nivel      jogador bom e jogador casual
 //   ajustes    curvas de meta em teste, com jogador bom e casual
 //   baralhos   cada baralho de saída, com o estilo dele e com o estilo livre
+//   florido    o Florido com cada amuleto de saída (e compensação) em estudo, ao lado do Normal e do Miúdo
 //   enxuto     regras de preço para tirar cartas, com quem persegue o baralho pequeno e com o estilo livre
 //   geadas     cada Geada, com jogador bom e casual
 //   trilha     quem está começando (tudo trancado) e quem abriu tudo
+//   blefe      quem joga normal e quem truca quase toda mão, para ver se blefar sempre não vira a melhor jogada
+//   fama       quem joga normal e quem truca sempre, e cinco estilos, com e sem a fama de trucador
+//   nemesis    cada estilo com e sem o nêmesis do pago 6
+//   montes     a conta de sempre e a Dois montes (em teste), com jogador bom e casual
 //   metas      metas de Glória maiores (ex.: ×1,25 em tudo ou só no fim)
 
 import { writeFileSync } from 'node:fs';
@@ -59,6 +64,19 @@ const EXPERIMENTOS: Record<string, () => Grupos> = {
     miudo: { baralho: 'miudo' },
     'miudo miudeza': { baralho: 'miudo', estilo: 'miudeza', apego: 0.07 },
   }),
+  florido: () => {
+    const saidas: Grupos = {
+      normal: {},
+      miudo: { baralho: 'miudo' },
+      florido: { baralho: 'florido' },
+      'florido sem amuleto': { baralho: 'florido', deSaida: [] },
+      'florido muda': { baralho: 'florido', deSaida: [{ id: 'muda_de_flor' }] },
+      'florido sem pila': { baralho: 'florido', pilaDeSaida: -4 },
+      'florido sem 3': { baralho: 'florido', semCartas: ['3-paus', '3-ouros', '3-copas', '3-copas'] },
+    };
+    const jeitos = { bom: {}, casual: { casual: true } };
+    return Object.fromEntries(Object.entries(saidas).flatMap(([nome, g]) => Object.entries(jeitos).map(([jeito, e]) => [`${nome} ${jeito}`, { ...g, ...e }] as const)));
+  },
   enxuto: () => {
     const grupos: Grupos = {};
     for (const estilo of ['enxuto', 'livre'] as const) {
@@ -74,6 +92,33 @@ const EXPERIMENTOS: Record<string, () => Grupos> = {
     const trancados = amuletosTrancados(progressoNovo());
     return Object.fromEntries([false, true].flatMap((casual) => [[`${casual ? 'casual' : 'bom'} trancado`, { casual, corrida: { trancados } }], [`${casual ? 'casual' : 'bom'} aberto`, { casual }]]));
   },
+  blefe: () =>
+    Object.fromEntries(
+      [false, true].flatMap((casual) => {
+        const nome = casual ? 'casual' : 'bom';
+        return [[`${nome} normal`, { casual }], [`${nome} truca sempre`, { casual, perfil: { blefe: 1, blefeEnvido: 0.5 } }]];
+      }),
+    ),
+  fama: () => {
+    const quem: Grupos = {
+      bom: {},
+      'bom truca sempre': { perfil: { truco: 0 } },
+      casual: { casual: true },
+      'casual truca sempre': { casual: true, perfil: { truco: 0 } },
+      ...Object.fromEntries((['espadao', 'envido', 'flor', 'blefe', 'miudeza'] as const).map((estilo) => [estilo, { estilo }])),
+    };
+    return Object.fromEntries(Object.entries(quem).flatMap(([nome, o]) => [[`${nome} sem fama`, { ...o, semFama: true }], [`${nome} com fama`, o]]));
+  },
+  nemesis: () =>
+    Object.fromEntries(
+      [false, true].flatMap((casual) =>
+        (['envido', 'flor', 'blefe', 'espadao', 'miudeza'] as const).flatMap((estilo) =>
+          [true, false].map((semNemesis) => [`${casual ? 'casual' : 'bom'} ${estilo} ${semNemesis ? 'sem' : 'com'} nêmesis`, { casual, estilo, semNemesis }]),
+        ),
+      ),
+    ),
+  montes: () =>
+    Object.fromEntries([false, true].flatMap((casual) => [[`${casual ? 'casual' : 'bom'} hoje`, { casual }], [`${casual ? 'casual' : 'bom'} dois montes`, { casual, corrida: { doisMontes: true } }]])),
   metas: () => ({
     hoje: {},
     'x1,25 em tudo': { metas: [1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25] },

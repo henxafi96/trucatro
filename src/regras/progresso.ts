@@ -39,12 +39,12 @@ const venceu = (c: Corrida) => c.fase === 'vitoria';
 
 /** Lendários de cada Geada: sempre que dá, um que ajuda na regra da Geada seguinte. */
 const LENDARIOS_DA_GEADA: readonly (readonly IdAmuleto[])[] = [
-  ['tento_de_ouro'],
+  ['tento_de_ouro', 'cruz_missioneira'],
   ['mae_do_ouro'],
-  ['arca_do_tropeiro'],
+  ['arca_do_tropeiro', 'brasa_do_boitata'],
   ['pala_invisivel'],
-  ['salamanca_do_jarau'],
-  ['porteira_aberta'],
+  ['salamanca_do_jarau', 'veu_da_noiva'],
+  ['porteira_aberta', 'convite_do_baile'],
   ['vela_do_negrinho', 'pito_do_saci'],
   ['benzedeira_de_mao_cheia', 'troca_de_baralhos'],
 ];
@@ -64,18 +64,18 @@ export const TRILHA: readonly PassoDaTrilha[] = [
     amuletos: [],
     cumprido: (c) => c.vazasMiudas >= VAZAS_DO_MIUDO,
   },
-  { id: 'pago3', feito: 'Chegar ao pago 3', amuletos: ['garrucha', 'chapeu_tapeado', 'lanca_de_lanceiro'], cumprido: (c) => chegou(c, 3) },
+  { id: 'pago3', feito: 'Chegar ao pago 3', amuletos: ['garrucha', 'chapeu_tapeado', 'lanca_de_lanceiro', 'truco_no_escuro'], cumprido: (c) => chegou(c, 3) },
   {
     id: 'pago5',
     feito: 'Vencer a Assombração do pago 4',
-    amuletos: ['payada_de_contraponto', 'sanfona_encantada', 'flor_do_pampa', 'bandeira_farroupilha'],
+    amuletos: ['payada_de_contraponto', 'sanfona_encantada', 'flor_do_pampa', 'bandeira_farroupilha', 'trova_de_desafio'],
     cumprido: (c) => chegou(c, 5),
   },
-  { id: 'pago6', feito: 'Chegar ao pago 6', amuletos: ['lobisomem_manso', 'corte_real', 'espelho_da_teiniagua'], cumprido: (c) => chegou(c, 6) },
+  { id: 'pago6', feito: 'Chegar ao pago 6', amuletos: ['lobisomem_manso', 'corte_real', 'espelho_da_teiniagua', 'funda_de_couro'], cumprido: (c) => chegou(c, 6) },
   {
     id: 'vitoria',
     feito: 'Vencer uma corrida',
-    amuletos: ['ferraria_completa', 'pago_prometido', 'rancho_de_barro', 'carreta_fantasma'],
+    amuletos: ['ferraria_completa', 'pago_prometido', 'rancho_de_barro', 'carreta_fantasma', 'guampa_lavrada'],
     geada: 1,
     cumprido: venceu,
   },
@@ -117,7 +117,8 @@ export function geadaAberta(p: Progresso): number {
  * em trio ainda não conta para a trilha.
  */
 export function conferirTrilha(p: Progresso, c: Corrida): { progresso: Progresso; novos: PassoDaTrilha[] } {
-  if (c.emDupla) return { progresso: p, novos: [] };
+  // A corrida com uma conta da Glória em teste não conta para a trilha nem abre Geadas.
+  if (c.emDupla || c.contaEmTeste) return { progresso: p, novos: [] };
   const novos = TRILHA.filter((t) => !t.id.startsWith('geada') && !feito(p, t) && t.cumprido(c));
   if (!novos.some((t) => t.geada)) {
     const degrau = TRILHA.find((t) => t.id.startsWith('geada') && !feito(p, t));

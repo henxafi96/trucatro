@@ -3,7 +3,7 @@ import { Mao, Partida, aleatorioComSemente, calcularGloria, carta } from '../src
 import { botPeao } from '../src/ia/bot';
 
 describe('Glória', () => {
-  it('exemplo do documento: espadão e 3, envido e retruco vencidos = 820', () => {
+  it('exemplo do documento: espadão e 3, envido e retruco vencidos = 1640', () => {
     const m = new Mao({
       cartas: [
         [carta(1, 'espadas'), carta(3, 'copas'), carta(7, 'copas')], // envido 30 (3 e 7 de copas)
@@ -26,10 +26,10 @@ describe('Glória', () => {
     // 34 das cartas + 30 do envido vencido
     expect(g.lastro).toBe(64);
     expect(g.tentos).toBe(5);
-    expect(g.conquistas).toEqual(['envido', 'retruco', 'vaza_seca']);
-    // Gana: 1 + 1 (venceu a mão) + 1 (envido) + 2 (retruco)
-    expect(g.gana).toBe(5);
-    expect(g.gloria).toBe((64 + 20 * 5) * 5);
+    expect(g.conquistas).toEqual(['envido', 'retruco']);
+    // Gana: 1 + 1 (venceu a mão) + 1 (envido) + 2 (retruco), e os dois cantos aceitos a dobram.
+    expect(g.gana).toBe(10);
+    expect(g.gloria).toBe((64 + 20 * 5) * 10);
   });
 
   it('benzeduras somam 15 de lastro e 1 de gana por nível', () => {
@@ -46,10 +46,10 @@ describe('Glória', () => {
       m.aplicar({ tipo: 'jogar', carta: c });
     }
     const g = calcularGloria(m, 0, { envido: 3 });
-    // lastro 34 + 30 (envido) + 2×15, tentos 2 + 1 (vaza sem truco), gana 1 + 1 (venceu a mão) + 1 (envido) + 2 (níveis)
+    // lastro 34 + 30 (envido) + 2×15, tentos 2 + 1 (vaza sem truco), gana 1 + 1 (venceu a mão) + 1 (envido) + 2 (níveis), vezes 1,5 do envido aceito
     expect(g.lastro).toBe(94);
     expect(g.tentos).toBe(3);
-    expect(g.gana).toBe(5);
+    expect(g.gana).toBe(7.5);
   });
 });
 

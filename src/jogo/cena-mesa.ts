@@ -1,9 +1,12 @@
 import Phaser from 'phaser';
 import { AnimacaoDaMesa } from './animacao-mesa';
 import { CartaEmChamas } from './carta-em-chamas';
+import { CartaDeVidro } from './carta-de-vidro';
+import { FogoDoPlacar, fogoNoTotal } from './fogo-placar';
 import { Visagens, desenharVeu } from './visagens';
 import { botDaMesa } from '../ia/bot';
 import {
+  type IdCauso,
   type Acao,
   type Canto,
   type Carta,
@@ -15,11 +18,16 @@ import {
   MesaSolo,
   type MotivoPontos,
   type ResumoGloria,
+  ASSOMBRACOES,
   CHEFES,
+  NEMESES,
+  PATROES,
+  escolherNemesis,
   LEITOES,
   LEITOES_NO_COMECO,
   type IdChefe,
   GLORIA_POR_TENTO,
+  blefesDe,
   calcularGloria,
   TOTAL_PAGOS,
   definicao,
@@ -28,6 +36,9 @@ import {
   type Permuta,
   nomeCarta,
   textoDoEstado,
+  type Montes,
+  parteDaParada,
+  FAMA_MAXIMA,
   RAIVA_MAXIMA,
 } from '../regras';
 import {
@@ -59,18 +70,26 @@ import { fundoFixo } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, criarFichaCauso, mostrarOrdemDasCartas } from './paineis';
-import { SONS, fundoDaMesa, somDoEvento, tocar, vibrar } from './som';
+import { fundoDaMesa, somDoEvento, tocar, vibrar } from './som';
 import { apagarCorrida, salvarCorrida, salvarMesa } from './salvar';
 import { registrarCorrida } from './registro';
 import { conferirNaTrilha } from './salvar-trilha';
 import { mostrarAbertos } from './trilha';
 import { type LinhaFim, mostrarTelaFim } from './fim';
-import { NOME_BENZIVEL, NOME_CANTO, NOME_MOTIVO, type NomesAdversario, descricaoAmuleto, nomesDoAdversario, rotuloAmuleto } from './textos';
+import { NOME_BENZEDURA, NOME_CONQUISTA, NOME_CANTO, NOME_MOTIVO, type NomesAdversario, descricaoAmuleto, nomesDoAdversario, rotuloAmuleto } from './textos';
 import { contorno, corDaLetra, marcaDeFogo, moeda, recorte, tento, vetores } from './gravura';
 import { PALETA } from './paleta';
 import { itemReportarBug } from './recado';
 
 export { ALTURA, LARGURA };
+
+/** Número com vírgula e até duas casas (os montes da conta Dois montes). */
+const comVirgula = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',');
+
+/** Encolhe o texto que passaria da largura que tem. */
+function caber(t: Phaser.GameObjects.Text, larg: number) {
+  t.setScale(Math.min(1, larg / t.width));
+}
 
 
 /**
@@ -99,8 +118,13 @@ export function layoutMesa(deitada: boolean) {
       largMinha: 172,
       passoMinha: 196,
       retrato: { x: 74, y: 312 },
+      // Em cima da Raiva: do lado dela já começam as cartas do adversário.
+      fama: { x: 166, y: 266 },
+      avisoFama: { x: LARGURA / 2, y: 232 },
       vale: { x: 74, y: 446 },
       gana: { x: 74, y: 560 },
+      /** Dois montes: o aviso da parada, embaixo do medalhão. */
+      parada: { x: 72, y: 664 },
       yBalao: [822, 380] as readonly [number, number],
       yFlutuar: [860, 340] as const,
       ySubir: 520,
@@ -140,8 +164,11 @@ export function layoutMesa(deitada: boolean) {
     largMinha: 140,
     passoMinha: 164,
     retrato: { x: 388, y: 74 },
+    fama: { x: 480, y: 26 },
+    avisoFama: { x: 170, y: 360 },
     vale: { x: 846, y: 82 },
     gana: { x: 150, y: 632 },
+    parada: { x: 302, y: 632 },
     yBalao: [452, 190] as readonly [number, number],
     yFlutuar: [470, 150] as const,
     ySubir: 300,
@@ -169,6 +196,22 @@ export interface BotaoMesa {
   cor: number;
   acao: () => void;
 }
+/** Por que as cartas escolhidas não servem para o causo. */
+function porQueNaoServe(id: IdCauso): string {
+  const motivos: Partial<Record<IdCauso, string>> = {
+    ferreiro: 'A mais forte do naipe não sobe. Escolha outra carta.',
+    payador: 'Só sota, cavalo e rei viram 7. Escolha outra carta.',
+    compadre: 'As duas já têm o mesmo número.',
+    casamenteira: 'Precisam ser de naipes diferentes, e o baralho não fica com menos de 20.',
+    aparte: 'O baralho não fica com menos de 20 cartas.',
+    guasqueiro: 'A primeira precisa ter uma marca que a segunda não tem.',
+    caa_yari: 'Precisam ser de naipes diferentes.',
+    angoera: 'Precisam ser de números diferentes.',
+    ao_ao: 'O baralho não fica com menos de 20 cartas.',
+  };
+  return motivos[id] ?? 'Não dá para usar o causo nessas cartas.';
+}
+
 /** Um atalho redondo (Cartas, Histórico, Causos). */
 export interface AtalhoMesa {
   rotulo: string;
@@ -202,10 +245,15 @@ export class CenaMesa extends Phaser.Scene {
   protected bot!: ReturnType<typeof botDaMesa>;
   /** Glória mostrada no placar durante a animação (antes de somar a mão). */
   protected gloriaExibida: number | null = null;
+  /** Dois montes: os montes de antes da mão, que o placar mostra enquanto a conta passa. */
+  private montesExibidos: Montes | null = null;
   /** O jogador tocou na tela para acelerar a animação da pontuação. */
   protected acelerar = false;
   /** Gana da mão em andamento na última vez que a tela foi desenhada, para comemorar quando sobe. */
-  protected ganaAnterior = 1;
+  private ganaAnterior = 1;
+  /** Por quanto o Pagou para ver já multiplicava, e os passos já contados, no último aviso da Gana. */
+  private pagouAnterior = 1;
+  private passosAnteriores = new Set<string>();
   protected quadroNestaMao: Phaser.GameObjects.Container | null = null;
   protected adv!: NomesAdversario;
   /** Desenhar a mão nova saindo do monte. */
@@ -220,6 +268,9 @@ export class CenaMesa extends Phaser.Scene {
   /** Cartas das vazas como estão na tela, e a que a Mãe-d'Água levou. */
   protected cartasDasVazas = new Map<Carta, Phaser.GameObjects.Container>();
   private afundada: Carta | null = null;
+  /** Cartas de Vidro que quebraram na contagem: não aparecem mais nesta mão. */
+  private readonly quebradas = new Set<Carta>();
+  private vidro: CartaDeVidro | null = null;
   /** Teiniaguá: a carta que está virando no caminho até a vaza. */
   private revelando: Carta | null = null;
   /** Onde cada carta na mão estava no último desenho, para a jogada sair dali. */
@@ -257,14 +308,19 @@ export class CenaMesa extends Phaser.Scene {
     this.L = this.layout();
     this.painel = null;
     this.ocupado = false;
+    this.time.paused = false;
+    this.gloriaExibida = null;
     this.queima = null;
     this.permuta = null;
     this.revelando = null;
     this.afundada = null;
+    this.quebradas.clear();
+    this.vidro = null;
     this.veu = { p: 1, carta: null, g: null, faixa: null };
     this.visagens.esquecer();
     this.selecaoTroca = null;
     this.selecaoCauso = null;
+    this.montesExibidos = null;
     this.baloes.clear();
     this.subindo = [];
   }
@@ -288,7 +344,7 @@ export class CenaMesa extends Phaser.Scene {
     const retomada = !!this.solo;
     this.solo ??= new MesaSolo(this.corrida, Math.floor(Math.random() * 0x100000000));
     this.mesa = this.solo.mesa;
-    this.bot = botDaMesa(this.corrida.tipoMesa, this.corrida.chefeDaRegra, this.corrida.adversarioMedroso, this.corrida.adversarioOusado);
+    this.bot = botDaMesa(this.corrida.tipoMesa, this.corrida.chefeDaRegra, this.corrida.adversarioMedroso);
     salvarMesa(this.solo);
     if (retomada) this.retomar();
     else this.mostrarAbertura();
@@ -301,7 +357,7 @@ export class CenaMesa extends Phaser.Scene {
     if (!mesa.maoAtual && !ultima) return this.mostrarAbertura();
     this.mao = mesa.maoAtual ?? ultima!.mao;
     this.eventosLidos = this.mao.eventos.length;
-    this.ganaAnterior = calcularGloria(this.mao, 0, mesa.niveis).gana;
+    this.jaViAGana();
     this.vazasDestacadas = this.mao.vazas.filter((v) => v.vencedor !== undefined).length;
     this.ultimaJogada = null;
     this.envidoAberto = false;
@@ -312,6 +368,7 @@ export class CenaMesa extends Phaser.Scene {
     if (!mesa.maoAtual) {
       // Fechou depois de contar a mão: mostra o resumo dela de novo e segue dali.
       this.ocupado = true;
+      for (const p of ultima!.gloria.passos ?? []) if (p.quebrou) this.quebradas.add(p.quebrou);
       this.desenhar();
       this.mostrarResumo(ultima!.gloria);
     } else if (this.mao.terminada) {
@@ -339,6 +396,7 @@ export class CenaMesa extends Phaser.Scene {
   /** A tela girou: refaz o fundo e a mesa nas posições novas, sem perder a partida. */
   protected girar() {
     this.visagens.encerrar();
+    this.vidro?.destruir();
     this.L = this.layout();
     this.desenharFundo();
     if (this.mesa && this.mao) this.desenhar();
@@ -376,7 +434,7 @@ export class CenaMesa extends Phaser.Scene {
   /** Mostra a mão que acabou de ser dada, com `cartas` saindo do monte. */
   protected mostrarMaoNova(cartas: number) {
     this.eventosLidos = 0;
-    this.ganaAnterior = 1;
+    this.zerarGana();
     this.ultimaJogada = null;
     this.selecaoTroca = null;
     this.selecaoCauso = null;
@@ -386,6 +444,7 @@ export class CenaMesa extends Phaser.Scene {
     this.queima = this.mesa.cartaQueimada && { ...this.mesa.cartaQueimada, chamas: null };
     this.permuta = this.mesa.permuta && { ...this.mesa.permuta, dancando: false };
     this.afundada = null;
+    this.quebradas.clear();
     this.veu = { p: this.mao.cartaPresa ? 0 : 1, carta: null, g: null, faixa: null };
     this.ocupado = true;
     this.distribuindo = true;
@@ -406,7 +465,7 @@ export class CenaMesa extends Phaser.Scene {
       this.ocupado = true;
       // O par do Baile dança no meio da mesa: o aviso espera ele acabar.
       // Com o Lobisomem, ele espera a lua subir, para não tapar o bicho.
-      const lobisomem = this.corrida.chefeAtual === 'lobisomem';
+      const lobisomem = this.corrida.chefeDaRegra === 'lobisomem';
       if (this.permuta) this.dancarPar(aviso);
       else if (lobisomem) this.time.delayedCall(700 * fatorEspera(), aviso);
       else aviso();
@@ -505,7 +564,7 @@ export class CenaMesa extends Phaser.Scene {
       this.reagir(e);
       somDoEvento(e, this.foiMeu(e), this.chaveRetrato());
     }
-    const { chefeAtual } = this.corrida;
+    const chefeAtual = this.corrida.chefeDaRegra;
     if (chefeAtual === 'porca_dos_sete_leitoes' && novos.some((e) => e.tipo === 'vaza' && e.vencedor === 1)) this.soltarLeitao();
     if (chefeAtual === 'mula_sem_cabeca' && novos.some((e) => e.tipo === 'pontos' && e.jogador === 1)) this.passarMula();
     const ganhou = this.cantoQueSubiuAGana();
@@ -527,35 +586,79 @@ export class CenaMesa extends Phaser.Scene {
 
   /** Mão terminada: conta a Glória. */
   protected fecharMao() {
+    const antes = this.fama;
     const resumo = this.solo!.encerrarMao();
     salvarMesa(this.solo!);
+    this.avisarDaFama(antes);
     void this.animarPontuacao(resumo);
+  }
+
+  /** Fama de trucador que a tela mostra: só a mesa solo tem (a dupla e as aulas trocam por 0). */
+  protected get fama(): number {
+    return this.mesa.fama;
+  }
+
+  /** A fama só muda quando a mão fecha: conta na hora, sem segurar a contagem. */
+  private avisarDaFama(antes: number) {
+    const agora = this.fama;
+    if (agora === antes) return;
+    const msg = `Sua fama ${agora > antes ? 'subiu' : 'baixou'}: ${agora}/${FAMA_MAXIMA}`;
+    this.subir(this.L.avisoFama.x, this.L.avisoFama.y, msg, PALETA.papel, 24);
+    // Sem nada para contar, o resumo da mão abre na hora: o aviso fica por cima dele, num canto livre.
+    this.subindo.at(-1)?.setDepth(110);
+  }
+
+  /** A Glória da mão sem os amuletos, como a conta desta corrida manda. */
+  private previaDaGloria(mao: CenaMesa['mao']) {
+    return calcularGloria(mao, 0, this.mesa.niveis, !this.corrida.contaEmTeste);
+  }
+
+  /** Mão nova: nada subiu ainda. */
+  private zerarGana() {
+    this.ganaAnterior = 1;
+    this.pagouAnterior = 1;
+    this.passosAnteriores = new Set();
+  }
+
+  /** Voltou no meio da mão: o que já subiu antes de abrir não se comemora de novo. */
+  protected jaViAGana() {
+    this.zerarGana();
+    this.cantoQueSubiuAGana();
   }
 
   /** Se a Gana da mão subiu desde o último desenho (canto vencido), devolve o que comemorar. */
   protected cantoQueSubiuAGana(): { texto: string; gana: number } | null {
-    const g0 = calcularGloria(this.mao, 0, this.mesa.niveis);
+    const g0 = this.previaDaGloria(this.mao);
     if (g0.gana <= this.ganaAnterior) return null;
     this.ganaAnterior = g0.gana;
-    // O último passo que mexeu na Gana diz o motivo.
+    // O Pagou para ver só entra no aviso do canto que acabou de ser pago, não no que subir a Gana depois.
+    const vezesPagou = g0.pagou?.vezes ?? 1;
+    const pagouAgora = vezesPagou > this.pagouAnterior;
+    this.pagouAnterior = vezesPagou;
+    // O último passo novo que mexeu na Gana diz o motivo; com o Pagou para ver, é o canto pago.
     const passos = g0.passos ?? [];
+    const chave = (p: (typeof passos)[number]) => [p.origem, p.nome, p.canto, p.benzedura, p.vaza, p.texto].join('|');
     let motivo: (typeof passos)[number] | undefined;
     passos.forEach((p, i) => {
-      if (p.gana !== (i > 0 ? passos[i - 1]!.gana : 1)) motivo = p;
+      if (p.origem === 'pagou' || p.gana === (i > 0 ? passos[i - 1]!.gana : 1) || this.passosAnteriores.has(chave(p))) return;
+      if (!pagouAgora || p.origem === 'canto') motivo = p;
     });
+    this.passosAnteriores = new Set(passos.map(chave));
     if (this.mao.terminada) return null; // no fim da mão, a contagem animada já mostra tudo
     const texto =
       motivo?.origem === 'canto' && motivo.canto
-        ? `${NOME_BENZIVEL[motivo.canto]} ganho!`
-        : motivo?.origem === 'benzedura' && motivo.canto
-          ? `Benzedura de ${NOME_BENZIVEL[motivo.canto]}!`
+        ? `${NOME_CONQUISTA[motivo.canto]} ganho!`
+        : motivo?.origem === 'benzedura' && motivo.benzedura
+          ? `Benzedura de ${NOME_BENZEDURA[motivo.benzedura]}!`
           : `${motivo?.nome ?? 'Gana'}!`;
+    if (pagouAgora) return { texto: `${texto.slice(0, -1)}, pagou para ver!`, gana: g0.gana };
     return { texto, gana: g0.gana };
   }
 
   /** Comemoração quando um canto vencido aumenta o multiplicador da mão. */
   protected comemorarGana(titulo: string, gana: number) {
-    this.subir(this.L.centro, this.L.yGanaSubir, `${titulo}\nEsta mão agora vale Gana ×${String(gana).replace('.', ',')}`, PALETA.papel, 32);
+    const vale = this.corrida.doisMontes ? `Esta mão já soma +${comVirgula(gana - 1)} de Gana ao monte` : `Esta mão agora vale Gana ×${String(gana).replace('.', ',')}`;
+    this.subir(this.L.centro, this.L.yGanaSubir, `${titulo}\n${vale}`, PALETA.papel, 32);
     const q = this.quadroNestaMao;
     if (q) {
       q.setScale(1.25);
@@ -575,6 +678,8 @@ export class CenaMesa extends Phaser.Scene {
           tentosFaltando: mesa.alvoAdversario - mesa.tentosAdversarioAoVivo,
           progressoDoJogador: mesa.gloria / mesa.metaGloria,
           raiva: mesa.raiva,
+          fama: mesa.fama,
+          correu: mesa.correuDoUltimoTruco,
         }),
       );
     });
@@ -671,6 +776,7 @@ export class CenaMesa extends Phaser.Scene {
     this.desenharVazas();
     this.vazasDestacadas = mao.vazas.filter((v) => v.vencedor !== undefined).length;
     this.desenharInfo();
+    this.desenharParada();
 
     // Mão do jogador.
     const escondida = corrida.escondeCartas;
@@ -680,7 +786,7 @@ export class CenaMesa extends Phaser.Scene {
     const trocando = this.selecaoTroca ?? this.selecaoCauso?.cartas ?? null;
     const comCauso = !!this.selecaoCauso;
     // Durante a contagem da Glória, a mão sai da frente do placar.
-    const minhasAgora = this.gloriaExibida === null ? mao.cartasNaMao(0) : [];
+    const minhasAgora = this.gloriaExibida === null ? mao.cartasNaMao(0).filter((c) => !this.quebradas.has(c)) : [];
     minhasAgora.forEach((c, i) => {
       const x = L.centroMinha + (i - (minhasAgora.length - 1) / 2) * L.passoMinha;
       const marcada = trocando?.includes(c) ?? false;
@@ -825,15 +931,23 @@ export class CenaMesa extends Phaser.Scene {
     let previa = '';
     this.quadroNestaMao = null;
     if (mesa.maoAtual === mao && this.gloriaExibida === null) {
-      const g0 = calcularGloria(mao, 0, mesa.niveis);
-      if (g0.gloria > 0) previa = `+${g0.gloria} nesta mão`;
+      const g0 = this.previaDaGloria(mao);
+      if (g0.gloria > 0 && !corrida.doisMontes) previa = `+${g0.gloria} nesta mão`;
       this.quadroNestaMao = add(this.criarQuadroNestaMao(g0.lastro, g0.tentos, g0.gana));
     }
+    if (corrida.doisMontes) previa = this.textoDosMontes();
     const gloria = this.gloriaExibida ?? mesa.gloria;
     const hud = D ? { x0: 20, x1: 280, yG: 136, yBarra: 152, yPrevia: 186, yT: 222, yPips: 254 } : { x0: 30, x1: LARGURA - 30, yG: 76, yBarra: 96, yPrevia: 76, yT: 136, yPips: 136 };
-    add(texto(this, hud.x0, hud.yG, 'Glória', 22, PALETA.cinzaClaro).setOrigin(0, 0.5));
-    if (previa) add(texto(this, D ? hud.x0 : 112, hud.yPrevia, previa, 20, PALETA.papel).setOrigin(0, 0.5));
-    add(texto(this, hud.x1, hud.yG, `${gloria} / ${mesa.metaGloria}`, 26, PALETA.papel, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    // Corrida de teste com a conta nova da Glória: o rótulo avisa.
+    const tGloria = add(texto(this, hud.x0, hud.yG, corrida.contaNova ? 'Glória nova' : 'Glória', 22, PALETA.cinzaClaro).setOrigin(0, 0.5));
+    const xPrevia = D ? hud.x0 : corrida.contaNova ? 172 : 112;
+    const tPrevia = previa ? add(texto(this, xPrevia, hud.yPrevia, previa, 20, PALETA.papel).setOrigin(0, 0.5)) : null;
+    const tMeta = add(texto(this, hud.x1, hud.yG, `${gloria} / ${mesa.metaGloria}`, 26, PALETA.papel, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    // Dois montes passa longe das contas de sempre: a meta e os montes encolhem em vez de bater.
+    if (tPrevia && corrida.doisMontes) {
+      caber(tMeta, hud.x1 - hud.x0 - tGloria.width - 14);
+      caber(tPrevia, D ? hud.x1 - hud.x0 : hud.x1 - tMeta.displayWidth - 16 - xPrevia);
+    }
     desenharBarra(g, hud.x0, hud.yBarra, hud.x1 - hud.x0, 18, gloria / mesa.metaGloria, CORES.colorado);
     // Tentos do adversário como marcas: cada grão de milho cheio é um tento dele.
     add(texto(this, hud.x0, hud.yT, `Tentos ${this.adv.do}`, 20, PALETA.cinzaClaro).setOrigin(0, 0.5));
@@ -844,6 +958,90 @@ export class CenaMesa extends Phaser.Scene {
       const r = D ? 9 : 12;
       tento(g, x, hud.yPips, r, i < tentosAdv);
     }
+  }
+
+  // ---------- Dois montes (conta em teste) ----------
+
+  /** "Montes: 120 × 4,5". A Gana multiplica por pelo menos 1, e é isso que aparece. */
+  private textoDosMontes(): string {
+    const m = (this.gloriaExibida !== null && this.montesExibidos) || this.mesa.montes;
+    return `Montes: ${m.lastro} × ${comVirgula(Math.max(1, m.gana))}`;
+  }
+
+  /** Com truco em jogo, quanto da Gana vai embora se você perder a mão. */
+  private desenharParada() {
+    const { mesa, mao, corrida, L } = this;
+    if (!corrida.doisMontes || mesa.maoAtual !== mao || mao.terminada || this.gloriaExibida !== null) return;
+    const p = mao.pendente;
+    // Truco dele esperando resposta: mostra quanto passaria a valer se você quiser.
+    const seQuiser = p?.tipo === 'truco' && p.cantou === 1;
+    const gana = mesa.montes.gana + this.previaDaGloria(mao).gana - 1;
+    const perde = gana * parteDaParada(seQuiser ? p.nivel : mao.nivelTruco);
+    if (perde < 0.005) return;
+    const t = texto(this, 0, 0, `${seQuiser ? 'Se quiser:' : 'Parada:'}\n−${comVirgula(perde)} de Gana\nse perder`, 17, PALETA.papel, { fontStyle: 'bold', align: 'center' });
+    caber(t, 116);
+    const g = this.add.graphics();
+    recorte(g, CORES.colorado, -62, -36, 124, 72);
+    contorno(g, 2, CORES.papel, -62, -36, 124, 72);
+    this.por(this.add.container(L.parada.x, L.parada.y, [g, t]));
+  }
+
+  /**
+   * Fim da conta: as caixas da mão dão lugar aos montes da mesa, que rolam de antes para
+   * depois, com o aviso da parada se ela levou Gana.
+   */
+  private async mostrarMontes(
+    placar: Phaser.GameObjects.Container,
+    conta: NonNullable<ResumoGloria['montes']>,
+    caixas: { lastro: Phaser.GameObjects.Text; gana: Phaser.GameObjects.Text },
+  ) {
+    const { antes, depois, perdida } = conta;
+    const D = PAISAGEM;
+    const rolar = (t: Phaser.GameObjects.Text, de: number, ate: number, fmt: (v: number) => string) => {
+      const por = (v: number) => {
+        t.setText(fmt(v));
+        caber(t, 176);
+      };
+      por(de);
+      this.tweens.addCounter({
+        from: de,
+        to: ate,
+        delay: this.acelerar ? 0 : 450 * fatorEspera(),
+        duration: this.acelerar ? 80 : 700 * fatorEspera(),
+        ease: 'Cubic.easeOut',
+        onUpdate: (tw) => por(tw.getValue() ?? ate),
+        onComplete: () => por(ate),
+      });
+    };
+    rolar(caixas.lastro, antes.lastro, depois.lastro, (v) => String(Math.round(v)));
+    rolar(caixas.gana, Math.max(1, antes.gana), Math.max(1, depois.gana), comVirgula);
+    // Um tique por ponto, no compasso dos números, com o mesmo atraso deles.
+    const maior = Math.max(Math.abs(depois.lastro - antes.lastro), Math.abs(depois.gana - antes.gana));
+    this.tiquesDaConta(this.acelerar ? 80 : 700 * fatorEspera(), this.acelerar ? 1 : Math.min(8, Math.ceil(maior)), this.acelerar ? 0 : 450 * fatorEspera());
+    if (perdida > 0) {
+      const t = texto(this, 0, 0, `Parada perdida:${D ? '\n' : ' '}−${comVirgula(perdida)} de Gana`, D ? 19 : 24, PALETA.papel, { fontStyle: 'bold', align: 'center' });
+      const larg = D ? 240 : t.width + 40;
+      const alt = t.height + 14;
+      caber(t, larg - 12);
+      const g = this.add.graphics();
+      recorte(g, CORES.colorado, -larg / 2, -alt / 2, larg, alt);
+      contorno(g, 3, CORES.papel, -larg / 2, -alt / 2, larg, alt);
+      placar.add(this.add.container(D ? 1141 : LARGURA / 2, D ? 634 : 1006, [g, t]));
+    }
+    await this.esperar(1500);
+  }
+
+  /** A Glória da mesa caiu: o número aparece quieto, sem estouro. */
+  private async mostrarQueda(gloria: number) {
+    const t = texto(this, 0, -16, `−${-gloria}`, 72, PALETA.coloradoClaro, { fontStyle: 'bold' });
+    const sub = texto(this, 0, 40, 'de Glória', 26, PALETA.papel);
+    const larg = Math.max(260, t.width + 60);
+    const g = this.add.graphics();
+    recorte(g, CORES.tinta, -larg / 2, -68, larg, 136);
+    contorno(g, 4, CORES.colorado, -larg / 2, -68, larg, 136);
+    const cont = this.add.container(this.L.total.x, this.L.total.y, [g, t, sub]).setDepth(89);
+    await this.esperar(1300);
+    cont.destroy();
   }
 
   /** Em pé, há algo desenhado logo abaixo da primeira linha de botões. */
@@ -899,13 +1097,13 @@ export class CenaMesa extends Phaser.Scene {
     // Cartas do adversário (o Rádio de Pilha mostra a primeira).
     const dele = mao.cartasNaMao(1);
     const revelada = corrida.revelaCarta ? mao.cartasIniciais[1][0] : undefined;
-    const espiada = corrida.cartaEspiada(mao);
+    const espiadas = corrida.cartasEspiadas(mao);
     // Monte: algumas cartas de costas, levemente desalinhadas.
     for (let k = 0; k < 3; k++) add(criarVerso(this, L.monte.x - k * 2, L.monte.y - k * 3, 62).setAngle(k * 3 - 3));
     dele.forEach((c, i) => {
       const x = L.centro + (i - (dele.length - 1) / 2) * L.passoDele;
       const naDanca = c === this.permuta?.dada;
-      const carta = add(!naDanca && (c === revelada || c === espiada) ? criarCarta(this, c, x, L.yDele, L.largDele, { trucoNormal: this.trucoNormal }) : criarVerso(this, x, L.yDele, L.largDele));
+      const carta = add(!naDanca && (c === revelada || espiadas.includes(c)) ? criarCarta(this, c, x, L.yDele, L.largDele, { trucoNormal: this.trucoNormal }) : criarVerso(this, x, L.yDele, L.largDele));
       novasPosicoes.set(c, { x, y: L.yDele, escala: L.largDele / 120, dele: true });
       if (naDanca && this.permuta!.dancando) carta.setVisible(false);
       if (this.distribuindo) this.voarDoMonte(carta, x, L.yDele, (mao.mao === 1 ? 2 * i : 2 * i + 1) * TEMPO_DAR);
@@ -916,6 +1114,22 @@ export class CenaMesa extends Phaser.Scene {
     if (!PAISAGEM) nome.x = Math.max(nome.x, nome.width / 2 + 8); // a Mula sem Cabeça não cabe centralizada
     if (mao.mao === 1) add(texto(this, L.retrato.x - (PAISAGEM ? 14 : 0), L.retrato.y + 88, 'é mão', 16, PALETA.papel));
     this.desenharRaiva(L.retrato.x + 92, L.retrato.y);
+    this.desenharFama(L.fama.x, L.fama.y);
+  }
+
+  /** Fama de trucador: um balão de fala por ponto (o pago está falando). Sem fama, nada aparece. */
+  private desenharFama(xf: number, y: number) {
+    const fama = this.fama;
+    if (!fama) return;
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T) => this.por(o);
+    add(texto(this, xf, y - 14, 'Fama', 16, PALETA.papel, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
+    for (let k = 0; k < FAMA_MAXIMA; k++) {
+      const pip = add(this.add.graphics());
+      const px = xf + (k - (FAMA_MAXIMA - 1) / 2) * 20;
+      const balao = [[-8, -9], [8, -9], [8, 4], [0, 4], [-7, 11], [-5, 4], [-8, 4]].map(([dx, dy]) => ({ x: px + dx!, y: y + 12 + dy! }));
+      pip.fillStyle(k < fama ? CORES.papel : CORES.cinza).fillPoints(vetores(balao), true);
+      pip.lineStyle(2, CORES.tinta).strokePoints(vetores(balao), true);
+    }
   }
 
   /** Raiva: sobe quando ele corre dos seus cantos, desce quando ele quer. */
@@ -955,8 +1169,8 @@ export class CenaMesa extends Phaser.Scene {
   protected cartasViradas(): readonly Carta[] {
     const { mao, corrida } = this;
     const revelada = corrida.revelaCarta ? mao.cartasIniciais[1][0] : undefined;
-    const espiada = corrida.cartaEspiada(mao);
-    return mao.cartasViradas.filter((c) => c !== revelada && c !== espiada);
+    const espiadas = corrida.cartasEspiadas(mao);
+    return mao.cartasViradas.filter((c) => c !== revelada && !espiadas.includes(c));
   }
 
   /** Desenha uma carta de vaza: de costas se está virada, e virando se acabou de ser revelada. */
@@ -968,7 +1182,7 @@ export class CenaMesa extends Phaser.Scene {
     }
     const carta = this.por(criarCarta(this, c, x, y, larg, { trucoNormal: this.trucoNormal }));
     this.cartasDasVazas.set(c, carta);
-    if (c === this.afundada || c === this.revelando) carta.setVisible(false);
+    if (c === this.afundada || c === this.revelando || this.quebradas.has(c)) carta.setVisible(false);
     const revelou = this.viradasNaTela.delete(c);
     if (revelou) this.visagens.neblina({ x, y }, larg, 700 * fatorEspera());
     this.animacao.desvirar(c, carta, revelou);
@@ -979,7 +1193,7 @@ export class CenaMesa extends Phaser.Scene {
   /** O que o chefe fez nesta mão ou, com a Porca, quantos leitões já estão soltos. */
   protected avisoDoChefe(): string | null {
     const { mesa, mao, corrida } = this;
-    if (corrida.chefeAtual === 'porca_dos_sete_leitoes') {
+    if (corrida.chefeDaRegra === 'porca_dos_sete_leitoes') {
       return `Leitões soltos: ${(LEITOES_NO_COMECO + leitoesSoltos(mesa.maosDoChefe)) % LEITOES} de ${LEITOES}`;
     }
     return mesa.maoAtual === mao ? mesa.avisoDaMao : null;
@@ -1092,14 +1306,16 @@ export class CenaMesa extends Phaser.Scene {
 
   /** Quadro fixo à esquerda da mesa: quanto a mão em andamento já vale para você. */
   protected criarQuadroNestaMao(_lastro: number, _tentos: number, gana: number): Phaser.GameObjects.Container {
-    // Medalhão da Gana da mão: quanto a Glória desta mão vai ser multiplicada.
+    // Medalhão da Gana da mão: quanto a Glória desta mão vai ser multiplicada
+    // (em Dois montes ela não multiplica a mão: é quanto a mão soma ao monte).
     const cont = this.add.container(this.L.gana.x, this.L.gana.y);
     const turbinada = gana > 1;
     const g = this.add.graphics();
     marcaDeFogo(g, 0, 0, 54, turbinada ? CORES.colorado : CORES.tintaClara);
     cont.add(g);
     cont.add(texto(this, 0, -26, 'Gana', 17, PALETA.papel));
-    cont.add(texto(this, 0, 10, `×${String(gana).replace('.', ',')}`, turbinada ? 38 : 32, PALETA.papel, { fontStyle: 'bold' }));
+    const valor = this.corrida.doisMontes ? `+${comVirgula(gana - 1)}` : `×${String(gana).replace('.', ',')}`;
+    cont.add(texto(this, 0, 10, valor, turbinada ? 38 : 32, PALETA.papel, { fontStyle: 'bold' }));
     cont.setSize(100, 100);
     return cont;
   }
@@ -1211,8 +1427,7 @@ export class CenaMesa extends Phaser.Scene {
     const indices = this.indicesNaMao(sel.cartas);
     if (!this.corrida.podeUsarCauso(sel.i, indices)) {
       const id = this.corrida.causos[sel.i];
-      if (id === 'ferreiro' && sel.cartas.length) avisar(this, 'A mais forte do naipe não sobe. Escolha outra carta.');
-      else if (id === 'payador' && sel.cartas.length) avisar(this, 'O 4 não desce. Escolha outra carta.');
+      if (id && sel.cartas.length >= CAUSOS[id].minimo) avisar(this, porQueNaoServe(id));
       return;
     }
     this.selecaoCauso = null;
@@ -1408,7 +1623,7 @@ export class CenaMesa extends Phaser.Scene {
     const chefe = corrida.chefeAtual;
     if (chefe) tocar('chefe');
     // Textos que mudam de tamanho (regra do chefe, "Texto maior") medidos antes de montar o painel.
-    const tRegra = chefe ? texto(this, LARGURA / 2, 0, CHEFES[chefe].regra, 24, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: LARGURA - 180 } }) : null;
+    const tRegra = chefe ? texto(this, LARGURA / 2, 0, (corrida.anulaChefe ? `Anulada pela Cruz Missioneira: ${CHEFES[chefe].regra}` : CHEFES[chefe].regra), 24, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: LARGURA - 180 } }) : null;
     const tRaiva = texto(this, LARGURA / 2, 0, 'Cada vez que corre do seu canto, fica mais brabo e passa a querer com jogo pior. Quando quer, desabafa.', 20, PALETA.cinza, {
       
       align: 'center',
@@ -1416,10 +1631,33 @@ export class CenaMesa extends Phaser.Scene {
     });
     const altRegra = tRegra ? Math.max(88, tRegra.height + 28) : 0;
     const yRaiva = 350 + (tRegra ? altRegra + 24 : 0) + tRaiva.height / 2;
-    const alt = Math.max(chefe ? 640 : 560, yRaiva + tRaiva.height / 2 + 140);
+    const tFama = this.fama
+      ? texto(this, LARGURA / 2, 0, `Você tem fama de trucador (${this.fama} de ${FAMA_MAXIMA}): ele acredita menos no seu truco, paga mais para ver e retruca mais.`, 20, PALETA.tinta, {
+          fontStyle: 'bold',
+          align: 'center',
+          wordWrap: { width: LARGURA - 160 },
+        })
+      : null;
+    const yFama = yRaiva + tRaiva.height / 2 + 16 + (tFama ? tFama.height / 2 : 0);
+    const fimDaFama = tFama ? yFama + tFama.height / 2 : yRaiva + tRaiva.height / 2;
+    // Dois montes: a conta em teste é explicada na primeira mesa da corrida.
+    const tMontes =
+      corrida.doisMontes && corrida.pago === 1 && corrida.tipoMesa === 'peao'
+        ? texto(this, LARGURA / 2, 0, 'Conta em teste, Dois montes: o Lastro e a Gana se juntam a mesa toda, e a Glória é um vezes o outro. Perdeu a mão com truco querido, 1/5 da Gana do monte vai embora por nível.', 20, PALETA.tinta, {
+            fontStyle: 'bold',
+            align: 'center',
+            wordWrap: { width: LARGURA - 160 },
+          })
+        : null;
+    const yMontes = fimDaFama + 20 + (tMontes ? tMontes.height / 2 : 0);
+    const fimDoTexto = tMontes ? yMontes + tMontes.height / 2 : fimDaFama;
+    const alt = Math.max(chefe ? 640 : 560, fimDoTexto + 140);
     const { cont, topo } = this.abrir(alt, 90);
+    const frase = chefe ? CHEFES[chefe].nemesis : undefined;
     const estilo = chefe
-      ? CHEFES[chefe].assombracao
+      ? frase
+        ? `Seu nêmesis. ${frase}.`
+        : CHEFES[chefe].assombracao
         ? 'Assombração: o chefe do pago'
         : 'Patrão: o chefe do pago'
       : corrida.tipoMesa === 'peao'
@@ -1431,7 +1669,7 @@ export class CenaMesa extends Phaser.Scene {
     if (retrato) cont.add(this.add.image(LARGURA / 2, topo - 10, retrato).setDisplaySize(170, 170));
     cont.add(texto(this, LARGURA / 2, topo + 96, `Pago ${corrida.pago} de ${TOTAL_PAGOS}`, 18, PALETA.cinza, { fontStyle: 'bold' }));
     cont.add(cabecalho(this, LARGURA / 2, topo + 142, chefe ? CHEFES[chefe].nome : `Mesa ${nomesDoAdversario(corrida).do}`, chefe && CHEFES[chefe].nome.length > 23 ? 44 : 50, PALETA.tinta));
-    cont.add(texto(this, LARGURA / 2, topo + 192, estilo, 22, PALETA.cinza));
+    cont.add(texto(this, LARGURA / 2, topo + 192, estilo, 22, frase ? PALETA.coloradoEscuro : PALETA.cinza, frase ? { fontStyle: 'bold' } : {}));
     // Meta e limite em dois selos, no lugar da frase comprida.
     const ys = topo + 280;
     cont.add(criarSelo(this, LARGURA / 2 - 148, ys, 280, 'gloria', String(mesa.metaGloria), 'Glória para vencer', PALETA.tinta));
@@ -1444,6 +1682,8 @@ export class CenaMesa extends Phaser.Scene {
       cont.add(tRegra.setY(y0 + altRegra / 2));
     }
     cont.add(tRaiva.setY(topo + yRaiva));
+    if (tFama) cont.add(tFama.setY(topo + yFama));
+    if (tMontes) cont.add(tMontes.setY(topo + yMontes));
     const yb = topo + alt - 82;
     const sentar = () => {
       this.fecharPainel();
@@ -1481,7 +1721,9 @@ export class CenaMesa extends Phaser.Scene {
 
   /** O que só um modo de jogo tem no menu. */
   protected itensDoMenu(_voltar: () => void): ItemMenu[] {
-    return [];
+    // A corrida já se salva a cada lance: voltar ao início não a apaga.
+    // Solta o relógio antes de sair: o Phaser não faz isso, e a próxima mesa começaria parada.
+    return [{ rotulo: 'Voltar ao início', acao: () => (this.pausar(false), this.scene.start('inicio')) }];
   }
   protected itemDeSair(): ItemMenu {
     return {
@@ -1505,7 +1747,9 @@ export class CenaMesa extends Phaser.Scene {
   /** Atalhos para testar: só aparecem com o "Modo de teste" ligado, que fica escondido. */
   protected mostrarFerramentas() {
     const c = this.corrida;
-    const ids = Object.keys(CHEFES) as IdChefe[];
+    // O nêmesis tem botão próprio: aqui só os chefes de pago.
+    const ids: IdChefe[] = [...PATROES, ...ASSOMBRACOES];
+    const nemesisAqui = c.nemesis?.pago === c.pago ? c.nemesis.id : null;
     const chefeDoPago = c.chefes[c.pago - 1]!;
     const recomecar = () => {
       this.pausar(false);
@@ -1548,6 +1792,15 @@ export class CenaMesa extends Phaser.Scene {
             c.chefes[c.pago - 1] = ids[(ids.indexOf(chefeDoPago) + 1) % ids.length]!;
             if (c.tipoMesa === 'patrao') recomecar();
             else this.abrirMenuDepois();
+          },
+        },
+        {
+          rotulo: nemesisAqui ? `Nêmesis: ${CHEFES[nemesisAqui].nome} (trocar)` : 'Ir para o nêmesis neste pago',
+          acao: () => {
+            const id = nemesisAqui ? NEMESES[(NEMESES.indexOf(nemesisAqui) + 1) % NEMESES.length]! : escolherNemesis(c);
+            c.nemesis = { id, pago: c.pago };
+            c.mesaIndice = 1;
+            recomecar();
           },
         },
         {
@@ -1662,11 +1915,15 @@ export class CenaMesa extends Phaser.Scene {
   protected mostrarRegraDoChefe() {
     const chefe = this.corrida.chefeAtual;
     if (!chefe) return;
-    const { cont, topo } = this.abrir(400);
+    const frase = CHEFES[chefe].nemesis;
+    // O nêmesis ganha uma linha a mais, com o que ouviu falar.
+    const extra = frase ? 60 : 0;
+    const { cont, topo } = this.abrir(400 + extra);
     cont.add(cabecalho(this, LARGURA / 2, topo + 80, CHEFES[chefe].nome, 42, PALETA.tinta));
-    cont.add(texto(this, LARGURA / 2, topo + 180, CHEFES[chefe].regra, 28, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: 560 } }));
+    if (frase) cont.add(texto(this, LARGURA / 2, topo + 134, `Seu nêmesis. ${frase}.`, 22, PALETA.tinta, { fontStyle: 'bold' }));
+    cont.add(texto(this, LARGURA / 2, topo + 180 + extra, CHEFES[chefe].regra, 28, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: 560 } }));
     cont.add(
-      criarBotao(this, LARGURA / 2, topo + 320, 240, 76, 'Fechar', CORES.neutro, () => {
+      criarBotao(this, LARGURA / 2, topo + 320 + extra, 240, 76, 'Fechar', CORES.neutro, () => {
         this.fecharPainel();
         this.desenhar();
       }),
@@ -1796,6 +2053,7 @@ export class CenaMesa extends Phaser.Scene {
       marca.fillPoints(vetores([p(198, -0.03), p(178 - (k % 3) * 8, 0), p(198, 0.03)]), true);
     }
     marca.setScale(0);
+    const chamas = fogoNoTotal(this, marca, 212, gloria, this.mesa.metaGloria)?.setDepth(86);
     this.tweens.add({ targets: marca, scale: 1, duration: 400 * f, ease: 'Back.easeOut' });
     const giro = this.tweens.add({ targets: marca, angle: 360, duration: 9000, repeat: -1 });
     const num = cabecalho(this, cx, cy, '+0', 150, PALETA.papel, {
@@ -1807,11 +2065,13 @@ export class CenaMesa extends Phaser.Scene {
     const sub = texto(this, cx, cy + 118, 'de Glória', 34, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 6 }).setDepth(89).setAlpha(0);
     // Sobe rolando, com um tranco a cada dezena.
     let ultimo = 0;
+    const subida = Math.min(1400, 500 + gloria * 3) * f;
+    this.tiquesDaConta(subida, Math.min(24, gloria));
     await new Promise<void>((ok) =>
       this.tweens.addCounter({
         from: 0,
         to: gloria,
-        duration: Math.min(1400, 500 + gloria * 3) * f,
+        duration: subida,
         ease: 'Cubic.easeOut',
         onUpdate: (tw) => {
           const v = Math.round(tw.getValue() ?? gloria);
@@ -1841,20 +2101,26 @@ export class CenaMesa extends Phaser.Scene {
     if (fecha) {
       tocar('meta');
       vibrar([40, 60, 40, 60, 120]);
-    }
+    } else tocar('fecho');
     if (fecha) {
       const meta = cabecalho(this, cx, cy - 120, 'Meta batida!', 52, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 8 }).setDepth(89).setScale(0);
       this.tweens.add({ targets: meta, scale: 1, duration: 300, ease: 'Back.easeOut' });
       this.tweens.add({ targets: meta, alpha: 0, delay: 900 * f, duration: 300, onComplete: () => meta.destroy() });
     }
     await this.esperar(fecha ? 1100 : 750);
-    // Voa para o placar de cima.
+    // Voa para o placar de cima, já sem o fogo.
+    chamas?.destroy();
     this.tweens.add({ targets: [marca, sub, sombra], alpha: 0, duration: 250 });
     await new Promise<void>((ok) =>
       this.tweens.add({ targets: num, x: this.L.gloriaHud.x, y: this.L.gloriaHud.y, scale: 0.28, duration: this.acelerar ? 150 : 420, ease: 'Cubic.easeIn', onComplete: () => ok() }),
     );
     giro.stop();
     for (const o of [marca, num, sub, sombra]) o.destroy();
+  }
+
+  /** Os tiques de um número que sobe em `ms` e freia no fim (como o `Cubic.easeOut` da animação). */
+  private tiquesDaConta(ms: number, quantos: number, atraso = 0) {
+    for (let i = 0; i < quantos; i++) tocar('ponto', { atraso: atraso + ms * (1 - Math.cbrt(1 - i / quantos)) });
   }
 
   /**
@@ -1864,12 +2130,15 @@ export class CenaMesa extends Phaser.Scene {
    */
   protected async animarPontuacao(resumo: ResumoGloria, gloriaAntes = this.mesa.gloria - resumo.gloria) {
     const passos = resumo.passos ?? [];
-    if (passos.length === 0) {
+    const { montes } = resumo;
+    // Em Dois montes, uma mão sem nenhum ponto ainda pode ter levado Gana na parada.
+    if (passos.length === 0 && !montes?.perdida) {
       this.mostrarResumo(resumo);
       return;
     }
     this.acelerar = false;
     this.gloriaExibida = gloriaAntes;
+    this.montesExibidos = montes?.antes ?? null;
     this.desenhar();
 
     // Toque em qualquer lugar acelera.
@@ -1885,6 +2154,9 @@ export class CenaMesa extends Phaser.Scene {
     recorte(fundo, CORES.tinta, area.x, area.y, area.l, area.a);
     contorno(fundo, 4, CORES.papel, area.x, area.y, area.l, area.a);
     placar.add(fundo);
+    // O fogo das mãos muito altas entra aqui, atrás das caixas e das letras.
+    const camadaDoFogo = this.add.container(0, 0);
+    placar.add(camadaDoFogo);
     const legenda = texto(this, D ? 1141 : LARGURA / 2, D ? 86 : 1078, 'Contando a Glória...', D ? 21 : 24, PALETA.cinzaClaro, { align: 'center', wordWrap: { width: area.l - 20 } });
     placar.add(legenda);
     const posCaixa = D
@@ -1899,14 +2171,18 @@ export class CenaMesa extends Phaser.Scene {
       const v = texto(this, x, y + 66, '0', 44, corDaLetra(cor), { fontStyle: 'bold' });
       const cont = this.add.container(0, 0, [g, r, v]);
       placar.add(cont);
-      return v;
+      return { cont, r, v };
     };
-    const vLastro = caixa(0, 'Lastro', CORES.neutro);
-    const vTentos = caixa(1, `Tentos × ${GLORIA_POR_TENTO}`, CORES.apoio);
-    const vGana = caixa(2, 'Gana', CORES.colorado);
+    const cLastro = caixa(0, 'Lastro', CORES.neutro);
+    const cTentos = caixa(1, `Tentos × ${GLORIA_POR_TENTO}`, CORES.apoio);
+    const cGana = caixa(2, 'Gana', CORES.colorado);
+    const [vLastro, vTentos, vGana] = [cLastro.v, cTentos.v, cGana.v];
     vGana.setText('1');
-    placar.add(texto(this, D ? 1141 : 245, D ? 285 : 1170, '+', 36, PALETA.papel, { fontStyle: 'bold' }));
-    placar.add(texto(this, D ? 1141 : LARGURA - 245, D ? 475 : 1170, '×', 36, PALETA.papel, { fontStyle: 'bold' }));
+    const mais = texto(this, D ? 1141 : 245, D ? 285 : 1170, '+', 36, PALETA.papel, { fontStyle: 'bold' });
+    const vezes = texto(this, D ? 1141 : LARGURA - 245, D ? 475 : 1170, '×', 36, PALETA.papel, { fontStyle: 'bold' });
+    placar.add([mais, vezes]);
+    const fogo = new FogoDoPlacar(this, this.mesa.metaGloria, posCaixa.map((c) => ({ ...c, larg: 190, alt: 100 })), [legenda, mais, vezes]);
+    camadaDoFogo.add(fogo.g);
     const pulsar = (t: Phaser.GameObjects.Text) => {
       t.setScale(1.3);
       this.tweens.add({ targets: t, scale: 1, duration: 260, ease: 'Cubic.easeOut' });
@@ -1920,13 +2196,17 @@ export class CenaMesa extends Phaser.Scene {
     /** O número rola do valor antigo ao novo depois que as fichas chegam. */
     const rolar = (t: Phaser.GameObjects.Text, de: number, ate: number, atraso: number, fmt = (v: number) => String(Math.round(v))) => {
       const dur = this.acelerar ? 80 : 320 * fatorEspera();
+      this.tiquesDaConta(dur, this.acelerar ? 1 : Math.min(5, Math.ceil(Math.abs(ate - de))), this.acelerar ? 0 : atraso);
       this.tweens.addCounter({
         from: de,
         to: ate,
         delay: this.acelerar ? 0 : atraso,
         duration: dur,
         ease: 'Cubic.easeOut',
-        onStart: () => pulsar(t),
+        onStart: () => {
+          pulsar(t);
+          fogo.mostrar(parcial);
+        },
         onUpdate: (tw) => t.setText(fmt(tw.getValue() ?? ate)),
         onComplete: () => t.setText(fmt(ate)),
       });
@@ -1934,13 +2214,18 @@ export class CenaMesa extends Phaser.Scene {
     const fmtGana = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
 
     let antes = { lastro: 0, gana: 1, tentos: 0 };
+    /** Glória da mão até o passo atual. */
+    let parcial = 0;
     for (const [i, p] of passos.entries()) {
-      // Cada passo sobe uma nota; os últimos ficam na mais alta.
-      tocar('conta', { qual: Math.min(i, SONS.conta - 1) });
+      // Cada efeito desce um degrau da escala de Shepard, que roda sem fim (as variações se revezam).
+      tocar('conta');
       // De onde veio o ponto.
       const L = this.L;
       let origem = { x: L.centro, y: L.ySubir + 20 };
-      if (p.vaza !== undefined) {
+      let quebra: Promise<void> | null = null;
+      if (p.quebrou) {
+        quebra = this.quebrarCarta(p.quebrou, `${p.nome}\n${p.texto}`);
+      } else if (p.vaza !== undefined) {
         const x = L.xVaza(p.vaza);
         origem = { x: x + L.dxMinha, y: L.yVazaMinha };
         this.brilhar(x + L.dxMinha, L.yVazaMinha, L.largVaza * 1.1, L.largVaza * 1.55);
@@ -1956,14 +2241,15 @@ export class CenaMesa extends Phaser.Scene {
       } else if (p.origem === 'tentos') {
         this.subir(L.centro, D ? L.ySubir + 60 : 1000, p.texto, PALETA.papel, 28);
       } else if (p.origem === 'canto') {
-        const titulo = p.nome ?? NOME_BENZIVEL[p.canto!];
+        const titulo = p.nome ?? NOME_CONQUISTA[p.canto!];
         this.subir(L.centro, L.ySubir, `${titulo}!${p.texto.includes('Gana') || p.nome ? `  ${p.texto}` : ''}`, PALETA.coloradoClaro, 34);
       } else if (p.origem === 'benzedura') {
-        this.subir(L.centro, L.ySubir, `Benzedura de ${NOME_BENZIVEL[p.canto!]}\n${p.texto}`, PALETA.papel, 28);
+        this.subir(L.centro, L.ySubir, `Benzedura de ${NOME_BENZEDURA[p.benzedura!]}\n${p.texto}`, PALETA.papel, 28);
       } else {
         this.subir(L.centro, L.ySubir, `${p.nome ?? ''}: ${p.texto}`, p.origem === 'chefe' ? PALETA.coloradoClaro : PALETA.papel, 28);
       }
       if (p.afundou) this.afundarCarta(p.afundou);
+      parcial = (p.lastro + GLORIA_POR_TENTO * p.tentos) * p.gana;
       // Fichas voam até a caixa e o número rola quando elas chegam.
       let chegada = 0;
       if (p.lastro !== antes.lastro) {
@@ -1982,13 +2268,28 @@ export class CenaMesa extends Phaser.Scene {
         rolar(vGana, antes.gana, p.gana, chegada, fmtGana);
       }
       antes = p;
-      await this.esperar(Math.max(p.afundou ? 1250 : 650, chegada / Math.max(0.5, fatorEspera()) + 300));
+      // A quebra manda no tempo do passo dela.
+      await (quebra ?? this.esperar(Math.max(p.afundou ? 1250 : 650, chegada / Math.max(0.5, fatorEspera()) + 300)));
     }
 
     // O total: número grande no meio da mesa, subindo, com raios atrás.
-    legenda.setText('(Lastro + Tentos) × Gana').setColor(PALETA.papel);
+    legenda.setText(montes ? `Lastro da mesa${D ? '\n' : ' '}× Gana da mesa` : '(Lastro + Tentos) × Gana').setColor(PALETA.papel);
+    if (montes) {
+      // As caixas mudam de lugar: o fogo da mão sai antes, e volta no total se couber.
+      fogo.g.destroy();
+      // Sobram as duas caixas dos montes, com o × no meio delas.
+      cTentos.cont.setVisible(false);
+      mais.setVisible(false);
+      vezes.setPosition(D ? 1141 : LARGURA / 2, D ? 360 : 1170);
+      // Deitada, a caixa da Gana sobe para o aviso da parada caber embaixo dela.
+      if (D) cGana.cont.y = -40;
+      cLastro.r.setText('Lastro da mesa');
+      cGana.r.setText('Gana da mesa');
+      await this.mostrarMontes(placar, montes, { lastro: vLastro, gana: vGana });
+    }
     await this.esperar(250);
-    await this.mostrarTotal(resumo.gloria);
+    if (!montes || resumo.gloria > 0) await this.mostrarTotal(resumo.gloria);
+    else if (resumo.gloria < 0) await this.mostrarQueda(resumo.gloria);
     await this.depoisDaMinhaConta();
     this.gloriaExibida = null;
     this.desenhar();
@@ -1997,6 +2298,25 @@ export class CenaMesa extends Phaser.Scene {
     placar.destroy();
     pegaToque.destroy();
     this.mostrarResumo(resumo);
+  }
+
+  /**
+   * A carta de Vidro trinca e estoura: onde ela está, se ainda está na mesa; senão (guardada ou
+   * do canto), aparece grande no meio da mesa. Termina quando os cacos somem.
+   */
+  private quebrarCarta(c: Carta, aviso: string): Promise<void> {
+    const { L } = this;
+    const naMesa = this.cartasDasVazas.get(c);
+    const emVaza = naMesa?.visible ? naMesa : null;
+    const lugar = emVaza
+      ? { x: emVaza.x, y: emVaza.y, larg: L.largVaza * emVaza.scaleX, angulo: emVaza.angle }
+      : { x: L.centro, y: (L.yVazaDele + L.yVazaMinha) / 2, larg: PAISAGEM ? 180 : 220, angulo: 0 };
+    this.quebradas.add(c);
+    emVaza?.setVisible(false);
+    this.subir(lugar.x, lugar.y - lugar.larg * 0.725 - 36, aviso, PALETA.papel, emVaza ? 24 : 30);
+    this.vidro?.destruir();
+    this.vidro = new CartaDeVidro(this, c, lugar, !emVaza);
+    return this.vidro.quebrar(1300 * fatorEspera(), () => this.acelerar);
   }
 
   private afundarCarta(c: Carta) {
@@ -2032,7 +2352,9 @@ export class CenaMesa extends Phaser.Scene {
     // Muitos motivos quebram em mais linhas: o resto do painel desce junto.
     const tLinhas = texto(this, LARGURA / 2, 0, linhas.join('\n') || 'Ninguém marcou tentos', 22, PALETA.cinza, { align: 'center', lineSpacing: 4, wordWrap: { width: 580 } }).setOrigin(0.5, 0);
     const extra = Math.max(0, tLinhas.height - 64);
-    const alt = 720 + extra;
+    // A linha da parada perdida (Dois montes) pede um vão a mais.
+    const vaoDaParada = resumo.montes?.perdida ? 24 : 0;
+    const alt = 720 + extra + vaoDaParada;
     const { cont, topo: topoPainel } = this.abrir(alt);
     cont.add(cabecalho(this, LARGURA / 2, topoPainel + 58, titulo, 46, mao.vencedor === 1 ? PALETA.coloradoEscuro : PALETA.tinta));
     cont.add(tLinhas.setY(topoPainel + 92));
@@ -2040,23 +2362,31 @@ export class CenaMesa extends Phaser.Scene {
 
     // Cartas do adversário, menores.
     const yc = topo + 250;
-    cont.add(texto(this, LARGURA / 2, yc - 82, `Cartas ${this.adv.do}`, 18, PALETA.cinza, { fontStyle: 'bold' }));
+    const blefes = blefesDe(mao, 0);
+    const sobreAsCartas = blefes.length
+      ? `Blefe ${blefes.map((b) => `no ${b}`).join(' e ')}! Com estas cartas dava para ganhar de você`
+      : `Cartas ${this.adv.do}`;
+    cont.add(texto(this, LARGURA / 2, yc - 82, sobreAsCartas, 18, blefes.length ? PALETA.coloradoEscuro : PALETA.cinza, { fontStyle: 'bold' }));
     this.cartasDoResumo(cont, yc);
 
     // Glória da mão, grande, com a conta pequena embaixo.
     const yg = topo + 400;
-    cont.add(cabecalho(this, LARGURA / 2, yg, `+${resumo.gloria}`, 64, resumo.gloria > 0 ? PALETA.tinta : PALETA.cinza));
-    cont.add(
-      texto(this, LARGURA / 2, yg + 50, `de Glória  ·  (${resumo.lastro} + ${GLORIA_POR_TENTO} × ${resumo.tentos}) × ${String(resumo.gana).replace('.', ',')}`, 20, PALETA.cinza, {
-        
-      }),
-    );
+    const total = resumo.gloria < 0 ? `−${-resumo.gloria}` : `+${resumo.gloria}`;
+    cont.add(cabecalho(this, LARGURA / 2, yg, total, 64, resumo.gloria > 0 ? PALETA.tinta : resumo.gloria < 0 ? PALETA.coloradoEscuro : PALETA.cinza));
+    const { montes } = resumo;
+    const conta = montes
+      ? `montes: ${montes.depois.lastro} × ${comVirgula(Math.max(1, montes.depois.gana))}`
+      : `(${resumo.lastro} + ${GLORIA_POR_TENTO} × ${resumo.tentos}) × ${String(resumo.gana).replace('.', ',')}`;
+    cont.add(texto(this, LARGURA / 2, yg + 50, `de Glória  ·  ${conta}`, 20, PALETA.cinza));
+    if (montes?.perdida) {
+      cont.add(texto(this, LARGURA / 2, yg + 76, `Parada perdida: −${comVirgula(montes.perdida)} de Gana`, 19, PALETA.coloradoEscuro, { fontStyle: 'bold' }));
+    }
 
     const daDupla = this.linhaDaGloria();
     if (daDupla) cont.add(texto(this, LARGURA / 2, yg + 76, daDupla, 19, PALETA.tinta, { fontStyle: 'bold' }));
 
     // Como está a mesa: barra da meta e tentos do adversário.
-    const yp = topo + 520;
+    const yp = topo + 520 + vaoDaParada;
     const g = this.add.graphics();
     cont.add(g);
     cont.add(texto(this, 80, yp - 22, 'Glória', 19, PALETA.cinza).setOrigin(0, 0.5));
@@ -2130,6 +2460,7 @@ export class CenaMesa extends Phaser.Scene {
         ['Amuletos', r.amuletos],
         ['Cartas com marca de Ouro', r.marcas ?? 0],
         ['Multas do Bolicheiro', r.multas ?? 0],
+        ['Tranca do Bolicho', r.tranca ?? 0],
         ['Mãe do Ouro (em dobro)', r.dobro ?? 0],
       ] as [string, number][]
     )

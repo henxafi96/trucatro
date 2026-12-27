@@ -104,6 +104,8 @@ export interface LeituraDaMao {
   readonly cartaPresa: Carta | null;
   /** Cartas do outro lado que estão viradas na mesa: o jogador ainda não sabe quais são (Fantasma Tropeiro). */
   readonly cartasViradas: readonly Carta[];
+  /** Compara a carta do jogador com a do outro lado, com as regras desta mão (0 = empate). */
+  comparar?(minha: Carta, dele: Carta): number;
   cartasNaMao(j: Jogador): readonly Carta[];
   pontosEnvidoDe(j: Jogador): number;
   cartasEnvidoDe(j: Jogador): Carta[];
@@ -154,8 +156,6 @@ export interface OpcoesMao {
   presaDele?: number;
   /** Quando este jogador abre a mão, tem que sair com a carta mais fraca (Sinuelo). */
   abreComAFraca?: Jogador;
-  /** Quem abre a primeira vaza, se não for o mão (Banco de Cepo). */
-  abre?: Jogador;
   /** Este jogador não pode cantar o primeiro truco da mão (Bocal). */
   semTrucoPara?: Jogador;
   /** Este jogador pode subir o truco mesmo que tenha sido dele o último canto aceito (Fio do Bigode). */
@@ -296,7 +296,7 @@ export class Mao implements LeituraDaMao {
     this.semTrucoPara = opcoes.semTrucoPara ?? null;
     this.sempreComAPalavra = opcoes.sempreComAPalavra ?? null;
     this.primeiraVirada = opcoes.primeiraVirada ?? false;
-    this.vez = this.primeiroSempre ?? opcoes.abre ?? opcoes.mao;
+    this.vez = this.primeiroSempre ?? opcoes.mao;
     this.vazas.push({ primeiro: this.vez, cartas: [null, null] });
   }
 
