@@ -136,11 +136,12 @@ export function raivaDoAdversario(maos: readonly Pick<LeituraDaMao, 'eventos'>[]
 export const MAOS_DA_FAMA = 20;
 /** Até onde vai a fama de trucador. */
 export const FAMA_MAXIMA = 3;
-/** Trucando até esta fração das mãos não há fama; a máxima chega em `TRUCA_SEMPRE`. */
-const TRUCA_MUITO = 0.85;
-const TRUCA_SEMPRE = 0.95;
-/** Mãos comuns somadas à conta, para ninguém ganhar fama logo no começo da corrida. */
-const MAOS_DE_BASE = 4;
+/** Fração das mãos (com as de base) em que a fama começa e em que chega ao máximo. */
+const TRUCA_MUITO = 0.84;
+const TRUCA_SEMPRE = 0.93;
+/** Mãos comuns somadas à conta: no começo da corrida, a fama só vem depois de 5 mãos trucadas seguidas. */
+const MAOS_DE_BASE = 6;
+const TRUCOS_DE_BASE = 4.5;
 
 /** O jogador cantou truco, retruco ou vale quatro nesta mão. */
 export const trucouNaMao = (mao: Pick<LeituraDaMao, 'eventos'>): boolean =>
@@ -150,10 +151,11 @@ export const trucouNaMao = (mao: Pick<LeituraDaMao, 'eventos'>): boolean =>
  * Fama de trucador, de 0 a `FAMA_MAXIMA`: quem truca quase toda mão fica falado no pago, e o
  * adversário paga mais para ver e retruca mais. `trucos` diz, mão a mão, se o jogador trucou;
  * só valem as últimas `MAOS_DA_FAMA`, que são coisas que o adversário viu na mesa.
+ * Com 20 mãos: 18 trucadas dão fama 1, 19 dão 2 e 20 dão 3.
  */
 export function famaDeTrucador(trucos: readonly boolean[]): number {
   const maos = trucos.slice(-MAOS_DA_FAMA);
-  const taxa = (maos.filter(Boolean).length + TRUCA_MUITO * MAOS_DE_BASE) / (maos.length + MAOS_DE_BASE);
+  const taxa = (maos.filter(Boolean).length + TRUCOS_DE_BASE) / (maos.length + MAOS_DE_BASE);
   const fama = Math.round((FAMA_MAXIMA * (taxa - TRUCA_MUITO)) / (TRUCA_SEMPRE - TRUCA_MUITO));
   return Math.min(FAMA_MAXIMA, Math.max(0, fama));
 }

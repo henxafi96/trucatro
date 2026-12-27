@@ -129,9 +129,11 @@ describe('Fama de trucador', () => {
 
   it('só aparece para quem truca quase toda mão', () => {
     expect(famaDeTrucador([])).toBe(0);
-    expect(famaDeTrucador(maos(3, 0))).toBeLessThan(FAMA_MAXIMA);
-    expect(famaDeTrucador(maos(16, 4))).toBe(0);
-    expect(famaDeTrucador(maos(20, 0))).toBe(FAMA_MAXIMA);
+    expect([17, 18, 19, 20].map((n) => famaDeTrucador(maos(n, 20 - n)))).toEqual([0, 1, 2, FAMA_MAXIMA]);
+  });
+
+  it('no começo da corrida, demora 5 mãos seguidas para aparecer', () => {
+    expect([1, 2, 3, 4, 5].map((n) => famaDeTrucador(maos(n, 0)))).toEqual([0, 0, 0, 0, 1]);
   });
 
   it('esquece as mãos antigas: quem para de trucar perde a fama', () => {
