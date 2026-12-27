@@ -59,7 +59,7 @@ void carregarLetras().then(() => {
 
   // Celular deitado (ou janela larga), ou mudou a proporção: ajusta o tamanho e avisa as cenas.
   let espera: ReturnType<typeof setTimeout> | undefined;
-  const conferir = () => {
+  const conferir = (atraso = 200) => {
     clearTimeout(espera);
     espera = setTimeout(() => {
       // O teclado do celular encolhe a janela: redesenhar agora fecharia o formulário.
@@ -76,11 +76,12 @@ void carregarLetras().then(() => {
         encaixarCamera(cena);
         cena.events.emit('tela');
       }
-    }, 200);
+    }, atraso);
   };
-  window.addEventListener('resize', conferir);
-  window.addEventListener('orientationchange', conferir);
-  window.addEventListener('focusout', conferir);
+  window.addEventListener('resize', () => conferir());
+  window.addEventListener('orientationchange', () => conferir());
+  // O teclado leva um tempo para descer: medir antes daria a janela ainda encolhida.
+  window.addEventListener('focusout', () => conferir(600));
 
   ligarTeclado();
   prepararSom();
