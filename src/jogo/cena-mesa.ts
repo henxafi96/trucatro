@@ -1429,6 +1429,8 @@ export class CenaMesa extends Phaser.Scene {
     if (D) {
       // Deitada, na coluna da esquerda, longe das cartas.
       const partes = [info, ...(revelado ? [revelado.replace(': envido ', ': ')] : []), ...(mao.mao === 0 ? ['você é mão'] : [])];
+      // Com duas linhas de amuletos, o texto desce: o "você é mão" sobe para a primeira linha, ou bate na Gana.
+      if (this.desceAmuletos && mao.mao === 0) partes.splice(0, partes.length, `${info}  ·  você é mão`, ...partes.slice(1, -1));
       add(texto(this, pi.x, pi.y + this.desceAmuletos, partes.join('\n'), 21, PALETA.cinzaClaro, { lineSpacing: 4, wordWrap: { width: pi.larg } }).setOrigin(pi.origem, 0));
       // Uma coluna estreita à direita das vazas: embaixo das cartas do adversário não há vão.
       if (aviso) add(texto(this, 948, L.yAviso, aviso, 18, PALETA.coloradoClaro, { fontStyle: 'bold', align: 'center', wordWrap: { width: 126 } }));
