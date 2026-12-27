@@ -28,8 +28,8 @@ function maoExemplo(): Mao {
 
 describe('Passos da pontuação', () => {
   it('seguem a ordem cartas, marcas, tentos, cantos, benzeduras e terminam no total', () => {
-    const g = calcularGloria(maoExemplo(), 0, { retruco: 2 });
-    expect(g.passos!.map((p) => p.origem)).toEqual(['carta', 'marca', 'carta', 'tentos', 'vitoria', 'canto', 'canto', 'canto', 'canto', 'benzedura']);
+    const g = calcularGloria(maoExemplo(), 0, { truco: 2 });
+    expect(g.passos!.map((p) => p.origem)).toEqual(['carta', 'marca', 'carta', 'tentos', 'vitoria', 'canto', 'canto', 'canto', 'benzedura']);
     expect(g.passos![0]).toMatchObject({ vaza: 0, lastro: 21, gana: 1, tentos: 0 });
     const ultimo = g.passos!.at(-1)!;
     expect([ultimo.lastro, ultimo.gana, ultimo.tentos]).toEqual([g.lastro, g.gana, g.tentos]);

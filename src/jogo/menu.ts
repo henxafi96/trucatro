@@ -93,6 +93,15 @@ const PAUSA_DOS_TOQUES = 1000;
  */
 export function mostrarConfiguracoes(cena: Phaser.Scene, aoFechar: () => void) {
   const simNao = (b: boolean) => (b ? 'sim' : 'não');
+  // As três contas da Glória em teste: nunca duas ligadas ao mesmo tempo (`contaNova` e `doisMontes`).
+  const NOME_CONTA = { sempre: 'a de sempre', nova: 'conta nova', dois: 'dois montes' } as const;
+  const contaAtual = (): keyof typeof NOME_CONTA => (config.doisMontes ? 'dois' : config.contaNova ? 'nova' : 'sempre');
+  const trocarConta = () => {
+    const proxima = { sempre: 'nova', nova: 'dois', dois: 'sempre' } as const;
+    const p = proxima[contaAtual()];
+    config.contaNova = p === 'nova';
+    config.doisMontes = p === 'dois';
+  };
   const abrir = () => {
     const mudar = (f: () => void) => () => {
       f();
@@ -134,13 +143,18 @@ export function mostrarConfiguracoes(cena: Phaser.Scene, aoFechar: () => void) {
         { rotulo: `Força nas cartas: ${simNao(config.mostrarForca)}`, acao: mudar(() => (config.mostrarForca = !config.mostrarForca)) },
         { rotulo: `Confirmar "ir ao baralho": ${simNao(config.confirmarBaralho)}`, acao: mudar(() => (config.confirmarBaralho = !config.confirmarBaralho)) },
         { rotulo: `Trilha toda aberta: ${simNao(!!trilha().tudoAberto)}`, acao: mudar(() => mudarTudoAberto(!trilha().tudoAberto)) },
-        ...(config.ferramentasDeTeste ? [{ rotulo: 'Desligar o modo de teste', acao: mudar(() => (config.ferramentasDeTeste = false)) }] : []),
+        ...(config.ferramentasDeTeste
+          ? [
+              { rotulo: `Conta da Glória: ${NOME_CONTA[contaAtual()]}`, acao: mudar(() => trocarConta()) },
+              { rotulo: 'Desligar o modo de teste', acao: mudar(() => (config.ferramentasDeTeste = false)) },
+            ]
+          : []),
         ...(telaCheiaDisponivel()
           ? [{ rotulo: `Tela cheia: ${simNao(!!document.fullscreenElement)}`, acao: () => (alternarTelaCheia(), setTimeout(abrir, 300)) }]
           : []),
         { rotulo: 'Pronto', cor: CORES.principal, acao: aoFechar },
       ],
-      'Toque numa opção para mudar. Fica salvo neste aparelho. A trilha toda aberta vale a partir da próxima corrida.',
+      `Toque numa opção para mudar. Fica salvo neste aparelho. A trilha toda aberta vale a partir da próxima corrida.${config.ferramentasDeTeste ? ' A conta da Glória escolhida vale a partir da próxima corrida: só sozinho, e não conta para a trilha.' : ''}`,
       tocarTitulo,
     );
   };

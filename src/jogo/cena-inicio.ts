@@ -17,10 +17,11 @@ import { PALETA } from './paleta';
 import { codigoDoDesafio } from './cena-rapida';
 import { esperaAtual } from './espera';
 import { mostrarRecados } from './recado';
-import { corDaLetra } from './gravura';
+import { corDaLetra, placa } from './gravura';
 import { criarRetrato, mostrarPerfil } from './cena-versus';
 import { carregarEquipes, carregarPerfil, carregarSala, carregarSubida } from './salvar-versus';
 import { atalho } from './teclado';
+import { config } from './configuracoes';
 import { abrirTrilha, opcoesDaTrilha } from './salvar-trilha';
 import { escolherSaida, mostrarTrilha } from './trilha';
 
@@ -118,7 +119,7 @@ export class CenaInicio extends Phaser.Scene {
     const direita = x + 16 + metade + 10;
 
     let y = D ? 54 : 792;
-    this.folha(x, y, larg, 236 * f, f, 'Corrida assombrada', 'Oito pagos, com amuletos e chefes', () => this.depois(() => this.scene.start('aulas', { curso: 'corrida' })));
+    this.folha(x, y, larg, 236 * f, f, 'Corrida assombrada', 'Oito pagos, com amuletos e chefes', () => this.depois(() => this.scene.start('aulas', { curso: 'corrida' })), true);
     criarRetrato(this, 'lobisomem', x + 49, y + 46 * f, 28);
     const y1 = y + 88 * f;
     const a1 = 70 * f;
@@ -166,10 +167,25 @@ export class CenaInicio extends Phaser.Scene {
     });
   }
 
+  /** Pequena placa com um rótulo ao lado do título, como o "beta" da Corrida assombrada. */
+  private selo(x: number, y: number, rotulo: string) {
+    const larg = rotulo.length * 11 + 18;
+    const alt = 26;
+    placa(this.add.graphics(), CORES.apoio, x, y - alt / 2, larg, alt, 3);
+    texto(this, x + larg / 2, y, rotulo, 18, corDaLetra(CORES.apoio)).setOrigin(0.5);
+  }
+
   /** Folha de um dos jogos: nome, o que ele é e o botão de aprender. */
-  private folha(x: number, y: number, larg: number, alt: number, f: number, nome: string, frase: string, aprender: () => void) {
+  private folha(x: number, y: number, larg: number, alt: number, f: number, nome: string, frase: string, aprender: () => void, beta = false) {
     desenharFolha(this.add.graphics(), x, y, larg, alt);
-    cabecalho(this, x + 92, y + 32 * f, nome, 36, PALETA.tinta).setOrigin(0, 0.5);
+    const titulo = cabecalho(this, x + 92, y + 32 * f, nome, 36, PALETA.tinta).setOrigin(0, 0.5);
+    if (beta) {
+      // Ao lado do título quando cabe antes do botão Aprender (em pé); deitada, carimbado na borda de cima.
+      const ao = titulo.x + titulo.displayWidth + 12;
+      const cabe = ao + 'beta'.length * 11 + 18 <= x + larg - 160;
+      if (cabe) this.selo(ao, y + 32 * f, 'beta');
+      else this.selo(x + 92, y, 'beta');
+    }
     const t = texto(this, x + 92, y + 63 * f, frase, 21, PALETA.cinza).setOrigin(0, 0.5);
     encaixarRotulo(t, larg - 250, 40);
     criarBotao(this, x + larg - 85, y + 44 * f, 130, 50, 'Aprender', CORES.neutro, aprender);
@@ -204,7 +220,7 @@ export class CenaInicio extends Phaser.Scene {
     escolherSaida(this, salva ? 'Começar outra abandona a corrida salva.' : '', (baralho, geada) => {
       // Começar outra por cima da salva conta como abandonar a antiga.
       if (salva) registrarCorrida(salva, 'abandonada');
-      const c = new Corrida(Math.random, baralho, opcoesDaTrilha(geada));
+      const c = new Corrida(Math.random, baralho, { ...opcoesDaTrilha(geada), contaNova: config.ferramentasDeTeste && config.contaNova, doisMontes: config.ferramentasDeTeste && config.doisMontes });
       salvarCorrida(c);
       this.scene.start('caminho', { corrida: c });
     });

@@ -1,6 +1,6 @@
 import { type Aleatorio, type Carta, NAIPES, type Naipe, criarBaralho, embaralhar, mesmaCarta } from './cartas';
 import type { OpcoesEnvido } from './envido';
-import { type NiveisBenzedura, type ResumoGloria, calcularGloria } from './gloria';
+import { type Montes, type NiveisBenzedura, type ResumoGloria, calcularGloria } from './gloria';
 import { type Jogador, type LeituraDaMao, Mao, type OpcoesMao, outro } from './mao';
 
 /**
@@ -105,6 +105,8 @@ export interface ContextoPontuacao {
   tentosAdversario?: number;
   /** Mãos já fechadas nesta mesa, da primeira à última. */
   anteriores?: readonly LeituraDaMao[];
+  /** Os montes da mesa antes desta mão (conta Dois montes). */
+  montes?: Montes;
 }
 
 /** O baralho sem as cartas que estão fora nesta mesa. */
@@ -190,6 +192,8 @@ export class Mesa {
   readonly alvoAdversario: number;
   readonly matesPorMesa: number;
   gloria = 0;
+  /** Conta Dois montes: o Lastro e a Gana juntados até aqui (nas outras contas, ficam em zero). */
+  montes: Montes = { lastro: 0, gana: 0 };
   tentosAdversario = 0;
   mates: number;
   readonly historico: { mao: LeituraDaMao; gloria: ResumoGloria }[] = [];
@@ -268,6 +272,21 @@ export class Mesa {
     return famaDeTrucador(this.trucos);
   }
 
+  /** O adversário correu do último truco que o jogador cantou nesta mesa (o São Tomé paga o próximo). */
+  get correuDoUltimoTruco(): boolean {
+    const maos = this.historico.map((h) => h.mao);
+    if (this._maoAtual && !maos.includes(this._maoAtual)) maos.push(this._maoAtual);
+    let correu = false;
+    for (const m of maos) {
+      let truco = false;
+      for (const e of m.eventos) {
+        if (e.tipo === 'cantou') truco = e.jogador === 0 && (e.canto === 'truco' || e.canto === 'retruco' || e.canto === 'vale_quatro');
+        else if (truco && (e.tipo === 'quis' || e.tipo === 'nao_quis') && e.jogador === 1) correu = e.tipo === 'nao_quis';
+      }
+    }
+    return correu;
+  }
+
   /** Placar do adversário contando a mão em andamento. */
   get tentosAdversarioAoVivo(): number {
     const m = this._maoAtual;
@@ -321,6 +340,18 @@ export class Mesa {
     return mao;
   }
 
+  /**
+   * Um causo mudou (ou tirou, com `null`) uma carta do baralho no meio da mão: o que ainda vai ser
+   * comprado, e o que está fora nesta mesa, acompanha.
+   */
+  trocarNoBaralho(velha: Carta, nova: Carta | null): void {
+    const listas = [this.restoJogador, ...(nova && this.opcoes.foraDoBaralho ? [this.opcoes.foraDoBaralho as Carta[]] : [])];
+    for (const lista of listas) {
+      const k = lista.indexOf(velha);
+      if (k >= 0) lista.splice(k, 1, ...(nova ? [nova] : []));
+    }
+  }
+
   podeTrocar(): boolean {
     return (
       (this.mates > 0 || this.trocasGratis > 0) &&
@@ -371,9 +402,11 @@ export class Mesa {
           matesPorMesa: this.matesPorMesa,
           tentosAdversario: this.tentosAdversario,
           anteriores: this.historico.map((h) => h.mao),
+          montes: this.montes,
         })
       : base;
     this.gloria += resumo.gloria;
+    if (resumo.montes) this.montes = resumo.montes.depois;
     this.tentosAdversario += this.tentosAdversarioDaMao(mao);
     this.historico.push({ mao, gloria: resumo });
     this._maoAtual = null;

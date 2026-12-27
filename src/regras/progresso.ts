@@ -117,7 +117,8 @@ export function geadaAberta(p: Progresso): number {
  * em trio ainda não conta para a trilha.
  */
 export function conferirTrilha(p: Progresso, c: Corrida): { progresso: Progresso; novos: PassoDaTrilha[] } {
-  if (c.emDupla) return { progresso: p, novos: [] };
+  // A corrida com uma conta da Glória em teste não conta para a trilha nem abre Geadas.
+  if (c.emDupla || c.contaEmTeste) return { progresso: p, novos: [] };
   const novos = TRILHA.filter((t) => !t.id.startsWith('geada') && !feito(p, t) && t.cumprido(c));
   if (!novos.some((t) => t.geada)) {
     const degrau = TRILHA.find((t) => t.id.startsWith('geada') && !feito(p, t));

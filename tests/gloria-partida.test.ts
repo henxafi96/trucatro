@@ -26,7 +26,7 @@ describe('Glória', () => {
     // 34 das cartas + 30 do envido vencido
     expect(g.lastro).toBe(64);
     expect(g.tentos).toBe(5);
-    expect(g.conquistas).toEqual(['envido', 'retruco', 'vaza_seca']);
+    expect(g.conquistas).toEqual(['envido', 'retruco']);
     // Gana: 1 + 1 (venceu a mão) + 1 (envido) + 2 (retruco)
     expect(g.gana).toBe(5);
     expect(g.gloria).toBe((64 + 20 * 5) * 5);

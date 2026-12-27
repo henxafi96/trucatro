@@ -569,6 +569,14 @@ export class CenaAulaBolicho extends CenaBolicho {
     });
   }
 
+  protected override get comTranca(): boolean {
+    return false;
+  }
+
+  protected override get comVoltarAoInicio(): boolean {
+    return false;
+  }
+
   /** Tudo o que muda no Bolicho redesenha a tela: é aqui que a aula percebe a compra. */
   protected override desenhar() {
     super.desenhar();

@@ -3,7 +3,7 @@
 
 import {
   type AmuletoNaCorrida,
-  type Benzivel,
+  type Benzedura,
   type Carta,
   type ContextoPontuacao,
   Corrida,
@@ -110,6 +110,8 @@ export interface Situacao {
   baralho: readonly Carta[];
   pila: number;
   mesasFaltando: number;
+  /** A corrida usa a conta nova da Glória: o juiz julga pela mesma conta. */
+  contaNova?: boolean;
 }
 
 /** A Glória base de cada mão já vista, para não refazer a conta a cada amuleto avaliado. */
@@ -125,7 +127,7 @@ function baseDe(v: MaoVista, niveis: NiveisBenzedura): ResumoGloria {
 
 function gloriaDe(v: MaoVista, s: Situacao, amuletos: readonly AmuletoNaCorrida[]): number {
   const base = baseDe(v, s.niveis);
-  return aplicarAmuletos(base, { ...v, amuletos: amuletos.map((a) => ({ ...a })), pila: s.pila, baralho: s.baralho }).gloria;
+  return aplicarAmuletos(base, { ...v, amuletos: amuletos.map((a) => ({ ...a })), pila: s.pila, baralho: s.baralho, contaNova: s.contaNova }).gloria;
 }
 
 const projetar = (s: Situacao, vistas: readonly MaoVista[]) =>
@@ -162,7 +164,7 @@ export function medirPesos(s: Situacao, vistas: readonly MaoVista[]): Pesos {
   let gana = 0;
   let base = 0;
   for (const v of vistas) {
-    const r = aplicarAmuletos(baseDe(v, s.niveis), { ...v, amuletos: am.map((a) => ({ ...a })), pila: s.pila, baralho: s.baralho });
+    const r = aplicarAmuletos(baseDe(v, s.niveis), { ...v, amuletos: am.map((a) => ({ ...a })), pila: s.pila, baralho: s.baralho, contaNova: s.contaNova });
     gana += r.gana;
     base += r.lastro + 20 * r.tentos;
   }
@@ -298,6 +300,6 @@ export function naipePrincipal(baralho: readonly Carta[]): Carta['naipe'] {
   return [...NAIPES4].sort((a, b) => baralho.filter((c) => c.naipe === b).length - baralho.filter((c) => c.naipe === a).length)[0]!;
 }
 
-export function subirNivel(n: NiveisBenzedura, alvo: Benzivel, passo: number): NiveisBenzedura {
+export function subirNivel(n: NiveisBenzedura, alvo: Benzedura, passo: number): NiveisBenzedura {
   return { ...n, [alvo]: (n[alvo] ?? 1) + passo };
 }
