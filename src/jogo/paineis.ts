@@ -126,7 +126,7 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
     }
     const e = estatisticasBaralho(d.cartas(), regrasEnvidoDosAmuletos(d.amuletos ?? []));
     const flor = `Flor em ${Math.round(e.chanceFlor * 100)}% das mãos · ${e.manilhas} manilhas`;
-    cont.add(texto(cena, deitada ? x + larg / 2 : lx, y + alt - (deitada ? 92 : 78), deitada ? flor : flor.replace(' · ', '\n'), deitada ? 18 : LETRA_MIN, PALETA.cinza, { align: 'center' }));
+    cont.add(texto(cena, deitada ? x + larg / 2 : lx, y + alt - (deitada ? 92 : 78), deitada ? flor : flor.replace(' · ', '\n').replace(' das mãos', '\ndas mãos'), deitada ? 18 : LETRA_MIN, PALETA.cinza, { align: 'center' }));
     const comoAbrir = trancados[id];
     if (comoAbrir) {
       cont.add(texto(cena, deitada ? x + larg / 2 : tx + tl / 2, y + alt - 42, comoAbrir, 20, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: tl } }));
