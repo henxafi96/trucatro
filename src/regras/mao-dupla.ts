@@ -1,4 +1,4 @@
-import { type Carta, compararCartas } from './cartas';
+import { type Carta, compararCartas, forca } from './cartas';
 import { type OpcoesEnvido, cartasDoEnvido, pontosEnvido, pontosFlor, temFlor } from './envido';
 import {
   type Acao,
@@ -393,7 +393,7 @@ export class MaoDupla {
       });
     let ganhou: Assento | null = null;
     for (const a of rodaDesde(primeiro, this.n)) {
-      if (vence(a) && (ganhou === null || compararCartas(cartas[a], cartas[ganhou]) > 0)) ganhou = a;
+      if (vence(a) && (ganhou === null || forca(cartas[a]) > forca(cartas[ganhou]))) ganhou = a;
     }
     return { equipe: ganhou === null ? null : equipeDe(ganhou), assento: ganhou };
   }
@@ -622,7 +622,7 @@ export class VistaDaDupla implements LeituraDaMao {
   /** Cada vaza com a minha carta e a mais forte dos adversários. */
   get vazas(): Vaza[] {
     return this.dupla.vazas.map((v) => {
-      const deles = v.cartas.filter((_, a) => a % 2 === 1).filter((c): c is Carta => c !== null).sort((x, y) => compararCartas(y, x));
+      const deles = v.cartas.filter((_, a) => a % 2 === 1).filter((c): c is Carta => c !== null).sort((x, y) => forca(y) - forca(x));
       const g = v.ganhou ?? null;
       const doParceiro = g !== null && g !== this.assento && equipeDe(g) === 0;
       return { primeiro: equipeDe(v.primeiro), cartas: [v.cartas[this.assento], deles[0] ?? null], vencedor: v.vencedor, parda: v.parda, doParceiro };

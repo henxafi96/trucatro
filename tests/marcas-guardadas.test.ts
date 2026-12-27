@@ -29,7 +29,7 @@ describe('Marcas nas cartas guardadas (mão ganha no não quero)', () => {
     const { mesa, mao } = trucoRecusado(c, [ouro, carta(4, 'paus'), C4]);
     expect(mao.motivoFim).toBe('nao_quero');
     const r = mesa.encerrarMao();
-    expect(r.efeitos?.some((e) => e.amuleto === 'Marca de Ouro' && e.texto === '+2 pila')).toBe(true);
+    expect(r.efeitos?.some((e) => e.amuleto === 'Marca de Ouro' && e.texto === '+3 pila')).toBe(true);
   });
 
   it('Vidro da carta guardada pode quebrar e sair do baralho', () => {
@@ -74,6 +74,6 @@ describe('Marcas na dupla (cartas guardadas)', () => {
     m.aplicar(1, NAO_QUERO);
     expect(m.motivoFim).toBe('nao_quero');
     const [a] = mesa.encerrarMao();
-    expect(a.efeitos?.some((e) => e.amuleto === 'Marca de Ouro' && e.texto === '+2 pila')).toBe(true);
+    expect(a.efeitos?.some((e) => e.amuleto === 'Marca de Ouro' && e.texto === '+3 pila')).toBe(true);
   });
 });

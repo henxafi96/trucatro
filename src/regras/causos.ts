@@ -17,13 +17,16 @@ export type IdCauso =
   | 'pedreiro'
   | 'vidraceiro'
   | 'mascarado'
+  | 'compadre'
+  | 'casamenteira'
+  | 'aparte'
+  | 'boiada'
+  | 'guasqueiro'
   | 'benzedeira'
   | 'contrabandista'
   | 'tropeiro'
   | 'contador'
   | 'andarilho'
-  | 'papagaio'
-  | 'chimarrao'
   | 'bombeiro'
   | 'carreira'
   | 'romaria'
@@ -32,7 +35,10 @@ export type IdCauso =
   | 'caipora'
   | 'curupira'
   | 'pisadeira'
-  | 'anhanga';
+  | 'anhanga'
+  | 'caa_yari'
+  | 'angoera'
+  | 'ao_ao';
 
 export type UsoCauso = 'mao' | 'mesa' | 'livre';
 
@@ -61,8 +67,8 @@ export const CAUSOS: Record<IdCauso, DefinicaoCauso> = {
   },
   payador: {
     nome: 'Causo do Payador',
-    descricao: 'Até 2 cartas da mão descem um degrau no truco, sem trocar de naipe (rei vira cavalo, sota vira 7). O 4 não desce.',
-    ...naMao(2, 1, 'Escolha até 2 cartas para descer'),
+    descricao: 'Até 2 cartas negras da mão (sota, cavalo ou rei) viram 7, sem trocar de naipe.',
+    ...naMao(2, 1, 'Escolha até 2 sotas, cavalos ou reis'),
   },
   lavadeira: {
     nome: 'Causo da Lavadeira',
@@ -75,25 +81,56 @@ export const CAUSOS: Record<IdCauso, DefinicaoCauso> = {
     ...naMao(1, 1, 'Escolha a carta para copiar'),
   },
   ferrador: { nome: 'Causo do Ferrador', descricao: 'Marca de Ferro em até 2 cartas da mão.', ...naMao(2, 1, 'Escolha até 2 cartas') },
-  garimpeiro: { nome: 'Causo do Garimpeiro', descricao: 'Marca de Ouro em 1 carta da mão.', ...naMao(1, 1, 'Escolha 1 carta') },
+  garimpeiro: {
+    nome: 'Causo do Garimpeiro',
+    descricao: 'Marca de Ouro em até 2 cartas da mão. Ouro: 3 pila quando a carta vem na sua mão, uma vez por mão.',
+    ...naMao(2, 1, 'Escolha até 2 cartas'),
+  },
   padre: { nome: 'Causo do Padre', descricao: 'Marca Benta em 1 carta da mão.', ...naMao(1, 1, 'Escolha 1 carta') },
-  pedreiro: { nome: 'Causo do Pedreiro', descricao: 'Marca de Pedra em até 2 cartas da mão.', ...naMao(2, 1, 'Escolha até 2 cartas') },
+  pedreiro: {
+    nome: 'Causo do Pedreiro',
+    descricao: 'Marca de Pedra em até 2 cartas da mão. Pedra: empata com as cartas até 3 degraus acima, e cada empate dá +2 de Gana.',
+    ...naMao(2, 1, 'Escolha até 2 cartas'),
+  },
   vidraceiro: { nome: 'Causo do Vidraceiro', descricao: 'Marca de Vidro em 1 carta da mão.', ...naMao(1, 1, 'Escolha 1 carta') },
   mascarado: { nome: 'Causo do Mascarado', descricao: 'Marca Coringa em 1 carta da mão.', ...naMao(1, 1, 'Escolha 1 carta') },
+  compadre: {
+    nome: 'Causo do Compadre',
+    descricao: 'Escolha 2 cartas da mão: a segunda fica com o número da primeira, sem trocar de naipe.',
+    ...naMao(2, 2, 'Primeiro o número que fica, depois a carta que muda'),
+  },
+  casamenteira: {
+    nome: 'Causo da Casamenteira',
+    descricao: 'Escolha 2 cartas da mão, de naipes diferentes: a primeira fica com o naipe da segunda, e a segunda sai do baralho depois desta mão.',
+    ...naMao(2, 2, 'Primeiro a carta que muda, depois a que sai'),
+  },
+  aparte: {
+    nome: 'Causo do Aparte',
+    descricao: 'Até 2 cartas da mão saem do baralho depois desta mão (ele não fica com menos de 20).',
+    ...naMao(2, 1, 'Escolha até 2 cartas para apartar'),
+  },
+  boiada: {
+    nome: 'Causo da Boiada',
+    descricao: 'Entram no baralho 3 cartas ao acaso do naipe da carta que você escolher.',
+    ...naMao(1, 1, 'Escolha a carta do naipe'),
+  },
+  guasqueiro: {
+    nome: 'Causo do Guasqueiro',
+    descricao: 'Escolha 2 cartas da mão: a marca da primeira vai também para a segunda.',
+    ...naMao(2, 2, 'Primeiro a carta com marca, depois a que ganha'),
+  },
   benzedeira: {
     nome: 'Causo da Benzedeira',
-    descricao: '+1 nível de benzedura num canto ou jogada que você venceu na última mão (o de nível mais alto).',
+    descricao: '+1 nível na sua benzedura mais alta.',
     ...livre,
   },
   contrabandista: { nome: 'Causo do Contrabandista', descricao: 'Dobra o seu pila (no máximo +20).', ...livre },
   tropeiro: { nome: 'Causo do Tropeiro', descricao: 'Ganha o preço de venda de todos os seus amuletos somado (no máximo 20 pila).', ...livre },
   contador: { nome: 'Causo do Contador de Causos', descricao: 'Ganha 2 causos ao acaso (se tiver vaga).', ...livre },
   andarilho: { nome: 'Causo do Andarilho', descricao: 'Ganha um amuleto Incomum ao acaso (precisa de vaga).', ...livre },
-  papagaio: { nome: 'Causo do Papagaio', descricao: 'Vira o último causo que você usou na corrida (visagem não conta).', ...livre },
-  chimarrao: { nome: 'Causo do Chimarrão', descricao: '+2 mates nesta mesa.', ...naMesa },
-  bombeiro: { nome: 'Causo do Bombeiro', descricao: 'Mostra 1 carta do adversário nesta mão. Bombear é espiar.', ...naMesa },
+  bombeiro: { nome: 'Causo do Bombeiro', descricao: 'Mostra as 3 cartas do adversário nesta mão. Bombear é espiar.', ...naMesa },
   carreira: { nome: 'Causo da Carreira', descricao: 'O Lastro desta mão vale em dobro.', ...naMesa },
-  romaria: { nome: 'Causo da Romaria', descricao: '+3 de Gana nesta mão.', ...naMesa },
+  romaria: { nome: 'Causo da Romaria', descricao: 'Gana ×1,5 nesta mão.', ...naMesa },
   corpo_seco: {
     nome: 'Corpo-Seco',
     descricao: '1 carta da mão vira espadão (com a marca que tinha). Uma carta ao acaso do baralho é destruída.',
@@ -108,7 +145,7 @@ export const CAUSOS: Record<IdCauso, DefinicaoCauso> = {
   },
   caipora: {
     nome: 'Caipora',
-    descricao: '1 amuleto ao acaso ganha acabamento (Prateado, Dourado ou Encantado). Outro amuleto ao acaso é destruído.',
+    descricao: 'O amuleto mais à direita ganha um acabamento ao acaso (Prateado, Dourado ou Encantado). O mais à esquerda é destruído.',
     ...livre,
     visagem: true,
   },
@@ -124,7 +161,25 @@ export const CAUSOS: Record<IdCauso, DefinicaoCauso> = {
     ...livre,
     visagem: true,
   },
-  anhanga: { nome: 'Anhangá', descricao: 'Todos os cantos e jogadas sobem 1 nível de benzedura.', ...livre, visagem: true },
+  anhanga: { nome: 'Anhangá', descricao: 'As 5 benzeduras sobem 1 nível.', ...livre, visagem: true },
+  caa_yari: {
+    nome: 'Caá-Yari',
+    descricao: 'Escolha 2 cartas de naipes diferentes: 5 cartas ao acaso do baralho com o naipe da primeira passam para o naipe da segunda.',
+    ...naMao(2, 2, 'Primeiro o naipe que muda, depois o que fica'),
+    visagem: true,
+  },
+  angoera: {
+    nome: 'Angoera',
+    descricao: 'Escolha 2 cartas: todas as cartas do baralho com o número da primeira ficam com o número da segunda. Você perde metade do pila.',
+    ...naMao(2, 2, 'Primeiro o número que muda, depois o que fica'),
+    visagem: true,
+  },
+  ao_ao: {
+    nome: 'Ao Ao',
+    descricao: 'Escolha 1 carta: todas as do mesmo número somem do baralho (ele não fica com menos de 20).',
+    ...naMao(1, 1, 'Escolha o número que vai sumir'),
+    visagem: true,
+  },
 };
 
 export const TODOS_OS_CAUSOS = Object.keys(CAUSOS) as IdCauso[];
@@ -140,5 +195,5 @@ export const PRECO_CAUSO = 3;
 export function precoVendaCauso(id: IdCauso): number {
   return CAUSOS[id].visagem ? 2 : Math.floor(PRECO_CAUSO / 2);
 }
-/** O baralho não fica menor que isso (serviço de tirar carta, visagens). */
+/** O baralho não fica menor que isso (serviço de tirar carta, causos que tiram cartas). */
 export const BARALHO_MINIMO = 20;

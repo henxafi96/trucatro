@@ -1,7 +1,7 @@
 // Resolve uma mão com as cartas abertas: quem venceria se todos jogassem o melhor possível dali em diante.
 // Os bots usam com as mãos que imaginam; a Glória usa com as cartas de verdade, para saber se foi blefe.
 
-import { type Carta, compararCartas } from './cartas';
+import { type Carta, forca } from './cartas';
 import { type Jogador, type Mao, indiceDaCarta, outro, vencedorPorVazas } from './mao';
 import { type Assento, type AssentoJogador, type MaoDupla, equipeDe, proximoAssento } from './mao-dupla';
 
@@ -89,7 +89,7 @@ export function resolverMaoDupla(mao: MaoDupla, maos: readonly (readonly Carta[]
       for (let b = 1 - (a % 2); b < lugares && vence; b += 2) {
         vence = a % 2 === 0 ? mede(a as AssentoJogador, m[a]!, m[b]!) > 0 : mede(b as AssentoJogador, m[b]!, m[a]!) < 0;
       }
-      if (vence && (ganhou < 0 || compararCartas(cartas[m[a]!]!, cartas[m[ganhou]!]!) > 0)) ganhou = a;
+      if (vence && (ganhou < 0 || forca(cartas[m[a]!]!) > forca(cartas[m[ganhou]!]!))) ganhou = a;
     }
     return ganhou;
   };

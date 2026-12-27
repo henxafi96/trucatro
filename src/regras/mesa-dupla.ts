@@ -82,6 +82,11 @@ export class LugarNaDupla extends Mesa {
   private atualizarResto(): void {
     this.restoJogador = this.comprasPossiveis(this.dupla.cartasIniciais);
   }
+  override trocarNoBaralho(velha: Carta, nova: Carta | null): void {
+    super.trocarNoBaralho(velha, nova);
+    const k = this.monte.indexOf(velha);
+    if (k >= 0) this.monte.splice(k, 1, ...(nova ? [nova] : []));
+  }
   override podeTrocar(): boolean {
     if (!this.maoAtual) return false;
     this.atualizarResto();

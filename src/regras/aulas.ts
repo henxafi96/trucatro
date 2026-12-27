@@ -259,7 +259,7 @@ export const AULAS: readonly Aula[] = [
       { tipo: 'fala', alvo: 'venda', texto: 'O mais importante são os amuletos. Eles ficam com você até o fim da corrida e mudam a conta da Glória em toda mão. Cabem 5.' },
       { tipo: 'abrir_item', item: 0, texto: 'Toque no Tirador para ver o que ele faz.' },
       { tipo: 'comprar', item: 0, texto: '+1 de Gana toda vez que você vence a primeira vaza. Compre!' },
-      { tipo: 'fala', alvo: 'consumiveis', texto: 'Causos são de usar uma vez só e mudam as suas cartas. Benzeduras deixam um canto mais forte até o fim da corrida.' },
+      { tipo: 'fala', alvo: 'consumiveis', texto: 'Causos são de usar uma vez só e mudam as suas cartas. Benzeduras deixam um jeito de jogar mais forte até o fim da corrida.' },
       { tipo: 'fala', alvo: 'mala', texto: 'A mala traz três coisas para você escolher uma. A benfeitoria é uma melhoria que vale para a corrida toda.' },
       { tipo: 'seguir_viagem', texto: 'Pila guardada também rende juros, então não precisa gastar tudo. Toque em "Seguir viagem".' },
       { tipo: 'cartas', minhas: ['7e', '2p', '6c'], dele: ['3c', '10o', '4e'], mao: 0 },

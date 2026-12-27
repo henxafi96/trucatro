@@ -1,7 +1,7 @@
 import { AMULETOS, type AmuletoNaCorrida, type Estilo, miuda } from './amuletos';
 import { type Carta, NAIPES, ehManilha } from './cartas';
 import type { IdNemesis } from './chefes';
-import type { Benzivel, NiveisBenzedura } from './gloria';
+import type { Benzedura, Conquista, NiveisBenzedura } from './gloria';
 import type { LeituraDaMao } from './mao';
 
 /**
@@ -32,7 +32,7 @@ export interface BuildAVista {
   amuletos: readonly AmuletoNaCorrida[];
   baralho: readonly Carta[];
   niveis: NiveisBenzedura;
-  vitoriasPorCanto: Partial<Record<Benzivel, number>>;
+  vitoriasPorCanto: Partial<Record<Conquista, number>>;
 }
 
 const ESTILOS: Record<IdNemesis, readonly Estilo[]> = {
@@ -42,7 +42,13 @@ const ESTILOS: Record<IdNemesis, readonly Estilo[]> = {
   adagueiro: ['manilha'],
   estancieiro: ['miudeza'],
 };
-const CANTOS: Partial<Record<IdNemesis, readonly Benzivel[]>> = {
+/** As benzeduras que puxam para o lado de cada um. */
+const BENZEDURAS_DE: Partial<Record<IdNemesis, readonly Benzedura[]>> = {
+  escrivao: ['envido'],
+  capinador: ['flor'],
+  sao_tome: ['truco', 'blefe'],
+};
+const CANTOS: Partial<Record<IdNemesis, readonly Conquista[]>> = {
   escrivao: ['envido', 'real_envido', 'falta_envido'],
   capinador: ['flor', 'contraflor', 'contraflor_resto'],
   sao_tome: ['truco', 'retruco', 'vale_quatro', 'blefe'],
@@ -58,8 +64,9 @@ export function forcaDaBuild(b: BuildAVista): Record<IdNemesis, number> {
   for (const id of Object.keys(ESTILOS) as IdNemesis[]) {
     let n = PESO_AMULETO[id] * b.amuletos.filter((a) => (AMULETOS[a.id].estilos ?? []).some((e) => ESTILOS[id].includes(e))).length;
     for (const canto of CANTOS[id] ?? []) {
-      n += Math.max(0, (b.niveis[canto] ?? 1) - 1) + (PESO_VITORIA[id] ?? 0) * (b.vitoriasPorCanto[canto] ?? 0);
+      n += (PESO_VITORIA[id] ?? 0) * (b.vitoriasPorCanto[canto] ?? 0);
     }
+    for (const benz of BENZEDURAS_DE[id] ?? []) n += Math.max(0, (b.niveis[benz] ?? 1) - 1);
     nota[id] = n;
   }
   // O baralho: o que passa do comum (4 manilhas, 12 miúdas, 10 cartas de cada naipe).

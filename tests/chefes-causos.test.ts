@@ -300,7 +300,7 @@ describe('Marcas na corrida', () => {
     expect(c.baralho).toHaveLength(39);
     mesa.gloria = mesa.metaGloria;
     c.concluirMesa();
-    expect(c.ultimaRecompensa?.marcas).toBe(2);
+    expect(c.ultimaRecompensa?.marcas).toBe(3);
   });
 });
 
@@ -359,7 +359,6 @@ describe('Causos', () => {
     expect(c.pila).toBe(antes + 3);
     expect(c.causos).toEqual([]);
     expect(() => c.venderCauso(0)).toThrow();
-    expect(c.ultimoCauso).toBeNull();
   });
 
   it('na mesa o causo se descarta a qualquer hora da mão, sem ganhar nada nem contar como usado', () => {
@@ -370,7 +369,6 @@ describe('Causos', () => {
     c.descartarCauso(0);
     expect(c.causos).toEqual(['romaria']);
     expect(c.pila).toBe(antes);
-    expect(c.ultimoCauso).toBeNull();
     expect(c.podeDescartarCauso(1)).toBe(false);
     expect(() => c.descartarCauso(1)).toThrow();
   });
@@ -418,13 +416,15 @@ describe('Causos', () => {
     }
   });
 
-  it('Benzedeira benze o canto vencido na última mão', () => {
-    const c = noBolicho(['benzedeira']);
-    expect(c.podeUsarCauso(0)).toBe(false);
-    c.ultimasConquistas = ['truco', 'envido'];
+  it('Benzedeira sobe a benzedura mais alta (no empate, a do jeito que você mais venceu)', () => {
+    const c = noBolicho(['benzedeira', 'benzedeira']);
     c.niveis = { envido: 2 };
     c.usarCauso(0);
     expect(c.niveis.envido).toBe(3);
+    c.niveis = {};
+    c.vitoriasPorCanto = { contraflor: 3, truco: 2 };
+    c.usarCauso(0);
+    expect(c.niveis).toEqual({ flor: 2 });
   });
 
   it('Contrabandista dobra o pila até +20; Tropeiro paga a venda dos amuletos', () => {
@@ -440,38 +440,30 @@ describe('Causos', () => {
     expect(c.pila).toBe(50 + c.precoVenda(0));
   });
 
-  it('Andarilho traz um Incomum; Contador traz 2 causos; Papagaio vira o último usado', () => {
+  it('Andarilho traz um Incomum; Contador traz 2 causos', () => {
     const c = noBolicho(['andarilho']);
     c.usarCauso(0);
     expect(AMULETOS[c.amuletos[0]!.id].raridade).toBe('incomum');
-    const d = noBolicho(['contador', 'papagaio']);
+    const d = noBolicho(['contador']);
     d.amuletos = [{ id: 'mala_de_garupa' }];
-    expect(d.podeUsarCauso(1)).toBe(false);
     d.usarCauso(0);
-    expect(d.causos).toHaveLength(3);
-    d.causos = ['contrabandista', 'papagaio'];
-    d.usarCauso(0);
-    d.usarCauso(0);
-    expect(d.causos).toEqual(['contrabandista']);
+    expect(d.causos).toHaveLength(2);
   });
 
-  it('causos de mesa: Chimarrão, Bombeiro, Carreira e Romaria', () => {
-    const { c, mesa, mao } = naMesa(['chimarrao', 'bombeiro', 'carreira', 'romaria'], [carta(1, 'espadas'), carta(1, 'paus'), carta(12, 'ouros')]);
-    const mates = mesa.mates;
+  it('causos de mesa: Bombeiro, Carreira e Romaria', () => {
+    const { c, mesa, mao } = naMesa(['bombeiro', 'carreira', 'romaria'], [carta(1, 'espadas'), carta(1, 'paus'), carta(12, 'ouros')]);
     c.usarCauso(0);
-    expect(mesa.mates).toBe(mates + 2);
-    c.usarCauso(0);
-    expect(mao.cartasNaMao(1)).toContain(c.cartaEspiada(mao));
+    expect(c.cartasEspiadas(mao)).toHaveLength(3);
+    expect(c.cartasEspiadas(mao)).toEqual(mao.cartasNaMao(1));
     c.usarCauso(0);
     c.usarCauso(0);
-    const sem = calcularGloria(mao, 0);
     mao.aplicar(jogar(mao.cartasNaMao(0)[0]!));
     while (!mao.terminada) mao.aplicar(mao.acoesValidas().find((a) => a.tipo === 'jogar')!);
     const r = mesa.encerrarMao();
     const base = calcularGloria(mao, 0, c.niveis);
     expect(r.passos!.filter((p) => p.origem === 'causo').map((p) => p.nome)).toEqual(['Causo da Carreira', 'Causo da Romaria']);
-    expect(r.gloria).toBe(Math.floor((base.lastro * 2 + 20 * base.tentos) * (base.gana + 3)));
-    void sem;
+    expect(r.gana).toBe(base.gana * 1.5);
+    expect(r.gloria).toBe(Math.floor((base.lastro * 2 + 20 * base.tentos) * base.gana * 1.5));
     expect(noBolicho(['carreira']).podeUsarCauso(0)).toBe(false);
   });
 
@@ -512,15 +504,18 @@ describe('Visagens', () => {
     expect(c.pila).toBe(0);
   });
 
-  it('Caipora dá acabamento e leva outro amuleto; Pisadeira assombra e tira um mate', () => {
+  it('Caipora dá acabamento ao da direita e destrói o da esquerda; Pisadeira assombra e tira um mate', () => {
     const c = noBolicho(['caipora', 'pisadeira']);
-    c.amuletos = [{ id: 'cuia_do_vo' }, { id: 'faca_de_ponta' }];
+    c.amuletos = [{ id: 'cuia_do_vo' }];
+    expect(c.podeUsarCauso(0)).toBe(false);
+    c.amuletos = [{ id: 'cuia_do_vo' }, { id: 'pala_de_la' }, { id: 'faca_de_ponta' }];
     c.usarCauso(0);
-    expect(c.amuletos).toHaveLength(1);
-    expect(['prateado', 'dourado', 'encantado']).toContain(c.amuletos[0]!.acabamento);
+    expect(c.amuletos.map((a) => a.id)).toEqual(['pala_de_la', 'faca_de_ponta']);
+    expect(['prateado', 'dourado', 'encantado']).toContain(c.amuletos[1]!.acabamento);
+    expect(c.amuletos[0]!.acabamento).toBeUndefined();
     const mates = c.matesPorMesa;
     c.usarCauso(0);
-    expect(c.amuletos[0]!.acabamento).toBe('assombrado');
+    expect(c.amuletos.filter((a) => a.acabamento === 'assombrado')).toHaveLength(1);
     expect(c.matesPorMesa).toBe(mates - 1);
     expect(Corrida.deDados(c.paraDados()).matesPorMesa).toBe(mates - 1);
   });
@@ -529,7 +524,7 @@ describe('Visagens', () => {
     const c = noBolicho(['anhanga']);
     c.usarCauso(0);
     expect(c.niveis.truco).toBe(2);
-    expect(c.niveis.flor).toBe(2);
+    expect(c.niveis).toEqual({ truco: 2, envido: 2, flor: 2, blefe: 2, carteada: 2 });
   });
 
   it('visagens não aparecem no Bolicho, só na Mala de Causos', () => {

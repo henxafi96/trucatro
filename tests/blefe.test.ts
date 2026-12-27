@@ -70,8 +70,8 @@ describe('Blefe', () => {
     expect(blefesDe(m, 0)).toEqual(['envido', 'truco']);
     const sem = calcularGloria(m, 0);
     const com = calcularGloria(m, 0, { blefe: 2 });
-    expect(com.gana - sem.gana).toBe(2);
-    expect(com.lastro - sem.lastro).toBe(30);
+    expect(com.gana - sem.gana).toBe(8);
+    expect(com.lastro - sem.lastro).toBe(120);
   });
 
   it('em dupla compara as cartas das duas equipes e vale para os dois parceiros', () => {

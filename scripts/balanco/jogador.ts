@@ -4,7 +4,7 @@
 import {
   AMULETOS,
   type AmuletoNaCorrida,
-  type Benzivel,
+  type Benzedura,
   CAUSOS,
   type Carta,
   Corrida,
@@ -26,8 +26,6 @@ import {
   miuda,
   naipeNaFrente,
   progressoNovo,
-  descerUmDegrau,
-  noFundoDoNaipe,
   noTopoDoNaipe,
   subirUmDegrau,
 } from '../../src/regras';
@@ -121,7 +119,7 @@ export interface CorridaJogada {
   baralho: { cartas: number; manilhas: number; espadoes: number; marcadas: number; maiorNaipe: number };
   benfeitorias: IdBenfeitoria[];
   causos: Partial<Record<IdCauso, number>>;
-  niveis: Partial<Record<Benzivel, number>>;
+  niveis: Partial<Record<Benzedura, number>>;
   gasto: number;
   sobra: number;
   /** Passos da trilha que a corrida cumpriria para quem está começando. */
@@ -150,10 +148,11 @@ const GANHO_BENFEITORIA: Record<IdBenfeitoria, number> = {
 
 /** Quanto vale ter cada causo (Glória relativa por uso, já descontada a dúvida de achar boa carta). */
 const GANHO_CAUSO: Record<IdCauso, number> = {
-  ferreiro: 0.06, payador: 0, lavadeira: 0.03, gaiteiro: 0.06, ferrador: 0.05, garimpeiro: 0.04, padre: 0.06, pedreiro: 0.02,
-  vidraceiro: 0.06, mascarado: 0.04, benzedeira: 0.07, contrabandista: 0.05, tropeiro: 0.05, contador: 0.05, andarilho: 0.08,
-  papagaio: 0.03, chimarrao: 0.03, bombeiro: 0, carreira: 0.04, romaria: 0.04, corpo_seco: 0.15, boiuna: 0.12, caipora: 0.02,
-  curupira: 0.15, pisadeira: 0.2, anhanga: 0.4,
+  ferreiro: 0.06, payador: 0.04, lavadeira: 0.03, gaiteiro: 0.06, ferrador: 0.05, garimpeiro: 0.04, padre: 0.06, pedreiro: 0.04,
+  vidraceiro: 0.06, mascarado: 0.04, compadre: 0.05, casamenteira: 0.04, aparte: 0.04, boiada: 0.04, guasqueiro: 0.04,
+  benzedeira: 0.07, contrabandista: 0.05, tropeiro: 0.05, contador: 0.05, andarilho: 0.08,
+  bombeiro: 0.012, carreira: 0.04, romaria: 0.04, corpo_seco: 0.15, boiuna: 0.12, caipora: 0.02,
+  curupira: 0.15, pisadeira: 0.2, anhanga: 0.3, caa_yari: 0.12, angoera: 0.15, ao_ao: 0.1,
 };
 
 const MARCA_DO_CAUSO: Partial<Record<IdCauso, Marca>> = {
@@ -350,8 +349,7 @@ export class Jogador {
     for (let i = c.causos.length - 1; i >= 0; i--) {
       const id = c.causos[i]!;
       const boa = this.juiz.mao(mesa.maoAtual!.cartasNaMao(0)) > this.valorMedio() * 1.25;
-      if ((id === 'carreira' || id === 'romaria') && boa && c.podeUsarCauso(i)) this.usar(i);
-      else if (id === 'chimarrao' && mesa.mates === 0 && c.podeUsarCauso(i)) this.usar(i);
+      if ((id === 'carreira' || id === 'romaria' || id === 'bombeiro') && boa && c.podeUsarCauso(i)) this.usar(i);
     }
   }
 
@@ -417,13 +415,58 @@ export class Jogador {
       let escolha: number[] | null = null;
       const marca = MARCA_DO_CAUSO[id];
       if (marca || id === 'ferreiro' || id === 'payador') {
-        const mudar = (x: Carta) => (marca ? carta(x.numero, x.naipe, marca) : id === 'ferreiro' ? subirUmDegrau(x) : descerUmDegrau(x));
+        const mudar = (x: Carta) => (marca ? carta(x.numero, x.naipe, marca) : id === 'ferreiro' ? subirUmDegrau(x) : carta(7, x.naipe, x.marca));
         const novos = valor(mao.map(mudar));
         const pode = (k: number) =>
-          !(mao[k]!.marca && marca) && !(id === 'ferreiro' && noTopoDoNaipe(mao[k]!)) && !(id === 'payador' && noFundoDoNaipe(mao[k]!));
-        const ganho = [0, 1, 2].filter((k) => pode(k) && novos[k]! > atuais[k]! + 0.01).sort((a, b) => novos[b]! - atuais[b]! - (novos[a]! - atuais[a]!));
+          !(mao[k]!.marca && marca) && !(id === 'ferreiro' && noTopoDoNaipe(mao[k]!)) && !(id === 'payador' && mao[k]!.numero < 10);
+        // O Ouro não muda o jogo: vai em qualquer carta. A Pedra rende mais em carta fraca.
+        const ganho = [0, 1, 2]
+          .filter((k) => pode(k) && (marca === 'ouro' || marca === 'pedra' || novos[k]! > atuais[k]! + 0.01))
+          .sort((a, b) => novos[b]! - atuais[b]! - (novos[a]! - atuais[a]!));
         // Marca vai em carta que vale a pena repetir; senão espera outra mão.
-        if (ganho.length && (id === 'ferreiro' || id === 'payador' || atuais[ganho[0]!]! > media)) escolha = ganho.slice(0, CAUSOS[id].cartas);
+        if (ganho.length && (!marca || marca === 'ouro' || marca === 'pedra' || atuais[ganho[0]!]! > media)) escolha = ganho.slice(0, CAUSOS[id].cartas);
+      } else if (id === 'aparte' || id === 'ao_ao') {
+        // Tira as fracas (quem joga miúdo não quer perder as miúdas).
+        if (this.estilo !== 'miudeza') {
+          const fracas = [0, 1, 2].filter((k) => atuais[k]! < media * 0.85).sort((a, b) => atuais[a]! - atuais[b]!);
+          const k = fracas.find((k) => c.podeUsarCauso(i, [k]));
+          if (k !== undefined) escolha = id === 'ao_ao' ? [k] : fracas.slice(0, 2);
+        }
+      } else if (id === 'boiada') {
+        const n = naipePrincipal(c.baralho);
+        const k = mao.findIndex((x) => x.naipe === n);
+        if (k >= 0) escolha = [k];
+      } else if (id === 'compadre' || id === 'casamenteira' || id === 'guasqueiro' || id === 'caa_yari' || id === 'angoera') {
+        // Fica o par de cartas que mais melhora, julgando a carta que muda (ou o que o baralho ganha).
+        let melhor = 0.02;
+        const forcaDe = (baralho: readonly Carta[]) => {
+          const notas = this.juiz.cartas(baralho, c.baralho, aleatorioComSemente(77), 12);
+          return notas.reduce((s, x) => s + x, 0) / notas.length;
+        };
+        for (const a of [0, 1, 2]) {
+          for (const b of [0, 1, 2]) {
+            if (a === b || !c.podeUsarCauso(i, [a, b])) continue;
+            const x = mao[a]!;
+            const y = mao[b]!;
+            let ganho: number;
+            if (id === 'compadre') ganho = valor([carta(x.numero, y.naipe, y.marca)])[0]! - atuais[b]!;
+            else if (id === 'casamenteira') ganho = valor([carta(x.numero, y.naipe, x.marca)])[0]! - atuais[a]! + (media - atuais[b]!) / 3;
+            else if (id === 'guasqueiro') ganho = valor([carta(y.numero, y.naipe, x.marca)])[0]! - atuais[b]!;
+            else {
+              const mudado = c.baralho.map((z) =>
+                id === 'angoera'
+                  ? z.numero === x.numero ? carta(y.numero, z.naipe, z.marca) : z
+                  : z.naipe === x.naipe ? carta(z.numero, y.naipe, z.marca) : z,
+              );
+              // Na Caá-Yari só 5 cartas mudam; o naipe que fica tem de ser o principal.
+              ganho = id === 'caa_yari' && y.naipe !== naipePrincipal(c.baralho) ? 0 : forcaDe(mudado) - forcaDe(c.baralho);
+            }
+            if (ganho > melhor) {
+              melhor = ganho;
+              escolha = [a, b];
+            }
+          }
+        }
       } else if (id === 'gaiteiro' || id === 'curupira') {
         const k = atuais.indexOf(Math.max(...atuais));
         if (atuais[k]! > media * 1.25 && (id === 'gaiteiro' || c.pila < 12)) escolha = [k];
@@ -478,7 +521,9 @@ export class Jogador {
   private valorCauso(id: IdCauso): number {
     const e = this.estilo;
     let v = GANHO_CAUSO[id];
-    if (e === 'enxuto' && (id === 'gaiteiro' || id === 'boiuna')) return 0;
+    if (e === 'enxuto' && (id === 'gaiteiro' || id === 'boiuna' || id === 'boiada')) return 0;
+    if (e === 'miudeza' && (id === 'aparte' || id === 'ao_ao')) return 0;
+    if ((id === 'boiada' || id === 'caa_yari') && e === 'flor') v = 0.12;
     if (id === 'lavadeira' && (e === 'flor' || e === 'envido')) v = 0.12;
     if (id === 'gaiteiro' && e !== 'livre') v = 0.1;
     if (id === 'payador' && e === 'miudeza') v = 0.06;
@@ -490,7 +535,7 @@ export class Jogador {
     return v;
   }
 
-  private ganhoBenzedura(alvo: Benzivel, antes: number): number {
+  private ganhoBenzedura(alvo: Benzedura, antes: number): number {
     const c = this.c;
     return forcaDaSituacao(this.situacao({ niveis: subirNivel(c.niveis, alvo, c.passoBenzedura) }), amostra(this.vistas)) - antes;
   }
@@ -503,7 +548,6 @@ export class Jogador {
       if (id === 'caipora') continue;
       if (id === 'pisadeira' && c.vagasUsadas < c.maxAmuletos) continue;
       if (id === 'contrabandista' && c.pila < 10 && c.causos.length < c.maxCausos) continue;
-      if (id === 'papagaio' && (c.ultimoCauso === null || GANHO_CAUSO[c.ultimoCauso] < 0.04)) continue;
       this.usar(i);
     }
   }
