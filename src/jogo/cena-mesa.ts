@@ -2466,7 +2466,7 @@ export class CenaMesa extends Phaser.Scene {
         [`Vitória sobre ${this.adv.o.replace(/^./, (m) => m.toLowerCase())}`, r.mesa],
         ['Mates não usados', r.mates],
         ['Folga no placar', r.folga],
-        ['Juros (1 a cada 5 pila)', r.juros],
+        [`Juros (1 a cada ${c.jurosACada} pila)`, r.juros],
         ['Amuletos', r.amuletos],
         ['Cartas com marca de Ouro', r.marcas ?? 0],
         ['Multas do Bolicheiro', r.multas ?? 0],
@@ -2485,6 +2485,7 @@ export class CenaMesa extends Phaser.Scene {
       nomeRetrato: this.nomeAdv,
       tituloLista: 'Pagamento',
       linhas,
+      frase: r.ganhos?.join(' '),
       pila: { ganho: r.total, antes: c.pila - r.total, depois: c.pila },
       botao: {
         rotulo: 'Ir ao Bolicho',
