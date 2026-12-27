@@ -127,19 +127,26 @@ export const PARADA_POR_NIVEL = 0.2;
 
 const duasCasas = (x: number) => Math.round(x * 100) / 100;
 
-/** A Glória da mesa na conta Dois montes: um monte vezes o outro (a Gana vale pelo menos 1). */
-export const gloriaDosMontes = (m: Montes): number => Math.floor(duasCasas(m.lastro * Math.max(1, m.gana)));
+/** A Glória da mesa na conta Dois montes: um monte vezes o outro. O monte de Gana começa em 1. */
+export const gloriaDosMontes = (m: Montes): number => Math.floor(duasCasas(m.lastro * m.gana));
 
 /** Quanto da Gana se perde com o truco querido neste nível (0 se ninguém quis truco): 20%, 40% ou 60%. */
 export const parteDaParada = (nivelTruco: number): number => PARADA_POR_NIVEL * Math.max(0, nivelTruco - 1);
+
+/**
+ * Quanto a parada tira de um monte com esta Gana (já contando a da mão): a parte do nível de truco
+ * sobre o monte inteiro, sem nunca deixar o monte abaixo de 1.
+ */
+export const ganaDaParada = (gana: number, nivelTruco: number): number =>
+  duasCasas(Math.max(0, Math.min(gana * parteDaParada(nivelTruco), gana - 1)));
 
 /**
  * Conta Dois montes: o Lastro da mão (com 20 por tento) e a Gana que ela rendeu (sem o 1 com que toda
  * mão começa) vão para os montes da mesa. Perdeu a mão com truco querido, a parada leva parte da Gana.
  */
 export function somarNosMontes<T extends ResumoGloria>(antes: Montes, mao: Pick<LeituraDaMao, 'vencedor' | 'nivelTruco'>, r: T): T & { montes: ContaDosMontes } {
-  const cheia = antes.gana + r.gana - 1;
-  const perdida = mao.vencedor === 1 ? duasCasas(cheia * parteDaParada(mao.nivelTruco)) : 0;
+  const cheia = Math.max(1, antes.gana + r.gana - 1);
+  const perdida = mao.vencedor === 1 ? ganaDaParada(cheia, mao.nivelTruco) : 0;
   const depois = { lastro: antes.lastro + r.lastro + GLORIA_POR_TENTO * r.tentos, gana: duasCasas(cheia - perdida) };
   return { ...r, gloria: gloriaDosMontes(depois) - gloriaDosMontes(antes), montes: { antes, depois, perdida } };
 }
@@ -444,4 +451,100 @@ export function calcularGloria(
   if (vezesPagou > 1) resumo.pagou = { vezes: vezesPagou, ganaAntes };
   if (efeitos.length) resumo.efeitos = efeitos;
   return resumo;
+}
+
+// ---------- Caderneta dos Dois montes ----------
+
+/** Uma causa da caderneta: quanto ela somou a cada monte. */
+export interface LinhaCaderneta {
+  rotulo: string;
+  lastro: number;
+  gana: number;
+  /** A parada: o que o truco querido perdido levou. */
+  perda?: boolean;
+  /** Só amuletos: são os primeiros a se juntar quando falta lugar. */
+  amuleto?: boolean;
+}
+
+const NOME_DA_BENZEDURA: Record<Benzedura, string> = { truco: 'truco', envido: 'envido', flor: 'flor', blefe: 'blefe', carteada: 'carteada' };
+
+/** O nome curto da causa de um passo da conta. */
+export function causaDoPasso(p: PassoPontuacao): string {
+  switch (p.origem) {
+    case 'carta':
+      return 'Cartas';
+    case 'tentos':
+      return `${p.tentos} tento${p.tentos > 1 ? 's' : ''}`;
+    case 'vitoria':
+      return 'Mão vencida';
+    case 'canto':
+      if (p.nome) return p.nome;
+      if (p.canto === 'blefe') return 'Blefe';
+      return `${NOME_CANTO[p.canto!]} ${p.canto === 'flor' || p.canto === 'contraflor' ? 'vencida' : 'vencido'}`;
+    case 'benzedura':
+      return `Benzedura de ${NOME_DA_BENZEDURA[p.benzedura!]}`;
+    default:
+      return p.nome ?? 'Outros';
+  }
+}
+
+/**
+ * As linhas da caderneta, na ordem em que aconteceram: cada causa com o que somou ao Lastro (20 por
+ * tento) e à Gana da mesa. Causa que não mexeu nos montes fica de fora, e o multiplicador vai no nome.
+ * Passando do `limite`, os amuletos do fim se juntam numa linha só. Sempre vale
+ * `antes + soma das linhas = depois`, nas duas colunas.
+ */
+export function linhasDaCaderneta(resumo: Pick<ResumoGloria, 'passos' | 'montes'>, limite = Infinity): LinhaCaderneta[] {
+  const { montes } = resumo;
+  if (!montes) return [];
+  const linhas: (LinhaCaderneta & { chave: string; vezes: string[] })[] = [];
+  let antes = { lastro: 0, gana: 1 };
+  for (const p of resumo.passos ?? []) {
+    const agora = { lastro: p.lastro + GLORIA_POR_TENTO * p.tentos, gana: p.gana };
+    const lastro = duasCasas(agora.lastro - antes.lastro);
+    const gana = duasCasas(agora.gana - antes.gana);
+    antes = agora;
+    if (!lastro && !gana) continue;
+    const rotulo = causaDoPasso(p);
+    const chave = p.idAmuleto ?? rotulo;
+    let linha = linhas.find((l) => l.chave === chave);
+    if (!linha) linhas.push((linha = { chave, rotulo, lastro: 0, gana: 0, vezes: [], ...(p.origem === 'amuleto' ? { amuleto: true } : {}) }));
+    linha.lastro = duasCasas(linha.lastro + lastro);
+    linha.gana = duasCasas(linha.gana + gana);
+    if (p.origem === 'amuleto' || p.origem === 'marca' || p.origem === 'chefe' || p.origem === 'causo') {
+      linha.vezes.push(...(p.texto.match(/×\d+(,\d+)?/g) ?? []));
+    }
+  }
+  let saida: LinhaCaderneta[] = linhas.map(({ chave: _, vezes, ...l }) => (vezes.length ? { ...l, rotulo: `${l.rotulo} ${vezes.join(' ')}` } : l));
+  const soma = (ls: LinhaCaderneta[], rotulo: string): LinhaCaderneta => ({
+    rotulo,
+    lastro: duasCasas(ls.reduce((t, l) => t + l.lastro, 0)),
+    gana: duasCasas(ls.reduce((t, l) => t + l.gana, 0)),
+  });
+  // O que a conta não mostrou passo a passo ainda precisa fechar.
+  const somado = soma(saida, '');
+  const sobra = {
+    rotulo: 'Outros',
+    lastro: duasCasas(montes.depois.lastro - montes.antes.lastro - somado.lastro),
+    gana: duasCasas(montes.depois.gana + montes.perdida - montes.antes.gana - somado.gana),
+  };
+  if (sobra.lastro || sobra.gana) saida.push(sobra);
+  const fim: LinhaCaderneta[] = montes.perdida ? [{ rotulo: 'Truco querido perdido', lastro: 0, gana: -montes.perdida, perda: true }] : [];
+  const cabem = Math.max(1, limite - fim.length);
+  if (saida.length > cabem) {
+    const amuletos = saida.filter((l) => l.amuleto);
+    // Juntar um só não poupa linha: são pelo menos dois.
+    const n = Math.min(amuletos.length, saida.length - cabem + 1);
+    if (n >= 2) {
+      const juntos = amuletos.slice(-n);
+      const onde = saida.indexOf(juntos[0]!);
+      saida = saida.filter((l) => !juntos.includes(l));
+      saida.splice(onde, 0, soma(juntos, `Outros amuletos (${n})`));
+    }
+    if (saida.length > cabem) {
+      const resto = saida.slice(cabem - 1);
+      saida = [...saida.slice(0, cabem - 1), soma(resto, `Outras causas (${resto.length})`)];
+    }
+  }
+  return [...saida, ...fim];
 }

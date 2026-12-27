@@ -10,6 +10,7 @@ import {
   aleatorioComSemente,
   carta,
   conferirTrilha,
+  ganaDaParada,
   gloriaDosMontes,
   progressoNovo,
 } from '../src/regras';
@@ -34,14 +35,34 @@ describe('conta Dois montes', () => {
     c.iniciarMesa();
     // O Lastro da mão, 20 do tento e +1 de Gana pela vitória.
     const a = jogar(c, true);
-    expect(a.montes!.antes).toEqual({ lastro: 0, gana: 0 });
-    expect(a.montes!.depois).toEqual({ lastro: a.lastro + 20, gana: 1 });
-    expect(c.mesa!.gloria).toBe(a.lastro + 20);
+    expect(a.montes!.antes).toEqual({ lastro: 0, gana: 1 });
+    expect(a.montes!.depois).toEqual({ lastro: a.lastro + 20, gana: 2 });
+    expect(c.mesa!.gloria).toBe((a.lastro + 20) * 2);
     const b = jogar(c, true, 1);
     expect(b.gana).toBe(3);
-    expect(c.mesa!.montes).toEqual({ lastro: a.lastro + 20 + b.lastro + 40, gana: 3 });
-    expect(c.mesa!.gloria).toBe((a.lastro + 20 + b.lastro + 40) * 3);
+    expect(c.mesa!.montes).toEqual({ lastro: a.lastro + 20 + b.lastro + 40, gana: 4 });
+    expect(c.mesa!.gloria).toBe((a.lastro + 20 + b.lastro + 40) * 4);
     expect(b.gloria).toBe(c.mesa!.gloria - a.gloria);
+  });
+
+  it('o primeiro +1 de Gana da mesa já dobra a Glória', () => {
+    const c = nova();
+    const mesa = c.iniciarMesa();
+    const r = jogar(c, true);
+    expect(r.gana).toBe(2);
+    expect(mesa.gloria).toBe(2 * mesa.montes.lastro);
+  });
+
+  it('perder com o monte em 1 não tira nada, e a parada nunca o deixa abaixo de 1', () => {
+    const c = nova();
+    const mesa = c.iniciarMesa();
+    const r = jogar(c, false, 3);
+    expect(r.montes!.perdida).toBe(0);
+    expect(mesa.montes.gana).toBe(1);
+    expect(ganaDaParada(1, 4)).toBe(0);
+    expect(ganaDaParada(1.5, 4)).toBe(0.5);
+    expect(ganaDaParada(10, 2)).toBe(2);
+    expect(ganaDaParada(10, 1)).toBe(0);
   });
 
   it.each([[1, 0.2], [2, 0.4], [3, 0.6]])('perder com %i canto(s) de truco querido(s) leva %f da Gana, e a Glória cai', (cantos, parte) => {
