@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { botAleatorio } from '../src/ia/bot';
-import { TORRE, botDoLutador } from '../src/ia/torre';
+import { TORRE, botDoLutador, sortearTreino } from '../src/ia/torre';
 import { type DadosLuta, type Jogador, Luta, aleatorioComSemente } from '../src/regras';
 import { Duelo, type EstadoDuelo, type MensagemDuelo } from '../src/versus/duelo';
 import { RETRATOS_DA_TORRE, andarDoRetrato, retratoAberto } from '../src/versus/retratos';
@@ -320,5 +320,18 @@ describe('Retratos da torre', () => {
     expect(retratoAberto('capivara', 0)).toBe(true);
     expect(retratoAberto('teiniagua', 9)).toBe(false);
     expect(retratoAberto('teiniagua', 0, ['teiniagua'])).toBe(true);
+  });
+});
+
+describe('Jogo rápido de quem espera na fila', () => {
+  it('sorteia um adversário que não espia, sem repetir o último', () => {
+    let anterior: string | undefined;
+    for (let i = 0; i < 200; i++) {
+      const l = sortearTreino((i % 17) / 17, anterior);
+      expect(l.espiada).toBeUndefined();
+      expect(l.id).not.toBe(anterior);
+      anterior = l.id;
+    }
+    expect(sortearTreino(0.999999).espiada).toBeUndefined();
   });
 });

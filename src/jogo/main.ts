@@ -6,6 +6,7 @@ import { CenaAula, CenaAulaBolicho, CenaAulas } from './cena-aula';
 import { CenaBolicho } from './cena-bolicho';
 import { CenaCaminho } from './cena-caminho';
 import { CenaCarga } from './carga';
+import { CenaChamada } from './chamada';
 import { CenaInicio } from './cena-inicio';
 import { CenaMesa } from './cena-mesa';
 import { CenaMesaDupla } from './cena-mesa-dupla';
@@ -48,7 +49,7 @@ void carregarLetras().then(() => {
       width: LARG_FUNDO * ZOOM,
       height: TELA_A * ZOOM,
     },
-    scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho, CenaMesaDupla, CenaSalaDupla, CenaTorre, CenaSala, CenaLuta, CenaRapida, CenaAmigos, CenaSalaEquipes, CenaLutaEquipes, CenaAulas, CenaAula, CenaAulaBolicho, CenaCarga],
+    scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho, CenaMesaDupla, CenaSalaDupla, CenaTorre, CenaSala, CenaLuta, CenaRapida, CenaAmigos, CenaSalaEquipes, CenaLutaEquipes, CenaAulas, CenaAula, CenaAulaBolicho, CenaCarga, CenaChamada],
   });
 
   // Cada cena começa com a câmera centralizada no desenho de 1280 (ou 720).
