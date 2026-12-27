@@ -4,7 +4,7 @@ import { TORRE } from '../ia/torre';
 import { CORES, FONTE, PAISAGEM, aoGirar, cabecalho, criarBotao, desenharFolha, encaixarRotulo, texto } from './desenho';
 import { carregarFundos, fundoFixo } from './cenario';
 import { comecarCarga, quandoPronto } from './carga';
-import { mostrarBoasVindas, primeiraVisita } from './boas-vindas';
+import { marcarBoasVindasVista, mostrarBoasVindas, primeiraVisita } from './boas-vindas';
 import { carregarCorrida, carregarDupla, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
 import { mostrarOrdemDasCartas } from './paineis';
@@ -57,22 +57,22 @@ export class CenaInicio extends Phaser.Scene {
     comecarCarga(this);
     // Chegou pelo link de um convite: vai direto para a sala, assim que a arte chegar.
     if (temConvite()) {
-      quandoPronto(this, () => this.scene.start('sala-dupla'));
+      quandoPronto(this, () => this.scene.start('sala-dupla'), false);
       return;
     }
     const convite = codigoDoConvite();
     if (convite) {
-      quandoPronto(this, () => this.scene.start('sala', { convite }));
+      this.entrarNoConvite('sala', { convite });
       return;
     }
     const equipes = conviteDasEquipes();
     if (equipes) {
-      quandoPronto(this, () => this.scene.start('sala-equipes', { n: equipes.n, convite: equipes.codigo }));
+      this.entrarNoConvite('sala-equipes', { n: equipes.n, convite: equipes.codigo });
       return;
     }
     const desafio = codigoDoDesafio();
     if (desafio) {
-      quandoPronto(this, () => this.scene.start('rapida', { codigo: desafio }));
+      this.entrarNoConvite('rapida', { codigo: desafio });
       return;
     }
     // Voltar para cá é desistir da fila.
@@ -85,7 +85,25 @@ export class CenaInicio extends Phaser.Scene {
     const salva = save?.corrida ?? null;
     abrirTrilha(salva);
     this.desenharFolhas(salva, save?.mesa ?? null);
-    if (novato) mostrarBoasVindas(this, (curso) => this.depois(() => this.scene.start('aulas', { curso })));
+    if (novato)
+      mostrarBoasVindas(this, (curso) =>
+        this.depois(() => {
+          marcarBoasVindasVista();
+          this.scene.start('aulas', { curso });
+        }),
+      );
+  }
+
+  /** O convite só sai do endereço quando a sala vai abrir: recarregar durante a barra não o perde. */
+  private entrarNoConvite(cena: string, dados: object) {
+    quandoPronto(
+      this,
+      () => {
+        history.replaceState(null, '', location.pathname);
+        this.scene.start(cena, dados);
+      },
+      false,
+    );
   }
 
   /** Uma folha para cada jogo, a corrida e o truco normal, e as ajudas numa barra embaixo. */

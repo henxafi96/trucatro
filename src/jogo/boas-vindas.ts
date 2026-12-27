@@ -20,6 +20,15 @@ export function primeiraVisita(): boolean {
   }
 }
 
+export function marcarBoasVindasVista(): void {
+  try {
+    localStorage.setItem(CHAVE, 'vista');
+  } catch {
+    // segue sem guardar
+  }
+}
+
+/** Quem escolhe uma aula só conta como respondido quando ela abre: quem chama `aprender` marca. */
 export function mostrarBoasVindas(cena: Phaser.Scene, aprender: (curso: 'truco' | 'corrida') => void): void {
   const { cont, topo } = abrirPainel(cena, 520);
   const meio = LARGURA / 2;
@@ -27,18 +36,14 @@ export function mostrarBoasVindas(cena: Phaser.Scene, aprender: (curso: 'truco' 
     texto(cena, meio, topo + 70, 'Chega mais!', 48, PALETA.tinta, { fontStyle: 'bold' }),
     texto(cena, meio, topo + 140, 'Você já sabe jogar truco gaudério?', 30, PALETA.cinza),
   ]);
-  const responder = (acao?: () => void) => () => {
-    try {
-      localStorage.setItem(CHAVE, 'vista');
-    } catch {
-      // segue sem guardar
-    }
-    cont.destroy();
-    acao?.();
-  };
-  const botao = (i: number, rotulo: string, cor: number, acao?: () => void) =>
-    cont.add(criarBotao(cena, meio, topo + 232 + i * 100, 540, 80, rotulo, cor, responder(acao)));
+  const botao = (i: number, rotulo: string, cor: number, acao: () => void) =>
+    cont.add(
+      criarBotao(cena, meio, topo + 232 + i * 100, 540, 80, rotulo, cor, () => {
+        cont.destroy();
+        acao();
+      }),
+    );
   botao(0, 'Ainda não: me ensina', CORES.principal, () => aprender('truco'));
   botao(1, 'Sei truco: e a corrida?', CORES.apoio, () => aprender('corrida'));
-  botao(2, 'Já sei, quero jogar', CORES.neutro);
+  botao(2, 'Já sei, quero jogar', CORES.neutro, marcarBoasVindasVista);
 }

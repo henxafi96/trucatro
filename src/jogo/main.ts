@@ -40,6 +40,8 @@ void carregarLetras().then(() => {
     backgroundColor: PALETA.tinta,
     // O som é do `som.ts`: o Phaser não abre um segundo canal de áudio.
     audio: { noAudio: true },
+    // Conexão travada não deixa a carga esperando para sempre: o arquivo falha e é pedido de novo.
+    loader: { timeout: 20000 },
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,

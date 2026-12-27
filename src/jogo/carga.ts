@@ -4,14 +4,15 @@
  */
 import Phaser from 'phaser';
 import { carregarFundos } from './cenario';
-import { CORES, LARGURA, abrirPainel, carregarArteDasCartas, carregarIconesDosItens, carregarRetratos, texto } from './desenho';
+import { CORES, LARGURA, abrirPainel, carregarArteDasCartas, carregarIconesDosItens, carregarRetratos, criarBotao, texto } from './desenho';
 import { PALETA } from './paleta';
 import { baixarSons } from './som';
 
 let iniciada = false;
 let pronta = false;
 let progresso = 0;
-const aoAndar = new Set<(v: number) => void>();
+let semInternet = false;
+const aoAndar = new Set<() => void>();
 const aoTerminar = new Set<() => void>();
 
 /** Uma cena à parte, sem nada na tela: ela continua baixando mesmo se a tela inicial for refeita. */
@@ -23,7 +24,11 @@ export class CenaCarga extends Phaser.Scene {
   preload() {
     this.load.on('progress', (v: number) => {
       progresso = v;
-      aoAndar.forEach((f) => f(v));
+      aoAndar.forEach((f) => f());
+    });
+    this.load.on('filecomplete', () => {
+      semInternet = false;
+      aoAndar.forEach((f) => f());
     });
     carregarArteDasCartas(this);
     carregarIconesDosItens(this);
@@ -32,6 +37,16 @@ export class CenaCarga extends Phaser.Scene {
   }
 
   create() {
+    // Faltou arquivo: tenta de novo daqui a pouco. O que já chegou não é pedido outra vez.
+    if (this.load.totalFailed > 0) {
+      semInternet = true;
+      aoAndar.forEach((f) => f());
+      const tentar = () => this.scene.restart();
+      this.time.delayedCall(4000, tentar);
+      window.addEventListener('online', tentar);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener('online', tentar));
+      return;
+    }
     pronta = true;
     // Os testes no navegador esperam isto antes de pular direto para uma cena.
     this.registry.set('carregado', true);
@@ -54,27 +69,32 @@ export function aoCarregar(acao: () => void): void {
   else aoTerminar.add(acao);
 }
 
-/** Como `aoCarregar`, mas mostra a barra enquanto a pessoa espera. */
-export function quandoPronto(cena: Phaser.Scene, acao: () => void): void {
+/** Como `aoCarregar`, mas mostra a barra enquanto a pessoa espera. `comVoltar` deixa desistir da espera. */
+export function quandoPronto(cena: Phaser.Scene, acao: () => void, comVoltar = true): void {
   if (pronta) {
     acao();
     return;
   }
   const larg = 520;
-  const { cont, topo, esquerda } = abrirPainel(cena, 190, larg + 80);
+  const { cont, topo, esquerda } = abrirPainel(cena, comVoltar ? 290 : 190, larg + 80);
   const x = esquerda + 40;
   const barra = cena.add.rectangle(x, topo + 126, larg, 34, CORES.principal).setOrigin(0, 0.5);
   const moldura = cena.add.rectangle(x, topo + 126, larg, 34).setOrigin(0, 0.5).setStrokeStyle(4, CORES.tinta);
-  cont.add([texto(cena, LARGURA / 2, topo + 60, 'Juntando o baralho...', 32, PALETA.tinta), barra, moldura]);
-  const andar = (v: number) => void barra.setScale(v, 1);
-  andar(progresso);
+  const recado = texto(cena, LARGURA / 2, topo + 60, '', 30, PALETA.tinta);
+  cont.add([recado, barra, moldura]);
+  if (comVoltar) cont.add(criarBotao(cena, LARGURA / 2, topo + 220, 260, 70, 'Voltar', CORES.neutro, () => cont.destroy()));
+  const andar = () => {
+    recado.setText(semInternet ? 'Sem internet, tentando de novo...' : 'Juntando o baralho...');
+    barra.setScale(progresso, 1);
+  };
+  andar();
   const seguir = () => {
     cont.destroy();
     acao();
   };
   aoAndar.add(andar);
   aoTerminar.add(seguir);
-  // A tela foi refeita (o celular girou): esta espera não vale mais.
+  // A pessoa voltou, ou a tela foi refeita (o celular girou): esta espera não vale mais.
   cont.once(Phaser.GameObjects.Events.DESTROY, () => {
     aoAndar.delete(andar);
     aoTerminar.delete(seguir);

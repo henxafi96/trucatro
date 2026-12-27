@@ -18,11 +18,10 @@ const OFERECE_TORRE_MS = 30_000;
 /** Endereço que abre o jogo direto na sala valendo elo. */
 const linkDoDesafio = (codigo: string) => `${location.origin}${location.pathname}?elo=${codigo}`;
 
-/** Código que veio no link; some do endereço para não entrar de novo ao recarregar. */
+/** Código que veio no link; quem abre a sala é que limpa o endereço. */
 export function codigoDoDesafio(): string | null {
   const codigo = new URLSearchParams(location.search).get('elo');
   if (!codigo) return null;
-  history.replaceState(null, '', location.pathname);
   return /^\d{4}$/.test(codigo) ? codigo : null;
 }
 
