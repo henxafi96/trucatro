@@ -2,7 +2,7 @@ import { criarRetrato } from './cena-versus';
 import Phaser from 'phaser';
 import { FOGO_FESTA, fundoFixo } from './cenario';
 import { fatorEspera } from './configuracoes';
-import { cabecalho, CORES, criarBotao, desenharFolha, LARGURA, LARG_FUNDO, PAISAGEM, TELA_A, TELA_L, texto } from './desenho';
+import { cabecalho, CORES, ALTURA, criarBotao, desenharFolha, entre, LARGURA, LARG_FUNDO, PAISAGEM, TELA_A, TELA_L, texto } from './desenho';
 import { moeda, placa, recorte } from './gravura';
 import { PALETA } from './paleta';
 
@@ -49,7 +49,6 @@ interface Passo {
   espera: number;
 }
 
-const TOPO_PAINEL = 650;
 const ALT_RETRATOS = 104;
 
 function criarMoeda(cena: Phaser.Scene, x: number, y: number, raio: number): Phaser.GameObjects.Graphics {
@@ -100,17 +99,18 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
   // Título e retrato: em cima (em pé) ou à esquerda (deitada).
   const CX = PAISAGEM ? 330 : LARGURA / 2;
   // Título e retrato.
+  const yTitulo = PAISAGEM ? 70 : entre(92, 120);
   const titulo = add(
-    cabecalho(cena, CX, PAISAGEM ? 70 : 92, o.titulo, o.titulo.length > 14 ? 56 : 64, PALETA.papel, {
+    cabecalho(cena, CX, yTitulo, o.titulo, o.titulo.length > 14 ? 56 : 64, PALETA.papel, {
       stroke: PALETA.tinta,
       strokeThickness: 10,
     }),
   );
   titulo.setScale(0.6).setAlpha(0);
   entrada({ targets: titulo, scale: 1, alpha: 1, duration: 420, ease: 'Back.easeOut' }, () => titulo.setScale(1).setAlpha(1));
-  add(texto(cena, CX, PAISAGEM ? 128 : 156, o.subtitulo, 24, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 6 }));
+  add(texto(cena, CX, yTitulo + (PAISAGEM ? 58 : 64), o.subtitulo, 24, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 6 }));
 
-  const ry = PAISAGEM ? 270 : 290;
+  const ry = PAISAGEM ? 270 : entre(290, 340);
   const moldura = add(cena.add.graphics());
   recorte(moldura, CORES.papel, CX - 97, ry - 97, 194, 194);
   if (o.retrato) add(cena.add.image(CX, ry, o.retrato).setDisplaySize(180, 180));
@@ -118,7 +118,7 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
   const fy = ry + 92;
   const faixa = add(cena.add.graphics());
   placa(faixa, festa ? CORES.colorado : CORES.tinta, CX - 140, fy - 21, 280, 42, 5);
-  add(texto(cena, CX, fy, o.nomeRetrato, o.nomeRetrato.length > 18 ? 18 : 22, PALETA.papel, { fontStyle: 'bold' }));
+  add(texto(cena, CX, fy, o.nomeRetrato, PAISAGEM && o.nomeRetrato.length > 18 ? 18 : 22, PALETA.papel, { fontStyle: 'bold' }));
 
   // Folha com o resumo.
   const esq = PAISAGEM ? 660 : 40;
@@ -128,8 +128,8 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
   const novos = o.retratosNovos ?? [];
   const conteudo = 104 + o.linhas.length * passo + (o.pila ? 130 : 0) + (o.frase ? 80 : 0) + (novos.length ? ALT_RETRATOS : 0);
   const alt = conteudo + 150;
-  // Painel alto sobe um pouco por cima da cena, sem passar do retrato.
-  const topo = PAISAGEM ? Math.max(16, (TELA_A - alt) / 2) : Math.max(450, Math.min(TOPO_PAINEL, TELA_A - 40 - alt));
+  // Em pé, a folha encosta no pé da tela; a alta sobe por cima da cena, sem passar do retrato.
+  const topo = PAISAGEM ? Math.max(16, (TELA_A - alt) / 2) : Math.max(ry + 160, TELA_A - 32 - alt);
   const papel = add(cena.add.graphics());
   desenharFolha(papel, esq, topo, larg, alt);
   papel.y = 60;
@@ -308,12 +308,15 @@ function animarFogo(
   timers: Phaser.Time.TimerEvent[],
   animar: (c: Phaser.Types.Tweens.TweenBuilderConfig) => Phaser.Tweens.Tween,
 ) {
-  const { x, y } = FOGO_FESTA;
+  // Em pé, o fundo cresce com a tela: o fogo cresce junto.
+  const k0 = PAISAGEM ? 1 : TELA_A / ALTURA;
+  const x = TELA_L / 2 + (FOGO_FESTA.x - TELA_L / 2) * k0;
+  const y = PAISAGEM ? FOGO_FESTA.y : FOGO_FESTA.y * k0;
   // Duas labaredas da mesma gravura, uma espelhada, dançando fora de compasso.
   if (cena.textures.exists('fogo')) {
     for (const [vira, alt, dur] of [[true, 96, 430], [false, 120, 340]] as [boolean, number, number][]) {
       const img = cena.add.image(x, y + 6, 'fogo').setOrigin(0.5, 1).setFlipX(vira);
-      const k = alt / img.height;
+      const k = (alt * k0) / img.height;
       img.setScale(k);
       vivo.add(img);
       animar({ targets: img, scaleY: { from: k * 0.88, to: k * 1.1 }, scaleX: { from: k * 1.05, to: k * 0.92 }, angle: { from: -3, to: 3 }, duration: dur, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });

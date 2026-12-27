@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { FALAS, falaValida } from '../versus/falas';
-import { CORES, LARGURA, PAISAGEM, TELA_A, criarBotao, encaixarRotulo, texto } from './desenho';
+import { CORES, LARGURA, PAISAGEM, TELA_A, TOQUE_MIN, criarBotao, encaixarRotulo, texto } from './desenho';
 import { contorno, placa, recorte } from './gravura';
 import type { ItemMenu } from './menu';
 import { avisar } from './paineis';
@@ -36,7 +36,7 @@ export class Conversa {
     if (Date.now() - this.ultimaMinha < PAUSA_MS) return avisar(this.cena, 'Espere um instante para falar de novo.', TELA_A / 2, 1200);
     const { cena } = this;
     const aba = abas[qual]!;
-    const [x, y, larg, alt] = PAISAGEM ? [326, 330, 648, 382] : [10, 810, LARGURA - 20, 460];
+    const [x, y, larg, alt] = PAISAGEM ? [326, 322, 648, 390] : [10, TELA_A - 580, LARGURA - 20, 570];
     const cont = cena.add.container(0, 0).setDepth(90);
     registrarPainel(cont);
     const fechar = () => cont.destroy();
@@ -49,20 +49,22 @@ export class Conversa {
     placa(g, CORES.papel, x, y, larg, alt, 0);
     cont.add([g, cena.add.rectangle(x + larg / 2, y + alt / 2, larg, alt, CORES.tinta, 0).setInteractive()]);
 
-    const yAbas = y + 44;
+    // Em pé, os botões têm o tamanho de um dedo.
+    const [altAba, topo] = PAISAGEM ? [60, 80] : [TOQUE_MIN, 106];
+    const yAbas = y + topo / 2 + 2;
     if (abas.length > 1) {
       abas.forEach((a, i) => {
         const trocar = () => {
           fechar();
           this.abrir(abas, i);
         };
-        cont.add(criarBotao(cena, x + 112 + i * 200, yAbas, 188, 54, a.nome, i === qual ? CORES.tinta : CORES.neutro, i === qual ? () => {} : trocar, []));
+        cont.add(criarBotao(cena, x + 112 + i * 200, yAbas, 188, altAba, a.nome, i === qual ? CORES.tinta : CORES.neutro, i === qual ? () => {} : trocar, []));
       });
     } else cont.add(texto(cena, x + 24, yAbas, aba.nome, 26, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    cont.add(criarBotao(cena, x + larg - 90, yAbas, 144, 54, 'Fechar', CORES.neutro, fechar));
+    cont.add(criarBotao(cena, x + larg - 90, yAbas, 144, altAba, 'Fechar', CORES.neutro, fechar));
 
     const linhas = Math.ceil(aba.itens.length / 2);
-    const passo = (alt - 88) / linhas;
+    const passo = (alt - topo - 8) / linhas;
     const largItem = (larg - 48) / 2;
     aba.itens.forEach((it, i) => {
       const escolher = () => {
@@ -70,7 +72,7 @@ export class Conversa {
         this.ultimaMinha = Date.now();
         aba.aoEscolher(i);
       };
-      const b = criarBotao(cena, x + 18 + largItem / 2 + (i % 2) * (largItem + 12), y + 78 + (Math.floor(i / 2) + 0.5) * passo, largItem, passo - 12, '', CORES.papelSombra, escolher, [String(i + 1)]);
+      const b = criarBotao(cena, x + 18 + largItem / 2 + (i % 2) * (largItem + 12), y + topo + (Math.floor(i / 2) + 0.5) * passo, largItem, passo - (PAISAGEM ? 10 : 12), '', CORES.papelSombra, escolher, [String(i + 1)]);
       const lado = it.careta ? Math.min(74, passo - 20) : 0;
       if (it.careta) b.add(cena.add.image(-largItem / 2 + 10 + lado / 2, 0, `careta-${it.careta}`).setDisplaySize(lado, (lado * 124) / 120));
       const vao = largItem - lado - (lado ? 34 : 24);

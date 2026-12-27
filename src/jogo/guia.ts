@@ -184,7 +184,7 @@ export const GUIA: TemaGuia[] = [
       'O Peão é honesto e quase não blefa. O Capataz blefa bastante. O Patrão joga bem e é o chefe do pago, com uma regra especial.',
       '## Pila',
       'O dinheiro da corrida. Você ganha ao vencer cada mesa:',
-      '• Prêmio da mesa: 3, 4 ou 5.\n• 1 por mate não usado.\n• Folga: 1 a cada 3 tentos que faltaram para o adversário fechar.\n• Juros: 1 a cada 5 pila guardados (no máximo 5).\n• O que os amuletos e marcas renderam.',
+      '• Prêmio da mesa: 3, 4 ou 5.\n• 1 por mate não usado.\n• Folga: 1 a cada 3 tentos que faltaram para o adversário fechar.\n• Juros: 1 a cada 5 pila guardados, ou 3 com o Cofre de Barro (no máximo 5).\n• O que os amuletos e marcas renderam.',
       '## Mate',
       'Antes de jogar a sua primeira carta e antes de qualquer canto, você pode gastar um mate para trocar 1 ou 2 cartas por outras do seu baralho. São 3 por mesa.',
       '## Seu baralho',

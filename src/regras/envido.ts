@@ -10,13 +10,22 @@ export interface OpcoesEnvido {
   bonusEnvido?: number;
   /** Tentos que a flor vale (padrão 3). Coxonilho e Flor do Pampa. */
   florVale?: number;
+  /** Bombacha de Gala: quanto sota, cavalo e rei valem no envido (padrão 0). */
+  figurasValem?: number;
+  /** Sete-Léguas: o 7 conta como qualquer naipe no envido. */
+  seteCoringa?: boolean;
+  /** Poncho de Duas Caras: para a flor, espadas/paus e copas/ouros são um naipe só. */
+  coresNaFlor?: boolean;
 }
 
 const VIZINHO: Record<Naipe, Naipe> = { espadas: 'paus', paus: 'espadas', copas: 'ouros', ouros: 'copas' };
 
-function servePara(c: Carta, n: Naipe, vizinhos = false): boolean {
+export function servePara(c: Carta, n: Naipe, vizinhos = false): boolean {
   return c.naipe === n || c.marca === 'coringa' || (vizinhos && VIZINHO[c.naipe] === n);
 }
+
+const noEnvido = (o: OpcoesEnvido) => (c: Carta): number => (c.numero >= 10 ? (o.figurasValem ?? 0) : valorEnvido(c));
+const serveNoEnvido = (c: Carta, n: Naipe, o: OpcoesEnvido) => (o.seteCoringa === true && c.numero === 7) || servePara(c, n, o.naipesVizinhos);
 
 /**
  * Pontos de envido de uma mão de 3 cartas.
@@ -28,8 +37,8 @@ export function pontosEnvido(cartas: readonly Carta[], opcoes: OpcoesEnvido = {}
   let melhor = 0;
   for (const naipe of NAIPES) {
     const valores = cartas
-      .filter((c) => servePara(c, naipe, opcoes.naipesVizinhos))
-      .map(valorEnvido)
+      .filter((c) => serveNoEnvido(c, naipe, opcoes))
+      .map(noEnvido(opcoes))
       .sort((a, b) => b - a);
     if (valores.length >= 2) {
       melhor = Math.max(melhor, 20 + valores[0]! + valores[1]!);
@@ -37,7 +46,7 @@ export function pontosEnvido(cartas: readonly Carta[], opcoes: OpcoesEnvido = {}
       melhor = Math.max(melhor, valores[0]!);
     }
   }
-  for (const c of cartas) melhor = Math.max(melhor, valorEnvido(c));
+  for (const c of cartas) melhor = Math.max(melhor, noEnvido(opcoes)(c));
   return melhor + (opcoes.bonusEnvido ?? 0);
 }
 
@@ -46,6 +55,7 @@ export function pontosEnvido(cartas: readonly Carta[], opcoes: OpcoesEnvido = {}
  * a maior carta branca. Num empate de pontos, prefere a combinação com mais cartas marcadas.
  */
 export function cartasDoEnvido(cartas: readonly Carta[], opcoes: OpcoesEnvido = {}): Carta[] {
+  const valor = noEnvido(opcoes);
   let melhor: { pontos: number; marcadas: number; cartas: Carta[] } | null = null;
   const considerar = (escolha: Carta[], pontos: number) => {
     const marcadas = escolha.filter((c) => c.marca).length;
@@ -55,11 +65,11 @@ export function cartasDoEnvido(cartas: readonly Carta[], opcoes: OpcoesEnvido = 
   };
   for (const naipe of NAIPES) {
     const doNaipe = cartas
-      .filter((c) => servePara(c, naipe, opcoes.naipesVizinhos))
-      .sort((a, b) => valorEnvido(b) - valorEnvido(a) || Number(!!b.marca) - Number(!!a.marca));
-    if (doNaipe.length >= 2) considerar(doNaipe.slice(0, 2), 20 + valorEnvido(doNaipe[0]!) + valorEnvido(doNaipe[1]!));
+      .filter((c) => serveNoEnvido(c, naipe, opcoes))
+      .sort((a, b) => valor(b) - valor(a) || Number(!!b.marca) - Number(!!a.marca));
+    if (doNaipe.length >= 2) considerar(doNaipe.slice(0, 2), 20 + valor(doNaipe[0]!) + valor(doNaipe[1]!));
   }
-  for (const c of cartas) considerar([c], valorEnvido(c));
+  for (const c of cartas) considerar([c], valor(c));
   return melhor ? (melhor as { cartas: Carta[] }).cartas : [];
 }
 
@@ -67,7 +77,7 @@ export function cartasDoEnvido(cartas: readonly Carta[], opcoes: OpcoesEnvido = 
 export function temFlor(cartas: readonly Carta[], opcoes: OpcoesEnvido = {}): boolean {
   if (cartas.length !== 3) return false;
   return NAIPES.some((n) =>
-    cartas.every((c) => servePara(c, n) || (opcoes.asNaFlor === true && c.numero === 1)),
+    cartas.every((c) => servePara(c, n, opcoes.coresNaFlor) || (opcoes.asNaFlor === true && c.numero === 1)),
   );
 }
 

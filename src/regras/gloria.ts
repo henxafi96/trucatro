@@ -323,7 +323,9 @@ export function calcularGloria(
   // ainda tinha também contam, como se tivessem vencido vaza. Assim pedir truco com
   // mão forte não faz perder o lastro dela.
   const guardadas = cartasGuardadas(mao, jogador);
-  for (const c of guardadas) {
+  // A que já venceu vaza não dá o Lastro de novo.
+  const venceram = mao.vazas.flatMap((v) => (v.vencedor === jogador ? (v.cartas[jogador] ?? []) : []));
+  for (const c of guardadas.filter((x) => !venceram.includes(x))) {
     const l = lastroDaCarta(c);
     lastro += l;
     passo({ origem: 'carta', nome: `${nomeCarta(c)} (guardada)`, texto: `+${l} Lastro` });

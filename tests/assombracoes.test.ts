@@ -224,6 +224,12 @@ describe('Assombrações em dupla', () => {
     ateOFim(m);
   });
 
+  it('Teiniaguá: cada jogador tem duas cartas sem número; os adversários, nenhuma', () => {
+    const m = dar(mesaDupla('teiniagua'));
+    for (const a of [0, 2] as const) expect(m.cartasNaMao(a).map((c) => m.semNumero.has(c))).toEqual([false, true, true]);
+    for (const a of [1, 3] as const) expect(m.cartasNaMao(a).some((c) => m.semNumero.has(c))).toBe(false);
+  });
+
   it('Fantasma: cada jogador vê as cartas só depois de jogar a sua', () => {
     const m = dar(mesaDupla('fantasma_tropeiro'));
     m.aplicar(0, jogar(C4));
