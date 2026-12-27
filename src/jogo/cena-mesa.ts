@@ -36,8 +36,7 @@ import {
   type Permuta,
   nomeCarta,
   textoDoEstado,
-  type Montes,
-  parteDaParada,
+  ganaDaParada,
   FAMA_MAXIMA,
   RAIVA_MAXIMA,
 } from '../regras';
@@ -84,11 +83,9 @@ import { NOME_BENZEDURA, NOME_CONQUISTA, NOME_CANTO, NOME_MOTIVO, type NomesAdve
 import { contorno, corDaLetra, marcaDeFogo, moeda, recorte, tento, vetores } from './gravura';
 import { PALETA } from './paleta';
 import { itemReportarBug } from './recado';
+import { type MesaDaContagem, PlacarDosMontes, comVirgula, contarNosMontes, layoutDosMontes, mostrarCaderneta, pegaToques } from './dois-montes';
 
 export { ALTURA, LARGURA };
-
-/** Número com vírgula e até duas casas (os montes da conta Dois montes). */
-const comVirgula = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',');
 
 /** Encolhe o texto que passaria da largura que tem. */
 function caber(t: Phaser.GameObjects.Text, larg: number) {
@@ -168,8 +165,6 @@ export function layoutMesa(deitada: boolean, rodape = 0) {
       vale: { x: 103, y: meio - rGana - 30 },
       gana: { x: 103, y: meio },
       rGana,
-      /** Dois montes: o aviso da parada, embaixo do medalhão. */
-      parada: { x: 103, y: meio + rGana + 54 },
       yBalao: [m.topoMao - 110, yRet + 108] as readonly [number, number],
       yFlutuar: [meio + dy + 40, meio - dy] as const,
       ySubir: meio,
@@ -225,7 +220,6 @@ export function layoutMesa(deitada: boolean, rodape = 0) {
     avisoFama: { x: 170, y: 360 },
     vale: { x: 846, y: 82 },
     gana: { x: 150, y: 658 },
-    parada: { x: 302, y: 658 },
     yBalao: [452, 190] as readonly [number, number],
     yFlutuar: [470, 150] as const,
     ySubir: 300,
@@ -304,8 +298,10 @@ export class CenaMesa extends Phaser.Scene {
   protected bot!: ReturnType<typeof botDaMesa>;
   /** Glória mostrada no placar durante a animação (antes de somar a mão). */
   protected gloriaExibida: number | null = null;
-  /** Dois montes: os montes de antes da mão, que o placar mostra enquanto a conta passa. */
-  private montesExibidos: Montes | null = null;
+  /** Dois montes (conta em teste): o cabeçalho com a conta à vista. */
+  private readonly placarDosMontes = new PlacarDosMontes();
+  /** Dois montes: refaz a caderneta do fim da mão quando a tela gira. */
+  private refazerCaderneta: (() => void) | null = null;
   /** O jogador tocou na tela para acelerar a animação da pontuação. */
   protected acelerar = false;
   /** Gana da mão em andamento na última vez que a tela foi desenhada, para comemorar quando sobe. */
@@ -356,6 +352,7 @@ export class CenaMesa extends Phaser.Scene {
   }
 
   protected layout(): LayoutMesa {
+    if (this.corrida.doisMontes) return layoutDosMontes(layoutMesa(PAISAGEM), PAISAGEM);
     return layoutMesa(PAISAGEM);
   }
 
@@ -379,7 +376,7 @@ export class CenaMesa extends Phaser.Scene {
     this.visagens.esquecer();
     this.selecaoTroca = null;
     this.selecaoCauso = null;
-    this.montesExibidos = null;
+    this.refazerCaderneta = null;
     this.baloes.clear();
     this.subindo = [];
   }
@@ -463,6 +460,7 @@ export class CenaMesa extends Phaser.Scene {
       this.fecharPainel();
       this.refazerFim();
     }
+    this.refazerCaderneta?.();
   }
 
   // ---------- Fluxo ----------
@@ -721,7 +719,7 @@ export class CenaMesa extends Phaser.Scene {
 
   /** Comemoração quando um canto vencido aumenta o multiplicador da mão. */
   protected comemorarGana(titulo: string, gana: number) {
-    const vale = this.corrida.doisMontes ? `Esta mão já soma +${comVirgula(gana - 1)} de Gana ao monte` : `Esta mão agora vale Gana ×${String(gana).replace('.', ',')}`;
+    const vale = this.corrida.doisMontes ? `Esta mão já soma +${comVirgula(gana - 1)} à Gana da mesa` : `Esta mão agora vale Gana ×${String(gana).replace('.', ',')}`;
     this.subir(this.L.centro, this.L.yGanaSubir, `${titulo}\n${vale}`, PALETA.papel, 32);
     const q = this.quadroNestaMao;
     if (q) {
@@ -824,7 +822,8 @@ export class CenaMesa extends Phaser.Scene {
       const pa = L.atalho(i, atalhos.length);
       // A contagem dos causos vira um selo na ficha.
       const conta = /^(.*) \((\d+)\)$/.exec(a.rotulo);
-      add(criarAtalho(this, pa.x, pa.y + desce, conta ? conta[1]! : a.rotulo, a.desenho, a.cor, () => {
+      // Em Dois montes deitada, os atalhos são uma coluna, fora do caminho dos amuletos.
+      add(criarAtalho(this, pa.x, pa.y + (corrida.doisMontes ? 0 : desce), conta ? conta[1]! : a.rotulo, a.desenho, a.cor, () => {
         if (!this.painel) a.acao();
       }, ['z', 'x', 'c', 'v', 'g'][i], D ? { letra: 18, largRotulo: 82, selo: conta?.[2] } : { r: Math.min(40, entre(38, 40)), letra: LETRA_MIN, largRotulo: atalhos.length > 4 ? 96 : 104, selo: conta?.[2] }));
     });
@@ -842,8 +841,8 @@ export class CenaMesa extends Phaser.Scene {
     this.desenharAdversario(novasPosicoes);
     this.desenharVazas();
     this.vazasDestacadas = mao.vazas.filter((v) => v.vencedor !== undefined).length;
-    this.desenharInfo();
-    this.desenharParada();
+    // Na contagem dos Dois montes, o lugar destas linhas é do "Já contado".
+    if (!corrida.doisMontes || this.gloriaExibida === null) this.desenharInfo();
 
     // Mão do jogador.
     const vezMinha = !this.ocupado && !this.painel && this.podeMexer();
@@ -1005,6 +1004,7 @@ export class CenaMesa extends Phaser.Scene {
 
   /** Placar da mesa: adversário, pila, Glória e tentos dele. */
   protected desenharPlacar() {
+    if (this.corrida.doisMontes) return this.desenharPlacarDosMontes();
     const D = PAISAGEM;
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => this.por(o);
     const { mesa, mao, corrida } = this;
@@ -1023,10 +1023,9 @@ export class CenaMesa extends Phaser.Scene {
     this.quadroNestaMao = null;
     if (mesa.maoAtual === mao && this.gloriaExibida === null) {
       const g0 = this.previaDaGloria(mao);
-      if (g0.gloria > 0 && !corrida.doisMontes) previa = `+${g0.gloria} nesta mão`;
+      if (g0.gloria > 0) previa = `+${g0.gloria} nesta mão`;
       this.quadroNestaMao = add(this.criarQuadroNestaMao(g0.lastro, g0.tentos, g0.gana));
     }
-    if (corrida.doisMontes) previa = this.textoDosMontes();
     const gloria = this.gloriaExibida ?? mesa.gloria;
     const hud = D
       ? { x0: 20, x1: 280, yG: 136, yBarra: 152, altBarra: 18, yPrevia: 186, yT: 222, yPips: 254 }
@@ -1034,13 +1033,8 @@ export class CenaMesa extends Phaser.Scene {
     // Corrida de teste com a conta nova da Glória: o rótulo avisa.
     const tGloria = add(texto(this, hud.x0, hud.yG, corrida.contaNova ? 'Glória nova' : 'Glória', D ? 22 : 28, D ? PALETA.cinzaClaro : PALETA.papel).setOrigin(0, 0.5));
     const xPrevia = D ? hud.x0 : hud.x0 + tGloria.width + 18;
-    const tPrevia = previa ? add(texto(this, xPrevia, hud.yPrevia, previa, LETRA_MIN, PALETA.papel).setOrigin(0, 0.5)) : null;
-    const tMeta = add(texto(this, hud.x1, hud.yG, `${gloria} / ${mesa.metaGloria}`, D ? 26 : 40, PALETA.papel, { fontStyle: 'bold' }).setOrigin(1, 0.5));
-    // Dois montes passa longe das contas de sempre: a meta e os montes encolhem em vez de bater.
-    if (tPrevia && corrida.doisMontes) {
-      caber(tMeta, hud.x1 - hud.x0 - tGloria.width - 14);
-      caber(tPrevia, D ? hud.x1 - hud.x0 : hud.x1 - tMeta.displayWidth - 16 - xPrevia);
-    }
+    if (previa) add(texto(this, xPrevia, hud.yPrevia, previa, LETRA_MIN, PALETA.papel).setOrigin(0, 0.5));
+    add(texto(this, hud.x1, hud.yG, `${gloria} / ${mesa.metaGloria}`, D ? 26 : 40, PALETA.papel, { fontStyle: 'bold' }).setOrigin(1, 0.5));
     desenharBarra(g, hud.x0, hud.yBarra, hud.x1 - hud.x0, hud.altBarra, gloria / mesa.metaGloria, CORES.colorado);
     // Tentos do adversário como marcas: cada grão de milho cheio é um tento dele.
     const tTentos = add(texto(this, hud.x0, hud.yT, `Tentos ${this.adv.do}`, D ? 20 : 26, D ? PALETA.cinzaClaro : PALETA.papel).setOrigin(0, 0.5));
@@ -1074,87 +1068,109 @@ export class CenaMesa extends Phaser.Scene {
 
   // ---------- Dois montes (conta em teste) ----------
 
-  /** "Montes: 120 × 4,5". A Gana multiplica por pelo menos 1, e é isso que aparece. */
-  private textoDosMontes(): string {
-    const m = (this.gloriaExibida !== null && this.montesExibidos) || this.mesa.montes;
-    return `Montes: ${m.lastro} × ${comVirgula(Math.max(1, m.gana))}`;
+  /** A conta sempre à vista: Lastro × Gana da mesa, a Glória, o risco e os tentos dele. */
+  private desenharPlacarDosMontes() {
+    const { mesa, mao, corrida } = this;
+    const placar = this.placarDosMontes;
+    const emJogo = mesa.maoAtual === mao && !mao.terminada;
+    const g0 = mesa.maoAtual === mao ? this.previaDaGloria(mao) : null;
+    let risco = { perde: 0, seQuiser: false };
+    // Durante a contagem, os números são dela.
+    if (this.gloriaExibida === null) {
+      const { lastro, gana } = mesa.montes;
+      placar.vista = { lastro, gana, maoLastro: g0 ? g0.lastro + GLORIA_POR_TENTO * g0.tentos : 0, maoGana: g0 ? g0.gana - 1 : 0, gloria: mesa.gloria, riscada: null, era: null };
+      if (emJogo) {
+        const p = mao.pendente;
+        // Truco dele esperando resposta: mostra quanto passaria a valer se você quiser.
+        const seQuiser = p?.tipo === 'truco' && p.cantou === 1;
+        const perde = ganaDaParada(gana + (g0?.gana ?? 1) - 1, seQuiser ? p.nivel : mao.nivelTruco);
+        risco = { perde, seQuiser };
+      }
+    }
+    const fundo = this.fundoDoPlacar();
+    this.botaoMenu();
+    placar.desenhar(this, (o) => this.por(o), fundo, {
+      titulo: `Pago ${corrida.pago}  ·  ${this.adv.o}`,
+      pila: corrida.pila,
+      meta: mesa.metaGloria,
+      adversario: this.adv.do,
+      tentosAdv: mesa.maoAtual === mao ? mesa.tentosAdversarioAoVivo : mesa.tentosAdversario,
+      alvo: mesa.alvoAdversario,
+      risco,
+    });
+    this.quadroNestaMao = placar.blocoDaGana;
   }
 
-  /** Com truco em jogo, quanto da Gana vai embora se você perder a mão. */
-  private desenharParada() {
-    const { mesa, mao, corrida, L } = this;
-    if (!corrida.doisMontes || mesa.maoAtual !== mao || mao.terminada || this.gloriaExibida !== null) return;
-    const p = mao.pendente;
-    // Truco dele esperando resposta: mostra quanto passaria a valer se você quiser.
-    const seQuiser = p?.tipo === 'truco' && p.cantou === 1;
-    const gana = mesa.montes.gana + this.previaDaGloria(mao).gana - 1;
-    const perde = gana * parteDaParada(seQuiser ? p.nivel : mao.nivelTruco);
-    if (perde < 0.005) return;
-    const t = texto(this, 0, 0, `${seQuiser ? 'Se quiser:' : 'Parada:'}\n−${comVirgula(perde)} de Gana\nse perder`, PAISAGEM ? 18 : LETRA_MIN, PALETA.papel, { fontStyle: 'bold', align: 'center' });
-    const [l, a] = PAISAGEM ? [124, 72] : [164, 96];
-    caber(t, l - 8);
-    const g = this.add.graphics();
-    recorte(g, CORES.colorado, -l / 2, -a / 2, l, a);
-    contorno(g, 2, CORES.papel, -l / 2, -a / 2, l, a);
-    this.por(this.add.container(L.parada.x, L.parada.y, [g, t]));
+  /** Conta a mão nos blocos do topo, com a causa em destaque, e termina na caderneta. */
+  private async contarDosMontes(resumo: ResumoGloria, gloriaAntes: number) {
+    const montes = resumo.montes!;
+    this.acelerar = false;
+    this.gloriaExibida = gloriaAntes;
+    this.placarDosMontes.vista = { lastro: montes.antes.lastro, gana: montes.antes.gana, maoLastro: 0, maoGana: 0, gloria: gloriaAntes, riscada: null, era: null };
+    this.desenhar();
+    const pegaToque = pegaToques(this, () => (this.acelerar = true));
+    const mesa: MesaDaContagem = {
+      cena: this,
+      layout: () => this.L,
+      placar: this.placarDosMontes,
+      rapido: () => this.acelerar,
+      velocidade: () => fatorEspera(),
+      fichas: (de, para, n, cor) => this.fichas(de, para, n, cor),
+      tiques: (ms, n, atraso) => this.tiquesDaConta(ms, n, atraso),
+      esperar: (ms) => this.esperar(ms),
+      origem: (p) => {
+        const L = this.L;
+        if (p.quebrou) return null;
+        if (p.vaza !== undefined) {
+          const x = L.xVaza(p.vaza);
+          this.brilhar(x, L.yVazaMinha, L.largVaza * 1.1, L.largVaza * 1.55);
+          return { x, y: L.yVazaMinha };
+        }
+        const i = p.origem === 'amuleto' ? this.corrida.amuletos.findIndex((a) => a.id === p.idAmuleto) : -1;
+        if (i < 0) return null;
+        const pa = this.posAmuleto(i);
+        this.brilhar(pa.x, pa.y, pa.r * 2.5, pa.r * 2.5, true);
+        return pa;
+      },
+      quebrar: (p) => (p.quebrou ? this.quebrarCarta(p.quebrou, `${p.nome}\n${p.texto}`) : null),
+      afundar: (c) => this.afundarCarta(c),
+    };
+    // Cada efeito desce um degrau da escala de Shepard.
+    const limpar = await contarNosMontes(mesa, resumo, () => tocar('conta'));
+    // A queda já aparece no topo ("era 480, −71") junto do aviso da parada.
+    if (resumo.gloria > 0) await this.mostrarTotal(resumo.gloria);
+    limpar();
+    this.gloriaExibida = null;
+    this.desenhar();
+    this.brilhar(this.L.barraHud.x, this.L.barraHud.y, this.L.barraHud.l, 34);
+    await this.esperar(500);
+    pegaToque.destroy();
+    this.mostrarResumo(resumo);
   }
 
-  /**
-   * Fim da conta: as caixas da mão dão lugar aos montes da mesa, que rolam de antes para
-   * depois, com o aviso da parada se ela levou Gana.
-   */
-  private async mostrarMontes(
-    placar: Phaser.GameObjects.Container,
-    conta: NonNullable<ResumoGloria['montes']>,
-    caixas: { lastro: Phaser.GameObjects.Text; gana: Phaser.GameObjects.Text },
-  ) {
-    const { antes, depois, perdida } = conta;
-    const D = PAISAGEM;
-    const rolar = (t: Phaser.GameObjects.Text, de: number, ate: number, fmt: (v: number) => string) => {
-      const por = (v: number) => {
-        t.setText(fmt(v));
-        caber(t, 176);
-      };
-      por(de);
-      this.tweens.addCounter({
-        from: de,
-        to: ate,
-        delay: this.acelerar ? 0 : 450 * fatorEspera(),
-        duration: this.acelerar ? 80 : 700 * fatorEspera(),
-        ease: 'Cubic.easeOut',
-        onUpdate: (tw) => por(tw.getValue() ?? ate),
-        onComplete: () => por(ate),
+  private mostrarCadernetaDaMao(resumo: ResumoGloria, titulo: string, pontos: string) {
+    const abrir = () => {
+      this.fecharPainel();
+      this.painel = mostrarCaderneta(this, resumo, {
+        titulo,
+        perdeu: this.mao.vencedor === 1,
+        pontos,
+        mao: this.mao,
+        adversario: this.adv,
+        meta: this.mesa.metaGloria,
+        tentosAdv: this.mesa.tentosAdversario,
+        alvo: this.mesa.alvoAdversario,
+        trucoNormal: this.trucoNormal,
+        continuar: () => {
+          this.refazerCaderneta = null;
+          this.fecharPainel();
+          this.ocupado = false;
+          this.depoisDoResumo();
+        },
       });
     };
-    rolar(caixas.lastro, antes.lastro, depois.lastro, (v) => String(Math.round(v)));
-    rolar(caixas.gana, Math.max(1, antes.gana), Math.max(1, depois.gana), comVirgula);
-    // Um tique por ponto, no compasso dos números, com o mesmo atraso deles.
-    const maior = Math.max(Math.abs(depois.lastro - antes.lastro), Math.abs(depois.gana - antes.gana));
-    this.tiquesDaConta(this.acelerar ? 80 : 700 * fatorEspera(), this.acelerar ? 1 : Math.min(8, Math.ceil(maior)), this.acelerar ? 0 : 450 * fatorEspera());
-    if (perdida > 0) {
-      const t = texto(this, 0, 0, `Parada perdida:${D ? '\n' : ' '}−${comVirgula(perdida)} de Gana`, D ? 19 : 24, PALETA.papel, { fontStyle: 'bold', align: 'center' });
-      const larg = D ? 240 : t.width + 40;
-      const alt = t.height + 14;
-      caber(t, larg - 12);
-      const g = this.add.graphics();
-      recorte(g, CORES.colorado, -larg / 2, -alt / 2, larg, alt);
-      contorno(g, 3, CORES.papel, -larg / 2, -alt / 2, larg, alt);
-      placar.add(this.add.container(D ? 1141 : LARGURA / 2, D ? 634 : TELA_A - 288, [g, t]));
-    }
-    await this.esperar(1500);
-  }
-
-  /** A Glória da mesa caiu: o número aparece quieto, sem estouro. */
-  private async mostrarQueda(gloria: number) {
-    const t = texto(this, 0, -16, `−${-gloria}`, 72, PALETA.coloradoClaro, { fontStyle: 'bold' });
-    const sub = texto(this, 0, 40, 'de Glória', 26, PALETA.papel);
-    const larg = Math.max(260, t.width + 60);
-    const g = this.add.graphics();
-    recorte(g, CORES.tinta, -larg / 2, -68, larg, 136);
-    contorno(g, 4, CORES.colorado, -larg / 2, -68, larg, 136);
-    const cont = this.add.container(this.L.total.x, this.L.total.y, [g, t, sub]).setDepth(89);
-    await this.esperar(1300);
-    cont.destroy();
+    this.refazerCaderneta = abrir;
+    abrir();
   }
 
   /** Onde fica o amuleto `i`, contando os atalhos que dividem a linha com eles. */
@@ -1465,8 +1481,7 @@ export class CenaMesa extends Phaser.Scene {
 
   /** Quadro fixo à esquerda da mesa: quanto a mão em andamento já vale para você. */
   protected criarQuadroNestaMao(_lastro: number, _tentos: number, gana: number): Phaser.GameObjects.Container {
-    // Medalhão da Gana da mão: quanto a Glória desta mão vai ser multiplicada
-    // (em Dois montes ela não multiplica a mão: é quanto a mão soma ao monte).
+    // Medalhão da Gana da mão: quanto a Glória desta mão vai ser multiplicada.
     const cont = this.add.container(this.L.gana.x, this.L.gana.y);
     const turbinada = gana > 1;
     const g = this.add.graphics();
@@ -1475,7 +1490,7 @@ export class CenaMesa extends Phaser.Scene {
     marcaDeFogo(g, 0, 0, r, turbinada ? CORES.colorado : CORES.tintaClara);
     cont.add(g);
     cont.add(texto(this, 0, -26 * k, 'Gana', PAISAGEM ? 18 : 27, PALETA.papel));
-    const valor = this.corrida.doisMontes ? `+${comVirgula(gana - 1)}` : `×${String(gana).replace('.', ',')}`;
+    const valor = `×${String(gana).replace('.', ',')}`;
     const t = texto(this, 0, 10 * k, valor, Math.round((turbinada ? 38 : 32) * (PAISAGEM ? 1 : 1.4)), PALETA.papel, { fontStyle: 'bold' });
     caber(t, 2 * r - 20);
     cont.add(t);
@@ -1806,7 +1821,7 @@ export class CenaMesa extends Phaser.Scene {
     // Dois montes: a conta em teste é explicada na primeira mesa da corrida.
     const tMontes =
       corrida.doisMontes && corrida.pago === 1 && corrida.tipoMesa === 'peao'
-        ? texto(this, LARGURA / 2, 0, 'Conta em teste, Dois montes: o Lastro e a Gana se juntam a mesa toda, e a Glória é um vezes o outro. Perdeu a mão com truco querido, 1/5 da Gana do monte vai embora por nível.', LETRA_MIN, PALETA.tinta, {
+        ? texto(this, LARGURA / 2, 0, 'Conta em teste, Dois montes: cada mão soma ao Lastro da mesa e à Gana da mesa, e a Glória é um vezes o outro. Exemplo: Lastro 120 × Gana 4 = 480. Se perder a mão com truco querido, 1/5 da Gana vai embora por nível.', LETRA_MIN, PALETA.tinta, {
             fontStyle: 'bold',
             align: 'center',
             wordWrap: { width: LARGURA - 160 },
@@ -2297,15 +2312,14 @@ export class CenaMesa extends Phaser.Scene {
    */
   protected async animarPontuacao(resumo: ResumoGloria, gloriaAntes = this.mesa.gloria - resumo.gloria) {
     const passos = resumo.passos ?? [];
-    const { montes } = resumo;
     // Em Dois montes, uma mão sem nenhum ponto ainda pode ter levado Gana na parada.
-    if (passos.length === 0 && !montes?.perdida) {
+    if (passos.length === 0 && !resumo.montes?.perdida) {
       this.mostrarResumo(resumo);
       return;
     }
+    if (resumo.montes) return this.contarDosMontes(resumo, gloriaAntes);
     this.acelerar = false;
     this.gloriaExibida = gloriaAntes;
-    this.montesExibidos = montes?.antes ?? null;
     this.desenhar();
 
     // Toque em qualquer lugar acelera.
@@ -2452,23 +2466,9 @@ export class CenaMesa extends Phaser.Scene {
     }
 
     // O total: número grande no meio da mesa, subindo, com raios atrás.
-    legenda.setText(montes ? `Lastro da mesa${D ? '\n' : ' '}× Gana da mesa` : '(Lastro + Tentos) × Gana').setColor(PALETA.papel);
-    if (montes) {
-      // As caixas mudam de lugar: o fogo da mão sai antes, e volta no total se couber.
-      fogo.g.destroy();
-      // Sobram as duas caixas dos montes, com o × no meio delas.
-      cTentos.cont.setVisible(false);
-      mais.setVisible(false);
-      vezes.setPosition(D ? 1141 : LARGURA / 2, D ? 360 : TELA_A - 114);
-      // Deitada, a caixa da Gana sobe para o aviso da parada caber embaixo dela.
-      if (D) cGana.cont.y = -40;
-      cLastro.r.setText('Lastro da mesa');
-      cGana.r.setText('Gana da mesa');
-      await this.mostrarMontes(placar, montes, { lastro: vLastro, gana: vGana });
-    }
+    legenda.setText('(Lastro + Tentos) × Gana').setColor(PALETA.papel);
     await this.esperar(250);
-    if (!montes || resumo.gloria > 0) await this.mostrarTotal(resumo.gloria);
-    else if (resumo.gloria < 0) await this.mostrarQueda(resumo.gloria);
+    await this.mostrarTotal(resumo.gloria);
     await this.depoisDaMinhaConta();
     this.gloriaExibida = null;
     this.desenhar();
@@ -2528,12 +2528,11 @@ export class CenaMesa extends Phaser.Scene {
       return `${j === 0 ? this.nos : this.eles} +${total}  ·  ${meus.map(motivo).join(', ')}`;
     };
     const linhas = [linha(0), linha(1)].filter((l): l is string => l !== null);
+    if (resumo.montes) return this.mostrarCadernetaDaMao(resumo, titulo, linhas.join('\n') || 'Ninguém marcou tentos');
     // Muitos motivos quebram em mais linhas: o resto do painel desce junto.
     const tLinhas = texto(this, LARGURA / 2, 0, linhas.join('\n') || 'Ninguém marcou tentos', 24, PALETA.cinza, { align: 'center', lineSpacing: 4, wordWrap: { width: 580 } }).setOrigin(0.5, 0);
     const extra = Math.max(0, tLinhas.height - 64);
-    // A linha da parada perdida (Dois montes) pede um vão a mais.
-    const vaoDaParada = resumo.montes?.perdida ? 24 : 0;
-    const alt = 720 + extra + vaoDaParada;
+    const alt = 720 + extra;
     const { cont, topo: topoPainel } = this.abrir(alt);
     cont.add(cabecalho(this, LARGURA / 2, topoPainel + 58, titulo, 46, mao.vencedor === 1 ? PALETA.coloradoEscuro : PALETA.tinta));
     cont.add(tLinhas.setY(topoPainel + 92));
@@ -2550,22 +2549,15 @@ export class CenaMesa extends Phaser.Scene {
 
     // Glória da mão, grande, com a conta pequena embaixo.
     const yg = topo + 400;
-    const total = resumo.gloria < 0 ? `−${-resumo.gloria}` : `+${resumo.gloria}`;
-    cont.add(cabecalho(this, LARGURA / 2, yg, total, 64, resumo.gloria > 0 ? PALETA.tinta : resumo.gloria < 0 ? PALETA.coloradoEscuro : PALETA.cinza));
-    const { montes } = resumo;
-    const conta = montes
-      ? `montes: ${montes.depois.lastro} × ${comVirgula(Math.max(1, montes.depois.gana))}`
-      : `(${resumo.lastro} + ${GLORIA_POR_TENTO} × ${resumo.tentos}) × ${String(resumo.gana).replace('.', ',')}`;
+    cont.add(cabecalho(this, LARGURA / 2, yg, `+${resumo.gloria}`, 64, resumo.gloria > 0 ? PALETA.tinta : PALETA.cinza));
+    const conta = `(${resumo.lastro} + ${GLORIA_POR_TENTO} × ${resumo.tentos}) × ${String(resumo.gana).replace('.', ',')}`;
     cont.add(texto(this, LARGURA / 2, yg + 50, `de Glória  ·  ${conta}`, LETRA_MIN, PALETA.cinza));
-    if (montes?.perdida) {
-      cont.add(texto(this, LARGURA / 2, yg + 76, `Parada perdida: −${comVirgula(montes.perdida)} de Gana`, LETRA_MIN, PALETA.coloradoEscuro, { fontStyle: 'bold' }));
-    }
 
     const daDupla = this.linhaDaGloria();
     if (daDupla) cont.add(texto(this, LARGURA / 2, yg + 80, daDupla, LETRA_MIN, PALETA.tinta, { fontStyle: 'bold' }));
 
     // Como está a mesa: barra da meta e tentos do adversário.
-    const yp = topo + 520 + vaoDaParada;
+    const yp = topo + 520;
     const g = this.add.graphics();
     cont.add(g);
     cont.add(texto(this, 80, yp - 24, 'Glória', LETRA_MIN, PALETA.cinza).setOrigin(0, 0.5));
