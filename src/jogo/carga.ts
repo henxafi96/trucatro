@@ -78,13 +78,13 @@ export function quandoPronto(cena: Phaser.Scene, acao: () => void, comVoltar = t
     return;
   }
   const larg = 520;
-  const { cont, topo, esquerda } = abrirPainel(cena, comVoltar ? 290 : 190, larg + 80);
+  const { cont, topo, esquerda } = abrirPainel(cena, comVoltar ? 300 : 190, larg + 80);
   const x = esquerda + 40;
   const barra = cena.add.rectangle(x, topo + 126, larg, 34, CORES.principal).setOrigin(0, 0.5);
   const moldura = cena.add.rectangle(x, topo + 126, larg, 34).setOrigin(0, 0.5).setStrokeStyle(4, CORES.tinta);
   const recado = texto(cena, LARGURA / 2, topo + 60, '', 30, PALETA.tinta);
   cont.add([recado, barra, moldura]);
-  if (comVoltar) cont.add(criarBotao(cena, LARGURA / 2, topo + 220, 260, 70, 'Voltar', CORES.neutro, () => cont.destroy()));
+  if (comVoltar) cont.add(criarBotao(cena, LARGURA / 2, topo + 224, 260, 80, 'Voltar', CORES.neutro, () => cont.destroy()));
   const andar = () => {
     recado.setText(semInternet ? 'Sem internet, tentando de novo...' : 'Juntando o baralho...');
     barra.setScale(progresso, 1);

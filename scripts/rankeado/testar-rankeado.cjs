@@ -356,6 +356,7 @@ async function filaEJogoRapido(a, b, foto) {
     // Recados.
     await tocar(c, 'Voltar');
     await naCena(c, 'inicio');
+    await tocar(c, 'Ajuda');
     await tocar(c, 'Bugs e ideias');
     await dormir(300);
     await foto(c, '19-bugs-e-ideias');

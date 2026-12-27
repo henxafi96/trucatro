@@ -4,6 +4,7 @@ import { cabecalhoDaTela, fundoFixo } from './cenario';
 import {
   CORES,
   LARGURA,
+  LETRA_MIN,
   PAISAGEM,
   TELA_A,
   TELA_L,
@@ -28,6 +29,11 @@ import { NOME_BENZEDURA, regraDoChefe } from './textos';
 import { contorno, recorte } from './gravura';
 import { PALETA } from './paleta';
 import { itemReportarBug } from './recado';
+
+/** A menor letra que se lê: a do celular em pé ou a da tela deitada. */
+const letra = (n: number) => Math.max(n, PAISAGEM ? 18 : LETRA_MIN);
+/** Em pé, o centro da linha dos pagos; o rótulo "A corrida" vai acima. */
+const yDosPagos = () => TELA_A - 56;
 
 /**
  * O caminho do pago: as três mesas (Peão, Capataz e Patrão) em fila, com a meta de
@@ -66,23 +72,25 @@ export class CenaCaminho extends Phaser.Scene {
   private desenharCabecalho() {
     const c = this.corrida;
     const g = this.add.graphics();
-    cabecalhoDaTela(g, -SOBRA_X, LARG_FUNDO, 80);
-    cabecalho(this, 30, 40, `Pago ${c.pago} de ${TOTAL_PAGOS}`, 40, PALETA.papel).setOrigin(0, 0.5);
+    // Em pé a faixa engorda, para o botão do menu caber um dedo.
+    const meioY = PAISAGEM ? 40 : 48;
+    cabecalhoDaTela(g, -SOBRA_X, LARG_FUNDO, meioY * 2);
+    cabecalho(this, 30, meioY, `Pago ${c.pago} de ${TOTAL_PAGOS}`, 40, PALETA.papel).setOrigin(0, 0.5);
     const moeda = this.add.graphics();
-    desenharIconeSelo(moeda, 'pila', TELA_L - 214, 40, 16);
-    texto(this, TELA_L - 190, 40, String(c.pila), 32, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5);
-    criarBotao(this, TELA_L - 62, 40, 112, 54, 'Menu', CORES.neutro, () => {
+    desenharIconeSelo(moeda, 'pila', TELA_L - 214, meioY, 16);
+    texto(this, TELA_L - 190, meioY, String(c.pila), 32, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    criarBotao(this, TELA_L - 66, meioY, 112, PAISAGEM ? 60 : 80, 'Menu', CORES.neutro, () => {
       if (!this.painel) this.abrirMenu();
     });
     // Saiu do Bolicho e se arrependeu: dá para voltar enquanto não sentar à mesa nem pular.
     if (c.podeVoltarAoBolicho) {
-      criarBotao(this, PAISAGEM ? 130 : 132, PAISAGEM ? 112 : 120, 220, 48, 'Voltar ao Bolicho', CORES.neutro, () => this.voltarAoBolicho(), ['b']);
+      criarBotao(this, PAISAGEM ? 130 : 160, PAISAGEM ? 116 : 148, PAISAGEM ? 220 : 270, PAISAGEM ? 60 : 80, 'Voltar ao Bolicho', CORES.neutro, () => this.voltarAoBolicho(), ['b']);
     }
     // Ao lado do botão de voltar, o aviso da conta em teste não cabe no meio: vai para a direita, em duas linhas se precisar.
-    const apertado = c.contaEmTeste && c.podeVoltarAoBolicho && !PAISAGEM;
-    this.aviso = texto(this, apertado || (this.sessao && c.podeVoltarAoBolicho && !PAISAGEM) ? 470 : TELA_L / 2, PAISAGEM ? (this.sessao ? 92 : 104) : 118, this.sessao ? situacaoDoParceiro(this.sessao) : `${CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão'}${c.geada ? ` · Geada ${c.geada}` : ''}${c.contaNova ? ' · Conta nova' : c.doisMontes ? ' · Dois montes' : ''}`, this.sessao ? 20 : 24, PALETA.papel, {
+    const aoLado = c.podeVoltarAoBolicho && !PAISAGEM;
+    this.aviso = texto(this, aoLado ? 505 : TELA_L / 2, PAISAGEM ? (this.sessao ? 92 : 104) : c.podeVoltarAoBolicho ? 148 : 126, this.sessao ? situacaoDoParceiro(this.sessao) : `${CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão'}${c.geada ? ` · Geada ${c.geada}` : ''}${c.contaNova ? ' · Conta nova' : c.doisMontes ? ' · Dois montes' : ''}`, this.sessao ? letra(20) : 24, PALETA.papel, {
       align: 'center',
-      ...(apertado ? { wordWrap: { width: 440 } } : {}),
+      ...(aoLado ? { wordWrap: { width: 390 } } : {}),
       // O que os parceiros fazem muda a toda hora: a faixa escura não deixa sumir na frente da lua.
       ...(this.sessao ? { backgroundColor: PALETA.tinta, padding: { x: 10, y: 3 } } : { stroke: PALETA.tinta, strokeThickness: 4 }),
     });
@@ -107,20 +115,21 @@ export class CenaCaminho extends Phaser.Scene {
       });
       return;
     }
-    let temNemesis = false;
     const alturas = TIPOS_MESA.map((tipo, i) => {
-      const base = i === atual ? 320 : 196;
       // O nêmesis, na mesa do Capataz, leva a frase, a regra e o preço de fugir.
-      if (tipo === 'capataz' && c.infoMesa(i).chefe) {
-        temNemesis = true;
-        // Fugido e ainda por vir, o cartão leva a linha "não dá para fugir".
-        return i === atual ? 440 : c.nemesis?.fugiu && i > atual ? 310 : 290;
-      }
+      if (tipo === 'capataz' && c.infoMesa(i).chefe) return this.alturaDoNemesis(i, i === atual);
+      const base = i === atual ? (this.sessao ? 340 : 320) : 196;
       return tipo === 'patrao' ? base + 70 : base;
     });
-    const vao = temNemesis ? 30 : 40;
-    const total = alturas.reduce((a, b) => a + b, 0) + vao * 2;
-    let y = Math.max(160, 160 + (940 - total) / 2);
+    // As três mesas se espalham entre o cabeçalho e os pagos: primeiro os vãos, depois a mesa da vez.
+    const topoLivre = c.podeVoltarAoBolicho ? 204 : 160;
+    const livre = yDosPagos() - 80 - topoLivre;
+    const soma = alturas.reduce((a, b) => a + b, 0);
+    const vao = Math.max(14, Math.min(56, (livre - soma) / 2));
+    const extra = Math.max(0, Math.min(90, livre - soma - vao * 2));
+    if (atual >= 0) alturas[atual] = alturas[atual]! + extra;
+    const total = soma + (atual >= 0 ? extra : 0) + vao * 2;
+    let y = topoLivre + Math.max(0, (livre - total) / 2);
     const tops: number[] = [];
     alturas.forEach((h) => {
       tops.push(y);
@@ -131,6 +140,27 @@ export class CenaCaminho extends Phaser.Scene {
     for (const d of [-11, 11]) estrada.lineBetween(LARGURA / 2 + d, tops[0]! + 40, LARGURA / 2 + d, tops[2]! + 40);
 
     TIPOS_MESA.forEach((_, i) => this.desenharEstacao(i, 40, tops[i]!, LARGURA - 80, alturas[i]!, i === atual));
+  }
+
+  /** Em pé, o cartão do nêmesis tem a altura do que ele diz: mede os textos antes de desenhar. */
+  private alturaDoNemesis(i: number, atual: boolean): number {
+    const c = this.corrida;
+    const id = c.infoMesa(i).chefe!;
+    const medir = (frase: string, larg: number) => {
+      const t = texto(this, 0, 0, frase, letra(20), PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg } });
+      const h = t.height;
+      t.destroy();
+      return h;
+    };
+    const aviso = this.avisoDaFuga(i, atual);
+    const quadro = medir(`${CHEFES[id].nemesis}.`, 570) + medir(regraDoChefe(c, id), 570) + 16;
+    return 178 + quadro + (aviso ? 6 + medir(aviso, 600) : 0) + (atual ? 140 : 14);
+  }
+
+  private avisoDaFuga(i: number, atual: boolean): string | null {
+    const c = this.corrida;
+    if (c.nemesis?.fugiu && !c.resultadoNoPago(i)) return 'Dessa vez não dá para fugir.';
+    return atual && c.podePular ? `Se fugir, ele volta no pago ${PAGO_DA_VOLTA} e aí não dá para pular.` : null;
   }
 
   private desenharEstacao(i: number, esq: number, topo: number, larg: number, alt: number, atual: boolean) {
@@ -145,7 +175,6 @@ export class CenaCaminho extends Phaser.Scene {
     cont.add(g);
     const def = info.chefe ? CHEFES[info.chefe] : null;
     const nemesis = def?.nemesis !== undefined;
-    const fugiu = nemesis && !!c.nemesis?.fugiu;
     // Deitada, a coluna do nêmesis aperta o retrato para caber o resto.
     const apertada = coluna && nemesis;
     // A mesa da vez é papel limpo; as outras, papel escurecido.
@@ -163,7 +192,7 @@ export class CenaCaminho extends Phaser.Scene {
     const tx = coluna ? meio : esq + 186;
     const ox = coluna ? 0.5 : 0;
     const rotulo = !def ? NOME_ADVERSARIO[info.tipo] : nemesis ? 'Seu nêmesis' : def.assombracao ? 'Chefe, assombração' : 'Chefe, patrão';
-    cont.add(texto(this, tx, apertada ? topo + 146 : coluna ? topo + 194 : topo + 34, rotulo, 18, info.chefe ? PALETA.coloradoEscuro : PALETA.cinza, { fontStyle: 'bold' }).setOrigin(ox, 0.5));
+    cont.add(texto(this, tx, apertada ? topo + 146 : coluna ? topo + 194 : topo + 34, rotulo, letra(18), info.chefe ? PALETA.coloradoEscuro : PALETA.cinza, { fontStyle: 'bold' }).setOrigin(ox, 0.5));
     cont.add(cabecalho(this, tx, apertada ? topo + 178 : coluna ? topo + 232 : topo + 72, nome, nome.length > 23 ? 27 : nome.length > 16 ? 32 : 38, PALETA.tinta).setOrigin(ox, 0.5));
     // Meta de Glória e prêmio, com ícones.
     const yi = apertada ? topo + 218 : coluna ? topo + 290 : topo + 128;
@@ -172,32 +201,33 @@ export class CenaCaminho extends Phaser.Scene {
     cont.add(icones);
     desenharIconeSelo(icones, 'gloria', ix + 16, yi, 17);
     cont.add(texto(this, ix + 42, yi, String(info.meta), 30, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    cont.add(texto(this, ix + 44, yi + 30, 'de Glória', 17, PALETA.cinza).setOrigin(0, 0.5));
+    cont.add(texto(this, ix + 44, yi + 30, 'de Glória', letra(17), PALETA.cinza).setOrigin(0, 0.5));
     const px = coluna ? esq + 220 : tx + 220;
     desenharIconeSelo(icones, 'pila', px + 14, yi, 15);
     cont.add(texto(this, px + 38, yi, `+${info.premio}`, 30, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    cont.add(texto(this, px + 40, yi + 30, 'de prêmio', 17, PALETA.cinza).setOrigin(0, 0.5));
+    cont.add(texto(this, px + 40, yi + 30, 'de prêmio', letra(17), PALETA.cinza).setOrigin(0, 0.5));
 
     // Do nêmesis: o que ele ouviu falar, a regra e o preço de fugir, à vista desde que se chega ao pago.
     if (def && nemesis) {
       const topoQuadro = apertada ? topo + 262 : topo + 178;
       const estilo = { fontStyle: 'bold', align: 'center', wordWrap: { width: coluna ? larg - 56 : larg - 70 } };
-      const frase = texto(this, meio, 0, `${def.nemesis}.`, coluna ? 17 : 20, PALETA.tinta, estilo).setOrigin(0.5, 0);
-      const regra = texto(this, meio, 0, regraDoChefe(c, info.chefe!), coluna ? 17 : 20, PALETA.coloradoEscuro, estilo).setOrigin(0.5, 0);
+      const frase = texto(this, meio, 0, `${def.nemesis}.`, letra(coluna ? 17 : 20), PALETA.tinta, estilo).setOrigin(0.5, 0);
+      const regra = texto(this, meio, 0, regraDoChefe(c, info.chefe!), letra(coluna ? 17 : 20), PALETA.coloradoEscuro, estilo).setOrigin(0.5, 0);
       const altura = frase.height + regra.height + 16;
       desenharQuadro(g, esq + 20, topoQuadro, larg - 40, altura, CORES.colorado);
       cont.add(frase.setY(topoQuadro + 8));
       cont.add(regra.setY(topoQuadro + 8 + frase.height));
-      const aviso = fugiu && !resultado ? 'Dessa vez não dá para fugir.' : atual && c.podePular ? `Se fugir, ele volta no pago ${PAGO_DA_VOLTA} e aí não dá para pular.` : null;
+      const aviso = this.avisoDaFuga(i, atual);
       if (aviso) {
-        cont.add(texto(this, meio, topoQuadro + altura + 6, aviso, coluna ? 16 : 18, PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 40 } }).setOrigin(0.5, 0));
+        cont.add(texto(this, meio, topoQuadro + altura + 6, aviso, letra(coluna ? 16 : 18), PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 40 } }).setOrigin(0.5, 0));
       }
     } else if (info.chefe) {
       // Regra do chefe: sempre à vista, para se preparar no Bolicho.
       const yr = coluna ? topo + 388 : topo + 214;
-      const hr = coluna ? 92 : 68;
+      const regra = texto(this, meio, yr, regraDoChefe(c, info.chefe), letra(coluna ? 18 : 20), PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 80 } });
+      const hr = Math.max(coluna ? 92 : 68, regra.height + 12);
       desenharQuadro(g, esq + 20, yr - hr / 2, larg - 40, hr, CORES.colorado);
-      cont.add(texto(this, meio, yr, regraDoChefe(c, info.chefe), coluna ? 18 : 20, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 80 } }));
+      cont.add(regra);
     }
 
     // Selo de situação no canto.
@@ -208,7 +238,7 @@ export class CenaCaminho extends Phaser.Scene {
       const sg = this.add.graphics();
       contorno(sg, 3, cor, -62, -18, 124, 36);
       if (atual) recorte(sg, cor, -62, -18, 124, 36);
-      s.add([sg, texto(this, 0, 0, rot, 18, atual ? PALETA.papel : Phaser.Display.Color.IntegerToColor(cor).rgba, { fontStyle: 'bold' })]);
+      s.add([sg, texto(this, 0, 0, rot, letra(18), atual ? PALETA.papel : Phaser.Display.Color.IntegerToColor(cor).rgba, { fontStyle: 'bold' })]);
       cont.add(s);
     }
 
@@ -228,7 +258,7 @@ export class CenaCaminho extends Phaser.Scene {
       } else if (nemesis && c.podePular) {
         cont.add(criarBotao(this, meio - 115, yb - 12, 310, 80, 'Enfrentar o nêmesis', CORES.colorado, () => this.jogar()));
         cont.add(criarBotao(this, meio + 175, yb - 12, 210, 80, 'Pular', CORES.apoio, () => this.pular()));
-        cont.add(texto(this, meio + 175, yb + 42, 'ganha uma prenda', 16, PALETA.cinza));
+        cont.add(texto(this, meio + 175, yb + 42, 'ganha uma prenda', letra(16), PALETA.cinza));
       } else if (c.podePular && coluna) {
         cont.add(criarBotao(this, meio, yb - 74, 300, 76, 'Sentar à mesa', CORES.principal, () => this.jogar()));
         cont.add(criarBotao(this, meio, yb + 12, 300, 60, 'Pular · ganha prenda', CORES.apoio, () => this.pular()));
@@ -236,7 +266,7 @@ export class CenaCaminho extends Phaser.Scene {
         // A legenda do "Pular" fica entre o botão e a borda do cartão.
         cont.add(criarBotao(this, LARGURA / 2 - 140, yb - 12, 250, 80, 'Sentar à mesa', CORES.principal, () => this.jogar()));
         cont.add(criarBotao(this, LARGURA / 2 + 140, yb - 12, 250, 80, 'Pular', CORES.apoio, () => this.pular()));
-        cont.add(texto(this, LARGURA / 2 + 140, yb + 42, 'ganha uma prenda', 16, PALETA.cinza));
+        cont.add(texto(this, LARGURA / 2 + 140, yb + 42, 'ganha uma prenda', letra(16), PALETA.cinza));
       } else {
         cont.add(criarBotao(this, meio, yb, nemesis ? 340 : coluna ? 300 : 320, 80, nemesis ? 'Enfrentar o nêmesis' : def ? (def.assombracao ? 'Enfrentar o chefe' : 'Enfrentar o Patrão') : 'Sentar à mesa', info.chefe ? CORES.colorado : CORES.principal, () => this.jogar()));
       }
@@ -257,7 +287,7 @@ export class CenaCaminho extends Phaser.Scene {
     };
     if (s.meuQuer) {
       const oQue = s.meuQuer === 'sentar' ? 'sentar' : 'pular';
-      grupo.add(texto(this, meio, yb - 56, `Você quer ${oQue}. Esperando ${s.pessoas === 2 ? 'seu parceiro' : 'os parceiros'}…`, 20, PALETA.cinza, { align: 'center', wordWrap: { width: PAISAGEM ? 320 : 580 } }).setOrigin(0.5, 1).setY(yb - 44));
+      grupo.add(texto(this, meio, yb - 56, `Você quer ${oQue}. Esperando ${s.pessoas === 2 ? 'seu parceiro' : 'os parceiros'}…`, letra(20), PALETA.cinza, { align: 'center', wordWrap: { width: PAISAGEM ? 320 : 580 } }).setOrigin(0.5, 1).setY(yb - 44));
       grupo.add(criarBotao(this, meio, yb + 4, 300, 72, 'Mudar de ideia', CORES.neutro, querer(s.meuQuer)));
       return grupo;
     }
@@ -270,7 +300,7 @@ export class CenaCaminho extends Phaser.Scene {
     } else if (pode) {
       grupo.add(criarBotao(this, meio - 140, yb, 250, 80, rotulo, cor, querer('sentar')));
       grupo.add(criarBotao(this, meio + 140, yb, 250, 80, 'Pular', CORES.apoio, querer('pular')));
-      grupo.add(texto(this, meio + 140, yb + 54, 'ganha uma prenda', 16, PALETA.cinza));
+      grupo.add(texto(this, meio + 140, yb + 54, 'ganha uma prenda', letra(16), PALETA.cinza));
     } else grupo.add(criarBotao(this, meio, yb, PAISAGEM ? 300 : 320, 80, rotulo, cor, querer('sentar')));
     return grupo;
   }
@@ -284,18 +314,18 @@ export class CenaCaminho extends Phaser.Scene {
   private desenharPagos() {
     const c = this.corrida;
     // Deitada, a trilha dos pagos vai no cabeçalho, entre o título e a pila.
-    const y = PAISAGEM ? 40 : 1200;
+    const y = PAISAGEM ? 40 : yDosPagos();
     const g = this.add.graphics();
     const x0 = PAISAGEM ? 400 : 110;
     const passo = PAISAGEM ? 440 / (TOTAL_PAGOS - 1) : (LARGURA - 220) / (TOTAL_PAGOS - 1);
-    if (!PAISAGEM) texto(this, LARGURA / 2, y - 48, 'A corrida', 20, PALETA.tinta, { fontStyle: 'bold' });
+    if (!PAISAGEM) texto(this, LARGURA / 2, y - 48, 'A corrida', letra(20), PALETA.tinta, { fontStyle: 'bold' });
     g.lineStyle(4, PAISAGEM ? CORES.papel : CORES.tinta).lineBetween(x0, y, x0 + passo * (TOTAL_PAGOS - 1), y);
     for (let p = 1; p <= TOTAL_PAGOS; p++) {
       const x = x0 + passo * (p - 1);
-      const r = p === c.pago ? 21 : 15;
+      const r = p === c.pago ? (PAISAGEM ? 21 : 23) : PAISAGEM ? 15 : 19;
       g.fillStyle(PAISAGEM ? CORES.papel : CORES.tinta).fillCircle(x, y, r + 3);
       g.fillStyle(p === c.pago ? CORES.colorado : p < c.pago ? CORES.papel : CORES.tinta).fillCircle(x, y, r);
-      texto(this, x, y, String(p), p === c.pago ? 20 : 15, p < c.pago ? PALETA.tinta : PALETA.papel, { fontStyle: 'bold' });
+      texto(this, x, y, String(p), letra(p === c.pago ? 20 : 15), p < c.pago ? PALETA.tinta : PALETA.papel, { fontStyle: 'bold' });
     }
   }
 
@@ -365,7 +395,7 @@ export class CenaCaminho extends Phaser.Scene {
           else seguir();
         }),
       );
-      cont.add(texto(this, LARGURA / 2, y + 62, detalhe, 19, PALETA.cinza));
+      cont.add(texto(this, LARGURA / 2, y + 62, detalhe, letra(19), PALETA.cinza));
     });
   }
 
