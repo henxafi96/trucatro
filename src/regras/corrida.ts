@@ -75,6 +75,11 @@ export function metaBase(pago: number, indice: number, chefe: IdChefe | null): n
   const daAssombracao = indice === 2 && chefe && CHEFES[chefe].assombracao ? METAS_ASSOMBRACAO[pago] : undefined;
   return daAssombracao ?? METAS[pago - 1]![indice]!;
 }
+/**
+ * Só para a corrida sozinho com a conta nova da Glória (em teste): quanto a meta de cada pago muda
+ * para a Glória por mão sobre a meta ficar como hoje (medido com o robô).
+ */
+export const FATOR_META_CONTA_NOVA: readonly number[] = [1.17, 1.08, 1.12, 1.16, 1.12, 1.1, 0.92, 0.87];
 /** Em dupla, a meta de cada pago é a de sempre vezes este fator: a Glória dos dois soma. */
 export const FATOR_META_DUPLA: readonly number[] = [2, 2, 2, 2, 2, 2, 2, 2];
 /**
@@ -275,6 +280,8 @@ export interface DadosCorrida {
   ultimasConquistas?: Benzivel[];
   matesPerdidos?: number;
   baralhoDeSaida?: IdBaralho;
+  /** Conta nova da Glória, em teste (saves sem o campo usam a conta de sempre). */
+  contaNova?: boolean;
   pessoas?: Pessoas;
   geada?: number;
   trancados?: IdAmuleto[];
@@ -301,6 +308,8 @@ export interface OpcoesCorrida {
   trancados?: readonly IdAmuleto[];
   /** Amuletos recém-abertos, com lugar garantido na mercadoria. */
   estreias?: readonly IdAmuleto[];
+  /** Conta nova da Glória, em teste: × dos amuletos somados e truco aceito multiplica. Só sozinho. */
+  contaNova?: boolean;
 }
 
 /** A benfeitoria oferecida nesta visita ao Bolicho. */
@@ -398,6 +407,12 @@ export class Corrida {
   }
   /** Nível de dificuldade: cada Geada soma a regra das anteriores. */
   readonly geada: number;
+  /** Escolhida ao começar a corrida e guardada no save. */
+  private readonly comContaNova: boolean;
+  /** A corrida usa a conta nova da Glória (em teste)? Nunca em dupla ou em trio. */
+  get contaNova(): boolean {
+    return this.comContaNova && this.pessoas === 1;
+  }
   private readonly regraGeada: RegrasDaGeada;
   /** Amuletos que o jogador ainda não abriu na trilha: não aparecem nesta corrida. */
   readonly trancados: readonly IdAmuleto[];
@@ -428,8 +443,9 @@ export class Corrida {
     private aleatorio: Aleatorio = Math.random,
     /** Baralho de saída escolhido no começo da corrida. */
     readonly baralhoDeSaida: IdBaralho = 'normal',
-    { geada = 0, trancados = [], estreias = [] }: OpcoesCorrida = {},
+    { geada = 0, trancados = [], estreias = [], contaNova = false }: OpcoesCorrida = {},
   ) {
+    this.comContaNova = contaNova;
     this.geada = Math.max(0, Math.min(MAIOR_GEADA, Math.floor(geada)));
     this.regraGeada = regrasDaGeada(this.geada);
     this.trancados = [...trancados];
@@ -466,7 +482,7 @@ export class Corrida {
   infoMesa(indice: number): { tipo: TipoMesa; chefe: IdChefe | null; meta: number; premio: number } {
     const tipo = TIPOS_MESA[indice]!;
     const chefe = tipo === 'patrao' ? (this.chefes[this.pago - 1] ?? null) : null;
-    const base = metaBase(this.pago, indice, chefe) * fatorDaMeta(this.pessoas, this.pago) * this.regraGeada.fatorMeta;
+    const base = metaBase(this.pago, indice, chefe) * fatorDaMeta(this.pessoas, this.pago) * this.regraGeada.fatorMeta * (this.contaNova ? FATOR_META_CONTA_NOVA[this.pago - 1]! : 1);
     return {
       tipo,
       chefe,
@@ -670,7 +686,7 @@ export class Corrida {
             ajustada = { ...ajustada, lastro: lastroNovo, efeitos, passos };
           }
         }
-        const resumo = aplicarAmuletos(ajustada, { ...ctx, amuletos, pila: this.pila, baralho: this.baralho });
+        const resumo = aplicarAmuletos(ajustada, { ...ctx, amuletos, pila: this.pila, baralho: this.baralho, contaNova: this.contaNova });
         // Marcas que mexem na corrida: Ouro dá pila, Vidro pode quebrar. Não mudam a Glória.
         const aviso = (origem: 'marca' | 'pila' | 'chefe', nome: string, texto: string, vaza?: number, afundou?: Carta) => {
           resumo.efeitos.push({ amuleto: nome, texto });
@@ -1761,6 +1777,7 @@ export class Corrida {
       trancado: this.trancado,
       guardada: this.guardada,
       trancaDevida: this.trancaDevida,
+      ...(this.comContaNova ? { contaNova: true } : {}),
     });
   }
 
@@ -1771,6 +1788,7 @@ export class Corrida {
       geada: d.geada,
       trancados: d.trancados?.filter((id) => id in AMULETOS),
       estreias: d.estreias?.filter((id) => id in AMULETOS),
+      contaNova: d.contaNova === true,
     });
     c.aleatorio = aleatorio;
     const dados = structuredClone(d);
