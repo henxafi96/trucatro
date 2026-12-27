@@ -29,7 +29,7 @@ import { acompanharDupla, itemSairDaDupla, situacaoDoParceiro } from './dupla';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import type { SessaoDupla } from '../rede/sessao-dupla';
 import { registrarCorrida } from './registro';
-import { NOME_BENZEDURA, descricaoAmuleto, descricaoBenzedura, ondeUsarCauso, rotuloAmuleto } from './textos';
+import { NOME_BENZEDURA, descricaoAmuleto, descricaoBenzedura, ondeUsarCauso, rotuloAmuleto, regraDoChefe } from './textos';
 import { moeda, placa, recorte, tracejado } from './gravura';
 import { PALETA } from './paleta';
 import { itemReportarBug } from './recado';
@@ -140,7 +140,7 @@ export class CenaBolicho extends Phaser.Scene {
       const def = CHEFES[chefe.id];
       add(
         // Deitada e com parceiros, o fim da linha é do que eles estão fazendo.
-        texto(this, 30, D ? (c.emDupla ? 67 : 71) : nemesis ? 107 : 114, nemesis ? `Seu nêmesis. ${def.regra}` : `Chefe do pago ${chefe.pago}: ${def.nome}. ${def.regra}`, D && c.emDupla ? 15 : nemesis ? 16 : 18, PALETA.coloradoClaro, {
+        texto(this, 30, D ? (c.emDupla ? 67 : 71) : nemesis ? 107 : 114, nemesis ? `Seu nêmesis. ${regraDoChefe(c, chefe.id)}` : `Chefe do pago ${chefe.pago}: ${def.nome}. ${regraDoChefe(c, chefe.id)}`, D && c.emDupla ? 15 : nemesis ? 16 : 18, PALETA.coloradoClaro, {
           wordWrap: { width: D && c.emDupla ? 640 : TELA_L - 60 },
         }).setOrigin(0, 0.5),
       );

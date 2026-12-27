@@ -104,13 +104,13 @@ describe('Trilha', () => {
     const p = progressoNovo();
     expect(baralhosAbertos(p)).toEqual(['normal']);
     expect(geadaAberta(p)).toBe(0);
-    expect(amuletosTrancados(p)).toHaveLength(28);
+    expect(amuletosTrancados(p)).toHaveLength(33);
   });
 
   it('tudo aberto não apaga a trilha', () => {
     const p = { ...comPassos('pago3'), tudoAberto: true };
     expect([baralhosAbertos(p), amuletosTrancados(p), geadaAberta(p)]).toEqual([IDS_BARALHOS, [], MAIOR_GEADA]);
-    expect(amuletosTrancados({ ...p, tudoAberto: false })).toHaveLength(24);
+    expect(amuletosTrancados({ ...p, tudoAberto: false })).toHaveLength(29);
   });
 
   it('baralhos abrem por façanhas', () => {
@@ -156,7 +156,7 @@ describe('Trilha', () => {
     expect(progressoDoHistorico([])).toEqual(progressoNovo());
     expect(progressoDoHistorico([{ venceu: false, pago: 5 }]).passos).toEqual(['florido', 'miudo', 'pago3', 'pago5']);
     const p = progressoDoHistorico([{ venceu: false, pago: 2 }, { venceu: true, pago: 8, baralho: 'miudo' }]);
-    expect([geadaAberta(p), amuletosTrancados(p).length, p.estreias.length, p.vencidas]).toEqual([1, 10, 0, { miudo: 0 }]);
+    expect([geadaAberta(p), amuletosTrancados(p).length, p.estreias.length, p.vencidas]).toEqual([1, 14, 0, { miudo: 0 }]);
   });
 
   it('ler descarta o que não existe', () => {

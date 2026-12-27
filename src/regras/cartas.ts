@@ -129,10 +129,10 @@ export const DEGRAUS_DA_PEDRA = 3;
 /**
  * Compara duas cartas no truco: positivo se `a` vence, negativo se `b` vence, 0 se parda.
  * A marca Pedra faz a carta empatar (em vez de perder) com as cartas até `DEGRAUS_DA_PEDRA` acima dela.
- * `forcaDe` permite que amuletos mudem a força das cartas.
+ * `forcaDe` permite que amuletos mudem a força das cartas; `forcaDeB`, quando a força muda só de um lado.
  */
-export function compararCartas(a: Carta, b: Carta, forcaDe: (c: Carta) => number = forca): number {
-  const d = forcaDe(a) - forcaDe(b);
+export function compararCartas(a: Carta, b: Carta, forcaDe: (c: Carta) => number = forca, forcaDeB: (c: Carta) => number = forcaDe): number {
+  const d = forcaDe(a) - forcaDeB(b);
   if (d < 0 && d >= -DEGRAUS_DA_PEDRA && a.marca === 'pedra') return 0;
   if (d > 0 && d <= DEGRAUS_DA_PEDRA && b.marca === 'pedra') return 0;
   return d;

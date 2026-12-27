@@ -268,10 +268,6 @@ const NOME_MARCA_PASSO = { ferro: 'Marca de Ferro', benta: 'Marca Benta', vidro:
 export function cartasGuardadas(mao: LeituraDaMao, jogador: Jogador): readonly Carta[] {
   if (mao.vencedor !== jogador) return [];
   if (mao.motivoFim !== 'nao_quero' && mao.motivoFim !== 'baralho') return [];
-  // Gancho de amuleto em estudo (só o simulador liga): as cartas já jogadas também contam.
-  if ((mao as { guardaJogadas?: boolean }).guardaJogadas) {
-    return [...mao.cartasNaMao(jogador), ...mao.vazas.flatMap((v) => v.cartas[jogador] ?? [])];
-  }
   return mao.cartasNaMao(jogador);
 }
 

@@ -1,4 +1,4 @@
-import { type Carta, compararCartas, forca } from './cartas';
+import { type Carta, compararCartas, criarBaralho, forca } from './cartas';
 import { type OpcoesEnvido, cartasDoEnvido, pontosEnvido, pontosFlor, temFlor } from './envido';
 import {
   type Acao,
@@ -32,6 +32,8 @@ import {
  *   já aceito. Até lá, o parceiro não canta envido nem responde canto no lugar dele.
  * - Ir ao baralho entrega a mão da dupla.
  */
+const BARALHO_PADRAO = criarBaralho();
+
 export type Assento = 0 | 1 | 2 | 3 | 4 | 5;
 /** Lugares na roda: 4 na dupla, 6 no trio. */
 export type Roda = 4 | 6;
@@ -250,6 +252,15 @@ export class MaoDupla {
   comparar(a: AssentoJogador, minha: Carta, dele: Carta): number {
     return (this.o.comparar?.[a / 2] ?? compararCartas)(minha, dele);
   }
+  /** `comparar` visto do lugar `a` (os adversários estão sujeitos aos amuletos do jogador 0). */
+  compararDe(a: Assento, minha: Carta, dele: Carta): number {
+    return equipeDe(a) === 0 ? this.comparar(a as AssentoJogador, minha, dele) : -this.comparar(0, dele, minha);
+  }
+  /** As cartas do lugar `a` da mais fraca para a mais forte. Há amuletos que só valem de um lado. */
+  daMaisFraca(a: Assento, cartas: readonly Carta[]): Carta[] {
+    const perde = (c: Carta) => BARALHO_PADRAO.filter((x) => this.compararDe(a, c, x) < 0).length;
+    return [...cartas].sort((x, y) => perde(y) - perde(x));
+  }
 
   jaJogouNaPrimeira(a: Assento): boolean {
     return this.vazas.length > 1 || this.vazas[0]!.cartas[a] !== null;
@@ -438,7 +449,7 @@ export class MaoDupla {
   private tentarSaci(vaza: VazaDupla): { equipe: Jogador | null; assento: Assento | null } | null {
     for (const s of this.saciDisponivel) {
       const minha = vaza.cartas[s]!;
-      const opcoes = this.naMao[s].filter((c) => c !== this.presas[s]).sort((x, y) => this.comparar(s, x, y));
+      const opcoes = this.daMaisFraca(s, this.naMao[s].filter((c) => c !== this.presas[s]));
       for (const entra of opcoes) {
         const cartas = [...vaza.cartas] as PorAssento<Carta>;
         cartas[s] = entra;

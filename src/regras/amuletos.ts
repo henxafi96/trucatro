@@ -1,4 +1,4 @@
-import { type Carta, type Naipe, NAIPES, compararCartas, ehManilha, forca, lastro } from './cartas';
+import { type Aleatorio, type Carta, type Naipe, NAIPES, compararCartas, criarBaralho, ehManilha, forca, lastro, mesmaCarta, nomeCarta } from './cartas';
 import type { OpcoesEnvido } from './envido';
 import {
   GLORIA_POR_TENTO,
@@ -10,7 +10,7 @@ import {
   NOME_PAGOU_PARA_VER,
 } from './gloria';
 import type { Canto, LeituraDaMao, MotivoPontos } from './mao';
-import type { ContextoPontuacao } from './mesa';
+import type { AjusteDaMao, ContextoDistribuicao, ContextoPontuacao } from './mesa';
 import { type EventoDupla, VistaDaDupla } from './mao-dupla';
 
 /**
@@ -110,6 +110,8 @@ export interface InfoMesaVencida {
   tentosAdversario: number;
   matesSobrando: number;
   matesPorMesa: number;
+  /** Que chefe foi vencido, se a mesa era de um. */
+  chefe?: 'patrao' | 'assombracao' | null;
 }
 
 export interface DefinicaoAmuleto {
@@ -137,6 +139,10 @@ export interface DefinicaoAmuleto {
   estilos?: Estilo[];
   /** Só as suas cartas: se devolver true, a sua carta vence a dele no truco. */
   vantagem?: (minha: Carta, dele: Carta) => boolean;
+  /** Sete Irmãos: os seus 7 de copas e de paus ficam logo acima do 3 e abaixo das manilhas. */
+  seteIrmaos?: boolean;
+  /** Cola de Sapateiro: a sua carta empata, em vez de perder, com a que está um degrau acima. */
+  cola?: boolean;
   /** Teto dos juros (padrão 5). */
   tetoJuros?: number;
   /** Pila a mais ao vencer uma mesa. */
@@ -176,6 +182,16 @@ export interface DefinicaoAmuleto {
   matesDaMao?: (mao: LeituraDaMao) => number;
   /** Truco corrido vale o canto recusado, não o anterior. */
   trucoCorridoCheio?: boolean;
+  /** Regra que ainda não existe na mesa em dupla e trio: lá o Bolicho não oferece. */
+  soSozinho?: boolean;
+  adversarioAbreFraco?: boolean;
+  adversarioSemTruco?: boolean;
+  sempreComAPalavra?: boolean;
+  guardaCarta?: boolean;
+  salvaMesa?: boolean;
+  anulaChefe?: boolean;
+  /** Mexe nas cartas ao dar cada mão, depois do chefe. */
+  aoDarCartas?: (ctx: ContextoDistribuicao, sorteio: Aleatorio) => AjusteDaMao | void;
   /** Como mostrar o estado acumulado na ficha (padrão "+N"). */
   mostrarEstado?: (estado: number) => string;
 }
@@ -223,6 +239,19 @@ function naipeMaisComum(baralho: readonly Carta[]): Naipe {
     }
   }
   return melhor;
+}
+
+const BARALHO_PADRAO = criarBaralho();
+type Comparar = (minha: Carta, dele: Carta) => number;
+/** A carta mais forte da mão do adversário: a que ganha de mais cartas do jogador. */
+function maisForteDele(cs: readonly Carta[], comparar: Comparar = compararCartas): number {
+  const n = cs.map((c) => BARALHO_PADRAO.filter((x) => comparar(x, c) < 0).length);
+  return n.indexOf(Math.max(...n));
+}
+/** A carta mais fraca da mão do jogador: a que ganha de menos cartas. */
+function minhaMaisFraca(cs: readonly Carta[], comparar: Comparar = compararCartas): number {
+  const n = cs.map((c) => BARALHO_PADRAO.filter((x) => comparar(c, x) > 0).length);
+  return n.indexOf(Math.min(...n));
 }
 
 const arred = (x: number) => Math.round(x * 100) / 100;
@@ -303,6 +332,11 @@ export type IdAmuleto =
   | 'garrucha'
   | 'boleadeira'
   | 'relogio_de_bolso'
+  | 'sete_leguas'
+  | 'bombacha_de_gala'
+  | 'poncho_de_duas_caras'
+  | 'cola_de_sapateiro'
+  | 'sete_irmaos'
   | 'laco_trancado'
   | 'gaita_ponteada'
   | 'gaita_de_oito_baixos'
@@ -407,7 +441,20 @@ export type IdAmuleto =
   | 'funda_de_couro'
   | 'formigueiro'
   | 'piquete'
-  | 'cria_guaxa';
+  | 'cria_guaxa'
+  | 'saideira'
+  | 'caixa_de_marimbondo'
+  | 'sinuelo'
+  | 'bocal'
+  | 'fio_do_bigode'
+  | 'carta_na_manga'
+  | 'leitao_de_barro'
+  | 'breve_de_sao_bento'
+  | 'fieira_de_dentes'
+  | 'cruz_missioneira'
+  | 'brasa_do_boitata'
+  | 'veu_da_noiva'
+  | 'convite_do_baile';
 
 export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   cuia_do_vo: {
@@ -619,6 +666,46 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
     preco: 5,
     estilos: ['envido'],
     envido: { naipesVizinhos: true },
+  },
+  sete_leguas: {
+    nome: 'Sete-Léguas',
+    descricao: 'No seu envido, o 7 conta como qualquer naipe. Não vale para a flor.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['envido'],
+    envido: { seteCoringa: true },
+  },
+  bombacha_de_gala: {
+    nome: 'Bombacha de Gala',
+    descricao: 'No seu envido, sota, cavalo e rei valem 5. A flor não muda.',
+    raridade: 'comum',
+    preco: 5,
+    estilos: ['envido'],
+    envido: { figurasValem: 5 },
+  },
+  poncho_de_duas_caras: {
+    nome: 'Poncho de Duas Caras',
+    descricao: 'Para a sua flor, espadas e paus são um naipe só, e copas e ouros também. O envido não muda.',
+    raridade: 'epico',
+    preco: 12,
+    estilos: ['flor'],
+    envido: { coresNaFlor: true },
+  },
+  cola_de_sapateiro: {
+    nome: 'Cola de Sapateiro',
+    descricao: 'No truco, a sua carta empata, em vez de perder, com a que está um degrau acima na lista de cartas.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['parda'],
+    cola: true,
+  },
+  sete_irmaos: {
+    nome: 'Sete Irmãos',
+    descricao: 'Seus 7 de copas e de paus ficam logo acima do 3: vencem o 3 e tudo abaixo, e só perdem para as manilhas.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['manilha'],
+    seteIrmaos: true,
   },
   laco_trancado: {
     nome: 'Laço Trançado',
@@ -1784,6 +1871,137 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
       return `+${20 * n} Lastro, +${2 * n} Gana`;
     },
   },
+
+  // ---------- Regras, adversário e assombrações ----------
+  saideira: {
+    nome: 'Saideira',
+    descricao: 'Fechando a mão com as duas primeiras vazas, a carta que sobrou também dá o Lastro dela.',
+    raridade: 'comum',
+    preco: 4,
+    pontuar: (p, { mao }) => {
+      if (mao.vencedor !== 0 || mao.motivoFim !== 'vazas' || mao.vazas.length !== 2 || mao.vazas.some((v) => v.vencedor !== 0)) return null;
+      const c = mao.cartasNaMao(0)[0];
+      return c ? somarLastro(p, lastro(c)) : null;
+    },
+  },
+  caixa_de_marimbondo: {
+    nome: 'Caixa de Marimbondo',
+    descricao: '+1 Gana por nível de raiva do adversário (até +3).',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['truco'],
+    soSozinho: true,
+    pontuar: (p, { raiva }) => somarGana(p, raiva ?? 0),
+  },
+  sinuelo: {
+    nome: 'Sinuelo',
+    descricao: 'Quando o adversário abre a mão, ele sai com a carta mais fraca dele.',
+    raridade: 'incomum',
+    preco: 6,
+    soSozinho: true,
+    adversarioAbreFraco: true,
+  },
+  bocal: {
+    nome: 'Bocal',
+    descricao: 'Só você pode cantar o primeiro truco da mão.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['truco'],
+    soSozinho: true,
+    adversarioSemTruco: true,
+  },
+  fio_do_bigode: {
+    nome: 'Fio do Bigode',
+    descricao: 'Depois que ele aceita o seu truco, você mesmo pode subir para retruco e vale quatro.',
+    raridade: 'incomum',
+    preco: 7,
+    estilos: ['truco'],
+    soSozinho: true,
+    sempreComAPalavra: true,
+  },
+  carta_na_manga: {
+    nome: 'Carta na Manga',
+    descricao: 'A carta mais forte que sobrar na sua mão fica com você na mão seguinte da mesa.',
+    raridade: 'raro',
+    preco: 8,
+    soSozinho: true,
+    guardaCarta: true,
+  },
+  leitao_de_barro: {
+    nome: 'Leitão de Barro',
+    descricao: 'A cada 2 vazas que você vence na mesa, o adversário perde 1 tento.',
+    raridade: 'raro',
+    preco: 8,
+    // Em dupla e trio o piso por mão comeria o desconto.
+    soSozinho: true,
+    tentosAdversario: (mao, tentos, anteriores) => {
+      const vazas = (ms: readonly LeituraDaMao[]) => ms.reduce((s, m) => s + cartasVencedoras(m).length, 0);
+      return tentos - (Math.floor(vazas([...anteriores, mao]) / 2) - Math.floor(vazas(anteriores) / 2));
+    },
+  },
+  breve_de_sao_bento: {
+    nome: 'Breve de São Bento',
+    descricao: 'Se o adversário ia fechar a mesa e você já fez 3/4 da Glória, ele volta para a metade dos tentos. Depois o breve se desfaz.',
+    raridade: 'raro',
+    preco: 9,
+    soSozinho: true,
+    salvaMesa: true,
+  },
+  fieira_de_dentes: {
+    nome: 'Fieira de Dentes',
+    descricao: '+1 Gana permanente por Patrão (ou nêmesis) vencido e +2 por Assombração.',
+    raridade: 'raro',
+    preco: 9,
+    aoVencerMesa: (eu, { chefe }) => {
+      if (chefe) eu.estado = (eu.estado ?? 0) + (chefe === 'assombracao' ? 2 : 1);
+    },
+    pontuar: (p, _ctx, eu) => somarGana(p, eu.estado ?? 0),
+  },
+  cruz_missioneira: {
+    nome: 'Cruz Missioneira',
+    descricao: 'A regra especial e a meta maior dos Patrões e das Assombrações não valem na sua mesa.',
+    raridade: 'lendario',
+    preco: 16,
+    soSozinho: true,
+    anulaChefe: true,
+  },
+  brasa_do_boitata: {
+    nome: 'Brasa do Boitatá',
+    descricao: 'No começo de cada mão, a cobra leva a carta mais forte do adversário e ele compra outra.',
+    raridade: 'lendario',
+    preco: 18,
+    soSozinho: true,
+    aoDarCartas: ({ minhas, dele, restoDele, comparar }) => {
+      // O chefe pode ter dado ao jogador uma carta que ainda está neste monte.
+      const k = restoDele?.findIndex((c) => !minhas.some((m) => mesmaCarta(m, c))) ?? -1;
+      if (k < 0) return;
+      dele[maisForteDele(dele, comparar)] = restoDele!.splice(k, 1)[0]!;
+      return { aviso: 'A Brasa levou a melhor carta dele!' };
+    },
+  },
+  veu_da_noiva: {
+    nome: 'Véu da Noiva',
+    descricao: 'A carta mais forte do adversário só pode sair na última vaza.',
+    raridade: 'lendario',
+    preco: 18,
+    soSozinho: true,
+    aoDarCartas: ({ dele, comparar }) => ({ presaDele: maisForteDele(dele, comparar) }),
+  },
+  convite_do_baile: {
+    nome: 'Convite do Baile',
+    descricao: 'No começo de cada mão, a sua carta mais fraca troca de lugar com uma carta sorteada do adversário.',
+    raridade: 'lendario',
+    preco: 18,
+    soSozinho: true,
+    aoDarCartas: ({ minhas, dele, comparar }, sorteio) => {
+      const i = minhaMaisFraca(minhas, comparar);
+      const k = Math.floor(sorteio() * dele.length);
+      const [dada, recebida] = [minhas[i]!, dele[k]!];
+      minhas[i] = recebida;
+      dele[k] = dada;
+      return { aviso: `Convite do Baile: você deu ${nomeCarta(dada)} e recebeu ${nomeCarta(recebida)}.`, permuta: { dada, recebida } };
+    },
+  },
 };
 export const IDS_AMULETOS = Object.keys(AMULETOS) as IdAmuleto[];
 export const MAX_AMULETOS = 5;
@@ -1892,13 +2110,34 @@ export function forcaComAmuletos(amuletos: readonly AmuletoNaCorrida[]): (c: Car
   return (c: Carta) => mods.reduce((v, m) => m!(c, v), forca(c));
 }
 
-/** Comparação de cartas levando em conta amuletos que mudam a força (e a marca Pedra). */
-export function comparadorComAmuletos(amuletos: readonly AmuletoNaCorrida[]) {
+/** Onde o Sete Irmãos põe o 7: entre o 3 (força 10) e a menor manilha (11). */
+const FORCA_DOS_SETE_IRMAOS = 10.5;
+
+/** Força das suas cartas: a dos amuletos mais o Sete Irmãos, que não vale para o adversário. */
+export function forcaDasMinhas(amuletos: readonly AmuletoNaCorrida[]): (c: Carta) => number {
   const f = forcaComAmuletos(amuletos);
-  const vantagens = amuletos.map((a) => definicao(a.id).vantagem).filter((v) => !!v);
-  if (vantagens.length === 0) return (a: Carta, b: Carta) => compararCartas(a, b, f);
-  // `a` é sempre a carta do jogador (0) e `b` a do adversário: as vantagens são só do jogador.
-  return (a: Carta, b: Carta) => (vantagens.some((v) => v!(a, b)) ? 1 : compararCartas(a, b, f));
+  if (!amuletos.some((a) => definicao(a.id).seteIrmaos)) return f;
+  return (c: Carta) => (c.numero === 7 && forca(c) === 4 ? FORCA_DOS_SETE_IRMAOS : f(c));
+}
+
+/**
+ * Comparação de cartas levando em conta os amuletos (e a marca Pedra). `a` é sempre a carta do jogador
+ * e `b` a do adversário: Peonada, Sete Irmãos e Cola de Sapateiro são só do jogador.
+ * Na lua cheia a ordem vira (e as vantagens, como a Peonada, não valem).
+ */
+export function comparadorComAmuletos(amuletos: readonly AmuletoNaCorrida[], luaCheia = false) {
+  const virar = (f: (c: Carta) => number) => (luaCheia ? (c: Carta) => 15 - f(c) : f);
+  const minha = virar(forcaDasMinhas(amuletos));
+  const dele = virar(forcaComAmuletos(amuletos));
+  const vantagens = luaCheia ? [] : amuletos.map((a) => definicao(a.id).vantagem).filter((v) => !!v);
+  const cola = amuletos.some((a) => definicao(a.id).cola);
+  return (a: Carta, b: Carta) => {
+    if (vantagens.some((v) => v!(a, b))) return 1;
+    const r = compararCartas(a, b, minha, dele);
+    // Um degrau acima: a próxima força da lista (com o Sete Irmãos, do 7 dele para a menor manilha é um degrau).
+    const falta = dele(b) - minha(a);
+    return cola && r < 0 && falta > 0 && falta <= 1 ? 0 : r;
+  };
 }
 
 /** Regras de envido do jogador somando os amuletos. */
@@ -1909,6 +2148,9 @@ export function regrasEnvidoDosAmuletos(amuletos: readonly AmuletoNaCorrida[]): 
     if (!e) continue;
     if (e.naipesVizinhos) r.naipesVizinhos = true;
     if (e.asNaFlor) r.asNaFlor = true;
+    if (e.figurasValem) r.figurasValem = Math.max(r.figurasValem ?? 0, e.figurasValem);
+    if (e.seteCoringa) r.seteCoringa = true;
+    if (e.coresNaFlor) r.coresNaFlor = true;
     if (e.bonusEnvido) r.bonusEnvido = (r.bonusEnvido ?? 0) + e.bonusEnvido;
     if (e.florVale) r.florVale = Math.max(r.florVale ?? 3, e.florVale);
   }

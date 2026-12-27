@@ -27,13 +27,14 @@ import {
   forca,
   miuda,
   naipeNaFrente,
+  servePara,
   progressoNovo,
   envidoTardio,
   noTopoDoNaipe,
   subirUmDegrau,
 } from '../../src/regras';
 import { type Bot, PERFIS, type PerfilBot, botDaMesa, criarBot } from '../../src/ia/bot';
-import { VARIANTES, ofertarNovos , compararNovo, regrasNovas } from './novos';
+import { VARIANTES, ofertarNovos } from './novos';
 import { GANHO_FIXO, Juiz, type MaoVista, type Situacao, amostra, forcaDaSituacao, medirPesos, naipePrincipal, subirNivel } from './avaliar';
 
 export type EstiloDeJogo = 'livre' | 'espadao' | 'envido' | 'flor' | 'blefe' | 'miudeza' | 'figuras' | 'parda' | 'marcas' | 'enxuto';
@@ -313,17 +314,17 @@ export class Jogador {
       p.blefe = Math.max(p.blefe, 0.5);
       p.blefeEnvido = Math.max(p.blefeEnvido, 0.4);
     }
-    if (tem('chapeu_tapeado') || tem('cara_de_pau') || tem('chapeu_de_aba_larga')) {
+    if (tem('chapeu_tapeado') || tem('cara_de_pau') || tem('chapeu_de_aba_larga') || tem('caixa_de_marimbondo')) {
       p.blefe = Math.max(p.blefe, 0.5);
       p.truco -= 0.1;
     }
-    if (tem('trovao_de_agosto') || tem('galo_de_briga') || tem('lanca_de_lanceiro') || tem('mandinga')) {
+    if (tem('trovao_de_agosto') || tem('galo_de_briga') || tem('lanca_de_lanceiro') || tem('mandinga') || tem('fio_do_bigode')) {
       p.retruco -= 0.05;
       p.valeQuatro -= 0.05;
     }
     if (tem('assobio' as IdAmuleto) || tem('mascara_de_couro') || tem('conversa_mole') || tem('riso_frouxo' as IdAmuleto)) p.blefe = Math.max(p.blefe, 0.5);
     if (tem('truco_no_escuro')) p.truco -= 0.2;
-    if ((['mao_no_bolso', 'pe_de_meia', 'surrao_de_couro', 'guampa_lavrada', 'cria_guaxa', ...Object.keys(VARIANTES)] as IdAmuleto[]).some(tem)) {
+    if ((['pe_de_meia', 'surrao_de_couro', 'guampa_lavrada', 'cria_guaxa', ...Object.keys(VARIANTES)] as IdAmuleto[]).some(tem)) {
       p.blefe = Math.max(p.blefe, 0.5);
       p.truco = Math.min(p.truco, (this.o.casual ? PERFIS.peao : PERFIL_JOGADOR).truco - 0.1);
     }
@@ -444,25 +445,12 @@ export class Jogador {
       this.botComCandeeiro(criarBot(perfil, { espiada: espia }), exato, perfil.blefeEnvido),
       this.botComCandeeiro(criarBot({ ...perfil, blefeEnvido: 0 }, { espiada: espia }), exato, 0),
     );
-    const ele = botDaMesa(c.tipoMesa, c.chefeAtual, c.adversarioMedroso);
+    const ele = botDaMesa(c.tipoMesa, c.chefeDaRegra, c.adversarioMedroso);
     const antes = { pago: c.pago, mesa: c.mesaIndice, chefe: c.chefeAtual, meta: mesa.metaGloria };
     let maior = 0;
     let guarda = 0;
     while (!mesa.resultado && guarda++ < 200) {
       const mao = mesa.novaMao();
-      // Facilitadores em estudo: ligam os ganchos só nesta mão.
-      const ids = new Set<string>(c.amuletosAtivos.map((a) => a.id));
-      const m = mao as unknown as { regrasEnvido: unknown[]; comparar: typeof mao.comparar; guardaJogadas: boolean };
-      m.regrasEnvido = [regrasNovas(ids, mao.regrasEnvido[0]), mao.regrasEnvido[1]];
-      m.comparar = compararNovo(ids, mao.comparar);
-      m.guardaJogadas = ids.has('mao_no_bolso');
-      // O adversário lê as cartas com a comparação ao contrário (a primeira é a dele).
-      let dele: Mao = mao;
-      if (ids.has('sete_irmaos') || ids.has('cola_de_sapateiro')) {
-        const minha = m.comparar;
-        dele = Object.create(mao) as Mao;
-        Object.defineProperty(dele, 'comparar', { value: (a: Carta, b: Carta) => -minha(b, a) });
-      }
       if (mao.quemDecide === 0) this.prepararMao(mesa);
       let preparou = mao.eventos.length > 0 || mao.quemDecide === 0;
       while (!mao.terminada) {
@@ -482,7 +470,7 @@ export class Jogador {
           }
         } else {
           mao.aplicar(
-            ele(dele, this.rnd, {
+            ele(mao, this.rnd, {
               tentosFaltando: mesa.alvoAdversario - mesa.tentosAdversarioAoVivo,
               progressoDoJogador: mesa.gloria / mesa.metaGloria,
               raiva: mesa.raiva,
@@ -495,7 +483,7 @@ export class Jogador {
       this.contarSanfona(mao);
       this.vistas.push({
         mao, indiceMao: mesa.historico.length, matesRestantes: mesa.mates, matesPorMesa: mesa.matesPorMesa,
-        tentosAdversario: mesa.tentosAdversario, anteriores: mesa.historico.map((h) => h.mao),
+        tentosAdversario: mesa.tentosAdversario, anteriores: mesa.historico.map((h) => h.mao), raiva: mesa.raiva,
       });
       maior = Math.max(maior, mesa.encerrarMao().gloria);
     }
@@ -520,8 +508,6 @@ export class Jogador {
         conta((m) => Number(m.vazas.some((v) => v.cartas[0] && v.cartas[1] && (m.comparar?.(v.cartas[0], v.cartas[1]) ?? 1) === 0))),
         conta((m) => cartasGuardadas(m, 0).length),
         conta((m) => m.vazas.filter((v) => v.vencedor === 0 && v.cartas[0]?.numero === 7 && forca(v.cartas[0]) === 4 && v.cartas[1] && forca(v.cartas[1]) === 10).length),
-        // guardadas além das que sobraram na mão (só a Mão no Bolso)
-        conta((m) => Math.max(0, cartasGuardadas(m, 0).length - m.cartasNaMao(0).length)),
       ],
       ...antes, gloria: mesa.gloria, maos: mesa.historico.length, tentos: mesa.tentosAdversario, maior,
       venceu: mesa.resultado === 'vitoria', pila: c.pila,
@@ -575,10 +561,6 @@ export class Jogador {
         if (sai.length <= mesa.limiteTroca && (sai.length === 1 || mesa.mates > 0)) conjuntos.push(sai);
       }
       let melhor: { sai: Carta[]; ganho: number } | null = null;
-      const balaio = tem('balaio_de_miudas' as IdAmuleto);
-      // Com a Funda, cada miúda multiplica a Gana: o jogador troca de olho nisso (peso 1,2; com 1,5 ele perdia mesas demais).
-      const vale = (m: readonly Carta[]) => this.juiz.mao(m) * (balaio && tem('funda_de_couro') ? 1.2 ** m.filter(miuda).length : 1);
-      const miudas = balaio ? outras.filter(miuda) : [];
       for (const sai of conjuntos) {
         const fica = mao.filter((x) => !sai.includes(x));
         const muda = tem('muda_de_flor') ? this.queCompletaAFlor(fica, outras) : null;
@@ -587,21 +569,16 @@ export class Jogador {
         for (let k = 0; k < n; k++) {
           const nova = [...fica];
           while (nova.length < 3) {
-            const sobra = miudas.filter((y) => !nova.includes(y));
-            const de = sobra.length ? sobra : muda?.length ? muda : outras;
+            const de = muda?.length ? muda : outras;
             const x = de[Math.floor(this.cabeca() * de.length)]!;
             if (!nova.includes(x)) nova.push(x);
           }
-          soma += vale(nova);
+          soma += this.juiz.mao(nova);
         }
-        const ganho = soma / n - (balaio ? vale(mao) : base) - (gratis && sai.length === 1 ? 0 : guarda);
+        const ganho = soma / n - base - (gratis && sai.length === 1 ? 0 : guarda);
         if (ganho > (melhor?.ganho ?? 0)) melhor = { sai, ganho };
       }
       if (!melhor) return;
-      if (balaio) {
-        const m = mesa as unknown as { restoJogador: Carta[] };
-        m.restoJogador = [...m.restoJogador.filter(miuda), ...m.restoJogador.filter((x) => !miuda(x))];
-      }
       mesa.trocarCartas(melhor.sai);
     }
   }
@@ -609,8 +586,9 @@ export class Jogador {
   /** Muda de Flor: as cartas de `de` que podem entrar para completar a flor (nenhuma, se ela não age). */
   private queCompletaAFlor(fica: readonly Carta[], de: readonly Carta[]): Carta[] {
     if (fica.length !== 2) return [];
-    const naipe = fica.find((c) => c.marca !== 'coringa')?.naipe ?? naipeNaFrente(de, fica)[0]?.naipe;
-    return fica.every((c) => c.naipe === naipe || c.marca === 'coringa') ? de.filter((c) => c.naipe === naipe) : [];
+    const cores = this.juiz.regras.coresNaFlor;
+    const naipe = fica.find((c) => c.marca !== 'coringa')?.naipe ?? naipeNaFrente(de, fica, cores)[0]?.naipe;
+    return naipe && fica.every((c) => servePara(c, naipe, cores)) ? de.filter((c) => servePara({ ...c, marca: undefined }, naipe, cores)) : [];
   }
 
   private usarCausosNaMao(mesa: Mesa): void {

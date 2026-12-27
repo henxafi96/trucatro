@@ -15,7 +15,7 @@ import {
   aplicarAmuletos,
   comparadorComAmuletos,
   definicao,
-  forcaComAmuletos,
+  forcaDasMinhas,
   miuda,
   regrasEnvidoDosAmuletos,
 } from './amuletos';
@@ -28,7 +28,6 @@ import {
   MARCAS,
   type Marca,
   carta,
-  compararCartas,
   criarBaralho,
   lastro,
   mesmaCarta,
@@ -58,7 +57,7 @@ import {
 } from './gloria';
 import { type Jogador, type LeituraDaMao, cartaQueVenceuAMao, vazaQueVenceuAMao } from './mao';
 import { type Assento, type EventoDupla, VistaDaDupla } from './mao-dupla';
-import { MAOS_DA_FAMA, Mesa, type OpcoesMesa } from './mesa';
+import { type AjusteDaMao, MAOS_DA_FAMA, Mesa, type OpcoesMesa } from './mesa';
 import { FATOR_META_NEMESIS, type Nemesis, PAGO_DA_VOLTA, PAGO_DO_NEMESIS, escolherNemesis, tentosDaFlor, tentosDaManilha } from './nemesis';
 import type { DadosMesaSolo } from './mesa-solo';
 import { estatisticasBaralho } from './baralho';
@@ -391,6 +390,9 @@ function descreverItem(item: ItemBolicho): string {
   }
 }
 
+/** Quanto da meta o jogador precisa ter feito para o Breve de São Bento salvar a mesa. */
+export const GLORIA_DO_BREVE = 0.75;
+
 export class Corrida {
   pago = 1;
   /** 0 = Peão, 1 = Capataz, 2 = Patrão. */
@@ -536,11 +538,12 @@ export class Corrida {
   infoMesa(indice: number): { tipo: TipoMesa; chefe: IdChefe | null; meta: number; premio: number } {
     const tipo = TIPOS_MESA[indice]!;
     const chefe = this.chefeDaMesa(tipo);
-    const base = metaBase(this.pago, indice, chefe) * (chefe && CHEFES[chefe].nemesis ? FATOR_META_NEMESIS : 1) * fatorDaMeta(this.pessoas, this.pago) * this.regraGeada.fatorMeta * this.fatorMetaDaConta(this.pago);
+    const regra = this.anulaChefe ? null : chefe;
+    const base = metaBase(this.pago, indice, regra) * (regra && CHEFES[regra].nemesis ? FATOR_META_NEMESIS : 1) * fatorDaMeta(this.pessoas, this.pago) * this.regraGeada.fatorMeta * this.fatorMetaDaConta(this.pago);
     return {
       tipo,
       chefe,
-      meta: Math.round(chefe === 'agiota' ? base * 1.25 : base),
+      meta: Math.round(regra === 'agiota' ? base * 1.25 : base),
       premio: this.premioDaMesa(tipo, chefe),
     };
   }
@@ -558,12 +561,25 @@ export class Corrida {
   get mesa(): Mesa | null {
     return this._mesa;
   }
+  /** Cruz Missioneira: a regra especial do chefe não vale. */
+  get anulaChefe(): boolean {
+    // Sentado, vale o que valia ao sentar: perder a Cruz no meio da mesa não muda as regras dela.
+    return this._mesa ? this.cruzSentada : this.temCruz;
+  }
+  private cruzSentada = false;
+  private get temCruz(): boolean {
+    return this.amuletos.some((a) => definicao(a.id).anulaChefe);
+  }
+  /** O chefe da mesa, se a regra dele vale. */
+  get chefeDaRegra(): IdChefe | null {
+    return this.anulaChefe ? null : this.chefeAtual;
+  }
   /** Amuletos que funcionam agora (o Domador desliga o da esquerda). */
   get amuletosAtivos(): AmuletoNaCorrida[] {
-    return this.chefeAtual === 'domador' ? this.amuletos.slice(1) : this.amuletos;
+    return this.chefeAtual === 'domador' && !this.anulaChefe ? this.amuletos.slice(1) : this.amuletos;
   }
   get matesPorMesa(): number {
-    if (this.chefeAtual === 'posteiro') return 1;
+    if (this.chefeDaRegra === 'posteiro') return 1;
     const benf = (this.tem('acude') ? 2 : this.tem('poco_dagua') ? 1 : 0) - this.matesPerdidos;
     return Math.max(0, 3 + benf - this.regraGeada.menosMates) + this.amuletosAtivos.reduce((s, a) => s + (definicao(a.id).matesExtras ?? 0), 0);
   }
@@ -576,7 +592,7 @@ export class Corrida {
   }
   /** Teiniaguá: as cartas do jogador mostram só o naipe. */
   get escondeCartas(): boolean {
-    return this.chefeAtual === 'teiniagua';
+    return this.chefeDaRegra === 'teiniagua';
   }
   get custoTroca(): number {
     if (this.tem('compadre_mascate') && this.trocasNoBolicho === 0) return 0;
@@ -646,6 +662,7 @@ export class Corrida {
    */
   iniciarMesa(semente?: number): Mesa {
     this.sairDaSemente();
+    this._mesa = null;
     if (semente !== undefined) {
       this.aleatorioDeFora = this.aleatorio;
       this.aleatorio = aleatorioComSemente(semente);
@@ -661,6 +678,7 @@ export class Corrida {
 
   /** Senta numa mesa já montada com as `opcoesDaMesa` (a mesa em dupla monta uma para cada jogador). */
   sentar<T extends Mesa>(mesa: T): T {
+    this.cruzSentada = this.temCruz;
     this._mesa = mesa;
     return mesa;
   }
@@ -673,10 +691,11 @@ export class Corrida {
     this.pilaDeMarcas = 0;
     this.multas = 0;
     this.maiorMaoDaMesa = 0;
-    const chefe = this.chefeAtual;
+    const chefe = this.chefeDaRegra;
+    let guardada: Carta | null = null;
     const amuletos = this.amuletosAtivos;
     const tentosAdv = amuletos.map((a) => definicao(a.id).tentosAdversario).filter((f) => !!f);
-    const forcaDe = forcaComAmuletos(amuletos);
+    const forcaDe = forcaDasMinhas(amuletos);
     const tem = (k: keyof DefinicaoAmuleto) => this.temRegra(k, amuletos);
     // Benzedeira de Mão Cheia: todo canto usa o maior nível que você tem.
     let niveis = this.niveis;
@@ -685,6 +704,7 @@ export class Corrida {
       niveis = Object.fromEntries(BENZEDURAS.map((b) => [b, maior]));
     }
     const trocaBaralhos = tem('trocaBaralhos');
+    const meuBaralho = trocaBaralhos ? criarBaralho() : this.baralho;
     /** Mãe-d'Água: cartas que afundaram nesta mesa. */
     const afundadas: Carta[] = [];
     const opcoes: OpcoesMesa = {
@@ -692,7 +712,7 @@ export class Corrida {
       contaEmTeste: this.contaEmTeste,
       trucosAnteriores: this.trucosRecentes,
       niveis,
-      baralhoJogador: trocaBaralhos ? criarBaralho() : this.baralho,
+      baralhoJogador: meuBaralho,
       baralhoAdversario: trocaBaralhos ? this.baralho : undefined,
       trocaGratisPorMao: tem('trocaGratis') ? 1 : 0,
       cartasPorTroca: Math.max(2, ...amuletos.map((a) => definicao(a.id).cartasPorTroca ?? 2)),
@@ -704,7 +724,20 @@ export class Corrida {
         primeiroSempre: tem('adversarioPrimeiro') ? 1 : undefined,
         saci: tem('saci') ? 0 : undefined,
         trucoCorridoCheio: tem('trucoCorridoCheio') ? 0 : undefined,
+        abreComAFraca: tem('adversarioAbreFraco') ? 1 : undefined,
+        semTrucoPara: tem('adversarioSemTruco') ? 1 : undefined,
+        sempreComAPalavra: tem('sempreComAPalavra') ? 0 : undefined,
       },
+      cartaGuardada: tem('guardaCarta') ? () => guardada : undefined,
+      salvar: tem('salvaMesa')
+        ? (alvo) => {
+            const k = this.amuletos.findIndex((a) => definicao(a.id).salvaMesa);
+            const mesa = this._mesa;
+            if (k < 0 || (mesa && mesa.gloria < mesa.metaGloria * GLORIA_DO_BREVE)) return null;
+            const [breve] = this.amuletos.splice(k, 1);
+            return { tentos: Math.floor(alvo / 2), amuleto: definicao(breve!.id).nome };
+          }
+        : undefined,
       mates: this.matesPorMesa,
       matesDeVolta: (mao) => amuletos.reduce((s, a) => s + (definicao(a.id).matesDaMao?.(mao) ?? 0), 0),
       aleatorio: this.aleatorio,
@@ -714,6 +747,8 @@ export class Corrida {
       tentosAdversarioDaMao: (mao, anteriores, tentos = mao.pontos[1]) => tentosAdv.reduce((t, f) => f!(mao, t, anteriores), tentos),
       pontuar: (base, ctx) => {
         for (const a of amuletos) this.pilaDeAmuletos += definicao(a.id).pilaPorMao?.(ctx.mao) ?? 0;
+        // Só o que é do seu baralho volta: carta recebida do adversário não fica.
+        guardada = ctx.mao.cartasNaMao(0).filter((c) => meuBaralho.includes(c)).sort((a, b) => forcaDe(b) - forcaDe(a))[0] ?? null;
         const venceu = ctx.mao.vazas.filter((v) => v.vencedor === 0 && v.cartas[0]).map((v) => v.cartas[0]!);
         this.vazasMiudas += venceu.filter(miuda).length;
         let ajustada = base;
@@ -839,7 +874,7 @@ export class Corrida {
         opcoes.aoDarCartas = ({ indiceMao }) => {
           if ((indiceMao + 1) % 3 !== 0) return;
           return {
-            comparar: (a, b) => compararCartas(a, b, (c) => 15 - forcaDe(c)),
+            comparar: comparadorComAmuletos(amuletos, true),
             aviso: 'Lua cheia! Nesta mão as cartas fracas vencem as fortes.',
           };
         };
@@ -889,6 +924,25 @@ export class Corrida {
       case 'estancieiro':
         if (!trocaBaralhos) opcoes.baralhoAdversario = criarBaralho().filter((c) => !miuda(c));
         break;
+    }
+    const aoDar = [...amuletos]
+      // O Véu escolhe por último, depois de quem troca as cartas do adversário.
+      .sort((a, b) => Number(a.id === 'veu_da_noiva') - Number(b.id === 'veu_da_noiva'))
+      .map((a) => definicao(a.id).aoDarCartas)
+      .filter((f) => !!f);
+    if (aoDar.length) {
+      const doChefe = opcoes.aoDarCartas;
+      opcoes.aoDarCartas = (ctx) => {
+        let ajuste: AjusteDaMao = doChefe?.(ctx) ?? {};
+        const comparar = ajuste.comparar ?? opcoes.comparar;
+        for (const f of aoDar) {
+          const novo = f!({ ...ctx, comparar }, () => this.aleatorio());
+          // Teiniaguá: o aviso não pode dizer as cartas que ela esconde.
+          if (novo?.permuta && chefe === 'teiniagua') novo.aviso = 'Convite do Baile: você trocou uma carta com o adversário.';
+          if (novo) ajuste = { ...ajuste, ...novo, aviso: [ajuste.aviso, novo.aviso].filter(Boolean).join(' ') || undefined };
+        }
+        return ajuste;
+      };
     }
     if (chefe && chefe in TENTOS_DO_NEMESIS) opcoes.tentosIniciaisAdversario = TENTOS_DO_NEMESIS[chefe as IdNemesis];
     if (this.regraGeada.menosTentos) opcoes.alvoAdversario = (opcoes.alvoAdversario ?? 12) - this.regraGeada.menosTentos;
@@ -1003,7 +1057,7 @@ export class Corrida {
     this.mesasVencidas++;
     const premio = this.premioDaMesa(this.tipoMesa, this.chefeAtual);
     const ativos = this.amuletosAtivos;
-    const info = { tentosAdversario: mesa.tentosAdversario, matesSobrando: mesa.mates, matesPorMesa: mesa.matesPorMesa };
+    const info = { tentosAdversario: mesa.tentosAdversario, matesSobrando: mesa.mates, matesPorMesa: mesa.matesPorMesa, chefe: this.chefeAtual && (CHEFES[this.chefeAtual].assombracao ? ('assombracao' as const) : ('patrao' as const)) };
     for (const a of ativos) {
       const def = definicao(a.id);
       this.pilaDeAmuletos += def.pilaPorMesa?.(info) ?? 0;
@@ -1214,7 +1268,7 @@ export class Corrida {
     if (raridade === 'lendario' && (!lendarioLiberado || this.tudoTrancado('lendario'))) raridade = 'epico';
     if (raridade === 'epico' && this.tudoTrancado('epico')) raridade = 'raro';
     let livres = IDS_AMULETOS.filter(
-      (id) => !excluir.has(id) && !this.trancados.includes(id) && (AMULETOS[id].raridade !== 'lendario' || lendarioLiberado),
+      (id) => !(this.emDupla && AMULETOS[id].soSozinho) && !excluir.has(id) && !this.trancados.includes(id) && (AMULETOS[id].raridade !== 'lendario' || lendarioLiberado),
     );
     if (doEstilo) {
       const meus = this.estilos;

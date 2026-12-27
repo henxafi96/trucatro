@@ -1,7 +1,6 @@
 // Contas do jogador virtual: quanto vale um amuleto, uma benzedura, uma mão ou uma carta do baralho.
 // Tudo é medido em Glória relativa: 0,10 quer dizer "10% a mais de Glória por mão".
 
-import { compararNovo, regrasNovas } from './novos';
 import {
   type AmuletoNaCorrida,
   type Benzedura,
@@ -90,6 +89,7 @@ function estadoProjetado(a: AmuletoNaCorrida, mesasFaltando: number, vistas: rea
     case 'galo_de_briga':
       return e + maos * media((v) => (v.mao.cantosVencidos.some((c) => c.jogador === 0 && (c.canto === 'vale_quatro' || c.canto === 'retruco')) ? 1 : 0));
     case 'faixa_de_campeao': return e + (0.5 * 0.6 * mesasFaltando) / 2;
+    case 'fieira_de_dentes': return e + (1.25 * mesasFaltando) / 3 / 2;
     case 'pago_prometido': return e + (0.5 * 1.5 * mesasFaltando) / 2;
     // Amuletos em estudo (novos.ts).
     case 'caderneta_de_versos': return e + maos * media((v) => Number(envidoVencido(v.mao, 0) > 0));
@@ -214,7 +214,7 @@ function cantoDaMao(cartas: readonly Carta[], regras: OpcoesEnvido, tabela: Map<
 export class Juiz {
   private readonly cache = new Map<string, number>();
   private readonly comparar: (a: Carta, b: Carta) => number;
-  private readonly regras: OpcoesEnvido;
+  readonly regras: OpcoesEnvido;
   private readonly tem: (id: IdAmuleto) => boolean;
   private readonly tabela: Map<number, number>;
 
@@ -222,10 +222,11 @@ export class Juiz {
     readonly pesos: Pesos,
     amuletos: readonly AmuletoNaCorrida[],
     private readonly gosto: (mao: readonly Carta[]) => number = () => 0,
+    comparar?: (a: Carta, b: Carta) => number,
   ) {
     const ids = new Set(amuletos.map((a) => a.id));
-    this.comparar = compararNovo(ids, comparadorComAmuletos(amuletos));
-    this.regras = regrasNovas(ids, regrasEnvidoDosAmuletos(amuletos));
+    this.comparar = comparar ?? comparadorComAmuletos(amuletos);
+    this.regras = regrasEnvidoDosAmuletos(amuletos);
     this.tem = (id) => ids.has(id);
     const chave = JSON.stringify(this.regras);
     this.tabela = cantos.get(chave) ?? new Map();

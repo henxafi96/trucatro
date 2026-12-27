@@ -10,15 +10,17 @@ export interface OpcoesEnvido {
   bonusEnvido?: number;
   /** Tentos que a flor vale (padrão 3). Coxonilho e Flor do Pampa. */
   florVale?: number;
-  /** Ganchos de amuletos em estudo (só o simulador liga; desligados por padrão). */
+  /** Bombacha de Gala: quanto sota, cavalo e rei valem no envido (padrão 0). */
   figurasValem?: number;
+  /** Sete-Léguas: o 7 conta como qualquer naipe no envido. */
   seteCoringa?: boolean;
+  /** Poncho de Duas Caras: para a flor, espadas/paus e copas/ouros são um naipe só. */
   coresNaFlor?: boolean;
 }
 
 const VIZINHO: Record<Naipe, Naipe> = { espadas: 'paus', paus: 'espadas', copas: 'ouros', ouros: 'copas' };
 
-function servePara(c: Carta, n: Naipe, vizinhos = false): boolean {
+export function servePara(c: Carta, n: Naipe, vizinhos = false): boolean {
   return c.naipe === n || c.marca === 'coringa' || (vizinhos && VIZINHO[c.naipe] === n);
 }
 
