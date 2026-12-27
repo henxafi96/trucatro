@@ -7,7 +7,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { AMULETOS, type IdAmuleto } from '../../src/regras';
-import type { CorridaJogada, OpcoesJogador } from './jogador';
+import type { CorridaJogada, Espera, OpcoesJogador, UsoDaSanfona } from './jogador';
 import './novos';
 import { media, porcento, rodar, vencidas } from './rodar';
 
@@ -19,7 +19,7 @@ const BUILDS: Record<string, Omit<OpcoesJogador, 'semente'>> = {
   miudeza: { estilo: 'miudeza', baralho: 'miudo', apego: 0.07 },
 };
 
-interface Resumo { semente: number; venceu: boolean; mesas: number; folga: number; maior: number; umaMao: number; finais: string[] }
+interface Resumo { semente: number; venceu: boolean; mesas: number; folga: number; maior: number; umaMao: number; finais: string[]; sanfona?: UsoDaSanfona }
 type Guardado = Record<string, Resumo[]>;
 
 const resumir = (c: CorridaJogada): Resumo => {
@@ -30,16 +30,18 @@ const resumir = (c: CorridaJogada): Resumo => {
     maior: Math.max(...c.mesas.map((m) => m.maior / m.meta)),
     umaMao: media(c.mesas.map((m) => Number(m.venceu && m.maos === 1))),
     finais: c.amuletos.map((a) => a.id),
+    sanfona: c.sanfona,
   };
 };
 
 function pedido(grupo: string): Omit<OpcoesJogador, 'semente'> {
   const [nome = '', ids = ''] = grupo.split(':');
-  const build = BUILDS[nome.replace(/^(casual-|novos-|curta-)+/, '')];
+  const build = BUILDS[nome.replace(/^(casual-|novos-|curta-|agora-|pe-|espera-)+/, '')];
   if (!build) throw new Error(`Build desconhecida: ${nome}`);
   const presente = ids.split('+').filter(Boolean) as IdAmuleto[];
   for (const id of presente) if (!AMULETOS[id]) throw new Error(`Amuleto desconhecido: ${id}`);
-  return { ...build, presente, casual: nome.includes('casual-'), novos: nome.includes('novos-'), ate: nome.includes('curta-') ? 4 : undefined };
+  const espera: Espera | undefined = nome.includes('agora-') ? 'nunca' : nome.includes('espera-') ? 'sempre' : nome.includes('pe-') ? 'pe' : undefined;
+  return { ...build, espera, presente, casual: nome.includes('casual-'), novos: nome.includes('novos-'), ate: nome.includes('curta-') ? 4 : undefined };
 }
 
 async function main() {
@@ -63,6 +65,15 @@ async function main() {
     const maiores = cs.map((c) => c.maior).sort((x, y) => x - y);
     console.log(
       `${b.padEnd(15)} ${(ids || '-').padEnd(44)} Glória/mão ${(100 * (Math.exp(m) - 1)).toFixed(0).padStart(5)}% ±${(100 * erro).toFixed(0).padStart(2)}  vence ${porcento(media(cs.map((c) => Number(c.venceu))))}  mesas ${media(cs.map((c) => c.mesas)).toFixed(1)}  1 mão só ${porcento(media(cs.map((c) => c.umaMao)))}  maior mão/meta ${maiores[Math.floor(maiores.length / 2)]!.toFixed(1)}  n ${cs.length}`,
+    );
+  }
+  // Como a Sanfona foi usada (somando as mãos em que ela estava ativa).
+  for (const { b, ids, cs } of linhas) {
+    if (!ids.includes('sanfona')) continue;
+    const t = (k: keyof UsoDaSanfona) => cs.reduce((s, c) => s + (c.sanfona?.[k] ?? 0), 0);
+    const de = (a: number, x: number) => `${((100 * a) / Math.max(1, x)).toFixed(0)}%`;
+    console.log(
+      `uso ${b.padEnd(15)} ${ids.padEnd(44)} mãos ${t('maos')}  antes ${de(t('antes'), t('maos'))} (vence ${de(t('antesVenceu'), t('antes'))})  depois ${de(t('depois'), t('maos'))} (vence ${de(t('depoisVenceu'), t('depois'))})  adiou ${t('adiou')}: cantou ${de(t('adiouCantou'), t('adiou'))}, outro cantou ${de(t('outroCantou'), t('adiou'))}, flor ${de(t('flor'), t('adiou'))}, sem janela ${de(t('semJanela'), t('adiou'))}, desistiu ${de(t('desistiu'), t('adiou'))}`,
     );
   }
 }

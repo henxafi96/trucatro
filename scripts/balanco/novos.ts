@@ -152,6 +152,26 @@ export const NOVOS: Record<string, AmuletoEmEstudo> = {
 export const IDS_NOVOS = Object.keys(NOVOS) as IdAmuleto[];
 Object.assign(AMULETOS, NOVOS);
 
+/** O primeiro canto de envido da mão saiu depois da primeira vaza (só a Sanfona deixa). */
+export function envidoTardio(m: LeituraDaMao): boolean {
+  let cartas = 0;
+  for (const e of m.eventos) {
+    if (e.tipo === 'jogou') cartas++;
+    else if (e.tipo === 'cantou' && e.canto.includes('envido')) return cartas >= 2;
+  }
+  return false;
+}
+
+// Sanfona Encantada com prêmio: variantes em teste, só de presente (não entram em `ofertarNovos`).
+const premiada = (x: number): AmuletoEmEstudo => ({
+  nome: `Sanfona Encantada (envido tardio ×${n1(x)})`, raridade: 'epico', preco: 12, estilos: ['envido'], envidoQualquerVaza: true,
+  descricao: `Você pode cantar envido em qualquer vaza. Envido vencido depois da primeira vaza dá Gana ×${n1(x)}.`,
+  pontuar: vezes((_, { mao }) => (envidoVencido(mao, 0) && envidoTardio(mao) ? x : 1)),
+});
+/** `sanfona_premiada` é o ponto de partida (×1,5). */
+export const SANFONAS: Record<string, AmuletoEmEstudo> = { sanfona_premiada: premiada(1.5), sanfona_x2: premiada(2), sanfona_x3: premiada(3) };
+Object.assign(AMULETOS, SANFONAS);
+
 const ANTIGOS = [...IDS_AMULETOS];
 /** Põe (ou tira) os amuletos em estudo entre os que o Bolicho oferece neste processo. */
 export function ofertarNovos(sim: boolean): void {
