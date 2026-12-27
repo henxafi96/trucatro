@@ -14,6 +14,13 @@ export interface CampoDeTexto {
   numeros?: boolean;
 }
 
+let fecharAberto: (() => void) | null = null;
+
+/** Tira o formulário da frente como o "Voltar" faria: algo mais urgente apareceu. */
+export function fecharFormulario(): void {
+  fecharAberto?.();
+}
+
 /**
  * Formulário do navegador por cima do jogo: o teclado do celular só abre com um campo de verdade.
  * `aoEnviar` devolve o recado de erro, ou nada se deu certo (aí ele fecha).
@@ -87,7 +94,11 @@ export function abrirFormulario(
     cena.input.enabled = true;
     aoFechar();
   };
-  marca.once('destroy', () => f.remove());
+  fecharAberto = fechar;
+  marca.once('destroy', () => {
+    f.remove();
+    fecharAberto = null;
+  });
   voltar.addEventListener('click', fechar);
   f.addEventListener('keydown', (e) => e.stopPropagation());
   f.addEventListener('submit', (e) => {

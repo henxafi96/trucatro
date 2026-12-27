@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sortearTreino } from '../ia/torre';
 import { PARTIDAS_DE_AVALIACAO, PARTIDAS_POR_DIA_COM_O_MESMO } from '../rankeado/elo';
 import type { FichaDoJogador } from '../rankeado/servidor';
 import { criarRetrato, fundoVersus, mostrarPerfil } from './cena-versus';
@@ -18,13 +19,14 @@ const OFERECE_TORRE_MS = 30_000;
 /** Endereço que abre o jogo direto na sala valendo elo. */
 const linkDoDesafio = (codigo: string) => `${location.origin}${location.pathname}?elo=${codigo}`;
 
-/** Código que veio no link; some do endereço para não entrar de novo ao recarregar. */
+/** Código que veio no link; quem abre a sala é que limpa o endereço. */
 export function codigoDoDesafio(): string | null {
   const codigo = new URLSearchParams(location.search).get('elo');
   if (!codigo) return null;
-  history.replaceState(null, '', location.pathname);
   return /^\d{4}$/.test(codigo) ? codigo : null;
 }
+
+const NAO_ENTROU = 'O outro jogador não entrou. Seguimos procurando.';
 
 const relogio = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const eloDe = (f: { elo: number; jogos: number }) => (f.jogos < PARTIDAS_DE_AVALIACAO ? `${f.elo}, em avaliação` : String(f.elo));
@@ -36,6 +38,8 @@ interface Dados {
   procurar?: boolean;
   /** Veio do link de um amigo. */
   codigo?: string;
+  /** De onde saiu a `partida`: quem veio da fila volta para ela se o outro não entrar. */
+  origem?: 'fila' | 'sala';
 }
 
 /** Partida rápida: truco normal valendo elo, contra quem estiver na fila ou contra um amigo. */
@@ -48,6 +52,8 @@ export class CenaRapida extends Phaser.Scene {
   private vez = 0;
   private cronometro: Phaser.GameObjects.Text | null = null;
   private ofereceu = false;
+  /** Já voltou uma vez para a fila por não ter chegado a tempo; na segunda, para. */
+  private faltei = false;
 
   constructor() {
     super('rapida');
@@ -68,6 +74,11 @@ export class CenaRapida extends Phaser.Scene {
     if (this.tela === 'carregando') void this.carregar();
   }
 
+  /** Na tela de espera (ou voltando a ela): quando aparecer alguém, entra direto. */
+  get aguardando(): boolean {
+    return this.tela === 'espera' || this.tela === 'carregando';
+  }
+
   override update() {
     const e = esperaAtual();
     if (this.tela !== 'espera' || !e) return;
@@ -84,7 +95,7 @@ export class CenaRapida extends Phaser.Scene {
 
   private async carregar() {
     const vez = this.vez;
-    const { partida, procurar, codigo } = this.dados;
+    const { partida, procurar, codigo, origem = esperaAtual()?.tipo } = this.dados;
     this.dados = {};
     this.mostrar('carregando');
     try {
@@ -92,7 +103,11 @@ export class CenaRapida extends Phaser.Scene {
       if (vez !== this.vez) return;
       this.ficha = ficha;
       const aberta = partida ?? ficha.partida;
-      if (aberta) return await this.entrar(aberta);
+      if (aberta) {
+        // Já há partida: a espera acabou, e um aviso atrasado dela não pode reabrir a tela.
+        esperaAtual()?.parar();
+        return await this.entrar(aberta, origem);
+      }
       if (codigo) return await this.entrarNaSala(codigo);
       if (procurar) return this.esperar('fila');
       const e = esperaAtual();
@@ -125,18 +140,28 @@ export class CenaRapida extends Phaser.Scene {
   }
 
   /** Avisa que chegou e espera o outro chegar; com os dois, começa a luta. */
-  private async entrar(partida: string) {
+  private async entrar(partida: string, origem?: 'fila' | 'sala') {
     const vez = this.vez;
     this.mostrar('chegando');
     const vista = await verPartida(partida);
     if (vez !== this.vez) return;
     const rank = new SessaoRank(vista, this.ficha!.canal);
+    // Se a partida ainda estava de pé quando pedimos, chegamos a tempo: quem faltou foi o outro.
+    const cheguei = !vista.fim;
     const conferir = () => {
       if (rank.luta.fim) {
         const cancelada = rank.luta.fim.motivo === 'cancelada';
         rank.fechar();
+        if (cancelada && origem === 'fila' && (cheguei || !this.faltei)) {
+          this.faltei = !cheguei;
+          this.events.off('shutdown', largar);
+          this.esperar('fila');
+          this.mostrar('espera', NAO_ENTROU);
+          return;
+        }
         void this.recarregar(cancelada ? 'O outro jogador não apareceu. Seu elo continua igual.' : 'A partida já tinha acabado.');
       } else if (rank.luta.comecou) {
+        this.faltei = false;
         tocar('chefe');
         this.events.off('shutdown', largar);
         rank.ouvir(null);
@@ -208,7 +233,7 @@ export class CenaRapida extends Phaser.Scene {
     texto(this, xf, topo + (D ? 270 : 238), aviso, 22, this.recado ? PALETA.coloradoEscuro : PALETA.tinta, { fontStyle: this.recado ? 'bold' : 'normal', align: 'center', wordWrap: { width: D ? 470 : 540 } });
 
     let y = topo + (D ? 90 : 350);
-    criarBotao(this, xb, y, 480, 92, 'Procurar adversário', CORES.principal, () => this.esperar('fila'), ['enter']);
+    criarBotao(this, xb, y, 480, 92, 'Procurar adversário', CORES.principal, () => ((this.faltei = false), this.esperar('fila')), ['enter']);
     texto(this, xb, (y += 92), `Contra um amigo também vale elo, até ${PARTIDAS_POR_DIA_COM_O_MESMO} por dia com a mesma pessoa.`, 19, PALETA.cinza, { align: 'center', wordWrap: { width: 470 } });
     criarBotao(this, xb - 123, (y += 78), 234, 76, 'Chamar amigo', CORES.neutro, () => this.esperar('sala'));
     criarBotao(this, xb + 123, y, 234, 76, 'Tenho um código', CORES.neutro, () => this.pedirCodigo());
@@ -228,9 +253,9 @@ export class CenaRapida extends Phaser.Scene {
     if (e.erro) texto(this, cx, y, e.erro, 22, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: 500 } });
     else if (fila && ms > OFERECE_TORRE_MS) {
       this.ofereceu = true;
-      texto(this, cx, y, 'Pouca gente por aqui agora. Quer enfrentar a máquina enquanto espera? Você continua na fila.', 22, PALETA.tinta, { align: 'center', wordWrap: { width: 500 } });
-      criarBotao(this, cx, y + 104, 440, 84, 'Jogar contra a máquina', CORES.principal, () => this.scene.start('torre'), ['enter']);
-    } else if (fila) texto(this, cx, y, 'Deixe o jogo aberto. A partida começa sozinha quando aparecer alguém.', 22, PALETA.cinza, { align: 'center', wordWrap: { width: 500 } });
+      texto(this, cx, y, 'Pouca gente por aqui agora. Quer um jogo rápido contra a máquina enquanto espera? Você continua na fila.', 22, PALETA.tinta, { align: 'center', wordWrap: { width: 500 } });
+      criarBotao(this, cx, y + 104, 440, 84, 'Jogar contra a máquina', CORES.principal, () => this.scene.start('luta', { treino: sortearTreino(Math.random()) }), ['enter']);
+    } else if (fila) texto(this, cx, y, this.recado || 'Deixe o jogo aberto. A partida começa sozinha quando aparecer alguém.', 22, this.recado ? PALETA.coloradoEscuro : PALETA.cinza, { fontStyle: this.recado ? 'bold' : 'normal', align: 'center', wordWrap: { width: 500 } });
     else {
       texto(this, cx, y, 'Na Partida rápida, ele toca em "Tenho um código". Ou mande o convite, que já abre aqui.', 22, PALETA.cinza, { align: 'center', wordWrap: { width: 500 } });
       if (e.codigo) criarBotao(this, cx, y + 104, 440, 84, 'Mandar convite', CORES.principal, () => void this.convidar(e.codigo!), ['enter']);

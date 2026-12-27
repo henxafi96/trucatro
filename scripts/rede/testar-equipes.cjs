@@ -145,6 +145,7 @@ const AJUDANTES = () => {
     const segundo = await nova(1);
     paginas.push(segundo);
     await ate('tela inicial', () => segundo.evaluate(() => window.tela() === 'inicio'));
+    await ate('a arte chegar', () => segundo.evaluate(() => window.trucatro.registry.get('carregado')));
     await segundo.evaluate((n) => window.trucatro.scene.getScenes(true)[0].scene.start('sala-equipes', { n }), N);
     await botao(segundo, 'Entrar com código');
     for (const d of codigo) await botao(segundo, d);
@@ -227,7 +228,7 @@ const AJUDANTES = () => {
           await dormir(500);
           await foto(casa, '11-sem-sinal');
           await p.evaluate(() => 0);
-          await ate('tela inicial de novo', () => p.evaluate(() => window.tela() === 'inicio'));
+          await ate('tela inicial de novo', () => p.evaluate(() => window.tela() === 'inicio' && window.trucatro.registry.get('carregado')));
           await p.evaluate((n) => window.trucatro.scene.getScenes(true)[0].scene.start('sala-equipes', { n }), N);
           await botao(p, `Voltar para a sala ${codigo}`);
           await todosEm('luta-equipes');
@@ -239,7 +240,7 @@ const AJUDANTES = () => {
           voltou = true;
           await casa.reload();
           await ate('convidado nota a queda', () => paginas[1].evaluate(() => !window.resumo().ligada));
-          await ate('tela inicial de novo', () => casa.evaluate(() => window.tela() === 'inicio'));
+          await ate('tela inicial de novo', () => casa.evaluate(() => window.tela() === 'inicio' && window.trucatro.registry.get('carregado')));
           await casa.evaluate((n) => window.trucatro.scene.getScenes(true)[0].scene.start('sala-equipes', { n }), N);
           await botao(casa, `Voltar para a sala ${codigo}`);
           await dormir(600);

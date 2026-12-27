@@ -1,5 +1,6 @@
-// Joga o rankeado com dois navegadores e um servidor local: fila, partida inteira, tempo esgotado,
-// sala com amigo, recuperação de conta e recados. Precisa do Playwright com Chromium.
+// Joga o rankeado com dois navegadores e um servidor local: fila, jogo rápido e aviso de partida,
+// partida inteira, tempo esgotado, sala com amigo, recuperação de conta e recados. Precisa do
+// Playwright com Chromium.
 // Rode com: node scripts/rankeado/testar-rankeado.cjs [pasta das telas]
 const { spawn } = require('node:child_process');
 const { mkdirSync } = require('node:fs');
@@ -28,7 +29,8 @@ const naCena = (p, chave) => ate(p, (c) => window.trucatro?.scene.isActive(c), `
 /** Toca no botão com este texto, procurando de cima para baixo na lista de desenho. */
 const tocar = (p, rotulo) =>
   p.evaluate((r) => {
-    const cena = window.trucatro.scene.getScenes(true)[0];
+    // O recado que o aviso deixa depois de fechar não recebe toque: não conta como tela.
+    const cena = window.trucatro.scene.getScenes(true).filter((c) => c.scene.key !== 'carga' && !(c.scene.key === 'chamada' && !c.painel)).at(-1);
     const achar = (lista) => {
       for (const o of [...lista].reverse()) {
         if (!o.list) continue;
@@ -56,6 +58,148 @@ const jogarSozinho = (p) =>
       if (a.length) c.aplicar(a[Math.floor(Math.random() * a.length)]);
     }, 60);
   });
+
+/** Põe o relógio da espera 31 s atrás e abre o jogo rápido oferecido. */
+async function abrirJogoRapido(p) {
+  await p.evaluate(async () => ((await import('/src/jogo/espera.ts')).esperaAtual().desde -= 31000));
+  await dormir(400);
+  await tocar(p, 'Jogar contra a máquina');
+  await naCena(p, 'luta');
+}
+
+/** Espera a vez no jogo rápido, joga uma carta e devolve como está a mesa. */
+async function lanceNoJogoRapido(p) {
+  const vez = () => {
+    const c = window.trucatro.scene.getScene('luta');
+    return !c.painel && !c.ocupado && c.mao?.quemDecide === c.eu && !c.mao.terminada;
+  };
+  await ate(p, vez, 'vez no jogo rápido');
+  await p.evaluate(() => {
+    const c = window.trucatro.scene.getScene('luta');
+    c.aplicar(c.mao.acoesValidas().find((a) => a.tipo === 'jogar'));
+  });
+  await ate(p, vez, 'vez de novo');
+}
+const mesa = (p) =>
+  p.evaluate(() => {
+    const c = window.trucatro.scene.getScene('luta');
+    return JSON.stringify([c.luta.semente, c.luta.lances, c.mao.cartasNaMao(c.eu), c.luta.placar]);
+  });
+const avisoAberto = (p) => naCena(p, 'chamada');
+const esperando = (p, recado) =>
+  ate(p, (r) => {
+    const c = window.trucatro.scene.getScene('rapida');
+    return window.trucatro.scene.isActive('rapida') && c.tela === 'espera' && (!r || c.recado.includes(r));
+  }, 'de volta à fila', 60000, recado);
+
+/**
+ * A espera com jogo rápido: termina um, recusa um aviso, deixa outro vencer e por fim aceita. Sai com
+ * os dois na luta valendo elo.
+ */
+async function filaEJogoRapido(a, b, foto) {
+  const EM_PE = { width: 390, height: 844 };
+  const DEITADA = { width: 844, height: 390 };
+  const virar = async (p, tela) => {
+    await p.setViewportSize(tela);
+    await dormir(900);
+  };
+  const CHAVE_TORRE = 'trucatro.versus.torre.v1';
+  const torre = JSON.stringify({ andar: 2, quedas: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0], melhor: 2, fichas: 2, luta: { semente: 7, alvo: 12, lances: [] } });
+  await a.evaluate(([k, v]) => localStorage.setItem(k, v), [CHAVE_TORRE, torre]);
+  const torreIgual = async () => {
+    if ((await a.evaluate((k) => localStorage.getItem(k), CHAVE_TORRE)) !== torre) throw new Error('O jogo rápido mexeu na torre.');
+  };
+
+  await tocar(a, 'Procurar adversário');
+  await dormir(1500);
+  await foto(a, '06-fila');
+  await a.evaluate(async () => ((await import('/src/jogo/espera.ts')).esperaAtual().desde -= 31000));
+  await dormir(500);
+  await foto(a, '06b-oferta');
+  await abrirJogoRapido(a);
+  await dormir(1500);
+  await foto(a, '06c-versus-rapido');
+  await dormir(3000);
+  await foto(a, '06d-jogo-rapido');
+  await tocar(a, 'Menu');
+  await dormir(400);
+  await foto(a, '06e-menu-jogo-rapido');
+  await tocar(a, 'Voltar à fila');
+  await esperando(a);
+  await tocar(a, 'Jogar contra a máquina');
+  await naCena(a, 'luta');
+  await jogarSozinho(a);
+  await ate(a, () => !!window.trucatro.scene.getScene('luta').refazerFim, 'fim do jogo rápido', 180000);
+  await a.evaluate(() => clearInterval(window.auto));
+  await dormir(3500);
+  await foto(a, '06f-fim-rapido-em-pe');
+  await virar(a, DEITADA);
+  await dormir(600);
+  await foto(a, '06g-fim-rapido-deitada');
+  await virar(a, EM_PE);
+  await torreIgual();
+  const antes = await a.evaluate(() => window.trucatro.scene.getScene('luta').lutador.id);
+  await tocar(a, 'Jogar outra');
+  await ate(a, (id) => window.trucatro.scene.getScene('luta').lutador.id !== id && !window.trucatro.scene.getScene('luta').refazerFim, 'outro adversário', 15000, antes);
+  console.log('ok  jogo rápido a partir da fila, sem mexer na torre');
+
+  // Recusar: o jogo volta na mesma mão, e o outro volta para a fila.
+  await lanceNoJogoRapido(a);
+  await tocar(b, 'Procurar adversário');
+  await avisoAberto(a);
+  const parada = await mesa(a);
+  await dormir(700);
+  await foto(a, '06h-aviso-em-pe');
+  await virar(a, DEITADA);
+  await foto(a, '06i-aviso-deitada');
+  await tocar(a, 'Agora não');
+  await dormir(900);
+  await foto(a, '06j-recusou');
+  await esperando(b, 'não entrou');
+  await foto(b, '06k-de-volta-a-fila');
+  await dormir(3000);
+  if ((await mesa(a)) !== parada) throw new Error('O jogo não voltou na mesma mão.');
+  if (await a.evaluate(async () => !!(await import('/src/jogo/espera.ts')).esperaAtual())) throw new Error('Recusou e continua na fila.');
+  if (!(await a.evaluate(() => window.trucatro.scene.isActive('luta') && !window.trucatro.scene.isActive('chamada')))) throw new Error('A mesa não voltou.');
+  await virar(a, EM_PE);
+  await foto(a, '06l-mesa-sem-fila');
+  console.log('ok  recusar devolve a mesma mão e o outro volta para a fila');
+
+  // O tempo do aviso acaba sozinho.
+  await tocar(b, 'Cancelar');
+  await ate(b, () => window.trucatro.scene.getScene('rapida').tela === 'menu', 'menu do outro');
+  await tocar(a, 'Menu');
+  await tocar(a, 'Sair do jogo');
+  await ate(a, () => window.trucatro.scene.isActive('rapida') && window.trucatro.scene.getScene('rapida').tela === 'menu', 'menu de quem saiu');
+  await tocar(a, 'Procurar adversário');
+  await abrirJogoRapido(a);
+  await dormir(3500);
+  await tocar(b, 'Procurar adversário');
+  await avisoAberto(a);
+  await a.evaluate(() => (window.trucatro.scene.getScene('chamada').desde -= 26000));
+  await ate(a, () => !window.trucatro.scene.isPaused('luta') && window.trucatro.scene.isActive('luta'), 'mesa de volta pelo tempo');
+  await esperando(b, 'não entrou');
+  console.log('ok  sem resposta, o aviso sai sozinho');
+
+  // Aceitar: os dois vão para a luta valendo elo, mesmo com o menu do jogo rápido aberto.
+  await tocar(b, 'Cancelar');
+  await ate(b, () => window.trucatro.scene.getScene('rapida').tela === 'menu', 'menu do outro');
+  await tocar(a, 'Menu');
+  await tocar(a, 'Sair do jogo');
+  await ate(a, () => window.trucatro.scene.isActive('rapida') && window.trucatro.scene.getScene('rapida').tela === 'menu', 'menu de quem saiu');
+  await tocar(a, 'Procurar adversário');
+  await abrirJogoRapido(a);
+  await lanceNoJogoRapido(a);
+  await tocar(a, 'Menu');
+  await tocar(b, 'Procurar adversário');
+  await avisoAberto(a);
+  await dormir(700);
+  await tocar(a, 'Ir para a partida');
+  await Promise.all([naCena(a, 'luta'), naCena(b, 'luta')]);
+  await ate(a, () => !!window.trucatro.scene.getScene('luta').rank, 'luta valendo elo');
+  await torreIgual();
+  console.log('ok  aceitar leva os dois para a luta valendo elo');
+}
 
 (async () => {
   const processos = [
@@ -105,13 +249,7 @@ const jogarSozinho = (p) =>
     await dormir(200);
     await foto(a, '05-conta');
     await tocar(a, 'Fechar');
-    await tocar(a, 'Procurar adversário');
-    await dormir(1500);
-    await foto(a, '06-fila');
-    await a.evaluate(() => (window.trucatro.scene.getScene('rapida').ofereceu = false));
-    await tocar(b, 'Procurar adversário');
-    await Promise.all([naCena(a, 'luta'), naCena(b, 'luta')]);
-    console.log('ok  a fila juntou os dois');
+    await filaEJogoRapido(a, b, foto);
     await dormir(4500);
     await foto(a, '07-luta-em-pe');
     await foto(b, '08-luta-deitada');
