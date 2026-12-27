@@ -599,6 +599,10 @@ export class Corrida {
     if (this.tem('compadre_mascate') && this.trocasNoBolicho === 0) return 0;
     return Math.max(0, CUSTO_TROCA_BASE + this.regraGeada.maisCustoTroca + this.trocasNoBolicho - (this.tem('mascate_amigo') ? 2 : 0));
   }
+  /** Guardados para cada pila de juros (Cofre de Barro). */
+  get jurosACada(): number {
+    return Math.min(5, ...this.amuletos.map((a) => definicao(a.id).jurosACada ?? 5));
+  }
   /** O jogador já tem esta benfeitoria? */
   tem(b: IdBenfeitoria): boolean {
     return this.benfeitorias.includes(b);
@@ -1036,6 +1040,8 @@ export class Corrida {
     if (!mesa || !mesa.resultado) throw new Error('A mesa não terminou.');
     this.gloriaTotal += mesa.gloria;
     this.trucosRecentes = mesa.trucos.slice(-MAOS_DA_FAMA);
+    // Sorteado ainda com a semente da mesa, para sair igual quando ela é refeita.
+    const causoNovo = this.amuletos.some((a) => definicao(a.id).causoPorMesa) ? this.sortear(IDS_CAUSOS) : null;
     this._mesa = null;
     this.sairDaSemente();
     this.diario.mesas.push({
@@ -1061,14 +1067,19 @@ export class Corrida {
     const info = { tentosAdversario: mesa.tentosAdversario, matesSobrando: mesa.mates, matesPorMesa: mesa.matesPorMesa, chefe: this.chefeAtual && (CHEFES[this.chefeAtual].assombracao ? ('assombracao' as const) : ('patrao' as const)) };
     for (const a of ativos) {
       const def = definicao(a.id);
-      this.pilaDeAmuletos += def.pilaPorMesa?.(info) ?? 0;
+      this.pilaDeAmuletos += def.pilaPorMesa?.(info, a) ?? 0;
       def.aoVencerMesa?.(a, info);
+      if (def.causoPorMesa && causoNovo && this.causos.length < this.maxCausos) this.causos.push(causoNovo);
+      if (def.benzeduraPorChefe && info.chefe) {
+        const alvo = [...BENZEDURAS].sort((x, y) => (this.niveis[x] ?? 1) - (this.niveis[y] ?? 1))[0]!;
+        this.niveis[alvo] = (this.niveis[alvo] ?? 1) + 1;
+      }
     }
     const r: Recompensa = {
       mesa: premio,
       mates: mesa.mates,
       folga: Math.floor(Math.max(0, mesa.alvoAdversario - mesa.tentosAdversario) / 3),
-      juros: Math.min(this.tetoJuros, Math.floor(this.pila / 5)),
+      juros: Math.min(this.tetoJuros, Math.floor(this.pila / this.jurosACada)),
       amuletos: this.pilaDeAmuletos,
       marcas: this.pilaDeMarcas,
       multas: -this.multas,
@@ -1269,7 +1280,7 @@ export class Corrida {
     if (raridade === 'lendario' && (!lendarioLiberado || this.tudoTrancado('lendario'))) raridade = 'epico';
     if (raridade === 'epico' && this.tudoTrancado('epico')) raridade = 'raro';
     let livres = IDS_AMULETOS.filter(
-      (id) => !(this.emDupla && AMULETOS[id].soSozinho) && !excluir.has(id) && !this.trancados.includes(id) && (AMULETOS[id].raridade !== 'lendario' || lendarioLiberado),
+      (id) => !(this.emDupla && AMULETOS[id].soSozinho) && !AMULETOS[id].emTeste && !excluir.has(id) && !this.trancados.includes(id) && (AMULETOS[id].raridade !== 'lendario' || lendarioLiberado),
     );
     if (doEstilo) {
       const meus = this.estilos;
@@ -1367,7 +1378,9 @@ export class Corrida {
     // Vagas de causos e benzeduras: pelo menos MINIMO_DE_CADA de cada, o resto ao acaso.
     let nCausos = MINIMO_DE_CADA;
     for (let i = 0; i < VAGAS_DE_CONSUMIVEIS - 2 * MINIMO_DE_CADA; i++) if (this.aleatorio() < 0.5) nCausos++;
-    const nBenzeduras = VAGAS_DE_CONSUMIVEIS - nCausos;
+    const extra = this.amuletos.some((a) => definicao(a.id).vitrine) ? 1 : 0;
+    const nBenzeduras = VAGAS_DE_CONSUMIVEIS - nCausos + extra;
+    nCausos += extra;
     for (const id of this.sortearDiferentes(IDS_CAUSOS, nCausos)) oferta.push({ tipo: 'causo', id, preco: PRECO_CAUSO });
     for (const alvo of this.sortearDiferentes(BENZEDURAS, nBenzeduras)) {
       oferta.push({ tipo: 'benzedura', alvo, preco: this.precoDaBenzedura(alvo) });

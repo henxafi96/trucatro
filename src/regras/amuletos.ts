@@ -142,7 +142,15 @@ export interface DefinicaoAmuleto {
   /** Teto dos juros (padrão 5). */
   tetoJuros?: number;
   /** Pila a mais ao vencer uma mesa. */
-  pilaPorMesa?: (info: InfoMesaVencida) => number;
+  pilaPorMesa?: (info: InfoMesaVencida, eu: AmuletoNaCorrida) => number;
+  /** Juros: 1 pila a cada tantos guardados (padrão 5). */
+  jurosACada?: number;
+  causoPorMesa?: boolean;
+  benzeduraPorChefe?: boolean;
+  /** Vagas a mais de causos e de benzeduras no Bolicho (uma de cada). */
+  vitrine?: boolean;
+  /** Ainda em avaliação: fica fora do Bolicho. */
+  emTeste?: boolean;
   /** Chamado ao vencer uma mesa (amuletos que crescem). */
   aoVencerMesa?: (eu: AmuletoNaCorrida, info: InfoMesaVencida) => void;
   /** Todo pila ganho nas mesas vem em dobro. */
@@ -445,7 +453,17 @@ export type IdAmuleto =
   | 'cruz_missioneira'
   | 'brasa_do_boitata'
   | 'veu_da_noiva'
-  | 'convite_do_baile';
+  | 'convite_do_baile'
+  | 'frete_do_tropeiro'
+  | 'gado_de_cria'
+  | 'tesouro_enterrado'
+  | 'moeda_de_prata'
+  | 'erveira'
+  | 'cofre_de_barro'
+  | 'chaleira_de_ferro'
+  | 'causo_de_galpao'
+  | 'benzedeira_andarilha'
+  | 'vitrine_de_feira';
 
 export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   cuia_do_vo: {
@@ -1952,6 +1970,101 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
       dele[k] = dada;
       return { aviso: `Convite do Baile: você deu ${nomeCarta(dada)} e recebeu ${nomeCarta(recebida)}.`, permuta: { dada, recebida } };
     },
+  },
+  // ---------- Uso geral (em teste) ----------
+  frete_do_tropeiro: {
+    nome: 'Frete do Tropeiro',
+    descricao: '+2 pila por mesa vencida.',
+    raridade: 'comum',
+    preco: 4,
+    estilos: ['pila'],
+    emTeste: true,
+    pilaPorMesa: () => 2,
+  },
+  gado_de_cria: {
+    nome: 'Gado de Cria',
+    descricao: '+1 pila por mesa vencida, e mais 1 para sempre a cada chefe vencido.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['pila'],
+    emTeste: true,
+    pilaPorMesa: (info, eu) => 1 + (eu.estado ?? 0) + (info.chefe ? 1 : 0),
+    aoVencerMesa: (eu, { chefe }) => {
+      if (chefe) eu.estado = (eu.estado ?? 0) + 1;
+    },
+  },
+  tesouro_enterrado: {
+    nome: 'Tesouro Enterrado',
+    descricao: '+7 pila ao vencer a mesa de um Patrão ou de uma Assombração.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['pila'],
+    emTeste: true,
+    pilaPorMesa: ({ chefe }) => (chefe ? 7 : 0),
+  },
+  moeda_de_prata: {
+    nome: 'Moeda de Prata',
+    descricao: 'Ganha 1 pila por truco aceito que você vence.',
+    raridade: 'comum',
+    preco: 4,
+    estilos: ['pila'],
+    emTeste: true,
+    pilaPorMao: (mao) =>
+      mao.eventos.some((e) => e.tipo === 'pontos' && e.jogador === 0 && e.motivo === 'truco') ? 1 : 0,
+  },
+  erveira: {
+    nome: 'Erveira',
+    descricao: 'Cada mate que sobra na mesa vencida vale mais 2 pila.',
+    raridade: 'comum',
+    preco: 5,
+    estilos: ['pila'],
+    emTeste: true,
+    pilaPorMesa: ({ matesSobrando }) => 2 * matesSobrando,
+  },
+  cofre_de_barro: {
+    nome: 'Cofre de Barro',
+    descricao: 'Os juros rendem 1 pila a cada 3 guardados, em vez de 5.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['pila'],
+    emTeste: true,
+    jurosACada: 3,
+  },
+  chaleira_de_ferro: {
+    nome: 'Chaleira de Ferro',
+    descricao: '+2 mates por mesa.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['pila'],
+    emTeste: true,
+    matesExtras: 2,
+  },
+  causo_de_galpao: {
+    nome: 'Causo de Galpão',
+    descricao: 'Ao vencer uma mesa, você ouve um causo novo, se houver vaga.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['pila'],
+    emTeste: true,
+    causoPorMesa: true,
+  },
+  benzedeira_andarilha: {
+    nome: 'Benzedeira Andarilha',
+    descricao: 'Ao vencer um chefe, a sua benzedura mais fraca sobe 1 nível.',
+    raridade: 'raro',
+    preco: 9,
+    estilos: ['pila'],
+    emTeste: true,
+    benzeduraPorChefe: true,
+  },
+  vitrine_de_feira: {
+    nome: 'Vitrine de Feira',
+    descricao: 'O Bolicho oferece mais 1 causo e 1 benzedura.',
+    raridade: 'comum',
+    preco: 4,
+    estilos: ['pila'],
+    emTeste: true,
+    vitrine: true,
   },
 };
 export const IDS_AMULETOS = Object.keys(AMULETOS) as IdAmuleto[];
