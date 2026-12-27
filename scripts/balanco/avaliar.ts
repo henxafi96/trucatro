@@ -1,6 +1,7 @@
 // Contas do jogador virtual: quanto vale um amuleto, uma benzedura, uma mão ou uma carta do baralho.
 // Tudo é medido em Glória relativa: 0,10 quer dizer "10% a mais de Glória por mão".
 
+import { compararNovo, regrasNovas } from './novos';
 import {
   type AmuletoNaCorrida,
   type Benzedura,
@@ -222,9 +223,9 @@ export class Juiz {
     amuletos: readonly AmuletoNaCorrida[],
     private readonly gosto: (mao: readonly Carta[]) => number = () => 0,
   ) {
-    this.comparar = comparadorComAmuletos(amuletos);
-    this.regras = regrasEnvidoDosAmuletos(amuletos);
     const ids = new Set(amuletos.map((a) => a.id));
+    this.comparar = compararNovo(ids, comparadorComAmuletos(amuletos));
+    this.regras = regrasNovas(ids, regrasEnvidoDosAmuletos(amuletos));
     this.tem = (id) => ids.has(id);
     const chave = JSON.stringify(this.regras);
     this.tabela = cantos.get(chave) ?? new Map();

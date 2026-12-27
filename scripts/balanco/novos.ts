@@ -12,6 +12,8 @@ import {
   envidoVencido,
   miuda,
   raivaDoAdversario,
+  type OpcoesEnvido,
+  forca,
 } from '../../src/regras';
 
 export type AmuletoEmEstudo = DefinicaoAmuleto;
@@ -121,4 +123,43 @@ const ANTIGOS = [...IDS_AMULETOS];
 /** Põe (ou tira) os amuletos em estudo entre os que o Bolicho oferece neste processo. */
 export function ofertarNovos(sim: boolean): void {
   IDS_AMULETOS.splice(0, IDS_AMULETOS.length, ...ANTIGOS, ...(sim ? IDS_NOVOS : []));
+}
+
+// ---------- Facilitadores de build (em estudo, nunca no Bolicho) ----------
+const facilitador = (nome: string, estilo: 'envido' | 'flor' | 'miudeza' | 'parda' | 'truco' | 'manilha', descricao: string): AmuletoEmEstudo => ({
+  nome, raridade: 'incomum', preco: 6, estilos: [estilo], descricao,
+});
+Object.assign(AMULETOS, {
+  bombacha_de_gala: facilitador('Bombacha de Gala', 'envido', 'Sota, cavalo e rei valem 5 no seu envido.'),
+  sete_leguas: facilitador('Sete-Léguas', 'envido', 'Seu 7 conta como qualquer naipe no envido.'),
+  poncho_de_duas_caras: facilitador('Poncho de Duas Caras', 'flor', 'Na sua flor, espadas e paus são um naipe só, e copas e ouros também.'),
+  balaio_de_miudas: facilitador('Balaio de Miúdas', 'miudeza', 'Seu mate puxa primeiro 4, 5 e 6.'),
+  cola_de_sapateiro: facilitador('Cola de Sapateiro', 'parda', 'Sua carta empata com a que está um degrau acima.'),
+  mao_no_bolso: facilitador('Mão no Bolso', 'truco', 'Quando o outro corre, as cartas já jogadas também contam como guardadas.'),
+  sete_irmaos: facilitador('Sete Irmãos', 'manilha', 'Seus 7 de copas e de paus vencem os 3.'),
+} satisfies Record<string, AmuletoEmEstudo>);
+
+export function regrasNovas(ids: ReadonlySet<string>, r: OpcoesEnvido): OpcoesEnvido {
+  return {
+    ...r,
+    ...(ids.has('bombacha_de_gala') && { figurasValem: 5 }),
+    ...(ids.has('sete_leguas') && { seteCoringa: true }),
+    ...(ids.has('poncho_de_duas_caras') && { coresNaFlor: true }),
+  };
+}
+
+type Comparar = (a: Carta, b: Carta) => number;
+/** `a` é a carta do jogador e `b` a do adversário. */
+export function compararNovo(ids: ReadonlySet<string>, base: Comparar): Comparar {
+  let c = base;
+  if (ids.has('sete_irmaos')) {
+    const antes = c;
+    // Logo acima do 3 (força 10): perde só para as manilhas.
+    c = (a, b) => (a.numero === 7 && (a.naipe === 'copas' || a.naipe === 'paus') ? (forca(b) <= 10 ? 1 : -1) : antes(a, b));
+  }
+  if (ids.has('cola_de_sapateiro')) {
+    const antes = c;
+    c = (a, b) => (forca(b) - forca(a) === 1 ? Math.max(0, antes(a, b)) : antes(a, b));
+  }
+  return c;
 }
