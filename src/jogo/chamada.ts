@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { CenaLuta } from './cena-luta';
-import { CORES, LARGURA, abrirPainel, aoGirar, cabecalho, criarBotao, encaixarCamera, texto } from './desenho';
+import { CORES, LARGURA, TOQUE_MIN, abrirPainel, aoGirar, cabecalho, criarBotao, encaixarCamera, texto } from './desenho';
 import { avisar } from './paineis';
 import { PALETA } from './paleta';
 import { naConta } from './servidor';
@@ -54,7 +54,7 @@ export class CenaChamada extends Phaser.Scene {
     this.contagem = cabecalho(this, LARGURA / 2, topo + 250, '', 80, PALETA.coloradoEscuro);
     cont.add(this.contagem);
     cont.add(comToque(criarBotao(this, LARGURA / 2, topo + 372, 460, 96, 'Ir para a partida', CORES.principal, armado(() => this.aceitar()), ['enter'])));
-    cont.add(comToque(criarBotao(this, LARGURA / 2, topo + 486, 460, 80, 'Agora não', CORES.neutro, armado(() => this.recusar()), [])));
+    cont.add(comToque(criarBotao(this, LARGURA / 2, topo + 486, 460, TOQUE_MIN, 'Agora não', CORES.neutro, armado(() => this.recusar()), [])));
     this.update();
     tocar('chefe');
     vibrar([200, 100, 200]);
