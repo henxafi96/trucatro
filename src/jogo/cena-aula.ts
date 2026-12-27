@@ -22,6 +22,7 @@ import { contorno, recorte, tento } from './gravura';
 import { mostrarComoJogar, mostrarListaDeBotoes } from './menu';
 import { PALETA } from './paleta';
 import { naoGuardar } from './salvar';
+import { contarModo } from './uso';
 import { aulasFeitas, marcarAula } from './salvar-aulas';
 import { tocar } from './som';
 import { registrarPainel } from './teclado';
@@ -116,6 +117,7 @@ function mostrarFim(cena: Phaser.Scene, aula: Aula): Phaser.GameObjects.Containe
 function abrirAula(cena: Phaser.Scene, aula: Aula) {
   const andamento = new AulaEmAndamento(aula);
   naoGuardar(andamento.corrida);
+  contarModo('aulas');
   cena.scene.start(aula.noBolicho ? 'aula-bolicho' : 'aula', { andamento });
 }
 

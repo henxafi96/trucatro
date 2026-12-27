@@ -1,4 +1,5 @@
 import type { Banco, JogadorGuardado, NovaPartida, PartidaGuardada, Recado } from './servidor';
+import type { Contagem, ErroDoJogo } from './uso';
 
 /** Banco na memória, com o mesmo comportamento das funções SQL. Só para os testes. */
 export class BancoNaMemoria implements Banco {
@@ -9,6 +10,8 @@ export class BancoNaMemoria implements Banco {
   salas = new Map<string, { dono: string; visto: number }>();
   limites = new Map<string, number>();
   recados: Recado[] = [];
+  contagens: Record<string, number> = {};
+  erros = new Map<string, ErroDoJogo & { vezes: number }>();
 
   async acordar() {}
   async criarJogador(j: JogadorGuardado, chave: string) {
@@ -102,5 +105,15 @@ export class BancoNaMemoria implements Banco {
   }
   async guardarRecado(r: Recado) {
     this.recados.push(r);
+  }
+  async contarUso(contagens: Contagem[]) {
+    for (const [oque, detalhe] of contagens) {
+      const k = `${oque}:${detalhe}`;
+      this.contagens[k] = (this.contagens[k] ?? 0) + 1;
+    }
+  }
+  async anotarErro(assinatura: string, e: ErroDoJogo) {
+    const k = `${assinatura}@${e.versao}`;
+    this.erros.set(k, { ...(this.erros.get(k) ?? e), vezes: (this.erros.get(k)?.vezes ?? 0) + 1 });
   }
 }

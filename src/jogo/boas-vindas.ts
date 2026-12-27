@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { CORES, LARGURA, abrirPainel, criarBotao, texto } from './desenho';
 import { PALETA } from './paleta';
+import { CHAVE_DO_USO } from './uso';
 
 const CHAVE = 'trucatro.boasvindas.v1';
 
@@ -10,7 +11,7 @@ export function primeiraVisita(): boolean {
   try {
     let estado = localStorage.getItem(CHAVE);
     if (!estado) {
-      estado = Object.keys(localStorage).some((k) => k.startsWith('trucatro.')) ? 'vista' : 'pendente';
+      estado = Object.keys(localStorage).some((k) => k.startsWith('trucatro.') && k !== CHAVE_DO_USO) ? 'vista' : 'pendente';
       localStorage.setItem(CHAVE, estado);
     }
     return estado === 'pendente';

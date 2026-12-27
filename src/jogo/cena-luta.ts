@@ -48,6 +48,7 @@ import { comToque } from './toque-iphone';
 import { NOME_CANTO, NOME_MOTIVO } from './textos';
 import { contorno, recorte, tento } from './gravura';
 import { PALETA } from './paleta';
+import { contarModo, contarPrimeira } from './uso';
 
 /** Alturas em pé que acompanham a tela. */
 const altBotaoEmPe = (linhas: number) => (linhas > 1 ? entre(84, 98) : entre(98, 116));
@@ -274,6 +275,9 @@ export class CenaLuta extends Phaser.Scene {
       });
       this.events.once('shutdown', () => s.ouvir(null));
     }
+    // O treino da fila não conta como modo, mas é mesa de verdade.
+    if (!this.treino) contarModo(this.subida ? 'torre' : this.rank ? 'rapida' : 'amigos');
+    contarPrimeira('sentou');
     this.comecar();
   }
 
@@ -1028,6 +1032,7 @@ export class CenaLuta extends Phaser.Scene {
   }
 
   private fimDaLuta() {
+    contarPrimeira('terminou');
     const venci = this.luta.vencedor === this.eu;
     tocar(venci ? 'meta' : 'derrota');
     const placar = this.placarNaTela();

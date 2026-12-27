@@ -40,6 +40,7 @@ import { fundoDaMesa, somDoEvento, tocar } from './som';
 import { atalho, temMouse } from './teclado';
 import { NOME_CANTO, NOME_MOTIVO } from './textos';
 import { comToque } from './toque-iphone';
+import { contarModo, contarPrimeira } from './uso';
 
 /** Onde fica cada coisa. Os lugares da roda vêm de `disposicao`, a mesma da mesa em dupla e em trio. */
 function layout(deitada: boolean, trio: boolean, testa: boolean) {
@@ -173,6 +174,8 @@ export class CenaLutaEquipes extends Phaser.Scene {
       },
     });
     this.events.once('shutdown', () => s.ouvir(null));
+    contarModo('equipes');
+    contarPrimeira('sentou');
     this.comecar();
   }
 
@@ -1086,6 +1089,7 @@ export class CenaLutaEquipes extends Phaser.Scene {
   }
 
   private fimDaLuta() {
+    contarPrimeira('terminou');
     const { luta, minha } = this;
     const venci = luta.vencedor === minha;
     tocar(venci ? 'meta' : 'derrota');

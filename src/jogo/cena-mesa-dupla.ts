@@ -35,6 +35,7 @@ import { avisar } from './paineis';
 import { NOME_CANTO, NOME_MOTIVO } from './textos';
 import { contorno, recorte } from './gravura';
 import { PALETA } from './paleta';
+import { contarModo, contarPrimeira } from './uso';
 
 /** Recados prontos para o parceiro. Os adversários não ouvem. */
 export const RECADOS = ['Tenho carta forte', 'Tô sem nada', 'Deixa comigo', 'Mata essa!', 'Pode trucar!', 'Tenho bom envido'];
@@ -242,6 +243,8 @@ export class CenaMesaDupla extends CenaMesa {
     if (!sessao || !mesa) return irParaATelaDaDupla(this);
     if (this.sessao !== sessao) this.conversa = new Conversa(this);
     this.sessao = sessao;
+    contarModo(this.trio ? 'trio' : 'dupla');
+    contarPrimeira('sentou');
     this.relogioDoAdversario = null;
     this.gloriaExibida = null;
     this.jogadaDaVez = null;
