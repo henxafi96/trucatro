@@ -18,6 +18,11 @@ import {
   type Mesa,
   type OpcoesCorrida,
   TOTAL_PAGOS,
+  type ContextoPontuacao,
+  GLORIA_POR_TENTO,
+  type Mao,
+  type ResumoGloria,
+  raivaDoAdversario,
   aleatorioComSemente,
   carta,
   conferirTrilha,
@@ -32,6 +37,8 @@ import {
   subirUmDegrau,
 } from '../../src/regras';
 import { PERFIS, type PerfilBot, botDaMesa, criarBot } from '../../src/ia/bot';
+import { resolverMao } from '../../src/ia/leitura';
+import { cartasRepetidas, famaDePego, famaDeTrucador, lembrar } from '../../src/ia/memoria';
 import { GANHO_FIXO, Juiz, type MaoVista, type Situacao, amostra, forcaDaSituacao, medirPesos, naipePrincipal, subirNivel } from './avaliar';
 
 export type EstiloDeJogo = 'livre' | 'espadao' | 'envido' | 'flor' | 'blefe' | 'miudeza' | 'figuras' | 'parda' | 'marcas' | 'enxuto';
@@ -85,6 +92,12 @@ export interface OpcoesJogador {
   tirar?: PrecoTirar;
   /** Quanto o estilo enxuto valoriza cada carta tirada. */
   vontadeDeTirar?: number;
+  /** Adversários em teste: raiva que atravessa mesas, fama de trucador e leitura do baralho. */
+  adversario?: { raiva?: 'pago' | 'corrida'; fama?: 'taxa' | 'pego'; baralho?: boolean };
+  /** +1 Gana quando o outro corre e ganharia. */
+  bonusBlefe?: boolean;
+  /** Truca sempre enquanto não tem fama e só com jogo quando tem. */
+  usaAFama?: boolean;
 }
 
 export interface MesaJogada {
@@ -122,6 +135,8 @@ export interface CorridaJogada {
   maos: number;
   flores: number;
   maosVencidas: number;
+  /** Trucos do jogador: cantados, corridos pelo outro, aceitos ou retrucados; raiva somada na hora da resposta. */
+  trucos: { cantou: number; correu: number; raiva: number; comRaiva: number; maosComTruco: number; fama: number; blefes: number };
   /** Cada carta tirada no Bolicho: em que pago, por quanto e com quantas o baralho ficou. */
   tiradas: { pago: number; preco: number; cartas: number }[];
 }
@@ -149,6 +164,18 @@ const GANHO_CAUSO: Record<IdCauso, number> = {
 const MARCA_DO_CAUSO: Partial<Record<IdCauso, Marca>> = {
   ferrador: 'ferro', garimpeiro: 'ouro', padre: 'benta', pedreiro: 'pedra', vidraceiro: 'vidro', mascarado: 'coringa',
 };
+
+/** O outro correu do truco (ou do envido), mas ganharia com as cartas abertas. */
+function foiBlefe(mao: Mao): boolean {
+  let ultimo = '';
+  for (const e of mao.eventos) {
+    if (e.tipo === 'cantou') ultimo = e.canto.includes('flor') ? 'flor' : e.canto.includes('envido') ? 'envido' : 'truco';
+    if (e.tipo !== 'nao_quis' || e.jogador !== 1) continue;
+    if (ultimo === 'truco' && resolverMao(mao, 0, mao.cartasNaMao(1)) === 0) return true;
+    if (ultimo === 'envido' && mao.pontosEnvidoDe(1) > mao.pontosEnvidoDe(0)) return true;
+  }
+  return false;
+}
 
 const multiplica = (id: IdAmuleto) => /Gana ×|×1,05/.test(AMULETOS[id].descricao);
 
@@ -260,6 +287,8 @@ export class Jogador {
     this.julgar();
   }
 
+  trucos = { cantou: 0, correu: 0, raiva: 0, comRaiva: 0, maosComTruco: 0, fama: 0, blefes: 0 };
+
   jogarMesa(): void {
     const c = this.c;
     const o = this.o;
@@ -272,9 +301,30 @@ export class Jogador {
     const ele = botDaMesa(c.tipoMesa, c.chefeAtual, c.adversarioMedroso);
     const antes = { pago: c.pago, mesa: c.mesaIndice, chefe: c.chefeAtual, meta: mesa.metaGloria };
     let maior = 0;
+    const adv = o.adversario ?? {};
+    const passadas = this.vistas.map((v) => v.mao);
+    const doPago = passadas.slice(this.inicioDoPago());
+    if (o.bonusBlefe) {
+      const opcoes = (mesa as unknown as { opcoes: { pontuar?: (b: ResumoGloria, ctx: ContextoPontuacao) => ResumoGloria } }).opcoes;
+      const pontuar = opcoes.pontuar!;
+      opcoes.pontuar = (b, ctx) => {
+        if (!foiBlefe(ctx.mao as Mao)) return pontuar(b, ctx);
+        this.trucos.blefes++;
+        const gana = b.gana + 1;
+        return pontuar({ ...b, gana, gloria: (b.lastro + GLORIA_POR_TENTO * b.tentos) * gana }, ctx);
+      };
+    }
     let guarda = 0;
     while (!mesa.resultado && guarda++ < 200) {
       const mao = mesa.novaMao();
+      const jogadas = [...passadas, ...mesa.historico.map((h) => h.mao)];
+      const lembranca = lembrar(jogadas);
+      const fama = adv.fama === 'pego' ? famaDePego(jogadas) : famaDeTrucador(lembranca);
+      const repetidas = adv.baralho ? cartasRepetidas(lembranca) : undefined;
+      this.trucos.fama += fama;
+      const jogo = o.usaAFama ? criarBot({ ...this.perfil(), ...(fama < 0.35 ? { truco: 0 } : {}) }, { espiada: espia }) : eu;
+      const raivaAgora = () =>
+        adv.raiva ? raivaDoAdversario([...(adv.raiva === 'pago' ? doPago : passadas), ...mesa.historico.map((h) => h.mao), mao]) : mesa.raiva;
       if (mao.quemDecide === 0) this.prepararMao(mesa);
       let preparou = mao.eventos.length > 0 || mao.quemDecide === 0;
       while (!mao.terminada) {
@@ -282,17 +332,30 @@ export class Jogador {
           // Sendo pé, a pessoa toma mate depois de ver a primeira carta do outro.
           if (!preparou) this.prepararMao(mesa);
           preparou = true;
-          mao.aplicar(eu(mao, this.cabeca, { tentosFaltando: 0, progressoDoJogador: 0 }));
+          mao.aplicar(jogo(mao, this.cabeca, { tentosFaltando: 0, progressoDoJogador: 0 }));
         } else {
-          mao.aplicar(
+          const p = mao.pendente;
+          const raiva = raivaAgora();
+          const acao = (
             ele(mao, this.rnd, {
               tentosFaltando: mesa.alvoAdversario - mesa.tentosAdversarioAoVivo,
               progressoDoJogador: mesa.gloria / mesa.metaGloria,
-              raiva: mesa.raiva,
-            }),
+              raiva,
+              fama: adv.fama ? fama : undefined,
+              repetidas,
+            })
           );
+          if (p?.tipo === 'truco') {
+            const t = this.trucos;
+            t.cantou++;
+            t.raiva += raiva;
+            if (raiva) t.comRaiva++;
+            if (acao.tipo === 'nao_quero') t.correu++;
+          }
+          mao.aplicar(acao);
         }
       }
+      if (mao.eventos.some((e) => e.tipo === 'cantou' && e.jogador === 0 && (e.canto === 'truco' || e.canto === 'retruco'))) this.trucos.maosComTruco++;
       this.vistas.push({
         mao, indiceMao: mesa.historico.length, matesRestantes: mesa.mates, matesPorMesa: mesa.matesPorMesa,
         tentosAdversario: mesa.tentosAdversario, anteriores: mesa.historico.map((h) => h.mao),
@@ -304,6 +367,11 @@ export class Jogador {
       ...antes, gloria: mesa.gloria, maos: mesa.historico.length, tentos: mesa.tentosAdversario, maior,
       venceu: mesa.resultado === 'vitoria', pila: c.pila,
     });
+  }
+
+  /** Primeira mão do pago atual, na lista de mãos vistas. */
+  private inicioDoPago(): number {
+    return this.mesas.filter((m) => m.pago < this.c.pago).reduce((s, m) => s + m.maos, 0);
   }
 
   /** O Domador desliga o amuleto da esquerda: põe ali o que faz menos falta. */
@@ -647,6 +715,7 @@ export class Jogador {
       maos: this.vistas.length,
       flores: this.vistas.filter((v) => v.mao.temFlorDe(0)).length,
       tiradas: this.tiradas,
+      trucos: this.trucos,
       maosVencidas: this.vistas.filter((v) => v.mao.vencedor === 0).length,
     };
   }

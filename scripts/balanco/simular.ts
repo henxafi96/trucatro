@@ -74,6 +74,31 @@ const EXPERIMENTOS: Record<string, () => Grupos> = {
     const trancados = amuletosTrancados(progressoNovo());
     return Object.fromEntries([false, true].flatMap((casual) => [[`${casual ? 'casual' : 'bom'} trancado`, { casual, corrida: { trancados } }], [`${casual ? 'casual' : 'bom'} aberto`, { casual }]]));
   },
+  // Quanto a pessoa truca x o jeito do adversário, sempre com o bônus do blefe.
+  truqueiro: () => {
+    const grupos: Grupos = {};
+    const jeitos = { hoje: {}, 'raiva pago': { raiva: 'pago' }, taxa: { fama: 'taxa' }, pego: { fama: 'pego' } } as const;
+    for (const casual of [false, true])
+      for (const [jeito, adversario] of Object.entries(jeitos))
+        for (const [nome, perfil] of Object.entries({ normal: undefined, sempre: { truco: 0 } }))
+          grupos[`${casual ? 'casual' : 'bom'} | ${jeito} | ${nome}`] = { casual, adversario, perfil, bonusBlefe: true };
+    return grupos;
+  },
+  brando: () => {
+    const grupos: Grupos = {};
+    for (const casual of [false, true])
+      for (const [nome, extra] of Object.entries({ normal: {}, sempre: { perfil: { truco: 0 } }, ...(process.env.FORCA ? {} : { 'usa a fama': { usaAFama: true } }) }))
+        grupos[`${casual ? 'casual' : 'bom'} | taxa | ${nome}`] = { casual, adversario: { fama: 'taxa' }, bonusBlefe: true, ...extra };
+    return grupos;
+  },
+  // As builds contra o adversário que lembra. `ADV` é o JSON do adversário em teste.
+  builds: () => {
+    const grupos: Grupos = {};
+    const testes = { taxa: { fama: 'taxa' } } as const;
+    for (const estilo of ['espadao', 'envido', 'flor', 'blefe', 'miudeza'] as const)
+      for (const [nome, adversario] of Object.entries(testes)) grupos[`${estilo} | ${nome}`] = { estilo, adversario, bonusBlefe: true };
+    return grupos;
+  },
   metas: () => ({
     hoje: {},
     'x1,25 em tudo': { metas: [1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25] },
@@ -87,6 +112,13 @@ export interface Resultado {
   corridas: CorridaJogada[];
 }
 
+function resumoTrucos(cs: CorridaJogada[]): string {
+  const soma = (f: (c: CorridaJogada) => number) => cs.reduce((s, c) => s + f(c), 0);
+  const maos = soma((c) => c.maos);
+  const t = soma((c) => c.trucos.cantou);
+  return `truca ${porcento(soma((c) => c.trucos.maosComTruco) / maos)} corre ${porcento(soma((c) => c.trucos.correu) / t)} comRaiva ${porcento(soma((c) => c.trucos.comRaiva) / t)} raiva ${(soma((c) => c.trucos.raiva) / t).toFixed(2)} fama ${(soma((c) => c.trucos.fama) / maos).toFixed(2)} blefes ${porcento(soma((c) => c.trucos.blefes) / maos)}`;
+}
+
 async function main() {
   const [nome = 'estilos', n = '20', arquivo = 'resultado.json', s0 = '1'] = process.argv.slice(2);
   const grupos = EXPERIMENTOS[nome]?.();
@@ -97,7 +129,7 @@ async function main() {
   const saida: Resultado[] = Object.keys(grupos).map((grupo, k) => ({ grupo, corridas: r.slice(k * N, (k + 1) * N) }));
   writeFileSync(arquivo, JSON.stringify(saida));
   for (const { grupo, corridas } of saida) {
-    console.log(grupo.padEnd(24), 'vence', porcento(media(corridas.map((c) => Number(c.venceu)))), ' mesas', media(corridas.map(vencidas)).toFixed(1), ' cartas', media(corridas.map((c) => c.baralho.cartas)).toFixed(1));
+    console.log(grupo.padEnd(24), 'vence', porcento(media(corridas.map((c) => Number(c.venceu)))), ' mesas', media(corridas.map(vencidas)).toFixed(1), ' cartas', media(corridas.map((c) => c.baralho.cartas)).toFixed(1), resumoTrucos(corridas));
   }
 }
 

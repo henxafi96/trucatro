@@ -135,6 +135,8 @@ export interface OpcoesLeitura {
    * a mão verdadeira pesa isso tudo no meio das mãos que ele imagina.
    */
   espiada?: number;
+  /** Cartas repetidas que o bot já viu no baralho do outro. */
+  repetidas?: readonly Carta[];
 }
 
 /** Imagina mãos possíveis para o outro jogador, coerentes com o que já aconteceu na mão. */
@@ -164,7 +166,7 @@ function imaginar(mao: Mao, eu: Jogador, aleatorio: Aleatorio, opcoes: OpcoesLei
     peso,
     virada: temVirada ? cs[0] : undefined,
   });
-  const pool = cartasEscondidas(mao, eu);
+  const pool = [...cartasEscondidas(mao, eu), ...(opcoes.repetidas ?? [])];
   const regras = mao.regrasEnvido[ele];
   const meuEnvido = mao.pontosEnvidoDe(eu);
   const passouDaFlor = jogadas.length > 0 && !sinais.cantouFlor && !mao.semEnvido;

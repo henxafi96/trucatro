@@ -28,10 +28,18 @@ export interface ContextoBot {
   progressoDoJogador?: number;
   /** Raiva do bot nesta mesa (0 a `RAIVA_MAXIMA`): quanto mais correu dos seus cantos, mais aceita. */
   raiva?: number;
+  /** Fama de trucador do jogador (0 a 1): o bot duvida mais dos trucos, paga para ver e retruca mais. */
+  fama?: number;
+  /** Cartas repetidas que o bot já viu no baralho do jogador. */
+  repetidas?: readonly Carta[];
 }
 
 /** Quanto cada nível de raiva baixa a chance que o bot exige para querer envido, flor e truco. */
 export const RAIVA_POR_NIVEL = 0.08;
+/** Com a fama de trucador no máximo, quanto cai a chance que o bot exige para aceitar e para retrucar. */
+export const FORCA_DA_FAMA = Number(process.env.FORCA ?? 1);
+export const PAGA_PARA_VER = 0.2 * FORCA_DA_FAMA;
+export const RETRUCA_MAIS = 0.12 * FORCA_DA_FAMA;
 
 /**
  * Personalidade de um bot. As chances são de 0 a 1 e vêm da "leitura": o bot imagina
@@ -170,8 +178,11 @@ const LEITURA_ENVIDO = 80;
 export type Bot = (mao: Mao, aleatorio?: Aleatorio, contexto?: ContextoBot) => Acao;
 
 /** Cria um bot com a personalidade dada. Ele só olha as próprias cartas e o que já está na mesa. */
-export function criarBot(perfil: PerfilBot, opcoes: OpcoesBot = {}): Bot {
+export function criarBot(base: PerfilBot, opcoes: OpcoesBot = {}): Bot {
   return (mao: Mao, aleatorio: Aleatorio = Math.random, contexto: ContextoBot = {}): Acao => {
+    const fama = contexto.fama ?? 0;
+    const desconfianca = base.desconfianca + (1 - base.desconfianca) * fama * FORCA_DA_FAMA;
+    const perfil = fama ? { ...base, desconfianca, aceita: base.aceita - PAGA_PARA_VER * fama, retruco: base.retruco - RETRUCA_MAIS * fama } : base;
     const eu = mao.quemDecide;
     const acoes = mao.acoesValidas();
     const tem = (canto: Canto) => acoes.some((x) => chaveAcao(x) === `cantar:${canto}`);
@@ -190,6 +201,7 @@ export function criarBot(perfil: PerfilBot, opcoes: OpcoesBot = {}): Bot {
         quantas: perfil.leitura,
         desconfianca: perfil.desconfianca,
         espiada: opcoes.espiada,
+        repetidas: contexto.repetidas,
       }));
     // O envido é barato de pensar: todo bot imagina bastante mãos para ele, e a personalidade
     // fica nos limites de cada um.
@@ -199,6 +211,7 @@ export function criarBot(perfil: PerfilBot, opcoes: OpcoesBot = {}): Bot {
         quantas: Math.max(perfil.leitura, LEITURA_ENVIDO),
         desconfianca: perfil.desconfianca,
         espiada: opcoes.espiada,
+        repetidas: contexto.repetidas,
       }));
     // O jogador está quase na meta: o bot arrisca mais para fechar antes.
     const apertado = (contexto.progressoDoJogador ?? 0) >= 0.75;
