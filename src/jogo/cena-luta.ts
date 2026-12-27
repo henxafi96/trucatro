@@ -7,7 +7,7 @@ import { type Acao, Luta, type Canto, type Carta, type Evento, type Jogador, typ
 import { RETRATOS_DA_TORRE } from '../versus/retratos';
 import type { Subida } from '../versus/torneio';
 import { criarRetrato } from './cena-versus';
-import { fundoFixo } from './cenario';
+import { cabecalhoDaTela, fundoFixo } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
 import {
   ALTURA,
@@ -18,6 +18,7 @@ import {
   SOBRA_X,
   TELA_A,
   TELA_L,
+  TOQUE_MIN,
   abrirPainel,
   aoGirar,
   cabecalho,
@@ -25,6 +26,8 @@ import {
   criarBotao,
   criarCarta,
   criarVerso,
+  encaixarRotulo,
+  entre,
   seloTecla,
   teclasDoRotulo,
   texto,
@@ -46,30 +49,54 @@ import { NOME_CANTO, NOME_MOTIVO } from './textos';
 import { contorno, recorte, tento } from './gravura';
 import { PALETA } from './paleta';
 
-/** Onde fica cada coisa. Em pé: placares lado a lado em cima. Deitada: numa coluna à esquerda. */
-function layoutLuta(deitada: boolean) {
-  if (!deitada) {
-    return {
-      centro: LARGURA / 2,
-      xVaza: (i: number) => 164 + i * 196,
-      monte: { x: 656, y: 420 },
-      yDele: 286,
-      largDele: 86,
-      passoDele: 100,
-      yVazaDele: 456,
-      yVazaMinha: 650,
-      largVaza: 120,
-      yInfo: 772,
-      yMinha: 930,
-      largMinha: 172,
-      passoMinha: 196,
-      vale: { x: 84, y: 256 },
-      yBalao: { eu: 822, ele: 380 },
-      yFlutuar: { eu: 758, ele: 446 },
-      yLigacao: 553,
-      botoes: { x: LARGURA / 2, yEspera: 1160, larg: 640 },
-    };
-  }
+/** Alturas em pé que acompanham a tela. */
+const altBotaoEmPe = (linhas: number) => (linhas > 1 ? entre(84, 98) : entre(98, 116));
+const VAO_BOTOES = 10;
+const PE_DA_TELA = 24;
+
+/**
+ * Em pé, de cima para baixo: placar, atalhos, adversário, vazas, envido, a mão e os botões. A mão
+ * sobe quando os botões pedem duas linhas; a mesa de cima fica parada.
+ */
+function layoutEmPe(linhas: number) {
+  const largMinha = Math.min(209, entre(180, 209));
+  const largDele = Math.min(108, entre(90, 104));
+  const altMinha = largMinha * 1.45;
+  const yDele = entre(398, 428);
+  const botoesAltos = 2 * altBotaoEmPe(2) + VAO_BOTOES;
+  const botoes = linhas > 1 ? botoesAltos : altBotaoEmPe(1);
+  const yMinha = TELA_A - PE_DA_TELA - botoes - 14 - altMinha / 2;
+  const yInfo = yMinha - altMinha / 2 - 38;
+  // As vazas cabem entre o adversário e o envido mesmo com as duas linhas de botões.
+  const topo = yDele + largDele * 0.725 + 6;
+  const fundo = TELA_A - PE_DA_TELA - botoesAltos - 14 - altMinha - 74;
+  const largVaza = Math.min(112, Math.floor((fundo - topo - 18) / 2.9));
+  const meio = (topo + fundo) / 2;
+  return {
+    centro: LARGURA / 2,
+    xVaza: (i: number) => 164 + i * 196,
+    monte: { x: 664, y: meio },
+    yDele,
+    largDele,
+    passoDele: largDele + 8,
+    yVazaDele: meio - largVaza * 0.725 - 9,
+    yVazaMinha: meio + largVaza * 0.725 + 9,
+    largVaza,
+    yInfo,
+    yMinha,
+    largMinha,
+    passoMinha: largMinha + 14,
+    vale: { x: 76, y: entre(248, 262) },
+    yBalao: { eu: yInfo, ele: yDele + 110 },
+    yFlutuar: { eu: yInfo - 40, ele: yDele + 130 },
+    yLigacao: meio,
+    botoes: { x: LARGURA / 2, yEspera: TELA_A - PE_DA_TELA - altBotaoEmPe(1) / 2, larg: 640 },
+  };
+}
+
+/** Onde fica cada coisa. Deitada: placares numa coluna à esquerda. `linhas` é quantas os botões ocupam em pé. */
+function layoutLuta(deitada: boolean, linhas = 1) {
+  if (!deitada) return layoutEmPe(linhas);
   return {
     centro: 648,
     xVaza: (i: number) => 468 + i * 180,
@@ -474,27 +501,35 @@ export class CenaLuta extends Phaser.Scene {
   private desenhar() {
     if (!this.mao) return;
     this.camada.removeAll(true);
-    const { L, mao } = this;
+    const { mao } = this;
     const D = PAISAGEM;
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => {
       this.camada.add(o);
       return o;
     };
+    // Os botões vêm antes: em pé, a altura da mão depende de quantos são.
+    const vezMinha = !this.ocupado && !this.painel && !mao.terminada && mao.quemDecide === this.eu && !this.acabouSala;
+    const acoes = vezMinha ? mao.acoesValidas() : [];
+    const botoes = this.botoesDe(acoes);
+    this.L = layoutLuta(D, botoes.length > 4 ? 2 : 1);
+    const { L } = this;
     this.desenharPlacar(add);
 
     if (mao.nivelTruco > 1) {
       const gv = add(this.add.graphics());
-      recorte(gv, CORES.colorado, L.vale.x - 52, L.vale.y - 20, 104, 40);
-      contorno(gv, 2, CORES.papel, L.vale.x - 52, L.vale.y - 20, 104, 40);
-      add(texto(this, L.vale.x, L.vale.y, `vale ${mao.nivelTruco}`, 22, PALETA.papel, { fontStyle: 'bold' }));
+      const [lv, av] = D ? [104, 40] : [128, 56];
+      recorte(gv, CORES.colorado, L.vale.x - lv / 2, L.vale.y - av / 2, lv, av);
+      contorno(gv, 2, CORES.papel, L.vale.x - lv / 2, L.vale.y - av / 2, lv, av);
+      add(texto(this, L.vale.x, L.vale.y, `vale ${mao.nivelTruco}`, D ? 22 : 28, PALETA.papel, { fontStyle: 'bold' }));
     }
 
     // Monte e cartas do adversário.
-    for (let k = 0; k < 3; k++) add(criarVerso(this, L.monte.x - k * 2, L.monte.y - k * 3, 62).setAngle(k * 3 - 3));
+    for (let k = 0; k < 3; k++) add(criarVerso(this, L.monte.x - k * 2, L.monte.y - k * 3, D ? 62 : 66).setAngle(k * 3 - 3));
     const novas: typeof this.posicoes = new Map();
     const dele = mao.cartasNaMao(this.ele);
     dele.forEach((c, i) => {
-      const x = L.centro + (i - (dele.length - 1) / 2) * L.passoDele;
+      // Em pé, as cartas dele encostam à direita do retrato e do nome.
+      const x = D ? L.centro + (i - (dele.length - 1) / 2) * L.passoDele : LARGURA - 16 - L.largDele / 2 - (dele.length - 1 - i) * L.passoDele;
       const verso = add(criarVerso(this, x, L.yDele, L.largDele));
       novas.set(c, { x, y: L.yDele, escala: L.largDele / 120, dele: true });
       if (this.distribuindo) this.voarDoMonte(verso, x, L.yDele, (mao.mao === this.ele ? 2 * i : 2 * i + 1) * TEMPO_DAR);
@@ -504,9 +539,12 @@ export class CenaLuta extends Phaser.Scene {
 
     // Informações e mão do jogador.
     const info = mao.temFlorDe(this.eu) ? `Você tem flor (${mao.pontosFlorDe(this.eu)})` : `Seu envido: ${mao.pontosEnvidoDe(this.eu)}`;
-    add(texto(this, L.centro, L.yInfo, `${info}  ·  ${mao.mao === this.eu ? 'você' : this.nomes.curto} é mão`, 21, PALETA.cinzaClaro));
-    const vezMinha = !this.ocupado && !this.painel && !mao.terminada && mao.quemDecide === this.eu && !this.acabouSala;
-    const acoes = vezMinha ? mao.acoesValidas() : [];
+    const quemE = `${mao.mao === this.eu ? 'você' : this.nomes.curto} é mão`;
+    if (D) add(texto(this, L.centro, L.yInfo, `${info}  ·  ${quemE}`, 21, PALETA.cinzaClaro));
+    else {
+      add(texto(this, L.centro, L.yInfo - 16, quemE[0]!.toUpperCase() + quemE.slice(1), 28, PALETA.papel, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 6 }));
+      add(texto(this, L.centro, L.yInfo + 18, info, 28, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 6 }));
+    }
     const podeJogar = new Set(acoes.filter((a) => a.tipo === 'jogar').map(chaveAcao));
     const minhas = mao.cartasNaMao(this.eu);
     minhas.forEach((c, i) => {
@@ -530,7 +568,7 @@ export class CenaLuta extends Phaser.Scene {
       if (temMouse()) carta.add(seloTecla(this, lm / 2 + 10, -lm * 0.725 - 10, tecla));
     });
     this.posicoes = novas;
-    this.desenharBotoes(add, acoes, vezMinha);
+    this.desenharBotoes(add, botoes, vezMinha);
     this.desenharLigacao(add);
 
     const atalhos = [
@@ -539,19 +577,18 @@ export class CenaLuta extends Phaser.Scene {
       ...(this.contraGente ? [{ rotulo: 'Falar', desenho: 'causo' as const, cor: CORES.principal, tecla: 'c', acao: () => this.escolherFala() }] : []),
     ];
     atalhos.forEach((a, i) => {
-      // Em pé, "Falar" fica perto do polegar, ao lado das cartas.
-      const { x, y } = D ? { x: 46 + i * 80, y: 610 } : i === 2 ? { x: LARGURA - 50, y: 748 } : { x: LARGURA - 120 + i * 70, y: 262 };
-      add(
-        criarAtalho(this, x, y, a.rotulo, a.desenho, a.cor, () => {
-          if (!this.painel) a.acao();
-        }, a.tecla),
-      );
+      const { x, y } = D ? { x: 46 + i * 80, y: 610 } : { x: LARGURA - 58 - (atalhos.length - 1 - i) * 112, y: L.vale.y };
+      const botao = criarAtalho(this, 0, 0, a.rotulo, a.desenho, a.cor, () => {
+        if (!this.painel) a.acao();
+      }, a.tecla);
+      // O atalho padrão é pequeno para o dedo: cresce aqui, com a legenda junto.
+      add(this.add.container(x, y, [botao]).setScale(D ? 1.2 : 1.5));
     });
   }
 
   /** Os dois frente a frente: retrato, nome e a barra de 12 tentos de cada um. */
   private desenharPlacar(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T) {
-    const D = PAISAGEM;
+    if (!PAISAGEM) return this.desenharPlacarEmPe(add);
     const placar = this.placarNaTela();
     const alvo = this.luta.partida.alvo;
     const nome = { eu: carregarPerfil().nome || 'Você', ele: this.nomes.curto };
@@ -560,33 +597,55 @@ export class CenaLuta extends Phaser.Scene {
     for (const l of ['eu', 'ele'] as Lado[]) {
       const pts = Math.min(alvo, placar[l]);
       const cor = l === 'eu' ? CORES.papel : CORES.colorado;
-      const espelho = !D && l === 'ele';
-      const px = D ? 56 : l === 'eu' ? 54 : LARGURA - 54;
-      const py = D ? (l === 'ele' ? 142 : 322) : 54;
-      const r = D ? 38 : 40;
-      add(criarRetrato(this, this.retratoDe(l), px, py, r, vez === l ? CORES.colorado : CORES.papel));
-      const larg = D ? 262 : 226;
-      const x0 = D ? 18 : l === 'eu' ? 104 : LARGURA - 104 - larg;
-      const yBarra = D ? py + 50 : 56;
-      add(texto(this, D ? 106 : espelho ? x0 + larg : x0, D ? py - 16 : 28, nome[l], nome[l].length > 11 ? 20 : 24, PALETA.papel, { fontStyle: 'bold' }).setOrigin(espelho ? 1 : 0, 0.5));
-      // Um gomo por tento; em pé, as duas barras crescem de fora para o meio.
-      const gomo = larg / alvo;
-      for (let i = 0; i < alvo; i++) {
-        const x = espelho ? x0 + larg - (i + 1) * gomo : x0 + i * gomo;
-        tento(g, x + gomo / 2, yBarra + 11, Math.min(11, gomo * 0.55), i < pts, true, cor);
-      }
-      add(cabecalho(this, D ? 280 : LARGURA / 2 + (l === 'eu' ? -8 : 8), D ? py - 8 : 116, String(pts), D ? 46 : 54, PALETA.papel).setOrigin(D || l === 'eu' ? 1 : 0, 0.5));
+      const py = l === 'ele' ? 142 : 322;
+      add(criarRetrato(this, this.retratoDe(l), 56, py, 38, vez === l ? CORES.colorado : CORES.papel));
+      add(texto(this, 106, py - 16, nome[l], nome[l].length > 11 ? 20 : 24, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+      // Um gomo por tento.
+      const gomo = 262 / alvo;
+      for (let i = 0; i < alvo; i++) tento(g, 18 + i * gomo + gomo / 2, py + 61, Math.min(11, gomo * 0.55), i < pts, true, cor);
+      add(cabecalho(this, 280, py - 8, String(pts), 46, PALETA.papel).setOrigin(1, 0.5));
     }
-    if (!D) g.fillStyle(CORES.papel).fillCircle(LARGURA / 2, 108, 3).fillCircle(LARGURA / 2, 124, 3);
-    let onde: string;
+    add(texto(this, 18, 36, this.ondeEstou(), 20, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    add(criarBotao(this, 236, 454, 112, 60, 'Menu', CORES.neutro, () => this.abrirMenu()));
+    add(texto(this, 18, 454, `Até ${alvo} tentos`, 19, PALETA.cinzaClaro).setOrigin(0, 0.5));
+  }
+
+  private ondeEstou(): string {
     if (this.sessao) {
       const v = this.sessao.duelo.vitorias;
-      onde = `Sala ${this.sessao.sala.codigo}${v[0] + v[1] ? `  ·  lutas ${v[this.eu]} × ${v[this.ele]}` : ''}`;
-    } else if (this.rank) onde = this.rank.luta.vale ? `Valendo elo  ·  ${this.nomes.curto}: ${this.rank.luta.adversario.elo}` : 'Partida sem valer elo';
-    else onde = `${this.treino ? 'Jogo rápido' : `Torre  ·  andar ${this.andar + 1} de ${TORRE.length}`}${esperaAtual() ? '  ·  na fila' : ''}`;
-    add(texto(this, D ? 18 : 30, D ? 36 : 150, onde, 20, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    add(criarBotao(this, D ? 236 : LARGURA - 70, D ? 454 : 150, 112, 52, 'Menu', CORES.neutro, () => this.abrirMenu()));
-    if (D) add(texto(this, 18, 454, `Até ${alvo} tentos`, 19, PALETA.cinzaClaro).setOrigin(0, 0.5));
+      return `Sala ${this.sessao.sala.codigo}${v[0] + v[1] ? `  ·  lutas ${v[this.eu]} × ${v[this.ele]}` : ''}`;
+    }
+    if (this.rank) return this.rank.luta.vale ? `Valendo elo  ·  ${this.nomes.curto}: ${this.rank.luta.adversario.elo}` : 'Partida sem valer elo';
+    return `${this.treino ? 'Jogo rápido' : `Torre  ·  andar ${this.andar + 1} de ${TORRE.length}`}${esperaAtual() ? '  ·  na fila' : ''}`;
+  }
+
+  /** Em pé: onde estou e o Menu, uma linha de tentos para cada um e o adversário junto das cartas. */
+  private desenharPlacarEmPe(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T) {
+    const { L } = this;
+    const placar = this.placarNaTela();
+    const alvo = this.luta.partida.alvo;
+    const nome = { eu: carregarPerfil().nome || 'Você', ele: this.nomes.curto };
+    const vez = this.mao.terminada ? null : this.mao.quemDecide === this.eu ? 'eu' : 'ele';
+    const g = add(this.add.graphics());
+    cabecalhoDaTela(g, -SOBRA_X, LARG_FUNDO, 204);
+    add(texto(this, 24, 50, this.ondeEstou(), 27, PALETA.papel, { fontStyle: 'bold', wordWrap: { width: 510 } }).setOrigin(0, 0.5));
+    add(criarBotao(this, LARGURA - 88, 50, 152, TOQUE_MIN, 'Menu', CORES.neutro, () => this.abrirMenu()));
+    (['eu', 'ele'] as Lado[]).forEach((l, i) => {
+      const y = 126 + i * 48;
+      const pts = Math.min(alvo, placar[l]);
+      // A marca colorada diz de quem é a vez.
+      if (vez === l) g.fillStyle(CORES.colorado).fillRect(6, y - 18, 10, 36);
+      const t = add(texto(this, 24, y, nome[l], 28, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+      encaixarRotulo(t, 226, 48);
+      const gomo = 360 / alvo;
+      for (let k = 0; k < alvo; k++) tento(g, 262 + k * gomo + gomo / 2, y, Math.min(13, gomo * 0.55), k < pts, true, l === 'eu' ? CORES.papel : CORES.colorado);
+      add(cabecalho(this, LARGURA - 20, y, String(pts), 46, PALETA.papel).setOrigin(1, 0.5));
+    });
+    const r = entre(54, 62);
+    add(criarRetrato(this, this.retratoDe('ele'), 20 + r, L.yDele, r, vez === 'ele' ? CORES.colorado : CORES.papel));
+    const x = 20 + 2 * r + 16;
+    const t = add(texto(this, x, L.yDele, nome.ele, 30, PALETA.papel, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 6 }).setOrigin(0, 0.5));
+    encaixarRotulo(t, LARGURA - 16 - 3 * L.passoDele - x, 60);
   }
 
   /** O placar da mão que está na tela (o outro aparelho pode já ter seguido em frente). */
@@ -634,7 +693,7 @@ export class CenaLuta extends Phaser.Scene {
       if (!resolvida) return;
       const marca = vaza.vencedor === null ? 'parda' : vaza.vencedor === this.eu ? 'sua' : this.nomes.do;
       const cor = vaza.vencedor === null ? PALETA.cinzaClaro : vaza.vencedor === this.eu ? PALETA.papel : PALETA.coloradoClaro;
-      const rotulo = add(texto(this, x, (L.yVazaDele + L.yVazaMinha) / 2, marca, marca.length > 13 ? 16 : 20, cor, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
+      const rotulo = add(texto(this, x, (L.yVazaDele + L.yVazaMinha) / 2, marca, PAISAGEM ? (marca.length > 13 ? 18 : 20) : marca.length > 13 ? 22 : 26, cor, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
       if (nova) {
         rotulo.setScale(0);
         this.animacao.destacar(rotulo, { scale: 1 }, { delay: 350, duration: 220, ease: 'Back.easeOut' });
@@ -643,8 +702,8 @@ export class CenaLuta extends Phaser.Scene {
     this.vazasDestacadas = mao.vazas.filter((v) => v.vencedor !== undefined).length;
   }
 
-  private desenharBotoes(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, acoes: Acao[], vezMinha: boolean) {
-    const { L, mao } = this;
+  private botoesDe(acoes: Acao[]) {
+    const { mao } = this;
     const lista = acoes.filter((a) => a.tipo !== 'jogar');
     type Botao = { rotulo: string; cor: number; acao: () => void };
     const botaoDe = (a: Acao): Botao => ({
@@ -664,7 +723,14 @@ export class CenaLuta extends Phaser.Scene {
       botoes = lista.filter((a) => !ehEnvido(a)).map(botaoDe);
       botoes.splice(lista.findIndex(ehEnvido), 0, { rotulo: 'Envido…', cor: CORES.neutro, acao: () => ((this.envidoAberto = true), this.desenhar()) });
     } else botoes = lista.map(botaoDe);
+    return botoes;
+  }
 
+  private desenharBotoes(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, botoes: { rotulo: string; cor: number; acao: () => void }[], vezMinha: boolean) {
+    const { L, mao } = this;
+    const linhas = botoes.length > 4 ? 2 : 1;
+    const porLinha = Math.ceil(botoes.length / linhas);
+    const alt = altBotaoEmPe(linhas);
     botoes.forEach((b, i) => {
       const teclas = [...new Set([TECLAS_BOTOES[i]!, ...teclasDoRotulo(b.rotulo)])];
       if (PAISAGEM) {
@@ -672,14 +738,17 @@ export class CenaLuta extends Phaser.Scene {
         const y0 = TELA_A / 2 - ((botoes.length - 1) * passo) / 2;
         add(comToque(criarBotao(this, L.botoes.x, y0 + i * passo, 250, Math.min(72, passo - 10), b.rotulo, b.cor, b.acao, teclas)));
       } else {
-        const lin = Math.floor(i / 4);
-        const naLinha = Math.min(4, botoes.length - lin * 4);
-        add(comToque(criarBotao(this, LARGURA / 2 + ((i % 4) - (naLinha - 1) / 2) * 172, 1120 + lin * 96, 160, 78, b.rotulo, b.cor, b.acao, teclas)));
+        const lin = Math.floor(i / porLinha);
+        const naLinha = Math.min(porLinha, botoes.length - lin * porLinha);
+        const larg = (LARGURA - 32 - VAO_BOTOES * (porLinha - 1)) / porLinha;
+        const x = LARGURA / 2 + ((i % porLinha) - (naLinha - 1) / 2) * (larg + VAO_BOTOES);
+        const y = TELA_A - PE_DA_TELA - (linhas - lin) * (alt + VAO_BOTOES) + VAO_BOTOES + alt / 2;
+        add(comToque(criarBotao(this, x, y, larg, alt, b.rotulo, b.cor, b.acao, teclas)));
       }
     });
     if (!botoes.length && !mao.terminada && !vezMinha && mao.quemDecide === this.ele) {
       const espera = this.contraGente ? `Vez ${this.nomes.do}...` : `${this.nomes.o} está pensando...`;
-      add(texto(this, L.botoes.x, L.botoes.yEspera, espera, PAISAGEM ? 22 : 24, PAISAGEM ? PALETA.cinzaClaro : PALETA.tinta, { fontStyle: PAISAGEM ? 'normal' : 'bold', align: 'center', wordWrap: { width: L.botoes.larg } }));
+      add(texto(this, L.botoes.x, L.botoes.yEspera, espera, PAISAGEM ? 22 : 30, PAISAGEM ? PALETA.cinzaClaro : PALETA.tinta, { fontStyle: PAISAGEM ? 'normal' : 'bold', align: 'center', wordWrap: { width: L.botoes.larg } }));
     }
   }
 
@@ -688,10 +757,11 @@ export class CenaLuta extends Phaser.Scene {
     const s = this.sessao;
     const falta = this.rank ? (this.rank.semSinal ? 'Sem sinal. Tentando de novo...' : this.rank.recusa) : s && s.sala.estado !== 'ligada' && !this.acabouSala ? `Sem sinal ${this.nomes.do}. Religando...` : null;
     if (!falta) return;
-    const t = texto(this, this.L.centro, this.L.yLigacao, falta, 24, PALETA.papel, { fontStyle: 'bold' });
+    const t = texto(this, this.L.centro, this.L.yLigacao, falta, PAISAGEM ? 24 : 28, PALETA.papel, { fontStyle: 'bold', align: 'center', wordWrap: { width: 600 } });
     const g = add(this.add.graphics());
-    recorte(g, CORES.tinta, t.x - t.width / 2 - 24, t.y - 28, t.width + 48, 56);
-    contorno(g, 2, CORES.papel, t.x - t.width / 2 - 24, t.y - 28, t.width + 48, 56);
+    const h = t.height + 20;
+    recorte(g, CORES.tinta, t.x - t.width / 2 - 24, t.y - h / 2, t.width + 48, h);
+    contorno(g, 2, CORES.papel, t.x - t.width / 2 - 24, t.y - h / 2, t.width + 48, h);
     add(t);
   }
 
@@ -757,9 +827,9 @@ export class CenaLuta extends Phaser.Scene {
     const ehFlor = motivo !== 'envido';
     const empate = d.eu === d.ele ? `empate: leva ${venceu === 'eu' ? 'você' : this.nomes.curto}, que é mão` : '';
     const yP = empate ? 0 : 14;
-    const tTitulo = texto(this, 0, yP - 44, ehFlor ? 'Flor' : 'Envido', 18, PALETA.cinza, { fontStyle: 'bold' });
+    const tTitulo = texto(this, 0, yP - 44, ehFlor ? 'Flor' : 'Envido', 22, PALETA.cinza, { fontStyle: 'bold' });
     const tPlacar = texto(this, 0, yP, `Você ${d.eu}  ×  ${d.ele} ${this.nomes.curto}`, 38, PALETA.tinta, { fontStyle: 'bold' });
-    const tEmpate = texto(this, 0, 42, empate, 18, PALETA.cinza);
+    const tEmpate = texto(this, 0, 42, empate, 22, PALETA.cinza);
     const larg = Math.max(tPlacar.width, tEmpate.width) + 64;
     const alt = empate ? 150 : 116;
     const g = this.add.graphics();
@@ -853,7 +923,7 @@ export class CenaLuta extends Phaser.Scene {
 
     // Contra um amigo, carta que não foi jogada fica escondida: o blefe é segredo de quem blefou.
     const yc = topo + 270;
-    cont.add(texto(this, LARGURA / 2, yc - 88, `Cartas ${nomes.do}`, 18, PALETA.cinza, { fontStyle: 'bold' }));
+    cont.add(texto(this, LARGURA / 2, yc - 88, `Cartas ${nomes.do}`, 22, PALETA.cinza, { fontStyle: 'bold' }));
     const jogadas = mao.vazas.map((v) => v.cartas[this.ele]);
     mao.cartasIniciais[this.ele].forEach((c, i) => {
       const x = LARGURA / 2 + (i - 1) * 112;
@@ -865,7 +935,7 @@ export class CenaLuta extends Phaser.Scene {
     cont.add(cabecalho(this, LARGURA / 2, topo + 420, `${Math.min(alvo, placar.eu)}  ×  ${Math.min(alvo, placar.ele)}`, 68, PALETA.tinta));
     cont.add(texto(this, LARGURA / 2 - 110, topo + 420, 'Você', 24, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(1, 0.5));
     cont.add(texto(this, LARGURA / 2 + 110, topo + 420, nomes.curto, 24, PALETA.coloradoEscuro, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    cont.add(texto(this, LARGURA / 2, topo + 470, `até ${alvo} tentos`, 19, PALETA.cinza));
+    cont.add(texto(this, LARGURA / 2, topo + 470, `até ${alvo} tentos`, 22, PALETA.cinza));
     cont.add(criarBotao(this, LARGURA / 2, topo + alt - 80, 300, 86, 'Continuar', CORES.principal, () => this.continuar()));
   }
 
@@ -928,7 +998,7 @@ export class CenaLuta extends Phaser.Scene {
     const { cont, topo } = this.abrir(1000);
     cont.add(cabecalho(this, LARGURA / 2, topo + 60, 'Histórico da mão', 40, PALETA.tinta));
     cont.add(texto(this, 70, topo + 120, linhas.slice(-22).join('\n') || 'Nada ainda.', 22, PALETA.tinta, { lineSpacing: 4, wordWrap: { width: LARGURA - 140 } }).setOrigin(0, 0));
-    cont.add(criarBotao(this, LARGURA / 2, topo + 920, 240, 76, 'Fechar', CORES.neutro, () => (this.fecharPainel(), this.desenhar())));
+    cont.add(criarBotao(this, LARGURA / 2, topo + 920, 240, TOQUE_MIN, 'Fechar', CORES.neutro, () => (this.fecharPainel(), this.desenhar())));
   }
 
   // ---------- Fim ----------
@@ -1062,7 +1132,11 @@ export class CenaLuta extends Phaser.Scene {
       frase: limite || (venci ? 'Bora outra?' : 'Vai deixar assim?'),
       botao: { rotulo: 'Procurar outra', cor: CORES.principal, aoTocar: () => this.scene.start('rapida', { procurar: true }) },
     });
-    this.painel.add(criarBotao(this, 84, 40, 136, 54, 'Sair', CORES.neutro, () => this.scene.start('rapida', {}), ['escape']));
+    this.painel.add(this.botaoSair(() => this.scene.start('rapida', {})));
+  }
+
+  private botaoSair(acao: () => void) {
+    return PAISAGEM ? criarBotao(this, 84, 40, 136, 60, 'Sair', CORES.neutro, acao, ['escape']) : criarBotao(this, 92, 50, 160, TOQUE_MIN, 'Sair', CORES.neutro, acao, ['escape']);
   }
 
   /** Contagem dos últimos segundos da vez, por cima de tudo. */
@@ -1082,9 +1156,9 @@ export class CenaLuta extends Phaser.Scene {
     const minha = luta!.mao.quemDecide === this.eu;
     const msg = minha ? `Sua vez! ${s} s` : `${this.nomes.curto}: ${s} s`;
     this.contagem ??= texto(this, 0, 0, '', 28, PALETA.papel, { fontStyle: 'bold', padding: { x: 18, y: 8 } }).setDepth(150);
-    const [x, y] = PAISAGEM ? [1141, 40] : [LARGURA / 2, 196];
+    const [x, y] = PAISAGEM ? [1141, 40] : [264, this.L.vale.y];
     if (this.contagem.text !== msg) this.contagem.setText(msg).setBackgroundColor(minha ? PALETA.colorado : PALETA.tinta);
-    this.contagem.setPosition(x, y);
+    this.contagem.setPosition(x, y).setScale(PAISAGEM ? 1 : Math.min(1, 244 / this.contagem.width));
   }
 
   private mostrarFimOnline(venci: boolean, base: { subtitulo: string; retrato: string | null; nomeRetrato: string; tituloLista: string; linhas: LinhaFim[] }, semAnimacao: boolean) {
@@ -1104,8 +1178,7 @@ export class CenaLuta extends Phaser.Scene {
       botao: fechou || euQuero ? { rotulo: 'Sair da sala', cor: CORES.neutro, aoTocar: () => this.sairDaSala() } : { rotulo: 'Revanche', cor: CORES.principal, aoTocar: () => (duelo.pedirRevanche(), this.refazerFim?.()) },
     });
     if (fechou || euQuero) return;
-    const sair = criarBotao(this, 84, 40, 136, 54, 'Sair', CORES.neutro, () => this.sairDaSala(), ['escape']);
-    this.painel.add(sair);
+    this.painel.add(this.botaoSair(() => this.sairDaSala()));
     if (eleQuer) avisar(this, `${this.nomes.o} quer revanche!`, 420);
   }
 }
