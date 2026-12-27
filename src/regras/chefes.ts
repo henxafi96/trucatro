@@ -97,11 +97,11 @@ export const CHEFES: Record<IdChefe, DefinicaoChefe> = {
     regra: 'Chega com 4 leitões soltos e cada vaza perdida solta mais um. A cada 7, ela ganha 2 tentos.',
     assombracao: true,
   },
-  escrivao: { nome: 'O Escrivão', regra: 'Nunca corre do seu envido e sempre sobe para real envido.', nemesis: 'Ouviu falar do teu envido' },
-  capinador: { nome: 'O Capinador', regra: 'Começa com 2 tentos. Cada flor sua dá 1 tento a ele.', nemesis: 'Ouviu falar das tuas flores' },
-  sao_tome: { nome: 'O São Tomé', regra: 'Começa com 4 tentos. Depois de correr de um truco seu, sempre paga para ver o próximo.', nemesis: 'Ouviu falar do teu truco' },
-  adagueiro: { nome: 'O Adagueiro', regra: 'Começa com 3 tentos. Ganha 1 tento em cada mão em que você leva vaza com manilha.', nemesis: 'Ouviu falar das tuas manilhas' },
-  estancieiro: { nome: 'O Estancieiro', regra: 'O baralho dele não tem 4, 5 nem 6.', nemesis: 'Ouviu falar das tuas miúdas' },
+  escrivao: { nome: 'O Escrivão', regra: 'Nunca corre do seu envido e sempre sobe para real envido.', nemesis: 'Ouviu falar do seu envido' },
+  capinador: { nome: 'O Capinador', regra: 'Começa com 2 tentos. Cada flor sua dá 1 tento a ele.', nemesis: 'Ouviu falar das suas flores' },
+  sao_tome: { nome: 'O São Tomé', regra: 'Começa com 4 tentos. Depois de correr de um truco seu, sempre paga para ver o próximo.', nemesis: 'Ouviu falar do seu truco' },
+  adagueiro: { nome: 'O Adagueiro', regra: 'Começa com 3 tentos. Ganha 1 tento em cada mão em que você leva vaza com manilha.', nemesis: 'Ouviu falar das suas manilhas' },
+  estancieiro: { nome: 'O Estancieiro', regra: 'O baralho dele não tem 4, 5 nem 6.', nemesis: 'Ouviu falar das suas miúdas' },
 };
 
 export const NEMESES: readonly IdNemesis[] = ['escrivao', 'capinador', 'sao_tome', 'adagueiro', 'estancieiro'];
