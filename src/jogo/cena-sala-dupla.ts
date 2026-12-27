@@ -3,7 +3,7 @@ import type { MotivoFechada } from '../rede/sala';
 import { DIGITOS_DO_CODIGO } from '../rede/sala';
 import { BARALHOS } from '../regras';
 import { fundoFixo } from './cenario';
-import { CORES, LARG_FUNDO, PAISAGEM, TELA_A, TELA_L, aoGirar, cabecalho, carregarArteDasCartas, carregarIconesDosItens, carregarRetratos, criarBotao, desenharQuadro, desenharFolha, texto } from './desenho';
+import { CORES, LARG_FUNDO, LETRA_MIN, PAISAGEM, TELA_A, TELA_L, aoGirar, cabecalho, carregarArteDasCartas, carregarIconesDosItens, carregarRetratos, criarBotao, desenharQuadro, desenharFolha, texto } from './desenho';
 import { abrirDupla, acompanharDupla, duplaAberta, fecharDupla, irParaATelaDaDupla, nomeDoParceiro, quemCaiu } from './dupla';
 import { avisar, mostrarEscolhaDoBaralho } from './paineis';
 import { type DuplaSalva, carregarDupla, lugarNaDupla } from './salvar';
@@ -178,7 +178,7 @@ export class CenaSalaDupla extends Phaser.Scene {
       this.digitando = '';
       this.desenhar();
     });
-    this.botao(cx, y + 186, 240, 'Voltar', CORES.neutro, () => this.voltar(), 60);
+    this.botao(cx, y + (PAISAGEM ? 186 : 202), 240, 'Voltar', CORES.neutro, () => this.voltar(), PAISAGEM ? 60 : 80);
   }
 
   private continuar(s: DuplaSalva) {
@@ -195,7 +195,7 @@ export class CenaSalaDupla extends Phaser.Scene {
   private telaDeEsperaDoConvidado(codigo: string) {
     const { cx, topo } = this.quadro(480, 'Você está na sala');
     this.linha(cx, topo + 200, 'Falta mais um parceiro entrar. Deixe o jogo aberto enquanto espera.');
-    this.linha(cx, topo + 290, `Sala ${codigo}`, 20, PALETA.cinza);
+    this.linha(cx, topo + 290, `Sala ${codigo}`, PAISAGEM ? 20 : LETRA_MIN, PALETA.cinza);
     this.botao(cx, topo + 380, 240, 'Sair da sala', CORES.neutro, () => this.voltar());
   }
 
@@ -203,9 +203,9 @@ export class CenaSalaDupla extends Phaser.Scene {
     const { cx, topo } = this.quadro(640, 'Sala criada');
     this.linha(cx, topo + 140, !this.trio ? 'Mande este código para o seu parceiro:' : presentes === 1 ? 'Mande este código para os seus dois parceiros:' : 'Um parceiro já entrou. Falta mais um:');
     this.camada.add(cabecalho(this, cx, topo + 250, codigo.split('').join(' '), 110, PALETA.tinta));
-    this.linha(cx, topo + 350, `${this.trio ? 'Eles tocam em "Em trio"' : 'Ele toca em "Em dupla"'} e depois em "Entrar com código". Deixe o jogo aberto enquanto espera.`, 21);
+    this.linha(cx, topo + 350, `${this.trio ? 'Eles tocam em "Em trio"' : 'Ele toca em "Em dupla"'} e depois em "Entrar com código". Deixe o jogo aberto enquanto espera.`, 22);
     this.botao(cx, topo + 450, 440, 'Mandar convite', CORES.principal, () => void this.convidar(codigo));
-    this.botao(cx, topo + 550, 240, 'Cancelar', CORES.neutro, () => this.voltar(), 60);
+    this.botao(cx, topo + 555, 240, 'Cancelar', CORES.neutro, () => this.voltar(), PAISAGEM ? 60 : 80);
   }
 
   private async convidar(codigo: string) {
@@ -229,7 +229,7 @@ export class CenaSalaDupla extends Phaser.Scene {
       topo + 200,
       `${this.trio ? 'Os três precisam abrir o jogo, tocar em "Em trio"' : 'Seu parceiro também precisa abrir o jogo, tocar em "Em dupla"'} e depois em "Continuar". A corrida segue de onde parou.`,
     );
-    this.linha(cx, topo + 290, `Sala ${codigo}`, 20, PALETA.cinza);
+    this.linha(cx, topo + 290, `Sala ${codigo}`, PAISAGEM ? 20 : LETRA_MIN, PALETA.cinza);
     this.botao(cx, topo + 380, 240, 'Cancelar', CORES.neutro, () => this.voltar());
   }
 
@@ -280,7 +280,7 @@ export class CenaSalaDupla extends Phaser.Scene {
           .join('\n');
     this.linha(cx, topo + 240, parceiro, 24, PALETA.cinza);
     this.botao(cx, topo + 390, 440, meu ? 'Trocar de baralho' : 'Escolher baralho', meu ? CORES.neutro : CORES.principal, () => this.escolher());
-    this.botao(cx, topo + 505, 240, 'Sair da sala', CORES.neutro, () => this.voltar(), 60);
+    this.botao(cx, topo + 510, 240, 'Sair da sala', CORES.neutro, () => this.voltar(), PAISAGEM ? 60 : 80);
   }
 
   private escolher() {

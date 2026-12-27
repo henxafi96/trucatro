@@ -25,7 +25,9 @@ export function fundoFixo(cena: Phaser.Scene, nome: Fundo): Phaser.GameObjects.C
   const lisa = cena.add.rectangle(0, 0, LARG_FUNDO, TELA_A, nome === 'bolicho' ? CORES.campo : CORES.tinta);
   const cont = cena.add.container(TELA_L / 2, TELA_A / 2, [lisa]);
   const chave = chaveDoFundo(nome);
-  const [larg, alt] = PAISAGEM ? [2448, LARGURA] : [LARGURA, ALTURA];
+  // Em pé, a gravura cresce até cobrir a tela mais comprida; o que passa dos lados sai de vista.
+  const k = PAISAGEM ? 1 : TELA_A / ALTURA;
+  const [larg, alt] = PAISAGEM ? [2448, LARGURA] : [LARGURA * k, ALTURA * k];
   const mostrar = () => {
     if (cont.active) cont.add(cena.add.image(0, 0, chave).setDisplaySize(larg, alt));
   };
