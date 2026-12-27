@@ -75,10 +75,9 @@ export function linkDaSala(codigo: string): string {
   return `${location.origin}${location.pathname}?sala=${codigo}`;
 }
 
-/** Código que veio no link do convite; some do endereço para não entrar de novo ao recarregar. */
+/** Código que veio no link do convite; quem abre a sala é que limpa o endereço. */
 export function codigoDoConvite(): string | null {
   const codigo = new URLSearchParams(location.search).get('sala');
   if (!codigo) return null;
-  history.replaceState(null, '', location.pathname);
   return /^\d{4}$/.test(codigo) ? codigo : null;
 }

@@ -37,6 +37,8 @@ export interface OpcoesFim {
   /** Retratos de perfil que a vitória abriu. */
   retratosNovos?: readonly string[];
   botao: { rotulo: string; cor: number; aoTocar: () => void };
+  /** Segundo botão, à direita do principal. */
+  outro?: { rotulo: string; cor: number; aoTocar: () => void };
   /** Já foi mostrada e só mudou um detalhe: aparece inteira, sem a contagem. */
   semAnimacao?: boolean;
 }
@@ -252,8 +254,13 @@ export function mostrarTelaFim(cena: Phaser.Scene, o: OpcoesFim): Phaser.GameObj
     espera: 0,
     mostrar: (rapido) => {
       botaoPronto = true;
-      const b = add(criarBotao(cena, meio, topo + alt - 76, 340, 88, o.botao.rotulo, o.botao.cor, o.botao.aoTocar));
-      if (!rapido) {
+      const { outro } = o;
+      const botoes = outro
+        ? [criarBotao(cena, meio - 130, topo + alt - 76, 240, 88, o.botao.rotulo, o.botao.cor, o.botao.aoTocar), criarBotao(cena, meio + 130, topo + alt - 76, 240, 88, outro.rotulo, outro.cor, outro.aoTocar)]
+        : [criarBotao(cena, meio, topo + alt - 76, 340, 88, o.botao.rotulo, o.botao.cor, o.botao.aoTocar)];
+      for (const b of botoes) {
+        add(b);
+        if (rapido) continue;
         b.setScale(0.8).setAlpha(0);
         entrada({ targets: b, scale: 1, alpha: 1, duration: 260 * f, ease: 'Back.easeOut' }, () => b.setScale(1).setAlpha(1));
       }
