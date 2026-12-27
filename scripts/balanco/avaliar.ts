@@ -43,7 +43,7 @@ export const GANHO_FIXO: Partial<Record<IdAmuleto, number>> = {
   polaina: 0.07, sino_de_capela: 0.04, mala_de_garupa: 0.04, gaveta_do_bolicheiro: 0.1, terco_da_vo: 0.02, bruaca: 0.1,
   rede_de_pesca: 0.01, sanfona_encantada: 0.05, lobisomem_manso: 0.03, corte_real: 0.12, pito_do_saci: 0.15,
   vela_do_negrinho: 0.1, mae_do_ouro: 0.5, troca_de_baralhos: -1, pala_invisivel: 0.15, porteira_aberta: 0.2,
-  muda_de_flor: 0.3, peonada: 0.12, arca_do_tropeiro: 0.3, chapeu_de_aba_larga: 0.1, espelho_da_teiniagua: 0.02, benzedeira_de_mao_cheia: 0.2,
+  muda_de_flor: 0.3, peonada: 0.12, arca_do_tropeiro: 0.3, ['cuia_cheia' as IdAmuleto]: 0.12, ['sabugo' as IdAmuleto]: 0.03, chapeu_de_aba_larga: 0.1, espelho_da_teiniagua: 0.02, benzedeira_de_mao_cheia: 0.2,
 };
 
 /** Mãos comuns, jogadas sem amuletos, para o começo da corrida (quando ainda há poucas mãos vistas). */
@@ -89,6 +89,11 @@ function estadoProjetado(a: AmuletoNaCorrida, mesasFaltando: number, vistas: rea
       return e + maos * media((v) => (v.mao.cantosVencidos.some((c) => c.jogador === 0 && (c.canto === 'vale_quatro' || c.canto === 'retruco')) ? 1 : 0));
     case 'faixa_de_campeao': return e + (0.5 * 0.6 * mesasFaltando) / 2;
     case 'pago_prometido': return e + (0.5 * 1.5 * mesasFaltando) / 2;
+    // Amuletos em estudo (novos.ts).
+    case 'caderneta' as IdAmuleto: return e + maos * media((v) => Number(envidoVencido(v.mao, 0) > 0));
+    case 'canteiro' as IdAmuleto: return e + maos * media((v) => Number(florVencida(v.mao, 0) > 0));
+    case 'fama' as IdAmuleto: return e + maos * media((v) => Number(v.mao.cantosVencidos.some((c) => c.jogador === 0 && c.corrido && c.canto === 'truco')));
+    case 'formigueiro' as IdAmuleto: return e + maos * media((v) => v.mao.vazas.filter((x) => x.cartas[0] && miuda(x.cartas[0])).length);
     default: return a.estado;
   }
 }
@@ -254,6 +259,8 @@ export class Juiz {
         l += 25;
         g += 1;
       }
+      if (miuda(c) && this.tem('funda' as IdAmuleto)) x += 0.8;
+      if (miuda(c) && this.tem('formigueiro' as IdAmuleto)) g += 0.5;
       if (figura(c) && (this.tem('corte_pequena') || this.tem('pala_de_la'))) l += 9;
       if (c.naipe === 'paus' && this.tem('fumo_de_corda')) l += 10;
       if (c.naipe === 'espadas' && this.tem('arreio_de_prata')) l += 10;
@@ -263,6 +270,10 @@ export class Juiz {
     }
     if (this.tem('facao_de_prata') && cartas.every((c) => forca(c) <= 7)) v += chance;
     if (this.tem('bandeira_farroupilha') && cartas.every((c) => c.naipe === cartas[0]!.naipe)) v += 2 * chance;
+    if (canto < 0 && this.tem('coroa_de_flores' as IdAmuleto)) v += 0.8 * chance;
+    if (canto < 0 && this.tem('ramo_de_arruda' as IdAmuleto)) v += (2 * cartas.filter(figura).length) / p.gana;
+    if (this.tem('piquete' as IdAmuleto) && cartas.filter(miuda).length >= 2) v += 2 / p.gana;
+    if (this.tem('escadinha' as IdAmuleto) && cartas.every(miuda)) v += 2 * chance;
     return v + this.gosto(cartas);
   }
 

@@ -32,6 +32,7 @@ import {
   subirUmDegrau,
 } from '../../src/regras';
 import { PERFIS, type PerfilBot, botDaMesa, criarBot } from '../../src/ia/bot';
+import { novo, ofertarNovos } from './novos';
 import { GANHO_FIXO, Juiz, type MaoVista, type Situacao, amostra, forcaDaSituacao, medirPesos, naipePrincipal, subirNivel } from './avaliar';
 
 export type EstiloDeJogo = 'livre' | 'espadao' | 'envido' | 'flor' | 'blefe' | 'miudeza' | 'figuras' | 'parda' | 'marcas' | 'enxuto';
@@ -67,6 +68,10 @@ export interface OpcoesJogador {
   perfil?: Partial<PerfilBot>;
   /** Amuletos dados de graça no começo, sem ocupar vaga (experimento "amuletos"). */
   presente?: IdAmuleto[];
+  /** O Bolicho oferece também os amuletos em estudo (`novos.ts`). */
+  novos?: boolean;
+  /** Para depois deste pago (triagem rápida: o fim da corrida não conta). */
+  ate?: number;
   /** Pula Peões e Capatazes: nunca, só Peão, só Capataz ou os dois. */
   pula?: 'nunca' | 'peao' | 'capataz' | 'ambos';
   /** Não compra nada no Bolicho. */
@@ -173,6 +178,7 @@ export class Jogador {
     this.rnd = aleatorioComSemente(o.semente);
     this.cabeca = aleatorioComSemente(o.semente ^ 0x5bd1e995);
     this.estilo = o.estilo ?? 'livre';
+    ofertarNovos(!!o.novos);
     this.c = corrida ?? new Corrida(this.rnd, o.baralho, o.corrida);
     this.calarDiario();
     const t = o.tirar;
@@ -247,6 +253,8 @@ export class Jogador {
       p.retruco -= 0.05;
       p.valeQuatro -= 0.05;
     }
+    if (tem('assobio' as IdAmuleto) || tem('mascara' as IdAmuleto) || tem('fama' as IdAmuleto) || tem('riso_frouxo' as IdAmuleto)) p.blefe = Math.max(p.blefe, 0.5);
+    if (tem('truco_no_escuro' as IdAmuleto)) p.truco -= 0.2;
     if (tem('cordeona_velha')) p.faltaEnvido -= 0.08;
     if (tem('payada_de_contraponto') || tem('gaita_ponteada') || tem('gaita_de_oito_baixos')) p.envido -= 0.1;
     return p;
@@ -282,7 +290,10 @@ export class Jogador {
           // Sendo pé, a pessoa toma mate depois de ver a primeira carta do outro.
           if (!preparou) this.prepararMao(mesa);
           preparou = true;
-          mao.aplicar(eu(mao, this.cabeca, { tentosFaltando: 0, progressoDoJogador: 0 }));
+          // Noiva da Serra com duas cartas iguais (baralhos Miúdo e Florido) pode não deixar carta jogável.
+          const acoes = mao.acoesValidas();
+          if (!mao.pendente && !acoes.some((x) => x.tipo === 'jogar')) mao.aplicar({ tipo: 'ir_ao_baralho' });
+          else mao.aplicar(eu(mao, this.cabeca, { tentosFaltando: 0, progressoDoJogador: 0 }));
         } else {
           mao.aplicar(
             ele(mao, this.rnd, {
@@ -298,6 +309,8 @@ export class Jogador {
         tentosAdversario: mesa.tentosAdversario, anteriores: mesa.historico.map((h) => h.mao),
       });
       maior = Math.max(maior, mesa.encerrarMao().gloria);
+      const voltam = c.amuletosAtivos.reduce((s, a) => s + (novo(a.id)?.matesDaMao?.(mao) ?? 0), 0);
+      if (voltam) mesa.mates = Math.max(mesa.mates, Math.min(mesa.matesPorMesa, mesa.mates + voltam));
     }
     c.concluirMesa();
     this.mesas.push({
@@ -598,7 +611,7 @@ export class Jogador {
   jogar(antesDaMesa?: (jogador: Jogador) => void): CorridaJogada {
     const c = this.c;
     const pula = this.o.pula ?? 'nunca';
-    while (c.fase !== 'vitoria' && c.fase !== 'derrota') {
+    while (c.fase !== 'vitoria' && c.fase !== 'derrota' && c.pago <= (this.o.ate ?? TOTAL_PAGOS)) {
       if (c.fase === 'mesa') {
         const quer = c.mesaIndice === 0 ? pula === 'peao' || pula === 'ambos' : c.mesaIndice === 1 && (pula === 'capataz' || pula === 'ambos');
         if (quer && c.podePular) {
