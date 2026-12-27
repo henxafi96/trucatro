@@ -97,7 +97,7 @@ export function metaBase(pago: number, indice: number, chefe: IdChefe | null): n
  */
 export const FATOR_META_CONTA_NOVA: readonly number[] = [1.17, 1.08, 1.12, 1.16, 1.12, 1.1, 0.92, 0.87];
 /** O mesmo para a conta Dois montes (em teste): a Glória dela cresce com a mesa, e as metas crescem junto. */
-export const FATOR_META_DOIS_MONTES: readonly number[] = [1.15, 1.15, 2.2, 2.8, 2.5, 3, 3.8, 4.5];
+export const FATOR_META_DOIS_MONTES: readonly number[] = [1.4, 1.45, 2.5, 3.1, 2.9, 3.3, 4, 4.6];
 /** Em dupla, a meta de cada pago é a de sempre vezes este fator: a Glória dos dois soma. */
 export const FATOR_META_DUPLA: readonly number[] = [2, 2, 2, 2, 2, 2, 2, 2];
 /**

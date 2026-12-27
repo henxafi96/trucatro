@@ -125,19 +125,26 @@ export const PARADA_POR_NIVEL = 0.2;
 
 const duasCasas = (x: number) => Math.round(x * 100) / 100;
 
-/** A Glória da mesa na conta Dois montes: um monte vezes o outro (a Gana vale pelo menos 1). */
-export const gloriaDosMontes = (m: Montes): number => Math.floor(duasCasas(m.lastro * Math.max(1, m.gana)));
+/** A Glória da mesa na conta Dois montes: um monte vezes o outro. O monte de Gana começa em 1. */
+export const gloriaDosMontes = (m: Montes): number => Math.floor(duasCasas(m.lastro * m.gana));
 
 /** Quanto da Gana se perde com o truco querido neste nível (0 se ninguém quis truco): 20%, 40% ou 60%. */
 export const parteDaParada = (nivelTruco: number): number => PARADA_POR_NIVEL * Math.max(0, nivelTruco - 1);
+
+/**
+ * Quanto a parada tira de um monte com esta Gana (já contando a da mão): a parte do nível de truco
+ * sobre o monte inteiro, sem nunca deixar o monte abaixo de 1.
+ */
+export const ganaDaParada = (gana: number, nivelTruco: number): number =>
+  duasCasas(Math.max(0, Math.min(gana * parteDaParada(nivelTruco), gana - 1)));
 
 /**
  * Conta Dois montes: o Lastro da mão (com 20 por tento) e a Gana que ela rendeu (sem o 1 com que toda
  * mão começa) vão para os montes da mesa. Perdeu a mão com truco querido, a parada leva parte da Gana.
  */
 export function somarNosMontes<T extends ResumoGloria>(antes: Montes, mao: Pick<LeituraDaMao, 'vencedor' | 'nivelTruco'>, r: T): T & { montes: ContaDosMontes } {
-  const cheia = antes.gana + r.gana - 1;
-  const perdida = mao.vencedor === 1 ? duasCasas(cheia * parteDaParada(mao.nivelTruco)) : 0;
+  const cheia = Math.max(1, antes.gana + r.gana - 1);
+  const perdida = mao.vencedor === 1 ? ganaDaParada(cheia, mao.nivelTruco) : 0;
   const depois = { lastro: antes.lastro + r.lastro + GLORIA_POR_TENTO * r.tentos, gana: duasCasas(cheia - perdida) };
   return { ...r, gloria: gloriaDosMontes(depois) - gloriaDosMontes(antes), montes: { antes, depois, perdida } };
 }

@@ -212,8 +212,8 @@ export class Mesa {
   readonly alvoAdversario: number;
   readonly matesPorMesa: number;
   gloria = 0;
-  /** Conta Dois montes: o Lastro e a Gana juntados até aqui (nas outras contas, ficam em zero). */
-  montes: Montes = { lastro: 0, gana: 0 };
+  /** Conta Dois montes: o Lastro e a Gana juntados até aqui (nas outras contas, não mudam). A Gana começa em 1. */
+  montes: Montes = { lastro: 0, gana: 1 };
   tentosAdversario = 0;
   mates: number;
   readonly historico: { mao: LeituraDaMao; gloria: ResumoGloria }[] = [];
