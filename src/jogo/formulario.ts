@@ -35,7 +35,7 @@ export function abrirFormulario(
   const letra = (peso: number, px: number) => `${peso} ${px}px Bitter,Georgia,serif`;
   const f = document.createElement('form');
   f.id = 'formulario';
-  f.style.cssText = `position:fixed;inset:0;z-index:10;overflow-y:auto;background:${PALETA.tinta};touch-action:auto;padding:calc(env(safe-area-inset-top) + 20px) 16px 20px;box-sizing:border-box`;
+  f.style.cssText = `position:fixed;inset:0;z-index:10;overflow-y:auto;background:${PALETA.tinta};touch-action:auto;padding:calc(max(env(safe-area-inset-top), var(--folga-topo, 0px)) + 20px) 16px 20px;box-sizing:border-box`;
   const caixa = document.createElement('div');
   caixa.style.cssText = `max-width:520px;margin:0 auto;background:${PALETA.papel};border:4px solid ${PALETA.tinta};outline:2px solid ${PALETA.papel};padding:18px;box-sizing:border-box;color:${PALETA.tinta}`;
   const titulo = document.createElement('h1');

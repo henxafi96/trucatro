@@ -64,6 +64,11 @@ export const EFEITOS_CURTOS: Partial<Record<IdAmuleto, string>> = {
   tesouro_enterrado: '+4 pila ao vencer Patrão ou Assombração.',
   cofre_de_barro: 'Juros: 1 pila a cada 3 guardados, não 5.',
   benzedeira_andarilha: 'Vence um chefe: a benzedura mais fraca sobe 1.',
+  radio_de_pilha: 'No começo da mão, mostra uma carta dele.',
+  gaita_de_oito_baixos: 'Gana ×2 vencendo o envido com 30 ou mais.',
+  ferradura_nova: 'Marca de Ferro dá +40 de Lastro, em vez de +20.',
+  pala_invisivel: 'Em toda vaza, ele joga primeiro.',
+  causo_de_galpao: 'Venceu a mesa: ganha um causo, se houver vaga.',
   convite_do_baile: 'Cada mão: sua pior carta troca com uma dele.',
 };
 

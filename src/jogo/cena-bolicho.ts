@@ -367,8 +367,9 @@ export class CenaBolicho extends Phaser.Scene {
     const def = AMULETOS[item.id as IdAmuleto];
     const larg = (L - 12) / 2;
     // A coluna do ícone tem a largura de "Sem vaga".
-    const col = 108;
-    const lt = larg - col - 3;
+    const col = 106;
+    // Folga à direita: a borda da placa é irregular e entra um pouco.
+    const lt = larg - col - 12;
     const nome = add(texto(this, 0, 0, def.nome, 25, PALETA.tinta, { fontStyle: 'bold', lineSpacing: -6 }).setOrigin(0, 0));
     for (let tam = 24; nome.width > lt && tam >= LETRA_MIN; tam--) nome.setFontSize(tam);
     nome.setWordWrapWidth(lt);
@@ -432,7 +433,7 @@ export class CenaBolicho extends Phaser.Scene {
     const semVaga = item.tipo === 'causo' && c.causos.length >= c.maxCausos;
     const preco = item.vendido ? 'Comprado' : semVaga ? 'Sem vaga' : `${item.preco} pila`;
     const corPreco = item.vendido ? PALETA.tinta : !semVaga && c.pila >= item.preco ? PALETA.coloradoEscuro : PALETA.cinza;
-    this.nomeEPreco(add, this.infoDoItem(item).curto, preco, corPreco, x + 60, y + alt / 2, larg - 63);
+    this.nomeEPreco(add, this.infoDoItem(item).curto, preco, corPreco, x + 60, y + alt / 2, larg - 72);
     this.zonaDoItem(add, i, x, y, larg, alt);
   }
 
@@ -453,7 +454,7 @@ export class CenaBolicho extends Phaser.Scene {
     const g = add(this.add.graphics());
     placa(g, d.vendido ? CORES.apagado : CORES.papel, x, y, larg, alt, 5);
     add(tipo === 'mala' ? this.iconeMala(x + 45, y + alt / 2 + 2, 62) : this.iconeBenfeitoria(x + 45, y + alt / 2 + 2, 58));
-    this.nomeEPreco(add, d.nome, d.preco, d.vendido ? PALETA.tinta : d.corPreco, x + 86, y + alt / 2, larg - 92);
+    this.nomeEPreco(add, d.nome, d.preco, d.vendido ? PALETA.tinta : d.corPreco, x + 86, y + alt / 2, larg - 98);
     this.zonaDoCartao(add, tipo, x, y, larg, alt, i);
   }
 
