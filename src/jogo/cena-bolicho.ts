@@ -8,7 +8,6 @@ import {
   IDS_CAUSOS,
   TOTAL_PAGOS,
   type ItemBolicho,
-  FATOR_META_CONTA_NOVA,
   fatorDaMeta,
   METAS,
   NOME_ADVERSARIO,
@@ -321,7 +320,7 @@ export class CenaBolicho extends Phaser.Scene {
       return { pago: c.pago, nome: nemesis ? CHEFES[nemesis].nome : NOME_ADVERSARIO[TIPOS_MESA[indice]!], meta: c.infoMesa(indice).meta };
     }
     const pago = c.pago + 1;
-    return { pago, nome: NOME_ADVERSARIO[TIPOS_MESA[0]!], meta: Math.round((METAS[pago - 1]?.[0] ?? 0) * fatorDaMeta(c.pessoas, pago) * (c.contaNova ? (FATOR_META_CONTA_NOVA[pago - 1] ?? 1) : 1)) };
+    return { pago, nome: NOME_ADVERSARIO[TIPOS_MESA[0]!], meta: Math.round((METAS[pago - 1]?.[0] ?? 0) * fatorDaMeta(c.pessoas, pago) * c.fatorMetaDaConta(pago)) };
   }
 
   /** Dados de um item à venda, para a ficha e para o painel de detalhes. */
