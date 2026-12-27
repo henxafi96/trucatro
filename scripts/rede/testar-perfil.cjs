@@ -81,6 +81,8 @@ async function apresentar(p, nome, retrato, botao, imagem) {
     const nova = async (width, height) => {
       const p = await (await navegador.newContext({ viewport: { width, height }, deviceScaleFactor: 2 })).newPage();
       paginas.push(p);
+      // Quem já esteve aqui não vê a pergunta da primeira visita.
+      await p.addInitScript(() => localStorage.setItem('trucatro.config.v1', '{}'));
       p.on('pageerror', (e) => ((falhou = true), console.error('Erro na página:', e.message)));
       return p;
     };
@@ -88,6 +90,7 @@ async function apresentar(p, nome, retrato, botao, imagem) {
     const beto = await nova(844, 390);
     await ana.goto(URL);
     await cenaAtiva(ana, 'inicio');
+    await ate('a arte chegar', () => ana.evaluate(() => window.trucatro.registry.get('carregado')));
     await ana.evaluate(() => window.trucatro.scene.getScene('inicio').scene.start('sala'));
     await cenaAtiva(ana, 'sala');
     await tocar(ana, 'sala', 'Criar sala');

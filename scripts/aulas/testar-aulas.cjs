@@ -86,6 +86,7 @@ const estado = () => {
         await p.touchscreen.tap(b.x, b.y);
       };
       await ate((e) => e.chave === 'inicio' && e.botoes.length > 3, 'tela inicial');
+      await p.waitForFunction(() => window.trucatro.registry.get('carregado'));
       await dormir(500);
       await foto('inicio');
       await tocar('Aprender');

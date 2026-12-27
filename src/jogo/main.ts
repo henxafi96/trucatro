@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { CenaAula, CenaAulaBolicho, CenaAulas } from './cena-aula';
 import { CenaBolicho } from './cena-bolicho';
 import { CenaCaminho } from './cena-caminho';
+import { CenaCarga } from './carga';
 import { CenaInicio } from './cena-inicio';
 import { CenaMesa } from './cena-mesa';
 import { CenaMesaDupla } from './cena-mesa-dupla';
@@ -45,7 +46,7 @@ void carregarLetras().then(() => {
       width: LARG_FUNDO * ZOOM,
       height: TELA_A * ZOOM,
     },
-    scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho, CenaMesaDupla, CenaSalaDupla, CenaTorre, CenaSala, CenaLuta, CenaRapida, CenaAmigos, CenaSalaEquipes, CenaLutaEquipes, CenaAulas, CenaAula, CenaAulaBolicho],
+    scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho, CenaMesaDupla, CenaSalaDupla, CenaTorre, CenaSala, CenaLuta, CenaRapida, CenaAmigos, CenaSalaEquipes, CenaLutaEquipes, CenaAulas, CenaAula, CenaAulaBolicho, CenaCarga],
   });
 
   // Cada cena começa com a câmera centralizada no desenho de 1280 (ou 720).

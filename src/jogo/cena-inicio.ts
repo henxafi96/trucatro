@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import { Corrida, type MesaSolo } from '../regras';
 import { TORRE } from '../ia/torre';
-import { CORES, FONTE, PAISAGEM, aoGirar, cabecalho, carregarArteDasCartas, carregarIconesDosItens, carregarRetratos, criarBotao, desenharFolha, encaixarRotulo, texto } from './desenho';
+import { CORES, FONTE, PAISAGEM, aoGirar, cabecalho, criarBotao, desenharFolha, encaixarRotulo, texto } from './desenho';
 import { carregarFundos, fundoFixo } from './cenario';
+import { comecarCarga, quandoPronto } from './carga';
+import { mostrarBoasVindas, primeiraVisita } from './boas-vindas';
 import { carregarCorrida, carregarDupla, salvarCorrida } from './salvar';
 import { mostrarComoJogar, mostrarConfiguracoes } from './menu';
 import { mostrarOrdemDasCartas } from './paineis';
@@ -38,32 +40,39 @@ export class CenaInicio extends Phaser.Scene {
     super('inicio');
   }
 
+  /** Só o que a tela inicial mostra: o resto vem por trás (`carga.ts`). */
   preload() {
-    if (!this.textures.exists('carta-ouros-1-g')) carregarArteDasCartas(this);
-    if (!this.textures.exists('item-benzedura')) carregarIconesDosItens(this);
-    if (!this.textures.exists('retrato-peao')) carregarRetratos(this);
-    carregarFundos(this, ['capa', 'campo', 'mesa', 'bolicho']);
+    const barra = document.querySelector<HTMLElement>('#abertura i');
+    if (barra) {
+      barra.style.animation = 'none';
+      this.load.on('progress', (v: number) => (barra.style.width = `${Math.round(v * 100)}%`));
+    }
+    for (const id of ['lobisomem', carregarPerfil().retrato]) this.load.image(`retrato-${id}`, `retratos/${id}.webp`);
+    carregarFundos(this, ['capa']);
   }
 
   create() {
+    document.getElementById('abertura')?.remove();
+    const novato = primeiraVisita();
+    comecarCarga(this);
+    // Chegou pelo link de um convite: vai direto para a sala, assim que a arte chegar.
     if (temConvite()) {
-      this.scene.start('sala-dupla');
+      quandoPronto(this, () => this.scene.start('sala-dupla'));
       return;
     }
-    // Chegou pelo link de um convite: vai direto para a sala.
     const convite = codigoDoConvite();
     if (convite) {
-      this.scene.start('sala', { convite });
+      quandoPronto(this, () => this.scene.start('sala', { convite }));
       return;
     }
     const equipes = conviteDasEquipes();
     if (equipes) {
-      this.scene.start('sala-equipes', { n: equipes.n, convite: equipes.codigo });
+      quandoPronto(this, () => this.scene.start('sala-equipes', { n: equipes.n, convite: equipes.codigo }));
       return;
     }
     const desafio = codigoDoDesafio();
     if (desafio) {
-      this.scene.start('rapida', { codigo: desafio });
+      quandoPronto(this, () => this.scene.start('rapida', { codigo: desafio }));
       return;
     }
     // Voltar para cá é desistir da fila.
@@ -76,6 +85,7 @@ export class CenaInicio extends Phaser.Scene {
     const salva = save?.corrida ?? null;
     abrirTrilha(salva);
     this.desenharFolhas(salva, save?.mesa ?? null);
+    if (novato) mostrarBoasVindas(this, (curso) => this.depois(() => this.scene.start('aulas', { curso })));
   }
 
   /** Uma folha para cada jogo, a corrida e o truco normal, e as ajudas numa barra embaixo. */
@@ -90,45 +100,45 @@ export class CenaInicio extends Phaser.Scene {
     const direita = x + 16 + metade + 10;
 
     let y = D ? 54 : 792;
-    this.folha(x, y, larg, 236 * f, f, 'Corrida assombrada', 'Oito pagos, com amuletos e chefes', () => this.scene.start('aulas', { curso: 'corrida' }));
+    this.folha(x, y, larg, 236 * f, f, 'Corrida assombrada', 'Oito pagos, com amuletos e chefes', () => this.depois(() => this.scene.start('aulas', { curso: 'corrida' })));
     criarRetrato(this, 'lobisomem', x + 49, y + 46 * f, 28);
     const y1 = y + 88 * f;
     const a1 = 70 * f;
     if (salva) {
-      this.botaoExplicado(x + 16, y1, dentro * 0.68, a1, 'Continuar sozinho', ondeParou(salva, mesa), CORES.principal, () => this.continuar(salva, mesa), ['enter']);
+      this.botaoExplicado(x + 16, y1, dentro * 0.68, a1, 'Continuar sozinho', ondeParou(salva, mesa), CORES.principal, () => this.depois(() => this.continuar(salva, mesa)), ['enter']);
       const xn = x + 26 + dentro * 0.7;
-      criarBotao(this, (xn + x + 16 + dentro) / 2, y1 + a1 / 2, x + 16 + dentro - xn, a1, 'Nova', CORES.neutro, () => this.novaCorrida(salva), ['n']);
-    } else this.botaoExplicado(x + 16, y1, dentro, a1, 'Sozinho', 'Você contra a máquina', CORES.principal, () => this.novaCorrida(null), ['enter']);
+      criarBotao(this, (xn + x + 16 + dentro) / 2, y1 + a1 / 2, x + 16 + dentro - xn, a1, 'Nova', CORES.neutro, () => this.depois(() => this.novaCorrida(salva)), ['n']);
+    } else this.botaoExplicado(x + 16, y1, dentro, a1, 'Sozinho', 'Você contra a máquina', CORES.principal, () => this.depois(() => this.novaCorrida(null)), ['enter']);
     for (const [pessoas, nome, frase, tecla, xb] of [
       [2, 'Em dupla', 'Você e 1 amigo, juntos', 'd', x + 16],
       [3, 'Em trio', 'Você e 2 amigos, juntos', 't', direita],
     ] as const) {
       const guardada = carregarDupla(pessoas);
       const estado = guardada ? `Continuar no pago ${guardada.dados.jogadores[0].corrida.pago}` : frase;
-      this.botaoExplicado(xb, y1 + a1 + 11, metade, 56 * f, nome, estado, CORES.apoio, () => this.scene.start('sala-dupla', { pessoas }), [tecla]);
+      this.botaoExplicado(xb, y1 + a1 + 11, metade, 56 * f, nome, estado, CORES.apoio, () => this.depois(() => this.scene.start('sala-dupla', { pessoas })), [tecla]);
     }
 
     y += 236 * f + 18;
-    this.folha(x, y, larg, 158 * f, f, 'Truco normal', 'Até 12 tentos, sem amuletos', () => this.scene.start('aulas', { curso: 'truco' }));
+    this.folha(x, y, larg, 158 * f, f, 'Truco normal', 'Até 12 tentos, sem amuletos', () => this.depois(() => this.scene.start('aulas', { curso: 'truco' })));
     this.retratoDoJogador(x + 49, y + 46 * f);
     const subida = carregarSubida();
     const torre = subida.campeao ? 'Torre vencida!' : subida.andar || subida.luta || subida.totalQuedas ? `Torre: andar ${subida.andar + 1} de ${TORRE.length}` : `Torre de ${TORRE.length} adversários`;
     const sala = carregarSala() ?? carregarEquipes();
     const terco = (dentro - 20) / 3;
     const botao = (i: number, nome: string, frase: string, cor: number, cena: string, tecla: string) =>
-      this.botaoExplicado(x + 16 + i * (terco + 10), y + 86 * f, terco, 58 * f, nome, frase, cor, () => this.scene.start(cena), [tecla]);
+      this.botaoExplicado(x + 16 + i * (terco + 10), y + 86 * f, terco, 58 * f, nome, frase, cor, () => this.depois(() => this.scene.start(cena)), [tecla]);
     botao(0, 'Partida rápida', 'Online, valendo elo', CORES.principal, 'rapida', 'r');
     botao(1, 'Contra a máquina', torre, CORES.apoio, 'torre', 'm');
     botao(2, 'Contra amigos', sala ? `Sala ${sala.codigo} em aberto` : '1x1, 2x2 ou 3x3', CORES.apoio, 'amigos', 'a');
 
     y += 158 * f + 20;
     const ajudas: [string, () => void][] = [
-      ['A trilha', () => mostrarTrilha(this)],
-      ['Minhas\ncorridas', () => mostrarMinhasCorridas(this, () => {})],
-      ['Lista de\ncartas', () => mostrarOrdemDasCartas(this, [], [], () => {})],
-      ['Como\njogar', () => mostrarComoJogar(this, () => {})],
+      ['A trilha', () => this.depois(() => mostrarTrilha(this))],
+      ['Minhas\ncorridas', () => this.depois(() => mostrarMinhasCorridas(this, () => {}))],
+      ['Lista de\ncartas', () => this.depois(() => mostrarOrdemDasCartas(this, [], [], () => {}))],
+      ['Como\njogar', () => this.depois(() => mostrarComoJogar(this, () => {}))],
       ['Bugs e\nideias', () => mostrarRecados(this)],
-      ['Ajustes', () => mostrarConfiguracoes(this, () => {})],
+      ['Ajustes', () => this.depois(() => mostrarConfiguracoes(this, () => {}))],
     ];
     const passo = (larg + 10) / ajudas.length;
     const alt = D ? 60 : 50;
@@ -162,9 +172,14 @@ export class CenaInicio extends Phaser.Scene {
     const r = criarRetrato(this, carregarPerfil().retrato, x, y, 28);
     r.add([this.add.rectangle(0, 21, 60, 20, CORES.tinta), this.add.text(0, 21, 'Trocar', { fontFamily: FONTE, fontStyle: '800', fontSize: '15px', color: PALETA.papel, resolution: 3 }).setOrigin(0.5)]);
     r.setSize(72, 72).setInteractive({ useHandCursor: true });
-    const trocar = () => mostrarPerfil(this, () => this.scene.restart());
+    const trocar = () => this.depois(() => mostrarPerfil(this, () => this.scene.restart()));
     r.on('pointerup', trocar);
     atalho(r, ['p'], trocar);
+  }
+
+  /** Quase tudo aqui precisa da arte que ainda pode estar chegando. */
+  private depois(acao: () => void) {
+    quandoPronto(this, acao);
   }
 
   private novaCorrida(salva: Corrida | null) {

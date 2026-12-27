@@ -3,6 +3,7 @@
  * Com nomes no comando, faz só esses: `npx tsx scripts/fundos/gerar.ts mesa bolicho`.
  */
 import { join } from 'node:path';
+import sharp from 'sharp';
 import { R, T, V, emLotes, folha, gravar, pasta } from '../gravura/base';
 import { DEITADO, FUNDOS, PE, fogo, icone } from './fundos';
 
@@ -26,4 +27,14 @@ if (!pedidos.length) {
   }
 }
 await emLotes(trabalhos);
+// O cartaz do link compartilhado (`index.html`): o miolo da capa deitada, em 1200×630.
+if (!pedidos.length || pedidos.includes('capa')) {
+  const capa = sharp(join(destino, 'capa-deitada.webp'));
+  const { height = 0 } = await capa.metadata();
+  await capa
+    .extract({ left: 310, top: 0, width: Math.round((height * 1200) / 630), height })
+    .resize(1200, 630)
+    .jpeg({ quality: 82 })
+    .toFile(join(pasta('icones'), 'cartaz.jpg'));
+}
 console.log(`${trabalhos.length} imagens de fundo e ícones em ${destino}`);
