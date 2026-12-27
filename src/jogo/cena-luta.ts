@@ -88,7 +88,7 @@ function layoutEmPe(linhas: number) {
     passoMinha: largMinha + 14,
     vale: { x: 76, y: entre(248, 262) },
     yBalao: { eu: yInfo, ele: yDele + 110 },
-    yFlutuar: { eu: yInfo - 40, ele: yDele + 130 },
+    yFlutuar: { eu: yInfo - 80, ele: yDele + 200 },
     yLigacao: meio,
     botoes: { x: LARGURA / 2, yEspera: TELA_A - PE_DA_TELA - altBotaoEmPe(1) / 2, larg: 640 },
   };
