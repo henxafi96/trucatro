@@ -169,7 +169,7 @@ const premiada = (x: number): AmuletoEmEstudo => ({
   pontuar: vezes((_, { mao }) => (envidoVencido(mao, 0) && envidoTardio(mao) ? x : 1)),
 });
 /** `sanfona_premiada` é o ponto de partida (×1,5). */
-export const SANFONAS: Record<string, AmuletoEmEstudo> = { sanfona_premiada: premiada(1.5), sanfona_x2: premiada(2), sanfona_x3: premiada(3) };
+export const SANFONAS: Record<string, AmuletoEmEstudo> = { sanfona_premiada: premiada(1.5), sanfona_x2: premiada(2), sanfona_x3: premiada(3), sanfona_x4: premiada(4), sanfona_x5: premiada(5) };
 Object.assign(AMULETOS, SANFONAS);
 
 const ANTIGOS = [...IDS_AMULETOS];

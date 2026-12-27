@@ -194,6 +194,9 @@ const MARCA_DO_CAUSO: Partial<Record<IdCauso, Marca>> = {
 
 const multiplica = (id: IdAmuleto) => /Gana ×|×1,05/.test(AMULETOS[id].descricao);
 
+/** Com o Candeeiro, ganhando e com o outro a partir deste número (ele tende a aceitar), vai de falta. */
+const FALTA_A_PARTIR_DE = 27;
+
 export class Jogador {
   c: Corrida;
   readonly rnd: () => number;
@@ -310,6 +313,35 @@ export class Jogador {
     return p;
   }
 
+  // ---------- Candeeiro ----------
+
+  /**
+   * O jogador virtual vê o número do adversário (ou que ele tem flor), então sabe quem leva o envido.
+   * Responder: `exato` é o bot do jogo com a conta certa (só usado em envido e flor). Abrir: ganhando, canta;
+   * perdendo, só blefa se o número do outro for baixo; contra flor, não canta.
+   */
+  private botComCandeeiro(bot: Bot, exato: Bot, blefe: number): Bot {
+    return (mao, rnd = this.cabeca, ctx) => {
+      if (!this.c.revelaEnvido || mao.semEnvido) return bot(mao, rnd, ctx);
+      const p = mao.pendente?.tipo;
+      if (p === 'envido' || p === 'flor') return exato(mao, rnd, ctx);
+      const acoes = mao.acoesValidas();
+      const tem = (canto: string) => acoes.some((a) => a.tipo === 'cantar' && a.canto === canto);
+      if (tem('flor') || !tem('envido')) return bot(mao, rnd, ctx);
+      const dele = mao.pontosEnvidoDe(1);
+      const meu = mao.pontosEnvidoDe(0);
+      if (!mao.temFlorDe(1)) {
+        if (meu > dele || (meu === dele && mao.mao === 0)) {
+          return { tipo: 'cantar', canto: dele >= FALTA_A_PARTIR_DE && tem('falta_envido') ? 'falta_envido' : 'envido' };
+        }
+        if (dele <= 23 && rnd() < blefe) return { tipo: 'cantar', canto: 'envido' };
+      }
+      const calada = Object.create(mao) as Mao;
+      calada.acoesValidas = () => acoes.filter((a) => a.tipo !== 'cantar' || !a.canto.includes('envido'));
+      return bot(calada, rnd, ctx);
+    };
+  }
+
   // ---------- Sanfona ----------
 
   private sanfonaAtiva(): 'hoje' | 'premiada' | null {
@@ -334,7 +366,8 @@ export class Jogador {
       }
       const acao = na(mao, rnd, ctx);
       const modo = this.o.espera ?? (sanfona === 'premiada' ? 'pe' : 'nunca');
-      if (modo === 'nunca' || acao.tipo !== 'cantar' || !acao.canto.includes('envido') || acao.canto === 'falta_envido') return acao;
+      if (modo === 'nunca' || acao.tipo !== 'cantar' || !acao.canto.includes('envido')) return acao;
+      if (acao.canto === 'falta_envido' && !this.c.revelaEnvido) return acao;
       if (mao.pendente?.tipo === 'envido' || (modo === 'pe' && mao.vazaAtual.cartas[1] === null)) return acao;
       const calada = Object.create(mao) as Mao;
       calada.acoesValidas = () => acoes.filter((a) => a.tipo !== 'cantar' || a.canto.includes('flor'));
@@ -385,9 +418,15 @@ export class Jogador {
     const mesa = c.iniciarMesa();
     const fator = o.metas?.[c.pago - 1];
     if (fator) (mesa as { metaGloria: number }).metaGloria = Math.round(mesa.metaGloria * fator);
-    const espia = c.revelaCarta || c.revelaEnvido ? 0.35 : 0;
+    // O Candeeiro mostra só o número (usado em botComCandeeiro): não espia carta.
+    const espia = c.revelaCarta ? 0.35 : 0;
     const perfil = this.perfil();
-    const eu = this.botComSanfona(criarBot(perfil, { espiada: espia }), criarBot({ ...perfil, blefeEnvido: 0 }, { espiada: espia }));
+    // Com o Candeeiro, o envido e a flor são decididos sabendo os pontos do outro.
+    const exato = criarBot(perfil, { espiada: 1 });
+    const eu = this.botComSanfona(
+      this.botComCandeeiro(criarBot(perfil, { espiada: espia }), exato, perfil.blefeEnvido),
+      this.botComCandeeiro(criarBot({ ...perfil, blefeEnvido: 0 }, { espiada: espia }), exato, 0),
+    );
     const ele = botDaMesa(c.tipoMesa, c.chefeAtual, c.adversarioMedroso);
     const antes = { pago: c.pago, mesa: c.mesaIndice, chefe: c.chefeAtual, meta: mesa.metaGloria };
     let maior = 0;
