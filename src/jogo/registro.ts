@@ -259,7 +259,7 @@ export function mostrarMinhasCorridas(cena: Phaser.Scene, aoFechar: () => void) 
       cont.add(texto(cena, 74, y, linhaCorrida(r), 20, cor, { wordWrap: { width: LARGURA - 150 } }).setOrigin(0, 0.5));
     });
     cont.add(
-      criarBotao(cena, LARGURA / 2 - 206, topo + 1120, 186, 76, 'Copiar resumo', CORES.apoio, () => {
+      criarBotao(cena, LARGURA / 2 - 206, topo + 1120, 186, 80, 'Copiar resumo', CORES.apoio, () => {
         void compartilhar(cena, textoDoRegistro(lista));
       }),
     );
@@ -267,13 +267,13 @@ export function mostrarMinhasCorridas(cena: Phaser.Scene, aoFechar: () => void) 
   const atual = carregarCorrida();
   if (lista.length || atual) {
     cont.add(
-      criarBotao(cena, lista.length ? LARGURA / 2 : LARGURA / 2 - 130, topo + 1120, 210, 76, 'Baixar relatório', CORES.principal, () => {
+      criarBotao(cena, lista.length ? LARGURA / 2 : LARGURA / 2 - 130, topo + 1120, 210, 80, 'Baixar relatório', CORES.principal, () => {
         void baixarRelatorio(cena, relatorioCompleto(lista, carregarCorrida()?.corrida ?? null));
       }),
     );
   }
   cont.add(
-    criarBotao(cena, lista.length ? LARGURA / 2 + 206 : atual ? LARGURA / 2 + 130 : LARGURA / 2, topo + 1120, lista.length ? 186 : 210, 76, 'Fechar', CORES.neutro, () => {
+    criarBotao(cena, lista.length ? LARGURA / 2 + 206 : atual ? LARGURA / 2 + 130 : LARGURA / 2, topo + 1120, lista.length ? 186 : 210, 80, 'Fechar', CORES.neutro, () => {
       cont.destroy();
       aoFechar();
     }),

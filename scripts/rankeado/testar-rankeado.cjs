@@ -76,7 +76,9 @@ async function lanceNoJogoRapido(p) {
   await ate(p, vez, 'vez no jogo rápido');
   await p.evaluate(() => {
     const c = window.trucatro.scene.getScene('luta');
-    c.aplicar(c.mao.acoesValidas().find((a) => a.tipo === 'jogar'));
+    // A máquina pode ter cantado: aí a carta espera a resposta.
+    const acoes = c.mao.acoesValidas();
+    c.aplicar(acoes.find((a) => a.tipo === 'jogar') ?? acoes.find((a) => a.tipo === 'quero') ?? acoes[0]);
   });
   await ate(p, vez, 'vez de novo');
 }
