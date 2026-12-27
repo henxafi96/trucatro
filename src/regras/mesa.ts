@@ -58,6 +58,8 @@ export interface OpcoesMesa {
   primeiraVirada?: boolean;
   /** Cartas do baralho do jogador que não voltam nesta mesa. A lista pode crescer durante a mesa (Mãe-d'Água). */
   foraDoBaralho?: readonly Carta[];
+  /** Se o jogador trucou em cada uma das últimas mãos da corrida, antes desta mesa (fama de trucador). */
+  trucosAnteriores?: readonly boolean[];
   /** Tentos que o adversário ganha quando a mão termina, além dos que venceu nela (Porca dos Sete Leitões). */
   tentosNoFimDaMao?: (mao: LeituraDaMao, anteriores: readonly LeituraDaMao[]) => number;
 }
@@ -128,6 +130,34 @@ export function raivaDoAdversario(maos: readonly Pick<LeituraDaMao, 'eventos'>[]
     }
   }
   return raiva;
+}
+
+/** Quantas mãos os adversários lembram: quem muda de jeito perde a fama. */
+export const MAOS_DA_FAMA = 20;
+/** Até onde vai a fama de trucador. */
+export const FAMA_MAXIMA = 3;
+/** Fração das mãos (com as de base) em que a fama começa e em que chega ao máximo. */
+const TRUCA_MUITO = 0.84;
+const TRUCA_SEMPRE = 0.93;
+/** Mãos comuns somadas à conta: no começo da corrida, a fama só vem depois de 5 mãos trucadas seguidas. */
+const MAOS_DE_BASE = 6;
+const TRUCOS_DE_BASE = 4.5;
+
+/** O jogador cantou truco, retruco ou vale quatro nesta mão. */
+export const trucouNaMao = (mao: Pick<LeituraDaMao, 'eventos'>): boolean =>
+  mao.eventos.some((e) => e.tipo === 'cantou' && e.jogador === 0 && (e.canto === 'truco' || e.canto === 'retruco' || e.canto === 'vale_quatro'));
+
+/**
+ * Fama de trucador, de 0 a `FAMA_MAXIMA`: quem truca quase toda mão fica falado no pago, e o
+ * adversário paga mais para ver e retruca mais. `trucos` diz, mão a mão, se o jogador trucou;
+ * só valem as últimas `MAOS_DA_FAMA`, que são coisas que o adversário viu na mesa.
+ * Com 20 mãos: 18 trucadas dão fama 1, 19 dão 2 e 20 dão 3.
+ */
+export function famaDeTrucador(trucos: readonly boolean[]): number {
+  const maos = trucos.slice(-MAOS_DA_FAMA);
+  const taxa = (maos.filter(Boolean).length + TRUCOS_DE_BASE) / (maos.length + MAOS_DE_BASE);
+  const fama = Math.round((FAMA_MAXIMA * (taxa - TRUCA_MUITO)) / (TRUCA_SEMPRE - TRUCA_MUITO));
+  return Math.min(FAMA_MAXIMA, Math.max(0, fama));
 }
 
 /**
@@ -226,6 +256,16 @@ export class Mesa {
     const maos = this.historico.map((h) => h.mao);
     if (this._maoAtual && !maos.includes(this._maoAtual)) maos.push(this._maoAtual);
     return raivaDoAdversario(maos);
+  }
+
+  /** Se o jogador trucou em cada mão já fechada, as de antes desta mesa e as dela. */
+  get trucos(): boolean[] {
+    return [...(this.opcoes.trucosAnteriores ?? []), ...this.historico.map((h) => trucouNaMao(h.mao))];
+  }
+
+  /** Fama de trucador do jogador (veja `famaDeTrucador`). Só muda quando uma mão termina. */
+  get fama(): number {
+    return famaDeTrucador(this.trucos);
   }
 
   /** Placar do adversário contando a mão em andamento. */

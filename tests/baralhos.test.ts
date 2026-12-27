@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   BARALHOS,
+  type Carta,
   Corrida,
   type DadosCorrida,
   IDS_BARALHOS,
+  Mao,
   Mesa,
   aleatorioComSemente,
   carta,
   comparadorComAmuletos,
   criarBaralho,
+  ehManilha,
   estatisticasBaralho,
   figura,
   miuda,
@@ -16,8 +19,8 @@ import {
 } from '../src/regras';
 
 describe('Baralhos de saída', () => {
-  it('todos começam com 40 cartas, e o normal é o baralho do truco', () => {
-    for (const id of IDS_BARALHOS) expect(BARALHOS[id].cartas(), id).toHaveLength(40);
+  it('todos começam com 40 cartas (o Florido, sem manilhas, com 38), e o normal é o baralho do truco', () => {
+    for (const id of IDS_BARALHOS) expect(BARALHOS[id].cartas(), id).toHaveLength(id === 'florido' ? 38 : 40);
     expect(BARALHOS.normal.cartas()).toEqual(criarBaralho());
     const c = new Corrida(aleatorioComSemente(1));
     expect(c.baralhoDeSaida).toBe('normal');
@@ -25,8 +28,12 @@ describe('Baralhos de saída', () => {
     expect(c.amuletos).toEqual([]);
   });
 
-  it('o Florido não tem espadas, tem as copas em dobro e muito mais flor', () => {
-    const b = new Corrida(aleatorioComSemente(1), 'florido').baralho;
+  it('o Florido não tem espadas nem manilhas, tem as copas em dobro, muito mais flor e o Laço Trançado numa das vagas', () => {
+    const c = new Corrida(aleatorioComSemente(1), 'florido');
+    const b = c.baralho;
+    expect(b.filter((x) => ehManilha(x))).toHaveLength(0);
+    expect(c.amuletos.map((a) => a.id)).toEqual(['laco_trancado']);
+    expect(c.vagasUsadas).toBe(1);
     expect(b.filter((c) => c.naipe === 'espadas')).toHaveLength(0);
     expect(b.filter((c) => c.naipe === 'copas')).toHaveLength(20);
     expect(estatisticasBaralho(b).chanceFlor).toBeGreaterThan(estatisticasBaralho(criarBaralho()).chanceFlor * 2);
@@ -38,6 +45,18 @@ describe('Baralhos de saída', () => {
     expect(c.baralho.filter(miuda)).toHaveLength(24);
     expect(c.amuletos.map((a) => a.id)).toEqual(['peonada']);
     expect(c.vagasUsadas).toBe(1);
+  });
+
+  it('a carta em dobro é outra carta: com a Noiva prendendo uma, a gêmea pode sair', () => {
+    for (const id of IDS_BARALHOS) {
+      const b = BARALHOS[id].cartas();
+      expect(new Set(b).size, id).toBe(b.length);
+    }
+    const [a, gemea] = BARALHOS.florido.cartas().filter((c) => c.numero === 2 && c.naipe === 'copas') as [Carta, Carta];
+    const m = new Mao({ cartas: [[a, gemea, carta(4, 'paus')], [carta(1, 'espadas'), carta(3, 'ouros'), carta(2, 'paus')]], mao: 0, presa: 0 });
+    const soltas = m.acoesValidas().filter((x) => x.tipo === 'jogar').map((x) => x.carta);
+    expect(soltas).toHaveLength(2);
+    expect(soltas[0]).toBe(gemea);
   });
 
   it('uma corrida não mexe no baralho de saída da outra', () => {

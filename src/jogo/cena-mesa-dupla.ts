@@ -619,6 +619,11 @@ export class CenaMesaDupla extends CenaMesa {
     this.desenharRaiva(onde.raiva.x, onde.raiva.y);
   }
 
+  /** A fama de trucador é só da corrida sozinho. */
+  protected override get fama(): number {
+    return 0;
+  }
+
   private retratoDoAdversario(a: Assento, x: number, y: number, raio: number) {
     const chave = this.retratoDe(a);
     if (chave) this.por(this.add.image(x, y, chave).setDisplaySize(raio * 2, raio * 2).setFlipX(a === 3));

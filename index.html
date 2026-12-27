@@ -11,6 +11,17 @@
     <link rel="apple-touch-icon" href="icones/apple-touch-icon.png" />
     <link rel="icon" type="image/png" href="icones/icone-192.png" />
     <title>Pago Assombrado</title>
+    <!-- O cartaz que o WhatsApp e as redes mostram junto do link: o endereço tem que ser completo. -->
+    <meta name="description" content="Truco gaudério com assombrações: jogue sozinho ou com os amigos, de graça, no celular." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:url" content="https://henxafi96.github.io/trucatro/" />
+    <meta property="og:title" content="Pago Assombrado" />
+    <meta property="og:description" content="Truco gaudério com assombrações: jogue sozinho ou com os amigos, de graça, no celular." />
+    <meta property="og:image" content="https://henxafi96.github.io/trucatro/icones/cartaz.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <style>
       html, body { margin: 0; height: 100%; background: #17202a; overscroll-behavior: none; }
       body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -19,10 +30,18 @@
       /* Deitado, o fundo vai até as bordas e o desenho de 1280, no meio, já fica longe do recorte. */
       @media (orientation: landscape) { #tela { padding: 0; } }
       #jogo { width: 100%; height: 100%; }
+      /* Aparece antes de o jogo baixar; `cena-inicio.ts` tira quando a tela inicial fica pronta. */
+      #abertura { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #17202a; color: #f0ece0; font-family: Georgia, serif; text-align: center; }
+      #abertura h1 { margin: 0; font-size: 34px; }
+      #abertura p { margin: 0; font-size: 17px; color: #b9c4c6; }
+      #abertura div { width: min(260px, 70vw); height: 16px; border: 3px solid #f0ece0; overflow: hidden; }
+      #abertura i { display: block; height: 100%; width: 35%; background: #b23323; animation: vai 1.4s ease-in-out infinite alternate; }
+      @keyframes vai { from { margin-left: 0; } to { margin-left: 65%; } }
     </style>
   </head>
   <body>
     <div id="tela"><div id="jogo"></div></div>
+    <div id="abertura" role="status"><h1>Pago Assombrado</h1><div><i></i></div><p>Carregando o jogo...</p></div>
     <script type="module" src="/src/jogo/main.ts"></script>
   </body>
 </html>

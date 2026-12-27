@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { aoCarregar } from './carga';
 import { temPainelAberto } from './teclado';
 
 /**
@@ -23,21 +24,26 @@ export function manterAtualizado(jogo: Phaser.Game): void {
       location.reload();
     }, 500);
   });
-  void sw
-    .register('./sw.js', { scope: './', updateViaCache: 'none' })
-    .then((registro) => {
-      const procurar = () => void registro.update().catch(() => {});
-      // Sem pedir, o navegador pode demorar minutos para conferir. Espera as imagens da abertura:
-      // com pedidos em andamento, a versão nova baixa mas não assume.
-      setTimeout(procurar, 4000);
-      // Se mesmo assim ela ficou na fila, um pedido qualquer faz o navegador tentar de novo.
-      setInterval(() => {
-        if (registro.waiting) void fetch('./manifest.webmanifest').catch(() => {});
-      }, 3000);
-      // No celular o jogo volta do segundo plano sem recarregar a página.
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) procurar();
-      });
-    })
-    .catch(() => {});
+  const registrar = () =>
+    void sw
+      .register('./sw.js', { scope: './', updateViaCache: 'none' })
+      .then((registro) => {
+        const procurar = () => void registro.update().catch(() => {});
+        // Sem pedir, o navegador pode demorar minutos para conferir. Espera as imagens da abertura:
+        // com pedidos em andamento, a versão nova baixa mas não assume.
+        setTimeout(procurar, 4000);
+        // Se mesmo assim ela ficou na fila, um pedido qualquer faz o navegador tentar de novo.
+        setInterval(() => {
+          if (registro.waiting) void fetch('./manifest.webmanifest').catch(() => {});
+        }, 3000);
+        // No celular o jogo volta do segundo plano sem recarregar a página.
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) procurar();
+        });
+      })
+      .catch(() => {});
+  // Na primeira visita, guardar o jogo inteiro no aparelho disputaria a internet com a abertura:
+  // espera o que o jogo precisa chegar primeiro.
+  if (tinhaVersao) registrar();
+  else aoCarregar(registrar);
 }

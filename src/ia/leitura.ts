@@ -1,6 +1,9 @@
 import { type Aleatorio, type Carta, criarBaralho, mesmaCarta } from '../regras/cartas';
 import { pontosEnvido, pontosFlor, temFlor } from '../regras/envido';
-import { type Jogador, type Mao, indiceDaCarta, outro, vencedorPorVazas } from '../regras/mao';
+import { type Jogador, type Mao, outro } from '../regras/mao';
+import { resolverMao } from '../regras/resolver';
+
+export { resolverMao };
 
 /**
  * A "leitura" do bot: ele imagina várias mãos possíveis para o outro jogador, coerentes com o
@@ -229,63 +232,6 @@ function imaginar(mao: Mao, eu: Jogador, aleatorio: Aleatorio, opcoes: OpcoesLei
     mundos.push(mundo(dele, 1));
   }
   return mundos;
-}
-
-/**
- * Joga o resto da mão de cabeça, com as cartas dos dois à vista, cada um jogando o melhor
- * para si. Devolve 1 se `eu` vence a mão, 0 se perde. `primeira` força a próxima carta de quem joga e
- * `virada` é a carta imaginada no lugar da que está virada na mesa.
- */
-export function resolverMao(mao: Mao, eu: Jogador, dele: readonly Carta[], primeira?: Carta, virada?: Carta): number {
-  const ele = outro(eu);
-  const cartas: [Carta[], Carta[]] = [[], []];
-  cartas[eu] = [...mao.cartasNaMao(eu)];
-  cartas[ele] = [...dele];
-  const resultados = mao.vazas.slice(0, -1).map((v) => v.vencedor as Jogador | null);
-  const atual = mao.vazaAtual;
-  const naMesa: [Carta | null, Carta | null] = [atual.cartas[0], atual.cartas[1]];
-  if (virada) naMesa[ele] = virada;
-  return valor(mao, eu, resultados, atual.primeiro, naMesa, cartas, primeira);
-}
-
-function valor(
-  mao: Mao,
-  eu: Jogador,
-  resultados: (Jogador | null)[],
-  primeiro: Jogador,
-  naMesa: [Carta | null, Carta | null],
-  cartas: [Carta[], Carta[]],
-  forcada?: Carta,
-): number {
-  const quem: Jogador = naMesa[primeiro] === null ? primeiro : outro(primeiro);
-  const minhas = cartas[quem];
-  const indices = forcada ? [indiceDaCarta(minhas, forcada)] : minhas.map((_, i) => i);
-  let melhor = quem === eu ? -1 : 2;
-  const presa = quem === eu && minhas.length > 1 ? mao.presaDe(eu) : null;
-  for (const i of indices) {
-    const c = minhas[i]!;
-    if (c === presa) continue;
-    const resto = minhas.filter((_, k) => k !== i);
-    const novas: [Carta[], Carta[]] = quem === 0 ? [resto, cartas[1]] : [cartas[0], resto];
-    const mesa: [Carta | null, Carta | null] = [naMesa[0], naMesa[1]];
-    mesa[quem] = c;
-    let v: number;
-    if (mesa[0] && mesa[1]) {
-      const cmp = mao.comparar(mesa[0], mesa[1]);
-      const vencedor: Jogador | null = cmp > 0 ? 0 : cmp < 0 ? 1 : mao.pardaPara;
-      const res = [...resultados, vencedor];
-      const fim = vencedorPorVazas(res, mao.mao);
-      if (fim !== undefined) v = fim === eu ? 1 : 0;
-      else if (novas[0].length === 0 || novas[1].length === 0) v = 0.5;
-      else v = valor(mao, eu, res, vencedor ?? primeiro, [null, null], novas);
-    } else {
-      v = valor(mao, eu, resultados, primeiro, mesa, novas);
-    }
-    if (quem === eu ? v > melhor : v < melhor) melhor = v;
-    // Corte: não dá para fazer melhor que vencer ou pior que perder.
-    if ((quem === eu && melhor >= 1) || (quem !== eu && melhor <= 0)) break;
-  }
-  return melhor;
 }
 
 function media(mundos: readonly Mundo[], f: (m: Mundo) => number): number {

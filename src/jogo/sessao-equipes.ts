@@ -114,13 +114,12 @@ export function linkDasEquipes(n: Roda, codigo: string): string {
 }
 const CONVITE = { 4: '2x2', 6: '3x3' } as const;
 
-/** Convite que veio no endereço; some dele para não entrar de novo ao recarregar. */
+/** Convite que veio no endereço; quem abre a sala é que limpa. */
 export function conviteDasEquipes(): { n: Roda; codigo: string } | null {
   const busca = new URLSearchParams(location.search);
   for (const n of [4, 6] as const) {
     const codigo = busca.get(CONVITE[n]);
     if (codigo === null) continue;
-    history.replaceState(null, '', location.pathname);
     return /^\d{4}$/.test(codigo) ? { n, codigo } : null;
   }
   return null;

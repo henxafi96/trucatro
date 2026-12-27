@@ -20,6 +20,7 @@ import {
   LEITOES_NO_COMECO,
   type IdChefe,
   GLORIA_POR_TENTO,
+  blefesDe,
   calcularGloria,
   TOTAL_PAGOS,
   definicao,
@@ -28,6 +29,7 @@ import {
   type Permuta,
   nomeCarta,
   textoDoEstado,
+  FAMA_MAXIMA,
   RAIVA_MAXIMA,
 } from '../regras';
 import {
@@ -99,6 +101,9 @@ export function layoutMesa(deitada: boolean) {
       largMinha: 172,
       passoMinha: 196,
       retrato: { x: 74, y: 312 },
+      // Em cima da Raiva: do lado dela já começam as cartas do adversário.
+      fama: { x: 166, y: 266 },
+      avisoFama: { x: LARGURA / 2, y: 232 },
       vale: { x: 74, y: 446 },
       gana: { x: 74, y: 560 },
       yBalao: [822, 380] as readonly [number, number],
@@ -140,6 +145,8 @@ export function layoutMesa(deitada: boolean) {
     largMinha: 140,
     passoMinha: 164,
     retrato: { x: 388, y: 74 },
+    fama: { x: 480, y: 26 },
+    avisoFama: { x: 170, y: 360 },
     vale: { x: 846, y: 82 },
     gana: { x: 150, y: 632 },
     yBalao: [452, 190] as readonly [number, number],
@@ -527,9 +534,26 @@ export class CenaMesa extends Phaser.Scene {
 
   /** Mão terminada: conta a Glória. */
   protected fecharMao() {
+    const antes = this.fama;
     const resumo = this.solo!.encerrarMao();
     salvarMesa(this.solo!);
+    this.avisarDaFama(antes);
     void this.animarPontuacao(resumo);
+  }
+
+  /** Fama de trucador que a tela mostra: só a mesa solo tem (a dupla e as aulas trocam por 0). */
+  protected get fama(): number {
+    return this.mesa.fama;
+  }
+
+  /** A fama só muda quando a mão fecha: conta na hora, sem segurar a contagem. */
+  private avisarDaFama(antes: number) {
+    const agora = this.fama;
+    if (agora === antes) return;
+    const msg = `Sua fama ${agora > antes ? 'subiu' : 'baixou'}: ${agora}/${FAMA_MAXIMA}`;
+    this.subir(this.L.avisoFama.x, this.L.avisoFama.y, msg, PALETA.papel, 24);
+    // Sem nada para contar, o resumo da mão abre na hora: o aviso fica por cima dele, num canto livre.
+    this.subindo.at(-1)?.setDepth(110);
   }
 
   /** Se a Gana da mão subiu desde o último desenho (canto vencido), devolve o que comemorar. */
@@ -575,6 +599,7 @@ export class CenaMesa extends Phaser.Scene {
           tentosFaltando: mesa.alvoAdversario - mesa.tentosAdversarioAoVivo,
           progressoDoJogador: mesa.gloria / mesa.metaGloria,
           raiva: mesa.raiva,
+          fama: mesa.fama,
         }),
       );
     });
@@ -916,6 +941,22 @@ export class CenaMesa extends Phaser.Scene {
     if (!PAISAGEM) nome.x = Math.max(nome.x, nome.width / 2 + 8); // a Mula sem Cabeça não cabe centralizada
     if (mao.mao === 1) add(texto(this, L.retrato.x - (PAISAGEM ? 14 : 0), L.retrato.y + 88, 'é mão', 16, PALETA.papel));
     this.desenharRaiva(L.retrato.x + 92, L.retrato.y);
+    this.desenharFama(L.fama.x, L.fama.y);
+  }
+
+  /** Fama de trucador: um balão de fala por ponto (o pago está falando). Sem fama, nada aparece. */
+  private desenharFama(xf: number, y: number) {
+    const fama = this.fama;
+    if (!fama) return;
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T) => this.por(o);
+    add(texto(this, xf, y - 14, 'Fama', 16, PALETA.papel, { fontStyle: 'bold', stroke: PALETA.tinta, strokeThickness: 4 }));
+    for (let k = 0; k < FAMA_MAXIMA; k++) {
+      const pip = add(this.add.graphics());
+      const px = xf + (k - (FAMA_MAXIMA - 1) / 2) * 20;
+      const balao = [[-8, -9], [8, -9], [8, 4], [0, 4], [-7, 11], [-5, 4], [-8, 4]].map(([dx, dy]) => ({ x: px + dx!, y: y + 12 + dy! }));
+      pip.fillStyle(k < fama ? CORES.papel : CORES.cinza).fillPoints(vetores(balao), true);
+      pip.lineStyle(2, CORES.tinta).strokePoints(vetores(balao), true);
+    }
   }
 
   /** Raiva: sobe quando ele corre dos seus cantos, desce quando ele quer. */
@@ -1416,7 +1457,16 @@ export class CenaMesa extends Phaser.Scene {
     });
     const altRegra = tRegra ? Math.max(88, tRegra.height + 28) : 0;
     const yRaiva = 350 + (tRegra ? altRegra + 24 : 0) + tRaiva.height / 2;
-    const alt = Math.max(chefe ? 640 : 560, yRaiva + tRaiva.height / 2 + 140);
+    const tFama = this.fama
+      ? texto(this, LARGURA / 2, 0, `Você tem fama de trucador (${this.fama} de ${FAMA_MAXIMA}): ele acredita menos no seu truco, paga mais para ver e retruca mais.`, 20, PALETA.tinta, {
+          fontStyle: 'bold',
+          align: 'center',
+          wordWrap: { width: LARGURA - 160 },
+        })
+      : null;
+    const yFama = yRaiva + tRaiva.height / 2 + 16 + (tFama ? tFama.height / 2 : 0);
+    const fimDoTexto = tFama ? yFama + tFama.height / 2 : yRaiva + tRaiva.height / 2;
+    const alt = Math.max(chefe ? 640 : 560, fimDoTexto + 140);
     const { cont, topo } = this.abrir(alt, 90);
     const estilo = chefe
       ? CHEFES[chefe].assombracao
@@ -1444,6 +1494,7 @@ export class CenaMesa extends Phaser.Scene {
       cont.add(tRegra.setY(y0 + altRegra / 2));
     }
     cont.add(tRaiva.setY(topo + yRaiva));
+    if (tFama) cont.add(tFama.setY(topo + yFama));
     const yb = topo + alt - 82;
     const sentar = () => {
       this.fecharPainel();
@@ -2040,7 +2091,11 @@ export class CenaMesa extends Phaser.Scene {
 
     // Cartas do adversário, menores.
     const yc = topo + 250;
-    cont.add(texto(this, LARGURA / 2, yc - 82, `Cartas ${this.adv.do}`, 18, PALETA.cinza, { fontStyle: 'bold' }));
+    const blefes = blefesDe(mao, 0);
+    const sobreAsCartas = blefes.length
+      ? `Blefe ${blefes.map((b) => `no ${b}`).join(' e ')}! Com estas cartas dava para ganhar de você`
+      : `Cartas ${this.adv.do}`;
+    cont.add(texto(this, LARGURA / 2, yc - 82, sobreAsCartas, 18, blefes.length ? PALETA.coloradoEscuro : PALETA.cinza, { fontStyle: 'bold' }));
     this.cartasDoResumo(cont, yc);
 
     // Glória da mão, grande, com a conta pequena embaixo.

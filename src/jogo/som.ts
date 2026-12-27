@@ -41,7 +41,6 @@ let fundo: { fonte: AudioBufferSourceNode; volume: GainNode } | null = null;
 /** Baixa os sons e fica à espera do primeiro toque. Chamado uma vez, quando o jogo abre. */
 export function prepararSom() {
   if (!('AudioContext' in window)) return;
-  void baixar();
   // Fora da captura de um toque, o navegador não deixa o som começar (nem voltar de uma ligação).
   for (const ev of ['pointerup', 'touchend', 'keydown']) window.addEventListener(ev, acordar, true);
   document.addEventListener('visibilitychange', () => {
@@ -59,7 +58,9 @@ export function arquivosDeSom(): string[] {
   ];
 }
 
-async function baixar() {
+/** Chamada depois que a arte chegou: os sons não disputam a internet com a abertura. */
+export async function baixarSons() {
+  if (!('AudioContext' in window)) return;
   const decodificador = new OfflineAudioContext(1, 1, 44100);
   const fila = arquivosDeSom();
   const buscar = async () => {

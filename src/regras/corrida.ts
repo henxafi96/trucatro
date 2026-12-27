@@ -39,10 +39,10 @@ import {
 import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_VISAGENS, MAX_CAUSOS, PRECO_CAUSO, precoVendaCauso } from './causos';
 import { CHEFES, type IdChefe, LEITOES, LEITOES_NO_COMECO, TENTOS_DA_MAE_DAGUA, TENTOS_DA_PORCA, TENTOS_DO_FANTASMA, leitoesSoltos, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
-import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, florVencida } from './gloria';
+import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, cartasGuardadas, florVencida } from './gloria';
 import { type Jogador, type LeituraDaMao, cartaQueVenceuAMao, vazaQueVenceuAMao } from './mao';
 import { type Assento, type EventoDupla, VistaDaDupla } from './mao-dupla';
-import { Mesa, type OpcoesMesa } from './mesa';
+import { MAOS_DA_FAMA, Mesa, type OpcoesMesa } from './mesa';
 import type { DadosMesaSolo } from './mesa-solo';
 import { estatisticasBaralho } from './baralho';
 import { BARALHOS, type IdBaralho } from './baralhos';
@@ -277,6 +277,8 @@ export interface DadosCorrida {
   estreias?: IdAmuleto[];
   estreados?: IdAmuleto[];
   vazasMiudas?: number;
+  /** Se o jogador trucou em cada uma das últimas mãos, para a fama de trucador. */
+  trucosRecentes?: boolean[];
   /** Saves de antes do trio. */
   emDupla?: boolean;
   /** Mesa em andamento; o resto do save é a corrida como estava ao sentar (veja `MesaSolo`). */
@@ -385,6 +387,8 @@ export class Corrida {
   estreados: IdAmuleto[] = [];
   /** Vazas vencidas com 4, 5 ou 6 na corrida (abre o Baralho Miúdo). */
   vazasMiudas = 0;
+  /** Se o jogador trucou em cada uma das últimas mãos (veja `famaDeTrucador`). */
+  trucosRecentes: boolean[] = [];
   /** Causos da Carreira e da Romaria usados na mão em andamento. */
   private efeitosDaMao: { mao: LeituraDaMao; carreira: number; romaria: number } | null = null;
   /** Carta do adversário espiada (Causo do Bombeiro). */
@@ -591,6 +595,7 @@ export class Corrida {
     const afundadas: Carta[] = [];
     const opcoes: OpcoesMesa = {
       metaGloria: this.meta,
+      trucosAnteriores: this.trucosRecentes,
       niveis,
       baralhoJogador: trocaBaralhos ? criarBaralho() : this.baralho,
       baralhoAdversario: trocaBaralhos ? this.baralho : undefined,
@@ -665,6 +670,19 @@ export class Corrida {
             aviso('marca', 'Marca de Vidro', `${nomeCarta(c)} quebrou!`, i);
           }
         });
+        // As cartas que ficaram na mão (mão ganha no "não quero" ou com o adversário no baralho)
+        // também disparam, como se tivessem vencido vaza.
+        for (const c of cartasGuardadas(ctx.mao, 0)) {
+          if (c.marca === 'ouro') {
+            this.pilaDeMarcas += PILA_OURO;
+            aviso('pila', 'Marca de Ouro', `+${PILA_OURO} pila`);
+          }
+          if (c.marca === 'vidro' && !quebradas.some((q) => mesmaCarta(q, c)) && this.aleatorio() < CHANCE_VIDRO_QUEBRAR) {
+            this.tirarDoBaralho(c);
+            quebradas.push(c);
+            aviso('marca', 'Marca de Vidro', `${nomeCarta(c)} quebrou!`);
+          }
+        }
         // As cartas do envido (ou da flor) vencido disparam a marca de novo.
         const noCanto = florVencida(ctx.mao, 0) > 0 ? 'na flor' : 'no envido';
         for (const c of cartasDoCantoVencido(ctx.mao, 0)) {
@@ -859,6 +877,7 @@ export class Corrida {
     const mesa = this._mesa;
     if (!mesa || !mesa.resultado) throw new Error('A mesa não terminou.');
     this.gloriaTotal += mesa.gloria;
+    this.trucosRecentes = mesa.trucos.slice(-MAOS_DA_FAMA);
     this._mesa = null;
     this.sairDaSemente();
     this.diario.mesas.push({
@@ -1684,6 +1703,7 @@ export class Corrida {
       estreias: this.estreias,
       estreados: this.estreados,
       vazasMiudas: this.vazasMiudas,
+      trucosRecentes: this.trucosRecentes,
     });
   }
 
@@ -1719,6 +1739,7 @@ export class Corrida {
     c.vitoriasPorCanto = dados.vitoriasPorCanto ?? {};
     c.estreados = dados.estreados ?? [];
     c.vazasMiudas = dados.vazasMiudas ?? 0;
+    c.trucosRecentes = dados.trucosRecentes ?? [];
     c.diario = dados.diario ?? { mesas: [], acoes: [] };
     c.carneacoes = dados.carneacoes ?? 0;
     c.benfeitorias = (dados.benfeitorias ?? []).filter((id) => id in BENFEITORIAS);

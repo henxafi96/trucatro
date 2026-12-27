@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { AnimacaoDaMesa } from './animacao-mesa';
 import type { Bot } from '../ia/bot';
-import { TORRE, botDoLutador } from '../ia/torre';
+import { type Lutador, TORRE, botDoLutador, sortearTreino } from '../ia/torre';
 import type { MotivoFechada } from '../rede/sala';
-import { type Acao, type Canto, type Carta, type Evento, type Jogador, type LeituraDaMao, type Mao, type MotivoPontos, chaveAcao, nomeCarta, outro } from '../regras';
+import { type Acao, Luta, type Canto, type Carta, type Evento, type Jogador, type LeituraDaMao, type Mao, type MotivoPontos, chaveAcao, nomeCarta, outro } from '../regras';
 import { RETRATOS_DA_TORRE } from '../versus/retratos';
 import type { Subida } from '../versus/torneio';
 import { criarRetrato } from './cena-versus';
@@ -98,7 +98,8 @@ const AVISO_DO_TEMPO_MS = 20_000;
 const COR_FLOR = CORES.campo;
 const TECLAS_BOTOES = ['q', 'w', 'e', 'r', 't', 'y'];
 
-type Dados = { subida: Subida } | { sessao: SessaoOnline } | { rank: SessaoRank };
+/** `treino`: o jogo rápido contra a máquina de quem espera na fila; não guarda nada. */
+type Dados = { subida: Subida } | { treino: Lutador } | { sessao: SessaoOnline } | { rank: SessaoRank };
 
 /** O que a tela lê de uma luta: a `Luta` jogada neste aparelho ou a `LutaContada` pelo servidor. */
 interface LutaNaTela {
@@ -119,7 +120,7 @@ interface Nomes {
   curto: string;
 }
 
-/** Uma luta do versus: truco normal contra a máquina (torre) ou contra outro aparelho. */
+/** Uma luta do versus: truco normal contra a máquina (torre ou jogo rápido) ou contra outro aparelho. */
 export class CenaLuta extends Phaser.Scene {
   private dados!: Dados;
   private luta!: LutaNaTela;
@@ -157,9 +158,22 @@ export class CenaLuta extends Phaser.Scene {
   private get rank(): SessaoRank | null {
     return 'rank' in this.dados ? this.dados.rank : null;
   }
+  private get subida(): Subida | null {
+    return 'subida' in this.dados ? this.dados.subida : null;
+  }
+  private get treino(): Lutador | null {
+    return 'treino' in this.dados ? this.dados.treino : null;
+  }
   /** Do outro lado há uma pessoa: o jogo não para e o blefe dela é segredo. */
   private get contraGente(): boolean {
-    return !('subida' in this.dados);
+    return !this.subida && !this.treino;
+  }
+  /** A luta da torre fica guardada; o jogo rápido, não. Quem chama da fila precisa saber. */
+  get naTorre(): boolean {
+    return !!this.subida;
+  }
+  get noJogoRapido(): boolean {
+    return !!this.treino;
   }
   private get ele(): Jogador {
     return outro(this.eu);
@@ -172,9 +186,8 @@ export class CenaLuta extends Phaser.Scene {
     const nome = this.lutador.nome;
     return { o: nome, do: `${nome.startsWith('A ') ? 'da' : 'do'} ${nome.slice(2)}`, curto: nome.slice(2) };
   }
-  private get lutador() {
-    const s = (this.dados as { subida: Subida }).subida;
-    return TORRE[this.andar] ?? TORRE[s.andar]!;
+  private get lutador(): Lutador {
+    return this.treino ?? TORRE[this.andar] ?? TORRE[this.subida!.andar]!;
   }
   private andar = 0;
   private retratoDe(l: Lado): string {
@@ -207,6 +220,9 @@ export class CenaLuta extends Phaser.Scene {
       this.luta = s.lutar(crypto.getRandomValues(new Uint32Array(1))[0]!);
       this.bot = botDoLutador(TORRE[s.andar]!);
       salvarSubida(s);
+    } else if ('treino' in this.dados) {
+      this.luta = new Luta(crypto.getRandomValues(new Uint32Array(1))[0]!);
+      this.bot = botDoLutador(this.dados.treino);
     } else if ('rank' in this.dados) {
       const { rank } = this.dados;
       this.luta = rank.luta;
@@ -318,14 +334,14 @@ export class CenaLuta extends Phaser.Scene {
       return;
     }
     if (this.sessao) this.sessao.jogar(acao);
-    else this.aplicarNaTorre(acao);
+    else this.aplicarNaMaquina(acao);
     this.processarEventos();
   }
 
-  private aplicarNaTorre(acao: Acao) {
-    const s = (this.dados as { subida: Subida }).subida;
-    s.luta!.aplicar(acao);
-    salvarSubida(s);
+  private aplicarNaMaquina(acao: Acao) {
+    // Contra a máquina, a luta é sempre uma `Luta` deste aparelho; só a da torre é guardada.
+    (this.luta as Luta).aplicar(acao);
+    if (this.subida) salvarSubida(this.subida);
   }
 
   /** O outro aparelho jogou. Se a tela ainda está na mão anterior, o lance espera o "Continuar". */
@@ -399,7 +415,7 @@ export class CenaLuta extends Phaser.Scene {
       this.ocupado = false;
       const placar = this.luta.placar;
       const alvo = this.luta.partida.alvo;
-      this.aplicarNaTorre(bot(this.mao as Mao, Math.random, { tentosFaltando: alvo - placar[this.ele], progressoDoJogador: placar[this.eu] / alvo }));
+      this.aplicarNaMaquina(bot(this.mao as Mao, Math.random, { tentosFaltando: alvo - placar[this.ele], progressoDoJogador: placar[this.eu] / alvo }));
       this.processarEventos();
     });
   }
@@ -567,7 +583,7 @@ export class CenaLuta extends Phaser.Scene {
       const v = this.sessao.duelo.vitorias;
       onde = `Sala ${this.sessao.sala.codigo}${v[0] + v[1] ? `  ·  lutas ${v[this.eu]} × ${v[this.ele]}` : ''}`;
     } else if (this.rank) onde = this.rank.luta.vale ? `Valendo elo  ·  ${this.nomes.curto}: ${this.rank.luta.adversario.elo}` : 'Partida sem valer elo';
-    else onde = `Torre  ·  andar ${this.andar + 1} de ${TORRE.length}${esperaAtual() ? '  ·  na fila' : ''}`;
+    else onde = `${this.treino ? 'Jogo rápido' : `Torre  ·  andar ${this.andar + 1} de ${TORRE.length}`}${esperaAtual() ? '  ·  na fila' : ''}`;
     add(texto(this, D ? 18 : 30, D ? 36 : 150, onde, 20, PALETA.papel, { fontStyle: 'bold' }).setOrigin(0, 0.5));
     add(criarBotao(this, D ? 236 : LARGURA - 70, D ? 454 : 150, 112, 52, 'Menu', CORES.neutro, () => this.abrirMenu()));
     if (D) add(texto(this, 18, 454, `Até ${alvo} tentos`, 19, PALETA.cinzaClaro).setOrigin(0, 0.5));
@@ -779,7 +795,7 @@ export class CenaLuta extends Phaser.Scene {
     const vs = cabecalho(this, cx, D ? cy - 40 : cy, 'VS', 150, PALETA.papel, { stroke: PALETA.colorado, strokeThickness: 20 }).setScale(4).setAlpha(0);
     cont.add(vs);
     this.tweens.add({ targets: vs, scale: 1, alpha: 1, delay: 420, duration: 260, ease: 'Cubic.easeIn', onComplete: () => this.cameras.main.shake(200, 0.01) });
-    const linha = this.rank ? `Elo ${this.rank.luta.adversario.elo}${this.rank.luta.vale ? '' : '  ·  sem valer'}` : this.sessao ? `Sala ${this.sessao.sala.codigo}` : `Andar ${this.andar + 1} de ${TORRE.length}`;
+    const linha = this.rank ? `Elo ${this.rank.luta.adversario.elo}${this.rank.luta.vale ? '' : '  ·  sem valer'}` : this.sessao ? `Sala ${this.sessao.sala.codigo}` : this.treino ? 'Jogo rápido' : `Andar ${this.andar + 1} de ${TORRE.length}`;
     cont.add(texto(this, cx, D ? 60 : 90, linha, 30, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 8, fontStyle: 'bold' }));
     if (!this.contraGente) cont.add(texto(this, cx, TELA_A - (D ? 60 : 84), this.lutador.estilo, 26, PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: TELA_L - 100 } }));
     let acabou = false;
@@ -874,10 +890,13 @@ export class CenaLuta extends Phaser.Scene {
       itens.push({ rotulo: 'Desistir da partida', discreto: true, acao: () => confirmar(this, 'Desistir agora conta como derrota. Tem certeza?', 'Desistir', desistir, voltar) });
     } else if (this.sessao) {
       itens.push({ rotulo: 'Sair da sala', discreto: true, acao: () => confirmar(this, `Sair da sala? A luta com ${this.nomes.curto} acaba aqui.`, 'Sair', () => this.sairDaSala(), voltar) });
+    } else if (this.treino) {
+      itens.push({ rotulo: esperaAtual() ? 'Voltar à fila' : 'Sair do jogo', acao: () => this.voltarAFila() });
     } else {
       itens.push({ rotulo: 'Voltar à torre', acao: () => this.irParaTorre(false) });
     }
-    mostrarListaDeBotoes(this, 'Menu', itens, this.rank ? 'O tempo da sua vez continua correndo.' : this.sessao ? '' : 'A luta fica salva neste aparelho.');
+    const nota = this.rank ? 'O tempo da sua vez continua correndo.' : this.sessao ? '' : this.subida ? 'A luta fica salva neste aparelho.' : esperaAtual() ? 'Você continua na fila. Este jogo não fica guardado.' : 'Este jogo não fica guardado.';
+    mostrarListaDeBotoes(this, 'Menu', itens, nota);
   }
 
   private mostrarForca() {
@@ -917,6 +936,12 @@ export class CenaLuta extends Phaser.Scene {
   private irParaTorre(subiu: boolean, caiuDe = 0) {
     this.time.paused = false;
     this.scene.start('torre', { subiu, caiuDe });
+  }
+
+  /** Volta à Partida rápida sem sair da fila: lá a espera continua aparecendo. */
+  private voltarAFila() {
+    this.time.paused = false;
+    this.scene.start('rapida', {});
   }
 
   private sairDaSala() {
@@ -962,7 +987,26 @@ export class CenaLuta extends Phaser.Scene {
       this.mostrarFimOnline(venci, base, false);
       return;
     }
-    const s = (this.dados as { subida: Subida }).subida;
+    if (this.treino) {
+      const { id } = this.treino;
+      const mostrar = (semAnimacao: boolean) => {
+        this.fecharPainel();
+        const naFila = !!esperaAtual();
+        this.painel = mostrarTelaFim(this, {
+          ...base,
+          semAnimacao,
+          tipo: venci ? 'mesa' : 'derrota',
+          titulo: venci ? 'Vitória!' : 'Derrota',
+          frase: naFila ? 'Você continua na fila.' : undefined,
+          botao: { rotulo: 'Jogar outra', cor: CORES.principal, aoTocar: () => this.scene.start('luta', { treino: sortearTreino(Math.random(), id) }) },
+          outro: { rotulo: naFila ? 'Voltar à fila' : 'Voltar', cor: CORES.neutro, aoTocar: () => this.voltarAFila() },
+        });
+      };
+      this.refazerFim = () => mostrar(true);
+      mostrar(false);
+      return;
+    }
+    const s = this.subida!;
     const andar = s.andar;
     const fichas = s.fichas;
     const aberto = conferirRetratos();

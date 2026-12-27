@@ -62,7 +62,7 @@ export function descreverEscolha(corrida: Corrida, e: EscolhaMala): { titulo: st
     case 'benzedura':
       return {
         titulo: `Benzedura: ${NOME_BENZIVEL[e.alvo]}`,
-        descricao: `Sobe para o nível ${(corrida.niveis[e.alvo] ?? 1) + 1}: +15 de Lastro e +1 de Gana por nível ao vencer.`,
+        descricao: `Sobe para o nível ${(corrida.niveis[e.alvo] ?? 1) + 1}: +15 de Lastro e +1 de Gana por nível ${e.alvo === 'blefe' ? 'quando o adversário correr com jogo para ganhar' : 'ao vencer'}.`,
       };
     case 'carta':
       return {
@@ -124,7 +124,7 @@ export function mostrarEscolhaDoBaralho(cena: Phaser.Scene, aviso: string, aoEsc
       const t = linha(`${def.nome}: ${def.descricao[0]!.toLowerCase()}${def.descricao.slice(1)}`, 18, PALETA.cinza, false, 50);
       cont.add(criarFichaAmuleto(cena, tx + 20, t.y + t.height / 2, 20, def.nome, def.raridade));
     }
-    const e = estatisticasBaralho(d.cartas());
+    const e = estatisticasBaralho(d.cartas(), regrasEnvidoDosAmuletos(d.amuletos ?? []));
     const flor = `Flor em ${Math.round(e.chanceFlor * 100)}% das mãos · ${e.manilhas} manilhas`;
     cont.add(texto(cena, deitada ? x + larg / 2 : lx, y + alt - (deitada ? 92 : 78), deitada ? flor : flor.replace(' · ', '\n'), 17, PALETA.cinza, { align: 'center' }));
     const comoAbrir = trancados[id];

@@ -1,4 +1,6 @@
 import type Phaser from 'phaser';
+import type { CenaRapida } from './cena-rapida';
+import { fecharFormulario } from './formulario';
 import { escutar, naConta } from './servidor';
 
 /** Aviso de "ainda estou aqui". O servidor esquece quem fica 45 s sem avisar. */
@@ -63,16 +65,30 @@ export class Espera {
 let atual: Espera | null = null;
 export const esperaAtual = () => atual;
 
-/** Começa a esperar. Quando aparecer alguém, a tela que estiver aberta dá lugar à partida. */
+/**
+ * Começa a esperar. Quando aparecer alguém, quem está na tela de espera vai direto para a partida;
+ * quem está fazendo outra coisa (o jogo rápido) recebe o aviso por cima e escolhe.
+ */
 export function esperar(jogo: Phaser.Game, tipo: 'fila' | 'sala', canal: string, aoMudar: () => void): Espera {
   atual?.parar();
-  atual = new Espera(tipo, canal, aoMudar, (partida) => {
-    document.getElementById('formulario')?.remove();
-    const [cena] = jogo.scene.getScenes(true);
-    if (!cena) return;
-    cena.input.enabled = true;
-    cena.time.paused = false;
-    cena.scene.start('rapida', { partida });
-  });
+  atual = new Espera(tipo, canal, aoMudar, (partida) => chamar(jogo, partida, tipo));
   return atual;
+}
+
+function chamar(jogo: Phaser.Game, partida: string, origem: 'fila' | 'sala') {
+  fecharFormulario();
+  const cenas = jogo.scene.getScenes(true).filter((c) => !['carga', 'chamada'].includes(c.scene.key));
+  // Entre uma tela e outra pode não haver nenhuma: espera um instante.
+  if (!cenas[0]) return void setTimeout(() => chamar(jogo, partida, origem), 100);
+  const rapida = cenas.find((c) => c.scene.key === 'rapida') as CenaRapida | undefined;
+  if (rapida?.aguardando) {
+    rapida.input.enabled = true;
+    rapida.scene.start('rapida', { partida, origem });
+    return;
+  }
+  for (const c of cenas) c.scene.pause();
+  // O recado de uma recusa anterior ainda pode estar na tela: sem fechá-lo, o aviso não abriria.
+  cenas[0].scene.stop('chamada');
+  cenas[0].scene.launch('chamada', { partida, origem, pausadas: cenas.map((c) => c.scene.key) });
+  cenas[0].scene.bringToTop('chamada');
 }

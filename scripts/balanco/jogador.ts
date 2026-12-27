@@ -100,6 +100,12 @@ export interface OpcoesJogador {
   novos?: boolean;
   /** Para depois deste pago (triagem rápida: o fim da corrida não conta). */
   ate?: number;
+  /** Troca os amuletos que vêm com o baralho de saída; ocupam vaga, como na corrida (experimento "florido"). */
+  deSaida?: AmuletoNaCorrida[];
+  /** Pila a mais (ou a menos) no começo da corrida. */
+  pilaDeSaida?: number;
+  /** Cartas que saem do baralho de saída, como '1-paus' (uma cópia por vez). */
+  semCartas?: string[];
   /** Pula Peões e Capatazes: nunca, só Peão, só Capataz ou os dois. */
   pula?: 'nunca' | 'peao' | 'capataz' | 'ambos';
   /** Não compra nada no Bolicho. */
@@ -118,6 +124,8 @@ export interface OpcoesJogador {
   tirar?: PrecoTirar;
   /** Quanto o estilo enxuto valoriza cada carta tirada. */
   vontadeDeTirar?: number;
+  /** O adversário não liga para a fama de trucador (experimento "fama"). */
+  semFama?: boolean;
 }
 
 export interface MesaJogada {
@@ -220,6 +228,12 @@ export class Jogador {
         get: () => (c.benfeitorias.includes('ferreiro_da_casa') ? t.base : Math.min(t.teto ?? Infinity, t.base + t.sobe * this.usosTirar)),
       });
     }
+    if (o.deSaida) this.c.amuletos = o.deSaida.map((a) => ({ ...a }));
+    this.c.pila += o.pilaDeSaida ?? 0;
+    for (const x of o.semCartas ?? []) {
+      const i = this.c.baralho.findIndex((c) => `${c.numero}-${c.naipe}` === x);
+      if (i >= 0) this.c.baralho.splice(i, 1);
+    }
     for (const id of o.presente ?? []) this.c.amuletos.push({ id, acabamento: 'assombrado' });
     this.julgar();
   }
@@ -276,7 +290,11 @@ export class Jogador {
   perfil(): PerfilBot {
     const p = { ...(this.o.casual ? PERFIS.peao : PERFIL_JOGADOR), ...this.o.perfil };
     const tem = (id: IdAmuleto) => this.c.amuletosAtivos.some((a) => a.id === id);
-    // Amuletos que pagam quando o outro corre pedem mais truco no blefe.
+    // Blefe benzido e amuletos que pagam quando o outro corre pedem mais truco no blefe.
+    if ((this.c.niveis.blefe ?? 1) > 1) {
+      p.blefe = Math.max(p.blefe, 0.5);
+      p.blefeEnvido = Math.max(p.blefeEnvido, 0.4);
+    }
     if (tem('chapeu_tapeado') || tem('cara_de_pau') || tem('chapeu_de_aba_larga')) {
       p.blefe = Math.max(p.blefe, 0.5);
       p.truco -= 0.1;
@@ -393,6 +411,7 @@ export class Jogador {
               tentosFaltando: mesa.alvoAdversario - mesa.tentosAdversarioAoVivo,
               progressoDoJogador: mesa.gloria / mesa.metaGloria,
               raiva: mesa.raiva,
+              fama: this.o.semFama ? 0 : mesa.fama,
             }),
           );
         }
