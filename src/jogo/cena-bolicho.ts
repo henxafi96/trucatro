@@ -13,6 +13,7 @@ import {
   NOME_ADVERSARIO,
   NOME_ACABAMENTO,
   NOME_MALA,
+  PRECO_TRANCA,
   TIPOS_MESA,
   definicao,
   precoVendaCauso,
@@ -102,6 +103,11 @@ export class CenaBolicho extends Phaser.Scene {
     });
   }
 
+  /** A aula não fala de tranca (veja `CenaAulaBolicho`). */
+  protected get comTranca(): boolean {
+    return true;
+  }
+
   protected desenhar() {
     this.camada.removeAll(true);
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => {
@@ -161,15 +167,30 @@ export class CenaBolicho extends Phaser.Scene {
     });
     this.desenharCartao(add, 'benfeitoria', xM + largM + 12, yM, largM, altM);
 
+    // Três botões lado a lado; sem a tranca (aula, ou antes do último Patrão), dois.
+    const tranca = this.comTranca && c.podeTrancar;
+    const largB = tranca ? 212 : 320;
+    const xB = tranca ? [136, 360, 584] : [190, 190, 530];
+    const yB = D ? 650 : 812;
     add(
-      criarBotao(this, 190, D ? 650 : 812, 320, 64, `Trocar mercadoria (${c.custoTroca})`, c.pila >= c.custoTroca ? CORES.neutro : CORES.apagado, () => {
+      criarBotao(this, xB[0]!, yB, largB, 64, tranca ? `Trocar (${c.custoTroca})` : `Trocar mercadoria (${c.custoTroca})`, c.pila >= c.custoTroca ? CORES.neutro : CORES.apagado, () => {
         if (this.ocupado || c.pila < c.custoTroca) return;
         c.trocarMercadoria();
         this.salvarERedesenhar();
       }),
     );
+    if (tranca) {
+      add(
+        criarBotao(this, xB[1]!, yB, largB, 64, c.trancado ? 'Destrancar' : `Trancar (${PRECO_TRANCA})`, c.trancado ? CORES.apoio : CORES.neutro, () => {
+          if (this.ocupado) return;
+          c.alternarTranca();
+          this.salvarERedesenhar();
+          if (c.trancado) avisar(this, `Bolicho trancado: esta mercadoria volta na próxima visita. Os ${PRECO_TRANCA} pila saem do próximo acerto.`, undefined, 3200);
+        }),
+      );
+    }
     add(
-      criarBotao(this, 530, D ? 650 : 812, 320, 64, `Ver baralho (${c.baralho.length})`, CORES.neutro, () => {
+      criarBotao(this, xB[2]!, yB, largB, 64, `Ver baralho (${c.baralho.length})`, CORES.neutro, () => {
         if (this.ocupado) return;
         this.ocupado = true;
         mostrarBaralho(this, c, null, () => {
