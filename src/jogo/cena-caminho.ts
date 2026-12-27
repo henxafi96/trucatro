@@ -78,9 +78,9 @@ export class CenaCaminho extends Phaser.Scene {
     if (c.podeVoltarAoBolicho) {
       criarBotao(this, PAISAGEM ? 130 : 132, PAISAGEM ? 112 : 120, 220, 48, 'Voltar ao Bolicho', CORES.neutro, () => this.voltarAoBolicho(), ['b']);
     }
-    // Ao lado do botão de voltar, o aviso da conta nova não cabe no meio: vai para a direita, em duas linhas se precisar.
-    const apertado = c.contaNova && c.podeVoltarAoBolicho && !PAISAGEM;
-    this.aviso = texto(this, apertado || (this.sessao && c.podeVoltarAoBolicho && !PAISAGEM) ? 470 : TELA_L / 2, PAISAGEM ? (this.sessao ? 92 : 104) : 118, this.sessao ? situacaoDoParceiro(this.sessao) : `${CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão'}${c.geada ? ` · Geada ${c.geada}` : ''}${c.contaNova ? ' · Conta nova' : ''}`, this.sessao ? 20 : 24, PALETA.papel, {
+    // Ao lado do botão de voltar, o aviso da conta em teste não cabe no meio: vai para a direita, em duas linhas se precisar.
+    const apertado = c.contaEmTeste && c.podeVoltarAoBolicho && !PAISAGEM;
+    this.aviso = texto(this, apertado || (this.sessao && c.podeVoltarAoBolicho && !PAISAGEM) ? 470 : TELA_L / 2, PAISAGEM ? (this.sessao ? 92 : 104) : 118, this.sessao ? situacaoDoParceiro(this.sessao) : `${CHEFES[c.chefes[c.pago - 1]!].assombracao ? 'O caminho até a assombração' : 'O caminho até o Patrão'}${c.geada ? ` · Geada ${c.geada}` : ''}${c.contaNova ? ' · Conta nova' : c.doisMontes ? ' · Dois montes' : ''}`, this.sessao ? 20 : 24, PALETA.papel, {
       align: 'center',
       ...(apertado ? { wordWrap: { width: 440 } } : {}),
       // O que os parceiros fazem muda a toda hora: a faixa escura não deixa sumir na frente da lua.
@@ -379,6 +379,7 @@ export class CenaCaminho extends Phaser.Scene {
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
       itemReportarBug(this, reabrir),
+      ...(this.sessao ? [] : [{ rotulo: 'Voltar ao início', acao: () => this.scene.start('inicio') }]),
       this.sessao ? itemSairDaDupla(this) : {
         rotulo: 'Abandonar corrida',
         discreto: true,

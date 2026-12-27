@@ -297,6 +297,8 @@ describe('Marcas na corrida', () => {
     const r = venceMao(mesa, [ouro, vidro, C4]);
     expect(r.efeitos?.some((e) => e.texto.includes('quebrou'))).toBe(true);
     expect(c.baralho).not.toContain(vidro);
+    // O passo conta à tela qual carta quebrou, e em que vaza ela está.
+    expect(r.passos!.filter((p) => p.quebrou)).toMatchObject([{ quebrou: vidro, vaza: expect.any(Number) }]);
     expect(c.baralho).toHaveLength(39);
     mesa.gloria = mesa.metaGloria;
     c.concluirMesa();

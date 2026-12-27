@@ -100,6 +100,44 @@ export interface ResumoGloria {
   efeitos?: { amuleto: string; texto: string }[];
   /** Cada passo da conta, em ordem, para animar. */
   passos?: PassoPontuacao[];
+  /** Só na conta Dois montes: `gloria` é quanto a Glória da mesa mudou, e pode ser negativa. */
+  montes?: ContaDosMontes;
+}
+
+/** Conta Dois montes (em teste): o Lastro e a Gana juntados na mesa toda. */
+export interface Montes {
+  lastro: number;
+  gana: number;
+}
+
+/** Como a mão mexeu nos montes. */
+export interface ContaDosMontes {
+  antes: Montes;
+  depois: Montes;
+  /** Gana que a parada levou: o truco foi querido e você perdeu a mão. */
+  perdida: number;
+}
+
+/** Parte do monte de Gana que vai embora por nível de truco querido e perdido. */
+export const PARADA_POR_NIVEL = 0.2;
+
+const duasCasas = (x: number) => Math.round(x * 100) / 100;
+
+/** A Glória da mesa na conta Dois montes: um monte vezes o outro (a Gana vale pelo menos 1). */
+export const gloriaDosMontes = (m: Montes): number => Math.floor(duasCasas(m.lastro * Math.max(1, m.gana)));
+
+/** Quanto da Gana se perde com o truco querido neste nível (0 se ninguém quis truco): 20%, 40% ou 60%. */
+export const parteDaParada = (nivelTruco: number): number => PARADA_POR_NIVEL * Math.max(0, nivelTruco - 1);
+
+/**
+ * Conta Dois montes: o Lastro da mão (com 20 por tento) e a Gana que ela rendeu (sem o 1 com que toda
+ * mão começa) vão para os montes da mesa. Perdeu a mão com truco querido, a parada leva parte da Gana.
+ */
+export function somarNosMontes<T extends ResumoGloria>(antes: Montes, mao: Pick<LeituraDaMao, 'vencedor' | 'nivelTruco'>, r: T): T & { montes: ContaDosMontes } {
+  const cheia = antes.gana + r.gana - 1;
+  const perdida = mao.vencedor === 1 ? duasCasas(cheia * parteDaParada(mao.nivelTruco)) : 0;
+  const depois = { lastro: antes.lastro + r.lastro + GLORIA_POR_TENTO * r.tentos, gana: duasCasas(cheia - perdida) };
+  return { ...r, gloria: gloriaDosMontes(depois) - gloriaDosMontes(antes), montes: { antes, depois, perdida } };
 }
 
 export const LASTRO_POR_NIVEL = 15;
@@ -179,6 +217,8 @@ export interface PassoPontuacao {
   idAmuleto?: string;
   /** Carta que a Mãe-d'Água afundou. */
   afundou?: Carta;
+  /** Carta de Vidro que quebrou e saiu do baralho. */
+  quebrou?: Carta;
   lastro: number;
   gana: number;
   tentos: number;

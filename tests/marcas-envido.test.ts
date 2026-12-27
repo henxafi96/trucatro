@@ -117,6 +117,7 @@ describe('Marcas da corrida no envido', () => {
     const r = mesa.encerrarMao();
     expect(r.efeitos?.map((e) => e.amuleto)).toEqual(expect.arrayContaining(['Marca de Ouro', 'Marca de Vidro no envido']));
     expect(c.baralho).not.toContain(vidro);
+    expect(r.passos!.filter((p) => p.quebrou)).toMatchObject([{ quebrou: vidro, nome: 'Marca de Vidro no envido' }]);
     mesa.gloria = mesa.metaGloria;
     c.concluirMesa();
     expect(c.ultimaRecompensa?.marcas).toBe(3);

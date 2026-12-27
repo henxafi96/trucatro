@@ -39,6 +39,10 @@ describe('Marcas nas cartas guardadas (mão ganha no não quero)', () => {
     const { mesa } = trucoRecusado(c, [vidro, carta(4, 'paus'), C4]);
     const r = mesa.encerrarMao();
     expect(r.efeitos?.some((e) => e.texto.includes('quebrou'))).toBe(true);
+    // A carta não está em vaza nenhuma: o passo leva só ela.
+    const [quebra] = r.passos!.filter((p) => p.quebrou);
+    expect(quebra?.quebrou).toBe(vidro);
+    expect(quebra?.vaza).toBeUndefined();
     expect(c.baralho.some((x) => mesmaCarta(x, vidro) && x.marca === 'vidro')).toBe(false);
   });
 

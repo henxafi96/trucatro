@@ -1,6 +1,7 @@
 import {
   PRECO_FERRARIA,
   PRECO_TIRAR_CARTA,
+  PRECO_TRANCA,
   AMULETOS,
   BARALHOS,
   CAUSOS,
@@ -189,6 +190,8 @@ export const GUIA: TemaGuia[] = [
       'A venda entre as mesas. Cada visita oferece 4 amuletos, 6 causos e benzeduras (pelo menos 2 de cada) e 1 mala de mascate. Toque num item para ler o que ele faz e comprar.',
       '## Benfeitorias',
       'Ao lado da mala fica uma benfeitoria: uma melhoria que vale até o fim da corrida, por 10 pila. Aparece uma por visita, e trocar a mercadoria não muda. Cada uma tem uma versão melhorada, que só aparece depois que você tem a primeira: Prateleira Nova e Cheia (mais amuletos à venda), Poço d\'Água e Açude (mais mates), Livro-Caixa e Cofre de Ferro (teto dos juros), Mascate Amigo e Compadre Mascate (troca de mercadoria mais barata), Capela e Igreja Matriz (benzeduras), Forja Própria e Ferreiro da Casa (serviços do baralho), Sesmaria e Sesmaria Grande (raros e épicos) e Mangueira e Mangueira de Pedra (vagas de amuleto).',
+      '## Tranca',
+      `"Trancar" guarda a mercadoria para a próxima visita, com os mesmos preços, e o que você já comprou continua vendido. Custa ${PRECO_TRANCA} pila, descontados no acerto da próxima mesa vencida. Dá para destrancar de graça até sentar à mesa, e trocar a mercadoria desfaz a tranca.`,
       '## Serviços',
       `No "Ver baralho" do Bolicho, toque numa carta para tirá-la do baralho (${PRECO_TIRAR_CARTA} pila na primeira vez, e 2 a mais a cada carta tirada; ao vencer o Patrão, volta ao preço do começo; o baralho não fica com menos de 20) ou para gravar nela a marca que você escolher na Ferraria (${PRECO_FERRARIA} pila). O topo mostra a chance de vir flor, o envido médio e as manilhas do baralho.`,
       '## Prêmio do Patrão',
