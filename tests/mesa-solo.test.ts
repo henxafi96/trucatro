@@ -52,14 +52,14 @@ function passo(m: MesaSolo, rnd: () => number) {
   const mao = mesa.maoAtual;
   if (!mao) return void m.darCartas();
   if (mao.terminada) return void m.encerrarMao();
-  if (mao.quemDecide === 1) return m.aplicar(botDaMesa(corrida.tipoMesa, corrida.chefeAtual, corrida.adversarioMedroso)(m.mao, m.sorteioDoBot(), { raiva: mesa.raiva, fama: mesa.fama }));
+  if (mao.quemDecide === 1) return m.aplicar(botDaMesa(corrida.tipoMesa, corrida.chefeAtual, corrida.adversarioMedroso)(m.mao, m.sorteioDoBot(), { raiva: mesa.raiva, fama: mesa.fama, correu: mesa.correuDoUltimoTruco }));
   for (let i = 0; i < corrida.causos.length; i++) {
     for (const ks of [[], [0], [1, 0], [2, 0, 1]]) {
       if (rnd() < 0.4 && corrida.podeUsarCauso(i, ks)) return void m.usarCauso(i, ks);
     }
   }
   if (corrida.podeDescartarCauso(0) && rnd() < 0.05) return void m.descartarCauso(0);
-  if (mesa.podeTrocar() && rnd() < 0.4) return m.trocarCartas(mao.cartasNaMao(0).slice(0, rnd() < 0.5 ? 1 : 2));
+  if (mesa.podeTrocar() && rnd() < 0.4) return m.trocarCartas(mao.cartasNaMao(0).slice(0, Math.min(mesa.limiteTroca, rnd() < 0.5 ? 1 : 2)));
   m.aplicar(botPeao(m.mao, rnd));
 }
 

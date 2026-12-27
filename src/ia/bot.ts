@@ -30,6 +30,8 @@ export interface ContextoBot {
   raiva?: number;
   /** Fama de trucador do jogador (0 a `FAMA_MAXIMA`): o bot acredita menos nos trucos dele, paga mais para ver e retruca mais. */
   fama?: number;
+  /** O bot correu do último truco do jogador nesta mesa. */
+  correu?: boolean;
 }
 
 /** Quanto cada nível de raiva baixa a chance que o bot exige para querer envido, flor e truco. */
@@ -88,6 +90,10 @@ export interface PerfilBot {
   negaVaza?: boolean;
   /** Truca e retruca sempre, com jogo ou sem (o Charlatão). */
   sempreTruca?: boolean;
+  /** Nunca corre do envido e sempre sobe para real envido (o Escrivão). */
+  sempreEnvida?: boolean;
+  /** Depois de correr de um truco, paga o próximo com qualquer jogo (o São Tomé). */
+  pagaDepoisDeCorrer?: boolean;
 }
 
 export const PERFIS = {
@@ -179,6 +185,10 @@ export const JUIZ_DE_PAZ: PerfilBot = { ...PERFIS.patrao, leitura: 8, distracao:
 /** O Bolicheiro cobra cada "não quero" seu, então canta um pouco mais para te fazer pagar. */
 export const BOLICHEIRO: PerfilBot = { ...PERFIS.patrao, blefe: 0.14 };
 
+/** O nêmesis joga como Patrão, com o contra-ataque dele (os outros três estão nas regras da mesa). */
+export const ESCRIVAO: PerfilBot = { ...PERFIS.patrao, sempreEnvida: true };
+export const SAO_TOME: PerfilBot = { ...PERFIS.patrao, pagaDepoisDeCorrer: true };
+
 export interface OpcoesBot {
   /** Quanto espia as cartas do adversário, de 0 a 1 (a Comadre). */
   espiada?: number;
@@ -248,6 +258,7 @@ export function criarBot(base: PerfilBot, opcoes: OpcoesBot = {}): Bot {
     if (p?.tipo === 'envido') {
       const chance = chanceNoEnvido(mao, eu, imaginarEnvido());
       const temFalta = p.cadeia.includes('falta_envido');
+      if (perfil.sempreEnvida) return tem('real_envido') && !p.cadeia.includes('real_envido') ? cantar('real_envido') : quero;
       if (!temFalta) {
         if (vaiDeFalta(chance) && tem('falta_envido')) return cantar('falta_envido');
         if (chance >= perfil.realEnvido && tem('real_envido')) return cantar('real_envido');
@@ -271,7 +282,7 @@ export function criarBot(base: PerfilBot, opcoes: OpcoesBot = {}): Bot {
       if (chance >= limite && tem(proximo)) return cantar(proximo);
       // Quanto mais alto o canto, mais vale pagar para ver: correr do retruco já entrega 2 tentos.
       const exige = perfil.aceita - 0.05 * (p.nivel - 2) - (apertado ? 0.1 : 0) - raiva;
-      return chance >= exige ? quero : naoQuero;
+      return chance >= exige || (perfil.pagaDepoisDeCorrer && contexto.correu) ? quero : naoQuero;
     }
 
     // Vez de jogar: primeiro o envido, que só vale antes da primeira carta.
@@ -355,6 +366,11 @@ export function perfilDaMesa(tipo: TipoMesa, chefe: IdChefe | null, medroso = fa
     comadre: COMADRE,
     juiz_de_paz: JUIZ_DE_PAZ,
     bolicheiro: BOLICHEIRO,
+    escrivao: ESCRIVAO,
+    sao_tome: SAO_TOME,
+    capinador: PERFIS.patrao,
+    adagueiro: PERFIS.patrao,
+    estancieiro: PERFIS.patrao,
   };
   const base = (chefe && doChefe[chefe]) || PERFIS[tipo];
   const perfil = medroso ? { ...base, aceita: base.aceita + MEDO_DO_REBENQUE } : base;

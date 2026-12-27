@@ -6,6 +6,10 @@ import {
   BARALHOS,
   CAUSOS,
   CHEFES,
+  NEMESES,
+  PAGO_DA_VOLTA,
+  PAGO_DO_NEMESIS,
+  FATOR_META_NEMESIS,
   GEADAS,
   PAGOS_ASSOMBRADOS,
   GANA_BLEFE,
@@ -259,6 +263,17 @@ export const GUIA: TemaGuia[] = [
       ...PATROES.map((id) => `${CHEFES[id].nome}: ${CHEFES[id].regra}`),
       '## Assombrações',
       ...ASSOMBRACOES.map((id) => `${CHEFES[id].nome}: ${CHEFES[id].regra}`),
+    ],
+  },
+  {
+    titulo: 'Nêmesis',
+    paragrafos: [
+      `Uma vez por corrida, jogando sozinho, um rival que reparou na sua build toma o lugar do Capataz no pago ${PAGO_DO_NEMESIS}. Ele já aparece no caminho quando você chega ao pago.`,
+      'Quem vem depende do lado mais forte da sua build: amuletos, baralho, benzeduras e os cantos que você mais venceu. Nenhum deles desliga amuleto nem corta Glória.',
+      `A meta é ${Math.round((FATOR_META_NEMESIS - 1) * 100)}% maior que a do Capataz, e o prêmio da mesa é em dobro.`,
+      `Dá para fugir (pular) uma vez: ele volta no pago ${PAGO_DA_VOLTA}, no lugar do Capataz, e aí não dá para pular.`,
+      '## Quem pode vir',
+      ...NEMESES.map((id) => `${CHEFES[id].nome}: ${CHEFES[id].regra}`),
     ],
   },
   {

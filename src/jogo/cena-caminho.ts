@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CHEFES, type Corrida, NOME_ADVERSARIO, NOME_MALA, TIPOS_MESA, TOTAL_PAGOS, textosDaGeada } from '../regras';
+import { CHEFES, type Corrida, NOME_ADVERSARIO, NOME_MALA, PAGO_DA_VOLTA, TIPOS_MESA, TOTAL_PAGOS, textosDaGeada } from '../regras';
 import { cabecalhoDaTela, fundoFixo } from './cenario';
 import {
   CORES,
@@ -31,7 +31,7 @@ import { itemReportarBug } from './recado';
 
 /**
  * O caminho do pago: as três mesas (Peão, Capataz e Patrão) em fila, com a meta de
- * Glória, o prêmio e a regra do chefe. Daqui se senta à mesa ou se pula o Peão ou o Capataz.
+ * Glória, o prêmio e a regra do chefe (ou do nêmesis, na do Capataz). Daqui se senta à mesa ou se pula o Peão ou o Capataz.
  */
 export class CenaCaminho extends Phaser.Scene {
   private corrida!: Corrida;
@@ -101,17 +101,24 @@ export class CenaCaminho extends Phaser.Scene {
       estrada.lineStyle(5, CORES.papel);
       for (const d of [-11, 11]) estrada.lineBetween(x0 + 100, yEstrada + d, x0 + larg * 2 + vao * 2 + 100, yEstrada + d);
       TIPOS_MESA.forEach((_, i) => {
-        const alt = i === atual ? 570 : 470;
+        const alt = i !== atual ? 470 : c.infoMesa(i).chefe && TIPOS_MESA[i] === 'capataz' ? 584 : 570;
         const topo = i === atual ? 128 : 178;
         this.desenharEstacao(i, x0 + i * (larg + vao), topo, larg, alt, i === atual);
       });
       return;
     }
+    let temNemesis = false;
     const alturas = TIPOS_MESA.map((tipo, i) => {
       const base = i === atual ? 320 : 196;
+      // O nêmesis, na mesa do Capataz, leva a frase, a regra e o preço de fugir.
+      if (tipo === 'capataz' && c.infoMesa(i).chefe) {
+        temNemesis = true;
+        // Fugido e ainda por vir, o cartão leva a linha "não dá para fugir".
+        return i === atual ? 440 : c.nemesis?.fugiu && i > atual ? 310 : 290;
+      }
       return tipo === 'patrao' ? base + 70 : base;
     });
-    const vao = 40;
+    const vao = temNemesis ? 30 : 40;
     const total = alturas.reduce((a, b) => a + b, 0) + vao * 2;
     let y = Math.max(160, 160 + (940 - total) / 2);
     const tops: number[] = [];
@@ -136,23 +143,30 @@ export class CenaCaminho extends Phaser.Scene {
     const cont = this.add.container(0, 0);
     const g = this.add.graphics();
     cont.add(g);
+    const def = info.chefe ? CHEFES[info.chefe] : null;
+    const nemesis = def?.nemesis !== undefined;
+    const fugiu = nemesis && !!c.nemesis?.fugiu;
+    // Deitada, a coluna do nêmesis aperta o retrato para caber o resto.
+    const apertada = coluna && nemesis;
     // A mesa da vez é papel limpo; as outras, papel escurecido.
     desenharFolha(g, esq, topo, larg, alt, atual ? CORES.papel : resultado ? CORES.cinzaClaro : CORES.papelSombra);
 
     // Retrato, nome e o que vale.
     const rx = coluna ? meio : esq + 92;
-    const ry = coluna ? topo + 100 : topo + 98;
+    const ry = apertada ? topo + 70 : coluna ? topo + 100 : topo + 98;
+    const lado = apertada ? 116 : 140;
     const id = info.chefe ?? info.tipo;
     const chave = `retrato-${id}`;
-    recorte(g, info.chefe ? CORES.colorado : CORES.tinta, rx - 70, ry - 70, 140, 140);
-    if (this.textures.exists(chave)) cont.add(this.add.image(rx, ry, chave).setDisplaySize(130, 130));
+    recorte(g, info.chefe ? CORES.colorado : CORES.tinta, rx - lado / 2, ry - lado / 2, lado, lado);
+    if (this.textures.exists(chave)) cont.add(this.add.image(rx, ry, chave).setDisplaySize(lado - 10, lado - 10));
     const nome = info.chefe ? CHEFES[info.chefe].nome : `Mesa ${info.tipo === 'peao' ? 'do Peão' : 'do Capataz'}`;
     const tx = coluna ? meio : esq + 186;
     const ox = coluna ? 0.5 : 0;
-    cont.add(texto(this, tx, coluna ? topo + 194 : topo + 34, info.chefe ? (CHEFES[info.chefe].assombracao ? 'Chefe, assombração' : 'Chefe, patrão') : NOME_ADVERSARIO[info.tipo], 18, info.chefe ? PALETA.coloradoEscuro : PALETA.cinza, { fontStyle: 'bold' }).setOrigin(ox, 0.5));
-    cont.add(cabecalho(this, tx, coluna ? topo + 232 : topo + 72, nome, nome.length > 23 ? 27 : nome.length > 16 ? 32 : 38, PALETA.tinta).setOrigin(ox, 0.5));
+    const rotulo = !def ? NOME_ADVERSARIO[info.tipo] : nemesis ? 'Seu nêmesis' : def.assombracao ? 'Chefe, assombração' : 'Chefe, patrão';
+    cont.add(texto(this, tx, apertada ? topo + 146 : coluna ? topo + 194 : topo + 34, rotulo, 18, info.chefe ? PALETA.coloradoEscuro : PALETA.cinza, { fontStyle: 'bold' }).setOrigin(ox, 0.5));
+    cont.add(cabecalho(this, tx, apertada ? topo + 178 : coluna ? topo + 232 : topo + 72, nome, nome.length > 23 ? 27 : nome.length > 16 ? 32 : 38, PALETA.tinta).setOrigin(ox, 0.5));
     // Meta de Glória e prêmio, com ícones.
-    const yi = coluna ? topo + 290 : topo + 128;
+    const yi = apertada ? topo + 218 : coluna ? topo + 290 : topo + 128;
     const ix = coluna ? esq + 50 : tx;
     const icones = this.add.graphics();
     cont.add(icones);
@@ -164,8 +178,22 @@ export class CenaCaminho extends Phaser.Scene {
     cont.add(texto(this, px + 38, yi, `+${info.premio}`, 30, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5));
     cont.add(texto(this, px + 40, yi + 30, 'de prêmio', 17, PALETA.cinza).setOrigin(0, 0.5));
 
-    // Regra do chefe: sempre à vista, para se preparar no Bolicho.
-    if (info.chefe) {
+    // Do nêmesis: o que ele ouviu falar, a regra e o preço de fugir, à vista desde que se chega ao pago.
+    if (def && nemesis) {
+      const topoQuadro = apertada ? topo + 262 : topo + 178;
+      const estilo = { fontStyle: 'bold', align: 'center', wordWrap: { width: coluna ? larg - 56 : larg - 70 } };
+      const frase = texto(this, meio, 0, `${def.nemesis}.`, coluna ? 17 : 20, PALETA.tinta, estilo).setOrigin(0.5, 0);
+      const regra = texto(this, meio, 0, def.regra, coluna ? 17 : 20, PALETA.coloradoEscuro, estilo).setOrigin(0.5, 0);
+      const altura = frase.height + regra.height + 16;
+      desenharQuadro(g, esq + 20, topoQuadro, larg - 40, altura, CORES.colorado);
+      cont.add(frase.setY(topoQuadro + 8));
+      cont.add(regra.setY(topoQuadro + 8 + frase.height));
+      const aviso = fugiu && !resultado ? 'Dessa vez não dá para fugir.' : atual && c.podePular ? `Se fugir, ele volta no pago ${PAGO_DA_VOLTA} e aí não dá para pular.` : null;
+      if (aviso) {
+        cont.add(texto(this, meio, topoQuadro + altura + 6, aviso, coluna ? 16 : 18, PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: larg - 40 } }).setOrigin(0.5, 0));
+      }
+    } else if (info.chefe) {
+      // Regra do chefe: sempre à vista, para se preparar no Bolicho.
       const yr = coluna ? topo + 388 : topo + 214;
       const hr = coluna ? 92 : 68;
       desenharQuadro(g, esq + 20, yr - hr / 2, larg - 40, hr, CORES.colorado);
@@ -194,6 +222,13 @@ export class CenaCaminho extends Phaser.Scene {
           cont.add(this.botoes);
         };
         this.refazerBotoes();
+      } else if (nemesis && coluna && c.podePular) {
+        cont.add(criarBotao(this, meio, yb - 60, 320, 76, 'Enfrentar o nêmesis', CORES.colorado, () => this.jogar()));
+        cont.add(criarBotao(this, meio, yb + 12, 300, 60, 'Pular · ganha prenda', CORES.apoio, () => this.pular()));
+      } else if (nemesis && c.podePular) {
+        cont.add(criarBotao(this, meio - 115, yb - 12, 310, 80, 'Enfrentar o nêmesis', CORES.colorado, () => this.jogar()));
+        cont.add(criarBotao(this, meio + 175, yb - 12, 210, 80, 'Pular', CORES.apoio, () => this.pular()));
+        cont.add(texto(this, meio + 175, yb + 42, 'ganha uma prenda', 16, PALETA.cinza));
       } else if (c.podePular && coluna) {
         cont.add(criarBotao(this, meio, yb - 74, 300, 76, 'Sentar à mesa', CORES.principal, () => this.jogar()));
         cont.add(criarBotao(this, meio, yb + 12, 300, 60, 'Pular · ganha prenda', CORES.apoio, () => this.pular()));
@@ -203,7 +238,7 @@ export class CenaCaminho extends Phaser.Scene {
         cont.add(criarBotao(this, LARGURA / 2 + 140, yb - 12, 250, 80, 'Pular', CORES.apoio, () => this.pular()));
         cont.add(texto(this, LARGURA / 2 + 140, yb + 42, 'ganha uma prenda', 16, PALETA.cinza));
       } else {
-        cont.add(criarBotao(this, meio, yb, coluna ? 300 : 320, 80, info.chefe ? (CHEFES[info.chefe].assombracao ? 'Enfrentar o chefe' : 'Enfrentar o Patrão') : 'Sentar à mesa', info.chefe ? CORES.colorado : CORES.principal, () => this.jogar()));
+        cont.add(criarBotao(this, meio, yb, nemesis ? 340 : coluna ? 300 : 320, 80, nemesis ? 'Enfrentar o nêmesis' : def ? (def.assombracao ? 'Enfrentar o chefe' : 'Enfrentar o Patrão') : 'Sentar à mesa', info.chefe ? CORES.colorado : CORES.principal, () => this.jogar()));
       }
     }
         // Entrada suave, a mesa da vez por último.
@@ -279,10 +314,11 @@ export class CenaCaminho extends Phaser.Scene {
   private pular() {
     if (this.painel) return;
     const c = this.corrida;
-    const quem = c.tipoMesa === 'peao' ? 'o Peão' : 'o Capataz';
+    const nemesis = c.chefeAtual && CHEFES[c.chefeAtual].nemesis !== undefined;
+    const quem = nemesis ? CHEFES[c.chefeAtual!].nome.replace(/^O /, 'o ') : c.tipoMesa === 'peao' ? 'o Peão' : 'o Capataz';
     confirmar(
       this,
-      `Pular ${quem}? Você ganha uma prenda, mas perde o prêmio da mesa e não passa no Bolicho.`,
+      `Pular ${quem}? Você ganha uma prenda, mas perde o prêmio da mesa e não passa no Bolicho.${nemesis ? ` Ele volta no pago ${PAGO_DA_VOLTA} e aí não dá para pular.` : ''}`,
       'Pular',
       () => {
         c.pularMesa();
@@ -307,7 +343,10 @@ export class CenaCaminho extends Phaser.Scene {
     const { cont, topo } = abrirPainel(this, 720);
     this.painel = cont;
     cont.add(cabecalho(this, LARGURA / 2, topo + 64, 'Prenda', 48, PALETA.tinta));
-    cont.add(texto(this, LARGURA / 2, topo + 118, `Você pulou ${c.tipoMesa === 'peao' ? 'o Peão' : 'o Capataz'}. Escolha uma:`, 24, PALETA.cinza));
+    // Quem fugiu do nêmesis ainda está no pago dele, na mesa que era a dele.
+    const fugiuAgora = c.tipoMesa === 'capataz' && c.nemesis?.fugiu && c.pago < c.nemesis.pago;
+    const pulado = fugiuAgora ? CHEFES[c.nemesis!.id].nome.replace(/^O /, 'o ') : c.tipoMesa === 'peao' ? 'o Peão' : 'o Capataz';
+    cont.add(texto(this, LARGURA / 2, topo + 118, `Você pulou ${pulado}. Escolha uma:`, 24, PALETA.cinza));
     c.prendas.forEach((p, i) => {
       const y = topo + 220 + i * 150;
       const [titulo, detalhe] =
