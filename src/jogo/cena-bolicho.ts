@@ -28,7 +28,7 @@ import { acompanharDupla, itemSairDaDupla, situacaoDoParceiro } from './dupla';
 import { apagarCorrida, salvarCorrida } from './salvar';
 import type { SessaoDupla } from '../rede/sessao-dupla';
 import { registrarCorrida } from './registro';
-import { NOME_BENZIVEL, descricaoAmuleto, ondeUsarCauso, rotuloAmuleto } from './textos';
+import { NOME_BENZIVEL, descricaoAmuleto, descricaoBenzedura, ondeUsarCauso, rotuloAmuleto } from './textos';
 import { moeda, placa, recorte, tracejado } from './gravura';
 import { PALETA } from './paleta';
 import { itemReportarBug } from './recado';
@@ -333,7 +333,7 @@ export class CenaBolicho extends Phaser.Scene {
         titulo: `Benzedura: ${NOME_BENZIVEL[item.alvo]}`,
         curto: NOME_BENZIVEL[item.alvo],
         subtitulo: `Benzedura · sobe para o nível ${(c.niveis[item.alvo] ?? 1) + c.passoBenzedura}`,
-        descricao: '+15 de Lastro e +1 de Gana por nível acima do 1, cada vez que você vencer este canto ou jogada.',
+        descricao: descricaoBenzedura(item.alvo),
         cor: CORES.apoio,
       };
     }
