@@ -205,6 +205,8 @@ export interface Recompensa {
   /** Mãe do Ouro: o ganho repetido. */
   dobro?: number;
   total: number;
+  /** O que se ganhou além de pila (causo, benzedura), para a tela contar. */
+  ganhos?: string[];
 }
 
 /** Uma mesa jogada (ou pulada), para o registro da corrida. */
@@ -1065,14 +1067,19 @@ export class Corrida {
     const premio = this.premioDaMesa(this.tipoMesa, this.chefeAtual);
     const ativos = this.amuletosAtivos;
     const info = { tentosAdversario: mesa.tentosAdversario, matesSobrando: mesa.mates, matesPorMesa: mesa.matesPorMesa, chefe: this.chefeAtual && (CHEFES[this.chefeAtual].assombracao ? ('assombracao' as const) : ('patrao' as const)) };
+    const ganhos: string[] = [];
     for (const a of ativos) {
       const def = definicao(a.id);
       this.pilaDeAmuletos += def.pilaPorMesa?.(info, a) ?? 0;
       def.aoVencerMesa?.(a, info);
-      if (def.causoPorMesa && causoNovo && this.causos.length < this.maxCausos) this.causos.push(causoNovo);
+      if (def.causoPorMesa && causoNovo && this.causos.length < this.maxCausos) {
+        this.causos.push(causoNovo);
+        ganhos.push(`Causo novo: ${CAUSOS[causoNovo].nome}.`);
+      }
       if (def.benzeduraPorChefe && info.chefe) {
         const alvo = [...BENZEDURAS].sort((x, y) => (this.niveis[x] ?? 1) - (this.niveis[y] ?? 1))[0]!;
         this.niveis[alvo] = (this.niveis[alvo] ?? 1) + 1;
+        ganhos.push(`Benzedura de ${alvo} no nível ${this.niveis[alvo]}.`);
       }
     }
     const r: Recompensa = {
@@ -1085,6 +1092,7 @@ export class Corrida {
       multas: -this.multas,
       tranca: -this.trancaDevida,
       total: 0,
+      ...(ganhos.length ? { ganhos } : {}),
     };
     this.trancaDevida = 0;
     const descontos = (r.multas ?? 0) + (r.tranca ?? 0);
@@ -1280,7 +1288,7 @@ export class Corrida {
     if (raridade === 'lendario' && (!lendarioLiberado || this.tudoTrancado('lendario'))) raridade = 'epico';
     if (raridade === 'epico' && this.tudoTrancado('epico')) raridade = 'raro';
     let livres = IDS_AMULETOS.filter(
-      (id) => !(this.emDupla && AMULETOS[id].soSozinho) && !AMULETOS[id].emTeste && !excluir.has(id) && !this.trancados.includes(id) && (AMULETOS[id].raridade !== 'lendario' || lendarioLiberado),
+      (id) => !(this.emDupla && AMULETOS[id].soSozinho) && !excluir.has(id) && !this.trancados.includes(id) && (AMULETOS[id].raridade !== 'lendario' || lendarioLiberado),
     );
     if (doEstilo) {
       const meus = this.estilos;
