@@ -11,6 +11,7 @@ import {
   carta,
   comparadorComAmuletos,
   criarBaralho,
+  ehManilha,
   estatisticasBaralho,
   figura,
   miuda,
@@ -18,8 +19,8 @@ import {
 } from '../src/regras';
 
 describe('Baralhos de saída', () => {
-  it('todos começam com 40 cartas, e o normal é o baralho do truco', () => {
-    for (const id of IDS_BARALHOS) expect(BARALHOS[id].cartas(), id).toHaveLength(40);
+  it('todos começam com 40 cartas (o Florido, sem manilhas, com 38), e o normal é o baralho do truco', () => {
+    for (const id of IDS_BARALHOS) expect(BARALHOS[id].cartas(), id).toHaveLength(id === 'florido' ? 38 : 40);
     expect(BARALHOS.normal.cartas()).toEqual(criarBaralho());
     const c = new Corrida(aleatorioComSemente(1));
     expect(c.baralhoDeSaida).toBe('normal');
@@ -27,8 +28,12 @@ describe('Baralhos de saída', () => {
     expect(c.amuletos).toEqual([]);
   });
 
-  it('o Florido não tem espadas, tem as copas em dobro e muito mais flor', () => {
-    const b = new Corrida(aleatorioComSemente(1), 'florido').baralho;
+  it('o Florido não tem espadas nem manilhas, tem as copas em dobro, muito mais flor e o Laço Trançado numa das vagas', () => {
+    const c = new Corrida(aleatorioComSemente(1), 'florido');
+    const b = c.baralho;
+    expect(b.filter((x) => ehManilha(x))).toHaveLength(0);
+    expect(c.amuletos.map((a) => a.id)).toEqual(['laco_trancado']);
+    expect(c.vagasUsadas).toBe(1);
     expect(b.filter((c) => c.naipe === 'espadas')).toHaveLength(0);
     expect(b.filter((c) => c.naipe === 'copas')).toHaveLength(20);
     expect(estatisticasBaralho(b).chanceFlor).toBeGreaterThan(estatisticasBaralho(criarBaralho()).chanceFlor * 2);
