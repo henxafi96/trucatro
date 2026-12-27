@@ -108,6 +108,11 @@ export class CenaBolicho extends Phaser.Scene {
     return true;
   }
 
+  /** Só a corrida solo tem "Voltar ao início" no menu (a aula não, veja `CenaAulaBolicho`). */
+  protected get comVoltarAoInicio(): boolean {
+    return !this.corrida.emDupla;
+  }
+
   protected desenhar() {
     this.camada.removeAll(true);
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => {
@@ -285,6 +290,7 @@ export class CenaBolicho extends Phaser.Scene {
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
       itemReportarBug(this, reabrir),
+      ...(this.comVoltarAoInicio ? [{ rotulo: 'Voltar ao início', acao: () => this.scene.start('inicio') }] : []),
     ];
     if (config.ferramentasDeTeste && !c.emDupla) {
       itens.push(
