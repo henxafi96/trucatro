@@ -99,6 +99,8 @@ export interface ContextoAmuleto extends ContextoPontuacao {
   pila?: number;
   /** Baralho do jogador. */
   baralho?: readonly Carta[];
+  /** Conta nova da Glória, em teste (só a corrida sozinho). */
+  contaNova?: boolean;
 }
 
 /** Como terminou uma mesa vencida (amuletos que pagam ou crescem no fim da mesa). */
@@ -1567,10 +1569,27 @@ export function aplicarAmuletos(
 ): ResumoGloria & { efeitos: PontuacaoEmAndamento['efeitos']; passos: PassoPontuacao[] } {
   const p: PontuacaoEmAndamento = { lastro: base.lastro, gana: base.gana, efeitos: [...(base.efeitos ?? [])] };
   const passos: PassoPontuacao[] = [...(base.passos ?? [])];
+  const vezes = (x: number) => `×${String(arred(x)).replace('.', ',')} Gana`;
+  const passoDaConta = (nome: string, texto: string) => {
+    p.efeitos.push({ amuleto: nome, texto });
+    passos.push({ origem: 'conta', nome, texto, lastro: p.lastro, gana: Math.round(p.gana * 100) / 100, tentos: base.tentos });
+  };
+  // Conta nova: os × dos amuletos não multiplicam um ao outro; juntam (x − 1) e entram de uma vez no fim.
+  let somaDosX = 1;
+  const guardarX = (antes: number, texto: string | null) => {
+    if (!ctx.contaNova || !texto?.includes('×')) return texto;
+    somaDosX += p.gana / antes - 1;
+    p.gana = antes;
+    return texto;
+  };
   for (const a of ctx.amuletos) {
     const def = definicao(a.id);
-    const textos = [def.pontuar?.(p, ctx, a), aplicarAcabamento(p, a)];
-    for (const texto of textos) {
+    let antes = p.gana;
+    const doAmuleto = guardarX(antes, def.pontuar?.(p, ctx, a) ?? null);
+    const ganaDoAmuleto = p.gana;
+    antes = p.gana;
+    const doAcabamento = guardarX(antes, aplicarAcabamento(p, a));
+    for (const [texto, gana] of [[doAmuleto, ganaDoAmuleto], [doAcabamento, p.gana]] as const) {
       if (!texto) continue;
       p.efeitos.push({ amuleto: def.nome, texto });
       passos.push({
@@ -1579,9 +1598,21 @@ export function aplicarAmuletos(
         idAmuleto: a.id,
         texto,
         lastro: p.lastro,
-        gana: Math.round(p.gana * 100) / 100,
+        gana: Math.round((ctx.contaNova ? gana : p.gana) * 100) / 100,
         tentos: base.tentos,
       });
+    }
+  }
+  if (somaDosX !== 1) {
+    p.gana *= somaDosX;
+    passoDaConta('Soma dos ×', vezes(somaDosX));
+  }
+  if (ctx.contaNova && ctx.mao.vencedor === 0) {
+    const queridos = ctx.mao.cantosVencidos.filter((c) => c.jogador === 0 && c.querido);
+    const truco = X_TRUCO_ACEITO.find(([canto]) => queridos.some((c) => c.canto === canto));
+    if (truco) {
+      p.gana *= truco[1];
+      passoDaConta(truco[2], vezes(truco[1]));
     }
   }
   const gana = Math.round(p.gana * 100) / 100;
@@ -1594,6 +1625,13 @@ export function aplicarAmuletos(
     passos,
   };
 }
+
+/** Conta nova da Glória: quanto cada truco aceito e vencido multiplica a Gana (vale só o maior). */
+export const X_TRUCO_ACEITO = [
+  ['vale_quatro', 3, 'Vale quatro aceito'],
+  ['retruco', 2, 'Retruco aceito'],
+  ['truco', 1.5, 'Truco aceito'],
+] as const;
 
 /** Força das cartas levando em conta amuletos que mudam a hierarquia. */
 export function forcaComAmuletos(amuletos: readonly AmuletoNaCorrida[]): (c: Carta) => number {

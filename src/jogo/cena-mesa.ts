@@ -861,8 +861,9 @@ export class CenaMesa extends Phaser.Scene {
     }
     const gloria = this.gloriaExibida ?? mesa.gloria;
     const hud = D ? { x0: 20, x1: 280, yG: 136, yBarra: 152, yPrevia: 186, yT: 222, yPips: 254 } : { x0: 30, x1: LARGURA - 30, yG: 76, yBarra: 96, yPrevia: 76, yT: 136, yPips: 136 };
-    add(texto(this, hud.x0, hud.yG, 'Glória', 22, PALETA.cinzaClaro).setOrigin(0, 0.5));
-    if (previa) add(texto(this, D ? hud.x0 : 112, hud.yPrevia, previa, 20, PALETA.papel).setOrigin(0, 0.5));
+    // Corrida de teste com a conta nova da Glória: o rótulo avisa.
+    add(texto(this, hud.x0, hud.yG, corrida.contaNova ? 'Glória nova' : 'Glória', 22, PALETA.cinzaClaro).setOrigin(0, 0.5));
+    if (previa) add(texto(this, D ? hud.x0 : corrida.contaNova ? 172 : 112, hud.yPrevia, previa, 20, PALETA.papel).setOrigin(0, 0.5));
     add(texto(this, hud.x1, hud.yG, `${gloria} / ${mesa.metaGloria}`, 26, PALETA.papel, { fontStyle: 'bold' }).setOrigin(1, 0.5));
     desenharBarra(g, hud.x0, hud.yBarra, hud.x1 - hud.x0, 18, gloria / mesa.metaGloria, CORES.colorado);
     // Tentos do adversário como marcas: cada grão de milho cheio é um tento dele.

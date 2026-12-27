@@ -20,6 +20,8 @@ export interface CorridaRegistrada {
   baralho?: IdBaralho;
   /** Geada em que foi jogada (não aparece sem Geada). */
   geada?: number;
+  /** Corrida de teste com a conta nova da Glória. */
+  contaNova?: boolean;
   /** Corrida em dupla: os números de Glória são da mesa, dos dois juntos. */
   dupla?: boolean;
   /** Corrida em trio: idem, dos três. */
@@ -57,6 +59,7 @@ export function registrarCorrida(c: Corrida, resultado: CorridaRegistrada['resul
       amuletos: c.amuletos.map((a) => AMULETOS[a.id].nome),
       baralho: c.baralhoDeSaida,
       geada: c.geada || undefined,
+      contaNova: c.contaNova || undefined,
       dupla: c.pessoas === 2 || undefined,
       trio: c.pessoas === 3 || undefined,
       diario: structuredClone(c.diario),
@@ -88,7 +91,7 @@ const comBaralho = (id?: IdBaralho) => (id && id !== 'normal' ? ` · ${BARALHOS[
 function linhaCorrida(r: CorridaRegistrada): string {
   const ultima = r.diario.mesas.at(-1);
   const onde = ultima ? `pago ${r.pago}, ${nomeMesa(ultima)}` : `pago ${r.pago}`;
-  return `${data(r.quando)} · ${NOME_RESULTADO[r.resultado]} · ${onde} · ${r.mesasVencidas} mesas · Glória ${r.gloriaTotal}${comBaralho(r.baralho)}${r.geada ? ` · Geada ${r.geada}` : ''}${r.dupla ? ' · em dupla' : r.trio ? ' · em trio' : ''}`;
+  return `${data(r.quando)} · ${NOME_RESULTADO[r.resultado]} · ${onde} · ${r.mesasVencidas} mesas · Glória ${r.gloriaTotal}${comBaralho(r.baralho)}${r.geada ? ` · Geada ${r.geada}` : ''}${r.contaNova ? ' · conta nova' : ''}${r.dupla ? ' · em dupla' : r.trio ? ' · em trio' : ''}`;
 }
 
 /** Texto completo para o jogador copiar e mandar. */
@@ -152,7 +155,7 @@ export function relatorioCompleto(lista: CorridaRegistrada[], atual: Corrida | n
   const partes = [`Pago Assombrado · relatório completo · ${data(new Date().toISOString())}`, ''];
   if (atual) {
     partes.push(
-      ...relatorioDaCorrida(`=== Corrida em andamento · pago ${atual.pago} · ${atual.pila} pila · Glória ${atual.gloriaTotal}${comBaralho(atual.baralhoDeSaida)}${atual.geada ? ` · Geada ${atual.geada}` : ''} ===`, {
+      ...relatorioDaCorrida(`=== Corrida em andamento · pago ${atual.pago} · ${atual.pila} pila · Glória ${atual.gloriaTotal}${comBaralho(atual.baralhoDeSaida)}${atual.geada ? ` · Geada ${atual.geada}` : ''}${atual.contaNova ? ' · conta nova' : ''} ===`, {
         amuletos: atual.amuletos.map((a) => AMULETOS[a.id].nome),
         diario: atual.diario,
       }),
