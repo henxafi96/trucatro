@@ -95,7 +95,7 @@ describe('conta nova da Glória', () => {
     const c = new Corrida(aleatorioComSemente(1));
     expect(c.contaNova).toBe(false);
     expect('contaNova' in c.paraDados()).toBe(false);
-    expect(c.meta).toBe(210);
+    expect(c.meta).toBe(231);
   });
 
   it('a escolha vai no save, com as metas dela, e save antigo usa a conta de sempre', () => {
@@ -106,14 +106,14 @@ describe('conta nova da Glória', () => {
     delete dados.contaNova;
     const antiga = Corrida.deDados(dados);
     expect(antiga.contaNova).toBe(false);
-    expect(antiga.meta).toBe(210);
+    expect(antiga.meta).toBe(231);
   });
 
   it('não vale para a corrida com parceiros', () => {
     const c = new Corrida(aleatorioComSemente(1), 'normal', { contaNova: true });
     c.pessoas = 2;
     expect(c.contaNova).toBe(false);
-    expect(c.meta).toBe(420);
+    expect(c.meta).toBe(462);
   });
 
   it('a mesa salva com a conta nova volta igual', () => {

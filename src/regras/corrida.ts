@@ -46,6 +46,7 @@ import {
   type Benzedura,
   CONQUISTAS,
   type Conquista,
+  FATOR_META_PAGOU,
   type NiveisBenzedura,
   benzeduraDe,
   cartasDoCantoVencido,
@@ -451,10 +452,13 @@ export class Corrida {
   get contaEmTeste(): boolean {
     return this.contaNova || this.doisMontes;
   }
-  /** Quanto a conta da Glória em teste muda as metas de um pago (1 na conta de sempre). */
+  /**
+   * Quanto a conta da Glória muda as metas de um pago: na de sempre, o que o Pagou para ver pede;
+   * nas em teste (que não o usam), o fator medido de cada uma.
+   */
   fatorMetaDaConta(pago: number): number {
     if (this.doisMontes) return FATOR_META_DOIS_MONTES[pago - 1] ?? 1;
-    return this.contaNova ? (FATOR_META_CONTA_NOVA[pago - 1] ?? 1) : 1;
+    return this.contaNova ? (FATOR_META_CONTA_NOVA[pago - 1] ?? 1) : FATOR_META_PAGOU;
   }
   private readonly regraGeada: RegrasDaGeada;
   /** Amuletos que o jogador ainda não abriu na trilha: não aparecem nesta corrida. */
@@ -685,6 +689,7 @@ export class Corrida {
     const afundadas: Carta[] = [];
     const opcoes: OpcoesMesa = {
       metaGloria: this.meta,
+      contaEmTeste: this.contaEmTeste,
       trucosAnteriores: this.trucosRecentes,
       niveis,
       baralhoJogador: trocaBaralhos ? criarBaralho() : this.baralho,

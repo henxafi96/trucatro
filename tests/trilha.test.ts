@@ -25,7 +25,7 @@ describe('Geadas', () => {
 
   it('sem Geada nada muda', () => {
     const c = na(0);
-    expect([c.meta, c.matesPorMesa, c.custoTroca, c.tetoJuros, c.infoMesa(0).premio]).toEqual([METAS[0]![0], 3, 5, 5, 3]);
+    expect([c.meta, c.matesPorMesa, c.custoTroca, c.tetoJuros, c.infoMesa(0).premio]).toEqual([Math.round(METAS[0]![0] * 1.1), 3, 5, 5, 3]);
     c.mesaIndice = 1;
     expect(c.podePular).toBe(true);
     expect(c.iniciarMesa().alvoAdversario).toBe(12);
@@ -37,10 +37,10 @@ describe('Geadas', () => {
     c1.mesaIndice = 1;
     expect(c1.podePular).toBe(false);
     expect(() => c1.pularMesa()).toThrow();
-    expect(na(1).meta).toBe(210);
-    expect(na(2).meta).toBe(231);
-    expect(na(5).meta).toBe(231);
-    expect(na(6).meta).toBe(252);
+    expect(na(1).meta).toBe(231);
+    expect(na(2).meta).toBe(254);
+    expect(na(5).meta).toBe(254);
+    expect(na(6).meta).toBe(277);
     expect([na(2).tetoJuros, na(3).tetoJuros]).toEqual([5, 3]);
     expect([na(3).infoMesa(0).premio, na(4).infoMesa(0).premio, na(4).infoMesa(1).premio]).toEqual([3, 2, 4]);
     expect([na(4).custoTroca, na(5).custoTroca]).toEqual([5, 6]);
@@ -67,7 +67,7 @@ describe('Geadas', () => {
     const c = na(6);
     c.vazasMiudas = 2;
     const volta = Corrida.deDados(c.paraDados());
-    expect([volta.geada, volta.meta, volta.vazasMiudas]).toEqual([6, 252, 2]);
+    expect([volta.geada, volta.meta, volta.vazasMiudas]).toEqual([6, 277, 2]);
     const { geada: _g, trancados: _t, estreias: _e, estreados: _d, ...antigo } = na(0).paraDados();
     const velha = Corrida.deDados(antigo);
     expect([velha.geada, velha.trancados.length]).toEqual([0, 0]);
@@ -82,7 +82,7 @@ describe('Geadas', () => {
     m.darCartas();
     const volta = MesaSolo.deDados(JSON.parse(JSON.stringify(m.paraDados())))!;
     expect([volta.corrida.geada, volta.corrida.trancados, volta.corrida.estreias]).toEqual([8, ['garrucha'], ['corte_real']]);
-    expect([volta.mesa.metaGloria, volta.mesa.alvoAdversario, volta.mesa.mates]).toEqual([252, 11, 2]);
+    expect([volta.mesa.metaGloria, volta.mesa.alvoAdversario, volta.mesa.mates]).toEqual([277, 11, 2]);
     expect(volta.corrida.vazasMiudas).toBe(c.vazasMiudas);
     expect(volta.mesa.gloria).toBe(m.mesa.gloria);
   });

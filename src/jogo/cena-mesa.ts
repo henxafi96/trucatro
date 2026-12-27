@@ -354,7 +354,7 @@ export class CenaMesa extends Phaser.Scene {
     if (!mesa.maoAtual && !ultima) return this.mostrarAbertura();
     this.mao = mesa.maoAtual ?? ultima!.mao;
     this.eventosLidos = this.mao.eventos.length;
-    this.ganaAnterior = calcularGloria(this.mao, 0, mesa.niveis).gana;
+    this.ganaAnterior = this.previaDaGloria(this.mao).gana;
     this.vazasDestacadas = this.mao.vazas.filter((v) => v.vencedor !== undefined).length;
     this.ultimaJogada = null;
     this.envidoAberto = false;
@@ -605,16 +605,22 @@ export class CenaMesa extends Phaser.Scene {
     this.subindo.at(-1)?.setDepth(110);
   }
 
+  /** A Glória da mão sem os amuletos, como a conta desta corrida manda. */
+  private previaDaGloria(mao: CenaMesa['mao']) {
+    return calcularGloria(mao, 0, this.mesa.niveis, !this.corrida.contaEmTeste);
+  }
+
   /** Se a Gana da mão subiu desde o último desenho (canto vencido), devolve o que comemorar. */
   protected cantoQueSubiuAGana(): { texto: string; gana: number } | null {
-    const g0 = calcularGloria(this.mao, 0, this.mesa.niveis);
+    const g0 = this.previaDaGloria(this.mao);
     if (g0.gana <= this.ganaAnterior) return null;
     this.ganaAnterior = g0.gana;
     // O último passo que mexeu na Gana diz o motivo.
     const passos = g0.passos ?? [];
     let motivo: (typeof passos)[number] | undefined;
     passos.forEach((p, i) => {
-      if (p.gana !== (i > 0 ? passos[i - 1]!.gana : 1)) motivo = p;
+      // O Pagou para ver vem sempre junto de um canto: o título é o do canto, e ele entra ao lado.
+      if (p.origem !== 'pagou' && p.gana !== (i > 0 ? passos[i - 1]!.gana : 1)) motivo = p;
     });
     if (this.mao.terminada) return null; // no fim da mão, a contagem animada já mostra tudo
     const texto =
@@ -623,6 +629,7 @@ export class CenaMesa extends Phaser.Scene {
         : motivo?.origem === 'benzedura' && motivo.benzedura
           ? `Benzedura de ${NOME_BENZEDURA[motivo.benzedura]}!`
           : `${motivo?.nome ?? 'Gana'}!`;
+    if (g0.pagou) return { texto: `${texto.slice(0, -1)}, pagou para ver!`, gana: g0.gana };
     return { texto, gana: g0.gana };
   }
 
@@ -902,7 +909,7 @@ export class CenaMesa extends Phaser.Scene {
     let previa = '';
     this.quadroNestaMao = null;
     if (mesa.maoAtual === mao && this.gloriaExibida === null) {
-      const g0 = calcularGloria(mao, 0, mesa.niveis);
+      const g0 = this.previaDaGloria(mao);
       if (g0.gloria > 0 && !corrida.doisMontes) previa = `+${g0.gloria} nesta mão`;
       this.quadroNestaMao = add(this.criarQuadroNestaMao(g0.lastro, g0.tentos, g0.gana));
     }
@@ -946,7 +953,7 @@ export class CenaMesa extends Phaser.Scene {
     const p = mao.pendente;
     // Truco dele esperando resposta: mostra quanto passaria a valer se você quiser.
     const seQuiser = p?.tipo === 'truco' && p.cantou === 1;
-    const gana = mesa.montes.gana + calcularGloria(mao, 0, mesa.niveis).gana - 1;
+    const gana = mesa.montes.gana + this.previaDaGloria(mao).gana - 1;
     const perde = gana * parteDaParada(seQuiser ? p.nivel : mao.nivelTruco);
     if (perde < 0.005) return;
     const t = texto(this, 0, 0, `${seQuiser ? 'Se quiser:' : 'Parada:'}\n−${comVirgula(perde)} de Gana\nse perder`, 17, PALETA.papel, { fontStyle: 'bold', align: 'center' });

@@ -275,16 +275,16 @@ describe('meta das Assombrações', () => {
     const c = new Corrida(aleatorioComSemente(1));
     c.pago = 4;
     c.chefes[3] = 'delegado';
-    expect(c.infoMesa(2).meta).toBe(7000);
+    expect(c.infoMesa(2).meta).toBe(7700);
     c.chefes[3] = 'mae_dagua';
-    expect(c.infoMesa(1).meta).toBe(4500);
-    expect(c.infoMesa(2).meta).toBe(15000);
+    expect(c.infoMesa(1).meta).toBe(4950);
+    expect(c.infoMesa(2).meta).toBe(16500);
     c.pessoas = 2;
-    expect(c.infoMesa(2).meta).toBe(30000);
+    expect(c.infoMesa(2).meta).toBe(33000);
     c.pessoas = 1;
     c.pago = 8;
     c.chefes[7] = 'boitata';
-    expect(c.infoMesa(2).meta).toBe(190000);
+    expect(c.infoMesa(2).meta).toBe(209000);
   });
 });
 

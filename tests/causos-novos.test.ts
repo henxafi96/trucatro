@@ -214,8 +214,9 @@ describe('Causos novos', () => {
 describe('Benzeduras', () => {
   const niveis = Object.fromEntries(BENZEDURAS.map((b) => [b, 2]));
   const extra = (m: Mao) => {
-    const com = calcularGloria(m, 0, niveis);
-    const sem = calcularGloria(m, 0);
+    // Só o que a benzedura soma: sem o Pagou para ver, que multiplica por cima.
+    const com = calcularGloria(m, 0, niveis, false);
+    const sem = calcularGloria(m, 0, {}, false);
     return [com.lastro - sem.lastro, com.gana - sem.gana];
   };
   const flor = (meu: Carta['naipe'], dele: Carta[]) =>

@@ -10,6 +10,8 @@ import { type Jogador, type LeituraDaMao, Mao, type OpcoesMao, outro } from './m
  */
 export interface OpcoesMesa {
   metaGloria: number;
+  /** Conta da Glória em teste (conta nova ou Dois montes): sem o Pagou para ver. */
+  contaEmTeste?: boolean;
   /** Tentos que o adversário precisa para vencer a mesa. Padrão 12. */
   alvoAdversario?: number;
   /** Quanto de `alvoAdversario` vem de amuletos (em dupla, os dos dois jogadores somam). */
@@ -393,7 +395,7 @@ export class Mesa {
   encerrarMao(): ResumoGloria {
     const mao = this._maoAtual;
     if (!mao || !mao.terminada) throw new Error('Não há mão terminada para encerrar.');
-    const base = calcularGloria(mao, 0, this.niveis);
+    const base = calcularGloria(mao, 0, this.niveis, !this.opcoes.contaEmTeste);
     const resumo = this.opcoes.pontuar
       ? this.opcoes.pontuar(base, {
           mao,

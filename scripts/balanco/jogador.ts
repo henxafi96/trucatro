@@ -213,7 +213,7 @@ export class Jogador {
   situacao(mudar: Partial<Situacao> = {}): Situacao {
     const c = this.c;
     const mesasFaltando = (TOTAL_PAGOS - c.pago) * 3 + (2 - c.mesaIndice);
-    return { amuletos: c.amuletos, niveis: c.niveis, baralho: c.baralho, pila: c.pila, mesasFaltando, contaNova: c.contaNova, ...mudar };
+    return { amuletos: c.amuletos, niveis: c.niveis, baralho: c.baralho, pila: c.pila, mesasFaltando, contaNova: c.contaNova, contaEmTeste: c.contaEmTeste, ...mudar };
   }
 
   /** Gosto do estilo por certas mãos, para o baralho ir na direção da build. */

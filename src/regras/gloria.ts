@@ -100,6 +100,8 @@ export interface ResumoGloria {
   efeitos?: { amuleto: string; texto: string }[];
   /** Cada passo da conta, em ordem, para animar. */
   passos?: PassoPontuacao[];
+  /** Algum canto aceito e vencido multiplicou a Gana: por quanto, e a Gana antes disso. */
+  pagou?: { vezes: number; ganaAntes: number };
   /** Só na conta Dois montes: `gloria` é quanto a Glória da mesa mudou, e pode ser negativa. */
   montes?: ContaDosMontes;
 }
@@ -139,6 +141,20 @@ export function somarNosMontes<T extends ResumoGloria>(antes: Montes, mao: Pick<
   const depois = { lastro: antes.lastro + r.lastro + GLORIA_POR_TENTO * r.tentos, gana: duasCasas(cheia - perdida) };
   return { ...r, gloria: gloriaDosMontes(depois) - gloriaDosMontes(antes), montes: { antes, depois, perdida } };
 }
+
+/**
+ * "Pagou para ver": cada canto aceito (querido) e vencido soma esta metade ao × da Gana
+ * (um: ×1,5; dois na mesma mão: ×2). Canto corrido e flor sem resposta não contam.
+ * Não vale nas contas em teste (conta nova e Dois montes).
+ */
+export const PARTE_PAGOU_PARA_VER = 0.5;
+export const NOME_PAGOU_PARA_VER = 'Pagou para ver';
+/** Quanto as metas da corrida sobem por causa do Pagou para ver. */
+export const FATOR_META_PAGOU = 1.1;
+
+/** Por quanto a Gana de `jogador` é multiplicada nesta mão pelos cantos aceitos e vencidos (1 = nada). */
+export const vezesPagouParaVer = (mao: Pick<LeituraDaMao, 'cantosVencidos'>, jogador: Jogador): number =>
+  1 + PARTE_PAGOU_PARA_VER * mao.cantosVencidos.filter((c) => c.jogador === jogador && c.querido).length;
 
 export const LASTRO_POR_NIVEL = 15;
 /** Quanto cada tento vale na Glória. */
@@ -205,7 +221,7 @@ export function jogadasBenzidas(mao: LeituraDaMao, jogador: Jogador): { benzedur
  * `lastro`, `gana` e `tentos` são os valores depois do passo.
  */
 export interface PassoPontuacao {
-  origem: 'carta' | 'marca' | 'tentos' | 'vitoria' | 'canto' | 'benzedura' | 'chefe' | 'amuleto' | 'pila' | 'causo' | 'conta';
+  origem: 'carta' | 'marca' | 'tentos' | 'vitoria' | 'canto' | 'benzedura' | 'pagou' | 'chefe' | 'amuleto' | 'pila' | 'causo' | 'conta';
   /** O que mudou, em texto curto: "+17 Lastro", "×2 Gana". */
   texto: string;
   /** Nome de quem agiu (amuleto, marca, chefe). */
@@ -245,7 +261,8 @@ const NOME_MARCA_PASSO = { ferro: 'Marca de Ferro', benta: 'Marca Benta', vidro:
  * Envido e flor vencidos somam os pontos feitos ao Lastro.
  * Também devolve os passos, na ordem: cartas (e suas marcas), tentos, cantos (e as marcas das
  * cartas do envido ou da flor vencidos), blefes, benzeduras e vidros. A marca de Pedra conta em
- * toda vaza que a carta empatou.
+ * toda vaza que a carta empatou. Por último, o Pagou para ver multiplica a Gana (`pagaParaVer`
+ * desligado nas contas em teste); os amuletos entram antes dele (`aplicarAmuletos`).
  */
 /** Cartas que ficaram na mão de quem venceu por "não quero" ou porque o outro foi ao baralho. */
 export function cartasGuardadas(mao: LeituraDaMao, jogador: Jogador): readonly Carta[] {
@@ -258,6 +275,7 @@ export function calcularGloria(
   mao: LeituraDaMao,
   jogador: Jogador,
   niveis: NiveisBenzedura = {},
+  pagaParaVer = true,
 ): ResumoGloria {
   let lastro = 0;
   let gana = 1;
@@ -397,7 +415,15 @@ export function calcularGloria(
     passo({ origem: 'marca', nome: `${NOME_MARCA_PASSO.vidro} ${noCanto}`, texto: '×2 Gana' });
   }
 
-  const resumo: ResumoGloria = { lastro, tentos, gana, gloria: (lastro + GLORIA_POR_TENTO * tentos) * gana, conquistas, passos };
+  const vezesPagou = pagaParaVer ? vezesPagouParaVer(mao, jogador) : 1;
+  const ganaAntes = gana;
+  if (vezesPagou > 1) {
+    gana *= vezesPagou;
+    passo({ origem: 'pagou', nome: NOME_PAGOU_PARA_VER, texto: `×${String(vezesPagou).replace('.', ',')} Gana` });
+  }
+
+  const resumo: ResumoGloria = { lastro, tentos, gana, gloria: Math.floor((lastro + GLORIA_POR_TENTO * tentos) * gana), conquistas, passos };
+  if (vezesPagou > 1) resumo.pagou = { vezes: vezesPagou, ganaAntes };
   if (efeitos.length) resumo.efeitos = efeitos;
   return resumo;
 }
