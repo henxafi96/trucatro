@@ -2209,6 +2209,7 @@ export class CenaMesa extends Phaser.Scene {
         ['Amuletos', r.amuletos],
         ['Cartas com marca de Ouro', r.marcas ?? 0],
         ['Multas do Bolicheiro', r.multas ?? 0],
+        ['Tranca do Bolicho', r.tranca ?? 0],
         ['Mãe do Ouro (em dobro)', r.dobro ?? 0],
       ] as [string, number][]
     )

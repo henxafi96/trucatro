@@ -109,6 +109,8 @@ export const CHANCE_VIDRO_QUEBRAR = 0.25;
 /** Multa do Bolicheiro por "não quero". */
 export const MULTA_BOLICHEIRO = 2;
 export const PILA_DA_PRENDA = 10;
+/** Trancar o Bolicho: sai do acerto da próxima mesa vencida. */
+export const PRECO_TRANCA = 2;
 /** Serviço do Bolicho: tirar 1 carta do baralho. O preço sobe AUMENTO_TIRAR_CARTA a cada uso e recomeça a cada Patrão vencido. */
 export const PRECO_TIRAR_CARTA = 3;
 export const AUMENTO_TIRAR_CARTA = 2;
@@ -174,6 +176,8 @@ export interface Recompensa {
   marcas?: number;
   /** Multas (Bolicheiro), em número negativo. */
   multas?: number;
+  /** Pila devida por trancar o Bolicho, em número negativo. */
+  tranca?: number;
   /** Mãe do Ouro: o ganho repetido. */
   dobro?: number;
   total: number;
@@ -287,6 +291,10 @@ export interface DadosCorrida {
   vazasMiudas?: number;
   /** Se o jogador trucou em cada uma das últimas mãos, para a fama de trucador. */
   trucosRecentes?: boolean[];
+  /** Tranca do Bolicho: marcada nesta visita, mercadoria à espera e pila ainda devida. */
+  trancado?: boolean;
+  guardada?: MercadoriaGuardada | null;
+  trancaDevida?: number;
   nemesis?: Nemesis | null;
   /** Saves de antes do trio. */
   emDupla?: boolean;
@@ -311,6 +319,12 @@ export interface BenfeitoriaAVenda {
   id: IdBenfeitoria;
   preco: number;
   vendida?: boolean;
+}
+
+/** Mercadoria de um Bolicho trancado, à espera da próxima visita. */
+export interface MercadoriaGuardada {
+  oferta: ItemBolicho[];
+  benfeitoria: BenfeitoriaAVenda | null;
 }
 
 /** Chance de cada raridade num sorteio de amuleto (antes das benfeitorias). */
@@ -375,6 +389,12 @@ export class Corrida {
   benfeitorias: IdBenfeitoria[] = [];
   /** Benfeitoria à venda nesta visita (uma por visita; a troca de mercadoria não muda). */
   benfeitoriaAVenda: BenfeitoriaAVenda | null = null;
+  /** Tranca marcada nesta visita: ao sentar (ou pular), a mercadoria fica guardada. */
+  trancado = false;
+  /** Mercadoria trancada, que volta na próxima visita ao Bolicho. */
+  guardada: MercadoriaGuardada | null = null;
+  /** Pila devida por trancas, descontada no acerto da próxima mesa vencida. */
+  trancaDevida = 0;
   /** Último causo comum usado (Causo do Papagaio). */
   ultimoCauso: IdCauso | null = null;
   /** Cantos e jogadas vencidos na última mão (Causo da Benzedeira). */
@@ -948,12 +968,15 @@ export class Corrida {
       amuletos: this.pilaDeAmuletos,
       marcas: this.pilaDeMarcas,
       multas: -this.multas,
+      tranca: -this.trancaDevida,
       total: 0,
     };
-    r.total = r.mesa + r.mates + r.folga + r.juros + r.amuletos + (r.marcas ?? 0) + (r.multas ?? 0);
-    // Mãe do Ouro: o que se ganhou vem em dobro (as multas não).
+    this.trancaDevida = 0;
+    const descontos = (r.multas ?? 0) + (r.tranca ?? 0);
+    r.total = r.mesa + r.mates + r.folga + r.juros + r.amuletos + (r.marcas ?? 0) + descontos;
+    // Mãe do Ouro: o que se ganhou vem em dobro (as multas e a tranca não).
     if (ativos.some((a) => definicao(a.id).dobraPila)) {
-      const ganho = r.total - (r.multas ?? 0);
+      const ganho = r.total - descontos;
       r.dobro = ganho;
       r.total += ganho;
     }
@@ -1038,9 +1061,12 @@ export class Corrida {
     this.fase = 'bolicho';
     this.trocasNoBolicho = 0;
     if (this.tipoMesa === 'patrao') this.carneacoes = 0;
-    this.gerarOferta();
-    const livres = benfeitoriasDisponiveis(this.benfeitorias);
-    this.benfeitoriaAVenda = livres.length ? { id: this.sortear(livres), preco: PRECO_BENFEITORIA } : null;
+    if (this.guardada) this.reabrirGuardada();
+    else {
+      this.gerarOferta();
+      const livres = benfeitoriasDisponiveis(this.benfeitorias);
+      this.benfeitoriaAVenda = livres.length ? { id: this.sortear(livres), preco: PRECO_BENFEITORIA } : null;
+    }
     this.registrarBolicho(false);
     // Venceu o Patrão: escolhe 1 de 3 cartas para o baralho (ou nenhuma).
     if (this.tipoMesa === 'patrao') this.abrirPremioDoPatrao();
@@ -1659,12 +1685,34 @@ export class Corrida {
     this.amuletos.splice(para, 0, a!);
   }
 
+  /** Depois desta visita há outra? Antes do último Patrão não há o que trancar. */
+  get podeTrancar(): boolean {
+    return this.fase === 'bolicho' && !(this.pago === TOTAL_PAGOS && this.mesaIndice === TIPOS_MESA.length - 2);
+  }
+
+  /** Marca ou desmarca a tranca. Só vale (e só custa) ao sentar à mesa ou pular. */
+  alternarTranca(): void {
+    if (!this.podeTrancar || this.malaAberta) throw new Error('Não dá para trancar o Bolicho agora.');
+    this.trancado = !this.trancado;
+  }
+
+  /** A mercadoria trancada volta como estava: comprado continua vendido, com os mesmos preços. */
+  private reabrirGuardada(): void {
+    const { oferta, benfeitoria } = this.guardada!;
+    this.guardada = null;
+    // Amuleto que veio por outro caminho (mala, prenda) não se compra de novo.
+    for (const item of oferta) if (item.tipo === 'amuleto' && this.amuletos.some((a) => a.id === item.id)) item.vendido = true;
+    this.oferta = oferta;
+    this.benfeitoriaAVenda = benfeitoria;
+  }
+
   trocarMercadoria(): void {
     if (this.fase !== 'bolicho' || this.pila < this.custoTroca || this.malaAberta) {
       throw new Error('Pila insuficiente.');
     }
     this.pila -= this.custoTroca;
     this.trocasNoBolicho++;
+    this.trancado = false;
     this.gerarOferta();
     this.registrarBolicho(true);
   }
@@ -1703,6 +1751,12 @@ export class Corrida {
 
   /** Fecha o Bolicho de vez (sentou à mesa ou pulou). */
   private fecharBolicho(): void {
+    if (this.trancado && this.oferta.length) {
+      this.guardada = { oferta: this.oferta, benfeitoria: this.benfeitoriaAVenda };
+      this.trancaDevida += PRECO_TRANCA;
+      this.trancado = false;
+      this.anotar(`trancou o Bolicho por ${PRECO_TRANCA}`);
+    }
     this.oferta = [];
     this.benfeitoriaAVenda = null;
   }
@@ -1744,6 +1798,9 @@ export class Corrida {
       estreados: this.estreados,
       vazasMiudas: this.vazasMiudas,
       trucosRecentes: this.trucosRecentes,
+      trancado: this.trancado,
+      guardada: this.guardada,
+      trancaDevida: this.trancaDevida,
       nemesis: this.nemesis,
       ...(this.comContaNova ? { contaNova: true } : {}),
     });
@@ -1783,6 +1840,12 @@ export class Corrida {
     c.estreados = dados.estreados ?? [];
     c.vazasMiudas = dados.vazasMiudas ?? 0;
     c.trucosRecentes = dados.trucosRecentes ?? [];
+    c.trancado = dados.trancado ?? false;
+    c.guardada = dados.guardada
+      ? { ...dados.guardada, oferta: dados.guardada.oferta.map(atualizarItem).filter((i): i is ItemBolicho => !!i) }
+      : null;
+    if (c.guardada?.benfeitoria && !(c.guardada.benfeitoria.id in BENFEITORIAS)) c.guardada.benfeitoria = null;
+    c.trancaDevida = dados.trancaDevida ?? 0;
     c.nemesis = dados.nemesis && dados.nemesis.id in CHEFES ? dados.nemesis : null;
     c.diario = dados.diario ?? { mesas: [], acoes: [] };
     c.carneacoes = dados.carneacoes ?? 0;
