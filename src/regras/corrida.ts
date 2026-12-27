@@ -564,6 +564,11 @@ export class Corrida {
   }
   /** Cruz Missioneira: a regra especial do chefe não vale. */
   get anulaChefe(): boolean {
+    // Sentado, vale o que valia ao sentar: perder a Cruz no meio da mesa não muda as regras dela.
+    return this._mesa ? this.cruzSentada : this.temCruz;
+  }
+  private cruzSentada = false;
+  private get temCruz(): boolean {
     return this.amuletos.some((a) => definicao(a.id).anulaChefe);
   }
   /** O chefe da mesa, se a regra dele vale. */
@@ -658,6 +663,7 @@ export class Corrida {
    */
   iniciarMesa(semente?: number): Mesa {
     this.sairDaSemente();
+    this._mesa = null;
     if (semente !== undefined) {
       this.aleatorioDeFora = this.aleatorio;
       this.aleatorio = aleatorioComSemente(semente);
@@ -673,6 +679,7 @@ export class Corrida {
 
   /** Senta numa mesa já montada com as `opcoesDaMesa` (a mesa em dupla monta uma para cada jogador). */
   sentar<T extends Mesa>(mesa: T): T {
+    this.cruzSentada = this.temCruz;
     this._mesa = mesa;
     return mesa;
   }
@@ -698,6 +705,7 @@ export class Corrida {
       niveis = Object.fromEntries(BENZEDURAS.map((b) => [b, maior]));
     }
     const trocaBaralhos = tem('trocaBaralhos');
+    const meuBaralho = trocaBaralhos ? criarBaralho() : this.baralho;
     /** Mãe-d'Água: cartas que afundaram nesta mesa. */
     const afundadas: Carta[] = [];
     const opcoes: OpcoesMesa = {
@@ -705,7 +713,7 @@ export class Corrida {
       contaEmTeste: this.contaEmTeste,
       trucosAnteriores: this.trucosRecentes,
       niveis,
-      baralhoJogador: trocaBaralhos ? criarBaralho() : this.baralho,
+      baralhoJogador: meuBaralho,
       baralhoAdversario: trocaBaralhos ? this.baralho : undefined,
       trocaGratisPorMao: tem('trocaGratis') ? 1 : 0,
       cartasPorTroca: Math.max(2, ...amuletos.map((a) => definicao(a.id).cartasPorTroca ?? 2)),
@@ -740,7 +748,8 @@ export class Corrida {
       tentosAdversarioDaMao: (mao, anteriores, tentos = mao.pontos[1]) => tentosAdv.reduce((t, f) => f!(mao, t, anteriores), tentos),
       pontuar: (base, ctx) => {
         for (const a of amuletos) this.pilaDeAmuletos += definicao(a.id).pilaPorMao?.(ctx.mao) ?? 0;
-        guardada = [...ctx.mao.cartasNaMao(0)].sort((a, b) => forcaDe(b) - forcaDe(a))[0] ?? null;
+        // Só o que é do seu baralho volta: carta recebida do adversário não fica.
+        guardada = ctx.mao.cartasNaMao(0).filter((c) => meuBaralho.includes(c)).sort((a, b) => forcaDe(b) - forcaDe(a))[0] ?? null;
         const venceu = ctx.mao.vazas.filter((v) => v.vencedor === 0 && v.cartas[0]).map((v) => v.cartas[0]!);
         this.vazasMiudas += venceu.filter(miuda).length;
         let ajustada = base;
@@ -929,6 +938,8 @@ export class Corrida {
         const comparar = ajuste.comparar ?? opcoes.comparar;
         for (const f of aoDar) {
           const novo = f!({ ...ctx, comparar }, () => this.aleatorio());
+          // Teiniaguá: o aviso não pode dizer as cartas que ela esconde.
+          if (novo?.permuta && chefe === 'teiniagua') novo.aviso = 'Convite do Baile: você trocou uma carta com o adversário.';
           if (novo) ajuste = { ...ajuste, ...novo, aviso: [ajuste.aviso, novo.aviso].filter(Boolean).join(' ') || undefined };
         }
         return ajuste;

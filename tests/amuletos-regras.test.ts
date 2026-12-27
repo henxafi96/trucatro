@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Corrida, type IdAmuleto, type Mesa, aleatorioComSemente, carta, mesmaCarta } from '../src/regras';
+import { AMULETOS, Corrida, type IdAmuleto, type Mesa, aleatorioComSemente, carta, mesmaCarta } from '../src/regras';
 
 /** Corrida com o amuleto, na mesa do Patrão do pago 1 com o chefe dado. */
 function na(amuleto: IdAmuleto, chefe: 'castelhano' | 'agiota' | 'lobisomem' = 'castelhano', semente = 1) {
@@ -97,5 +97,42 @@ describe('amuletos de regras, adversário e assombrações', () => {
     Object.assign(c, { pessoas: 2 });
     const sorteia = (c as unknown as { sortearAmuleto(x: Set<IdAmuleto>): IdAmuleto | null }).sortearAmuleto.bind(c);
     for (let i = 0; i < 3000; i++) expect(['bocal', 'sinuelo', 'veu_da_noiva']).not.toContain(sorteia(new Set()));
+  });
+
+  it('Cruz: perdida no meio da mesa, a regra continua anulada até o fim dela', () => {
+    const c = na('cruz_missioneira');
+    c.iniciarMesa();
+    c.amuletos.length = 0;
+    expect(c.chefeDaRegra).toBeNull();
+  });
+
+  it('Saideira: com duas vazas seguidas, a carta que sobrou dá Lastro', () => {
+    const mesa = na('saideira').iniciarMesa();
+    const m = mesa.novaMao([
+      [carta(1, 'espadas'), carta(1, 'paus'), carta(3, 'copas')],
+      [carta(4, 'paus'), carta(4, 'copas'), carta(4, 'ouros')],
+    ]);
+    while (!m.terminada) m.aplicar(m.acoesValidas().find((a) => a.tipo === 'jogar')!);
+    expect(mesa.encerrarMao().efeitos?.map((e) => e.amuleto)).toContain('Saideira');
+  });
+
+  it('Caixa de Marimbondo: +1 Gana por nível de raiva', () => {
+    const base = { lastro: 10, gana: 1, tentos: 1, efeitos: [], passos: [] };
+    expect(AMULETOS.caixa_de_marimbondo.pontuar!(base as never, { raiva: 2 } as never, { id: 'caixa_de_marimbondo' })).toBe('+2 Gana');
+    expect(base.gana).toBe(3);
+  });
+
+  it('Leitão de Barro: a cada 2 vazas vencidas o adversário perde 1 tento; só sozinho', () => {
+    const vaza = { vencedor: 0, cartas: [carta(1, 'espadas'), carta(4, 'paus')] };
+    const mao = (n: number) => ({ vazas: Array.from({ length: n }, () => vaza) }) as never;
+    expect(AMULETOS.leitao_de_barro.tentosAdversario!(mao(1), 0, [])).toBe(0);
+    expect(AMULETOS.leitao_de_barro.tentosAdversario!(mao(1), 0, [mao(1)])).toBe(-1);
+    expect(AMULETOS.leitao_de_barro.soSozinho).toBe(true);
+  });
+
+  it('Fieira de Dentes: +1 por Patrão, +2 por Assombração', () => {
+    const eu: { id: 'fieira_de_dentes'; estado?: number } = { id: 'fieira_de_dentes' };
+    for (const chefe of ['patrao', 'assombracao', null] as const) AMULETOS.fieira_de_dentes.aoVencerMesa!(eu, { chefe } as never);
+    expect(eu.estado).toBe(3);
   });
 });

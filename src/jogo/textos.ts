@@ -1,5 +1,5 @@
 import { type Acabamento, type DefinicaoCauso, DESCRICAO_ACABAMENTO, NOME_ACABAMENTO } from '../regras';
-import { type Benzedura, type Canto, type Conquista, CHEFES, type Corrida, type Marca, type MotivoPontos, NOME_ADVERSARIO } from '../regras';
+import { type Benzedura, type Canto, type Conquista, CHEFES, type Corrida, type IdChefe, type Marca, type MotivoPontos, NOME_ADVERSARIO } from '../regras';
 
 export const NOME_CANTO: Record<Canto, string> = {
   envido: 'Envido',
@@ -114,4 +114,9 @@ export function ondeUsarCauso(def: DefinicaoCauso): string {
   if (def.uso === 'mao') return 'Use na mesa, no começo de uma mão, antes de jogar ou cantar.';
   if (def.uso === 'mesa') return 'Use durante uma mesa.';
   return 'Use na mesa ou no Bolicho.';
+}
+
+/** A regra do chefe como se mostra: a Cruz Missioneira avisa que ela não vale. */
+export function regraDoChefe(corrida: Corrida, id: IdChefe): string {
+  return corrida.anulaChefe ? `Anulada pela Cruz Missioneira: ${CHEFES[id].regra}` : CHEFES[id].regra;
 }

@@ -1,7 +1,7 @@
 // Resolve uma mão com as cartas abertas: quem venceria se todos jogassem o melhor possível dali em diante.
 // Os bots usam com as mãos que imaginam; a Glória usa com as cartas de verdade, para saber se foi blefe.
 
-import { type Carta, compararCartas, forca } from './cartas';
+import { type Carta, forca } from './cartas';
 import { type Jogador, type Mao, indiceDaCarta, outro, vencedorPorVazas } from './mao';
 import { type Assento, type AssentoJogador, type MaoDupla, equipeDe, proximoAssento } from './mao-dupla';
 
@@ -37,10 +37,10 @@ function valor(
   let melhor = quem === eu ? -1 : 2;
   let presa = quem === eu && minhas.length > 1 ? mao.presaDe(eu) : null;
   // Véu da Noiva: a regra é pública, então a mais forte do outro fica para o fim também nas mãos imaginadas.
-  if (quem !== eu && eu === 0 && minhas.length > 1 && mao.presaDe(quem)) presa = minhas.reduce((a, b) => (compararCartas(b, a) > 0 ? b : a));
+  if (quem !== eu && eu === 0 && minhas.length > 1 && mao.presaDe(quem)) presa = minhas.reduce((a, b) => (mao.comparar(b, a) > 0 ? b : a));
   // Sinuelo: nas mãos imaginadas, ele também abre com a mais fraca.
   const sinuelo = quem !== eu && mao.abreComAFraca === quem && resultados.length === 0 && primeiro === quem && naMesa[quem] === null;
-  const obrigada = sinuelo ? minhas.filter((c) => c !== presa).reduce((a, b) => (compararCartas(b, a) < 0 ? b : a)) : null;
+  const obrigada = sinuelo ? minhas.filter((c) => c !== presa).reduce((a, b) => (mao.comparar(b, a) < 0 ? b : a)) : null;
   for (const i of indices) {
     const c = minhas[i]!;
     if (c === presa || (obrigada && c !== obrigada)) continue;

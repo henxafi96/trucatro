@@ -1883,6 +1883,8 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
     descricao: 'A cada 2 vazas que você vence na mesa, o adversário perde 1 tento.',
     raridade: 'raro',
     preco: 8,
+    // Em dupla e trio o piso por mão comeria o desconto.
+    soSozinho: true,
     tentosAdversario: (mao, tentos, anteriores) => {
       const vazas = (ms: readonly LeituraDaMao[]) => ms.reduce((s, m) => s + cartasVencedoras(m).length, 0);
       return tentos - (Math.floor(vazas([...anteriores, mao]) / 2) - Math.floor(vazas(anteriores) / 2));
@@ -1898,7 +1900,7 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   fieira_de_dentes: {
     nome: 'Fieira de Dentes',
-    descricao: '+1 Gana permanente por Patrão vencido e +2 por Assombração.',
+    descricao: '+1 Gana permanente por Patrão (ou nêmesis) vencido e +2 por Assombração.',
     raridade: 'raro',
     preco: 9,
     aoVencerMesa: (eu, { chefe }) => {
@@ -1908,7 +1910,7 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   cruz_missioneira: {
     nome: 'Cruz Missioneira',
-    descricao: 'A regra especial dos Patrões e das Assombrações não vale na sua mesa.',
+    descricao: 'A regra especial e a meta maior dos Patrões e das Assombrações não valem na sua mesa.',
     raridade: 'lendario',
     preco: 16,
     soSozinho: true,
