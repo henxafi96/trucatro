@@ -134,13 +134,18 @@ export function mostrarConfiguracoes(cena: Phaser.Scene, aoFechar: () => void) {
         { rotulo: `Força nas cartas: ${simNao(config.mostrarForca)}`, acao: mudar(() => (config.mostrarForca = !config.mostrarForca)) },
         { rotulo: `Confirmar "ir ao baralho": ${simNao(config.confirmarBaralho)}`, acao: mudar(() => (config.confirmarBaralho = !config.confirmarBaralho)) },
         { rotulo: `Trilha toda aberta: ${simNao(!!trilha().tudoAberto)}`, acao: mudar(() => mudarTudoAberto(!trilha().tudoAberto)) },
-        ...(config.ferramentasDeTeste ? [{ rotulo: 'Desligar o modo de teste', acao: mudar(() => (config.ferramentasDeTeste = false)) }] : []),
+        ...(config.ferramentasDeTeste
+          ? [
+              { rotulo: `Conta nova da Glória: ${simNao(config.contaNova)}`, acao: mudar(() => (config.contaNova = !config.contaNova)) },
+              { rotulo: 'Desligar o modo de teste', acao: mudar(() => (config.ferramentasDeTeste = false)) },
+            ]
+          : []),
         ...(telaCheiaDisponivel()
           ? [{ rotulo: `Tela cheia: ${simNao(!!document.fullscreenElement)}`, acao: () => (alternarTelaCheia(), setTimeout(abrir, 300)) }]
           : []),
         { rotulo: 'Pronto', cor: CORES.principal, acao: aoFechar },
       ],
-      'Toque numa opção para mudar. Fica salvo neste aparelho. A trilha toda aberta vale a partir da próxima corrida.',
+      `Toque numa opção para mudar. Fica salvo neste aparelho. A trilha toda aberta vale a partir da próxima corrida.${config.ferramentasDeTeste ? ' A conta nova também: só sozinho, e não conta para a trilha.' : ''}`,
       tocarTitulo,
     );
   };

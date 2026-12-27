@@ -268,6 +268,21 @@ export class Mesa {
     return famaDeTrucador(this.trucos);
   }
 
+  /** O adversário correu do último truco que o jogador cantou nesta mesa (o São Tomé paga o próximo). */
+  get correuDoUltimoTruco(): boolean {
+    const maos = this.historico.map((h) => h.mao);
+    if (this._maoAtual && !maos.includes(this._maoAtual)) maos.push(this._maoAtual);
+    let correu = false;
+    for (const m of maos) {
+      let truco = false;
+      for (const e of m.eventos) {
+        if (e.tipo === 'cantou') truco = e.jogador === 0 && (e.canto === 'truco' || e.canto === 'retruco' || e.canto === 'vale_quatro');
+        else if (truco && (e.tipo === 'quis' || e.tipo === 'nao_quis') && e.jogador === 1) correu = e.tipo === 'nao_quis';
+      }
+    }
+    return correu;
+  }
+
   /** Placar do adversário contando a mão em andamento. */
   get tentosAdversarioAoVivo(): number {
     const m = this._maoAtual;

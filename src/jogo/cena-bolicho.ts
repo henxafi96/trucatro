@@ -8,6 +8,7 @@ import {
   IDS_CAUSOS,
   TOTAL_PAGOS,
   type ItemBolicho,
+  FATOR_META_CONTA_NOVA,
   fatorDaMeta,
   METAS,
   NOME_ADVERSARIO,
@@ -120,13 +121,16 @@ export class CenaBolicho extends Phaser.Scene {
       }),
     );
     const prox = this.proximaMesa();
-    add(texto(this, D ? 250 : 30, D ? 36 : 84, `Próxima mesa: ${prox.nome}  ·  pago ${prox.pago}  ·  meta ${prox.meta}`, 21, PALETA.cinzaClaro).setOrigin(0, 0.5));
-    const chefe = c.proximoChefe;
+    // Se a próxima mesa é a do nêmesis, é dele que se avisa; senão, do chefe do pago.
+    const nemesis = this.nemesisNaProxima();
+    // Em pé, o aviso dele ocupa duas linhas: tudo sobe um pouco para não cair na borda do cabeçalho.
+    add(texto(this, D ? 250 : 30, D ? 36 : nemesis ? 78 : 84, `Próxima mesa: ${prox.nome}  ·  pago ${prox.pago}  ·  meta ${prox.meta}`, 21, PALETA.cinzaClaro).setOrigin(0, 0.5));
+    const chefe = nemesis ? { pago: c.pago, id: nemesis } : c.proximoChefe;
     if (chefe) {
       const def = CHEFES[chefe.id];
       add(
         // Deitada e com parceiros, o fim da linha é do que eles estão fazendo.
-        texto(this, 30, D ? (c.emDupla ? 67 : 71) : 114, `Chefe do pago ${chefe.pago}: ${def.nome}. ${def.regra}`, D && c.emDupla ? 15 : 18, PALETA.coloradoClaro, {
+        texto(this, 30, D ? (c.emDupla ? 67 : 71) : nemesis ? 107 : 114, nemesis ? `Seu nêmesis. ${def.regra}` : `Chefe do pago ${chefe.pago}: ${def.nome}. ${def.regra}`, D && c.emDupla ? 15 : nemesis ? 16 : 18, PALETA.coloradoClaro, {
           wordWrap: { width: D && c.emDupla ? 640 : TELA_L - 60 },
         }).setOrigin(0, 0.5),
       );
@@ -303,12 +307,21 @@ export class CenaBolicho extends Phaser.Scene {
     mostrarListaDeBotoes(this, 'Menu', itens);
   }
 
+  private nemesisNaProxima() {
+    const c = this.corrida;
+    const indice = c.mesaIndice + 1;
+    return TIPOS_MESA[indice] === 'capataz' ? c.infoMesa(indice).chefe : null;
+  }
+
   private proximaMesa() {
     const c = this.corrida;
     const indice = c.mesaIndice + 1;
-    if (indice < TIPOS_MESA.length) return { pago: c.pago, nome: NOME_ADVERSARIO[TIPOS_MESA[indice]!], meta: c.infoMesa(indice).meta };
+    if (indice < TIPOS_MESA.length) {
+      const nemesis = this.nemesisNaProxima();
+      return { pago: c.pago, nome: nemesis ? CHEFES[nemesis].nome : NOME_ADVERSARIO[TIPOS_MESA[indice]!], meta: c.infoMesa(indice).meta };
+    }
     const pago = c.pago + 1;
-    return { pago, nome: NOME_ADVERSARIO[TIPOS_MESA[0]!], meta: Math.round((METAS[pago - 1]?.[0] ?? 0) * fatorDaMeta(c.pessoas, pago)) };
+    return { pago, nome: NOME_ADVERSARIO[TIPOS_MESA[0]!], meta: Math.round((METAS[pago - 1]?.[0] ?? 0) * fatorDaMeta(c.pessoas, pago) * (c.contaNova ? (FATOR_META_CONTA_NOVA[pago - 1] ?? 1) : 1)) };
   }
 
   /** Dados de um item à venda, para a ficha e para o painel de detalhes. */
