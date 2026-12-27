@@ -39,7 +39,7 @@ import {
 import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_VISAGENS, MAX_CAUSOS, PRECO_CAUSO, precoVendaCauso } from './causos';
 import { CHEFES, type IdChefe, LEITOES, LEITOES_NO_COMECO, TENTOS_DA_MAE_DAGUA, TENTOS_DA_PORCA, TENTOS_DO_FANTASMA, leitoesSoltos, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
-import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, florVencida } from './gloria';
+import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, cartasGuardadas, florVencida } from './gloria';
 import { type Jogador, type LeituraDaMao, cartaQueVenceuAMao, vazaQueVenceuAMao } from './mao';
 import { type Assento, type EventoDupla, VistaDaDupla } from './mao-dupla';
 import { Mesa, type OpcoesMesa } from './mesa';
@@ -665,6 +665,19 @@ export class Corrida {
             aviso('marca', 'Marca de Vidro', `${nomeCarta(c)} quebrou!`, i);
           }
         });
+        // As cartas que ficaram na mão (mão ganha no "não quero" ou com o adversário no baralho)
+        // também disparam, como se tivessem vencido vaza.
+        for (const c of cartasGuardadas(ctx.mao, 0)) {
+          if (c.marca === 'ouro') {
+            this.pilaDeMarcas += PILA_OURO;
+            aviso('pila', 'Marca de Ouro', `+${PILA_OURO} pila`);
+          }
+          if (c.marca === 'vidro' && !quebradas.some((q) => mesmaCarta(q, c)) && this.aleatorio() < CHANCE_VIDRO_QUEBRAR) {
+            this.tirarDoBaralho(c);
+            quebradas.push(c);
+            aviso('marca', 'Marca de Vidro', `${nomeCarta(c)} quebrou!`);
+          }
+        }
         // As cartas do envido (ou da flor) vencido disparam a marca de novo.
         const noCanto = florVencida(ctx.mao, 0) > 0 ? 'na flor' : 'no envido';
         for (const c of cartasDoCantoVencido(ctx.mao, 0)) {
