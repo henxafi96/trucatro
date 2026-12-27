@@ -273,6 +273,8 @@ export class CenaMesa extends Phaser.Scene {
     this.L = this.layout();
     this.painel = null;
     this.ocupado = false;
+    this.time.paused = false;
+    this.gloriaExibida = null;
     this.queima = null;
     this.permuta = null;
     this.revelando = null;
@@ -1551,7 +1553,9 @@ export class CenaMesa extends Phaser.Scene {
 
   /** O que só um modo de jogo tem no menu. */
   protected itensDoMenu(_voltar: () => void): ItemMenu[] {
-    return [];
+    // A corrida já se salva a cada lance: voltar ao início não a apaga.
+    // Solta o relógio antes de sair: o Phaser não faz isso, e a próxima mesa começaria parada.
+    return [{ rotulo: 'Voltar ao início', acao: () => (this.pausar(false), this.scene.start('inicio')) }];
   }
   protected itemDeSair(): ItemMenu {
     return {

@@ -379,6 +379,7 @@ export class CenaCaminho extends Phaser.Scene {
       { rotulo: 'Como jogar', acao: () => mostrarComoJogar(this, reabrir) },
       { rotulo: 'Configurações', acao: () => mostrarConfiguracoes(this, reabrir) },
       itemReportarBug(this, reabrir),
+      ...(this.sessao ? [] : [{ rotulo: 'Voltar ao início', acao: () => this.scene.start('inicio') }]),
       this.sessao ? itemSairDaDupla(this) : {
         rotulo: 'Abandonar corrida',
         discreto: true,
