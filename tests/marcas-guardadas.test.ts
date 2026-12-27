@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Acao, type Canto, type Carta, Corrida, Mao, aleatorioComSemente, carta, criarBaralho, mesmaCarta } from '../src/regras';
+import { type Acao, type Canto, type Carta, type OpcoesMesa, type UmPorJogador, Corrida, CorridaDupla, Mao, MesaDupla, aleatorioComSemente, carta, criarBaralho, mesmaCarta } from '../src/regras';
 
 const cantar = (canto: Canto): Acao => ({ tipo: 'cantar', canto });
 const NAO_QUERO: Acao = { tipo: 'nao_quero' };
@@ -55,5 +55,25 @@ describe('Marcas nas cartas guardadas (mão ganha no não quero)', () => {
     expect(mao.motivoFim).toBe('nao_quero');
     const r = mesa.encerrarMao();
     expect(r.efeitos?.filter((e) => e.texto.includes('quebrou'))).toHaveLength(1);
+  });
+});
+
+describe('Marcas na dupla (cartas guardadas)', () => {
+  it('o Ouro da carta guardada de um jogador da dupla dá pila também', () => {
+    const cd = new CorridaDupla(7, ['normal', 'normal']);
+    const ouro = carta(1, 'espadas', 'ouro');
+    cd.corridas[0].baralho = [...criarBaralho().filter((x) => !mesmaCarta(x, ouro)), ouro];
+    const mesa = new MesaDupla({ jogadores: cd.corridas.map((c) => c.opcoesDaMesa()) as UmPorJogador<OpcoesMesa>, aleatorio: aleatorioComSemente(7) });
+    const m = mesa.novaMao([
+      [ouro, carta(4, 'copas'), carta(5, 'paus')],
+      [carta(3, 'ouros'), carta(6, 'ouros'), carta(10, 'espadas')],
+      [carta(3, 'copas'), carta(4, 'ouros'), carta(3, 'espadas')],
+      [carta(2, 'copas'), carta(7, 'paus'), carta(12, 'espadas')],
+    ]);
+    m.aplicar(0, cantar('truco'));
+    m.aplicar(1, NAO_QUERO);
+    expect(m.motivoFim).toBe('nao_quero');
+    const [a] = mesa.encerrarMao();
+    expect(a.efeitos?.some((e) => e.amuleto === 'Marca de Ouro' && e.texto === '+2 pila')).toBe(true);
   });
 });
