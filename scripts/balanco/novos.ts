@@ -5,6 +5,7 @@ import {
   AMULETOS,
   type Carta,
   type DefinicaoAmuleto,
+  cartasGuardadas,
   IDS_AMULETOS,
   type IdAmuleto,
   type LeituraDaMao,
@@ -52,6 +53,30 @@ const vezes = (f: (...a: Parameters<Pontuar>) => number): Pontuar => (p, ctx, eu
   p.gana *= x;
   return x !== 1 ? `×${n1(x)} Gana` : null;
 };
+
+/** Soma as cartas guardadas desta mão ao estado do amuleto e devolve o total da corrida. */
+const juntar = (m: LeituraDaMao, eu: { estado?: number }) => (eu.estado = (eu.estado ?? 0) + cartasGuardadas(m, 0).length);
+function peDeMeia(x: number): AmuletoEmEstudo {
+  return {
+    nome: 'Pé-de-Meia', raridade: 'raro', preco: 9, estilos: ['truco'],
+    descricao: `Cada carta guardada dá +${n1(x)} Gana permanente.`,
+    pontuar: gana((_, { mao }, eu) => Math.round(juntar(mao, eu) * x * 100) / 100),
+  };
+}
+function surrao(x: number): AmuletoEmEstudo {
+  return {
+    nome: 'Surrão de Couro', raridade: 'raro', preco: 9, estilos: ['truco'],
+    descricao: `Cada carta guardada dá +${n1(x)} de Lastro permanente.`,
+    pontuar: lastro((_, { mao }, eu) => juntar(mao, eu) * x),
+  };
+}
+function guampa(x: number): AmuletoEmEstudo {
+  return {
+    nome: 'Guampa Lavrada', raridade: 'epico', preco: 13, estilos: ['truco'],
+    descricao: `Gana ×1, e cada carta guardada soma +${n1(x)} a esse multiplicador, para sempre.`,
+    pontuar: vezes((_, { mao }, eu) => Math.round((1 + juntar(mao, eu) * x) * 100) / 100),
+  };
+}
 
 export const NOVOS: Record<string, AmuletoEmEstudo> = {
   // ---------- Envido ----------
@@ -148,6 +173,51 @@ export const NOVOS: Record<string, AmuletoEmEstudo> = {
     descricao: 'Cada 4, 5 ou 6 na sua mão dá Gana ×1,5, jogado ou não.',
     pontuar: vezes((_, { mao }) => 1.5 ** mao.cartasIniciais[0].filter(miuda).length),
   },
+  // ---------- 2ª leva: cartas guardadas que crescem ----------
+  pe_de_meia: peDeMeia(0.2),
+  surrao: surrao(3),
+  guampa: guampa(0.02),
+  // ---------- 2ª leva: envido ----------
+  repente: {
+    nome: 'Repente', raridade: 'incomum', preco: 6, estilos: ['envido'],
+    descricao: 'Vencer um envido que o adversário cantou primeiro dá +5 Gana.',
+    pontuar: gana((_, { mao }) => {
+      const primeiro = mao.eventos.find((e) => e.tipo === 'cantou' && e.canto.includes('envido'));
+      return envidoVencido(mao, 0) && primeiro?.tipo === 'cantou' && primeiro.jogador === 1 ? 5 : 0;
+    }),
+  },
+  laco_de_tentos: {
+    nome: 'Laço de Tentos', raridade: 'raro', preco: 8, estilos: ['envido'],
+    descricao: 'Cada envido que você vence dá +6 de Lastro permanente.',
+    pontuar: lastro((_, { mao }, eu) => { eu.estado = (eu.estado ?? 0) + (envidoVencido(mao, 0) ? 1 : 0); return eu.estado * 6; }),
+  },
+  // ---------- 2ª leva: flor ----------
+  flor_grauda: {
+    nome: 'Flor Graúda', raridade: 'incomum', preco: 6, estilos: ['flor'],
+    descricao: 'Vencer a flor com 30 pontos ou mais dá +8 Gana.',
+    pontuar: gana((_, { mao }) => (florVencida(mao, 0) >= 30 ? 8 : 0)),
+  },
+  flor_prensada: {
+    nome: 'Flor Prensada', raridade: 'raro', preco: 9, estilos: ['flor'],
+    descricao: 'Cada flor que você vence dá +10 de Lastro permanente.',
+    pontuar: lastro((_, { mao }, eu) => { eu.estado = (eu.estado ?? 0) + (florVencida(mao, 0) ? 1 : 0); return eu.estado * 10; }),
+  },
+  // ---------- 2ª leva: miudeza ----------
+  rasteira: {
+    nome: 'Rasteira', raridade: 'raro', preco: 8, estilos: ['miudeza'],
+    descricao: 'Vencer uma vaza com um 4, 5 ou 6 e depois vencer a mão dá Gana ×3.',
+    pontuar: vezes((_, { mao }) => (mao.vencedor === 0 && venceuVaza(mao).some(miuda) ? 3 : 1)),
+  },
+  cria_guaxa: {
+    nome: 'Cria Guaxa', raridade: 'incomum', preco: 6, estilos: ['miudeza'],
+    descricao: 'Cada 4, 5 ou 6 guardado (na mão quando o outro corre) dá +20 de Lastro e +2 Gana.',
+    pontuar: (p, { mao }) => {
+      const n = cartasGuardadas(mao, 0).filter(miuda).length;
+      p.lastro += 20 * n;
+      p.gana += 2 * n;
+      return n ? `+${20 * n} Lastro, +${2 * n} Gana` : null;
+    },
+  },
 };
 export const IDS_NOVOS = Object.keys(NOVOS) as IdAmuleto[];
 Object.assign(AMULETOS, NOVOS);
@@ -171,6 +241,12 @@ const premiada = (x: number): AmuletoEmEstudo => ({
 /** `sanfona_premiada` é o ponto de partida (×1,5). */
 export const SANFONAS: Record<string, AmuletoEmEstudo> = { sanfona_premiada: premiada(1.5), sanfona_x2: premiada(2), sanfona_x3: premiada(3), sanfona_x4: premiada(4), sanfona_x5: premiada(5) };
 Object.assign(AMULETOS, SANFONAS);
+
+// Forças alternativas dos que crescem, só para a triagem (de presente, fora do Bolicho).
+export const VARIANTES: Record<string, AmuletoEmEstudo> = {
+  pe_de_meia_05: peDeMeia(0.05), pe_de_meia_1: peDeMeia(0.1), surrao_1: surrao(1), surrao_2: surrao(2), guampa_005: guampa(0.005), guampa_01: guampa(0.01),
+};
+Object.assign(AMULETOS, VARIANTES);
 
 const ANTIGOS = [...IDS_AMULETOS];
 /** Põe (ou tira) os amuletos em estudo entre os que o Bolicho oferece neste processo. */

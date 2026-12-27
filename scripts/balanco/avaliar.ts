@@ -14,6 +14,7 @@ import {
   aleatorioComSemente,
   aplicarAmuletos,
   calcularGloria,
+  cartasGuardadas,
   comparadorComAmuletos,
   criarBaralho,
   ehManilha,
@@ -94,6 +95,11 @@ function estadoProjetado(a: AmuletoNaCorrida, mesasFaltando: number, vistas: rea
     case 'canteiro' as IdAmuleto: return e + maos * media((v) => Number(florVencida(v.mao, 0) > 0));
     case 'fama' as IdAmuleto: return e + maos * media((v) => Number(v.mao.cantosVencidos.some((c) => c.jogador === 0 && c.corrido && c.canto === 'truco')));
     case 'formigueiro' as IdAmuleto: return e + maos * media((v) => v.mao.vazas.filter((x) => x.cartas[0] && miuda(x.cartas[0])).length);
+    case 'laco_de_tentos' as IdAmuleto: return e + maos * media((v) => Number(envidoVencido(v.mao, 0) > 0));
+    case 'flor_prensada' as IdAmuleto: return e + maos * media((v) => Number(florVencida(v.mao, 0) > 0));
+    case 'pe_de_meia' as IdAmuleto:
+    case 'surrao' as IdAmuleto:
+    case 'guampa' as IdAmuleto: return e + maos * media((v) => cartasGuardadas(v.mao, 0).length);
     default: return a.estado;
   }
 }

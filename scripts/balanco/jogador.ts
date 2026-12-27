@@ -21,6 +21,7 @@ import {
   TOTAL_PAGOS,
   aleatorioComSemente,
   carta,
+  cartasGuardadas,
   conferirTrilha,
   ehManilha,
   forca,
@@ -33,7 +34,7 @@ import {
   subirUmDegrau,
 } from '../../src/regras';
 import { type Bot, PERFIS, type PerfilBot, botDaMesa, criarBot } from '../../src/ia/bot';
-import { SANFONAS, envidoTardio, novo, ofertarNovos } from './novos';
+import { SANFONAS, VARIANTES, envidoTardio, novo, ofertarNovos } from './novos';
 import { GANHO_FIXO, Juiz, type MaoVista, type Situacao, amostra, forcaDaSituacao, medirPesos, naipePrincipal, subirNivel } from './avaliar';
 
 export type EstiloDeJogo = 'livre' | 'espadao' | 'envido' | 'flor' | 'blefe' | 'miudeza' | 'figuras' | 'parda' | 'marcas' | 'enxuto';
@@ -126,6 +127,10 @@ export interface OpcoesJogador {
   vontadeDeTirar?: number;
   /** O adversário não liga para a fama de trucador (experimento "fama"). */
   semFama?: boolean;
+  /** Canta truco em toda mão em que puder, antes de jogar (build de cartas guardadas). */
+  trucaSempre?: boolean;
+  /** Não compra, vende nem troca amuleto: joga a corrida com os de saída (`deSaida`). */
+  travado?: boolean;
 }
 
 export interface MesaJogada {
@@ -138,6 +143,12 @@ export interface MesaJogada {
   tentos: number;
   maior: number;
   venceu: boolean;
+  /** Mãos em que o jogador cantou truco, mãos em que o outro correu do truco e cartas guardadas. */
+  trucou: number;
+  correu: number;
+  guardadas: number;
+  /** Glória de cada mão em que o outro correu do seu truco. */
+  corridas: number[];
   /** Pila depois de receber o prêmio. */
   pila: number;
 }
@@ -308,6 +319,10 @@ export class Jogador {
     }
     if (tem('assobio' as IdAmuleto) || tem('mascara' as IdAmuleto) || tem('fama' as IdAmuleto) || tem('riso_frouxo' as IdAmuleto)) p.blefe = Math.max(p.blefe, 0.5);
     if (tem('truco_no_escuro' as IdAmuleto)) p.truco -= 0.2;
+    if ((['pe_de_meia', 'surrao', 'guampa', 'cria_guaxa', ...Object.keys(VARIANTES)] as IdAmuleto[]).some(tem)) {
+      p.blefe = Math.max(p.blefe, 0.5);
+      p.truco = Math.min(p.truco, (this.o.casual ? PERFIS.peao : PERFIL_JOGADOR).truco - 0.1);
+    }
     if (tem('cordeona_velha')) p.faltaEnvido -= 0.08;
     if (tem('payada_de_contraponto') || tem('gaita_ponteada') || tem('gaita_de_oito_baixos')) p.envido -= 0.1;
     return p;
@@ -443,7 +458,13 @@ export class Jogador {
           // Noiva da Serra com duas cartas iguais (baralhos Miúdo e Florido) pode não deixar carta jogável.
           const acoes = mao.acoesValidas();
           if (!mao.pendente && !acoes.some((x) => x.tipo === 'jogar')) mao.aplicar({ tipo: 'ir_ao_baralho' });
-          else mao.aplicar(eu(mao, this.cabeca, { tentosFaltando: 0, progressoDoJogador: 0 }));
+          else {
+            let acao = eu(mao, this.cabeca, { tentosFaltando: 0, progressoDoJogador: 0 });
+            if (o.trucaSempre && acao.tipo === 'jogar' && !mao.pendente && acoes.some((x) => x.tipo === 'cantar' && x.canto === 'truco')) {
+              acao = { tipo: 'cantar', canto: 'truco' };
+            }
+            mao.aplicar(acao);
+          }
         } else {
           mao.aplicar(
             ele(mao, this.rnd, {
@@ -465,7 +486,14 @@ export class Jogador {
       if (voltam) mesa.mates = Math.max(mesa.mates, Math.min(mesa.matesPorMesa, mesa.mates + voltam));
     }
     c.concluirMesa();
+    const maosDaMesa = mesa.historico.map((h) => h.mao);
     this.mesas.push({
+      trucou: maosDaMesa.filter((m) => m.eventos.some((e) => e.tipo === 'cantou' && e.jogador === 0 && e.canto === 'truco')).length,
+      correu: maosDaMesa.filter((m) => m.eventos.some((e) => e.tipo === 'pontos' && e.jogador === 0 && e.motivo === 'truco_nao_querido')).length,
+      corridas: mesa.historico
+        .filter((h) => h.mao.eventos.some((e) => e.tipo === 'pontos' && e.jogador === 0 && e.motivo === 'truco_nao_querido'))
+        .map((h) => h.gloria.gloria),
+      guardadas: maosDaMesa.reduce((s, m) => s + cartasGuardadas(m, 0).length, 0),
       ...antes, gloria: mesa.gloria, maos: mesa.historico.length, tentos: mesa.tentosAdversario, maior,
       venceu: mesa.resultado === 'vitoria', pila: c.pila,
     });
@@ -598,7 +626,7 @@ export class Jogador {
       const antes = forcaDaSituacao(this.situacao(), amostra(this.vistas));
       const media = this.valorMedio();
       const notas = m.opcoes.map((e, i) => {
-        if (!c.podeEscolherDaMala(i)) return -1;
+        if (!c.podeEscolherDaMala(i) || (this.o.travado && e.tipo === 'amuleto')) return -1;
         if (e.tipo === 'causo') return this.valorCauso(e.id);
         if (e.tipo === 'benzedura') return this.ganhoBenzedura(e.alvo, antes);
         if (e.tipo === 'amuleto') return this.ganhoAmuletos([...c.amuletos, { id: e.id }], antes) + this.bonus(e.id);
@@ -676,6 +704,7 @@ export class Jogador {
       c.oferta.forEach((item, i) => {
         if (item.vendido || item.preco > c.pila) return;
         if (item.tipo === 'amuleto') {
+          if (this.o.travado) return;
           const novo: AmuletoNaCorrida = item.acabamento ? { id: item.id, acabamento: item.acabamento } : { id: item.id };
           const ganho = this.ganhoAmuletos([...c.amuletos, novo], antes) + this.bonus(item.id);
           if (c.podeComprar(i)) propor(ganho, item.preco, () => (c.comprar(i), this.comprados.push(item.id)));
@@ -702,7 +731,7 @@ export class Jogador {
         } else if (!c.podeComprar(i)) return;
         else if (item.tipo === 'benzedura') propor(this.ganhoBenzedura(item.alvo, antes), item.preco, () => c.comprar(i));
         else if (item.tipo === 'causo') propor(this.valorCauso(item.id), item.preco, () => c.comprar(i), 0.01);
-        else {
+        else if (!this.o.travado || item.mala !== 'amuletos') {
           const v = { amuletos: c.vagasUsadas < c.maxAmuletos ? 0.25 : 0, benzeduras: 0.08, causos: 0.08, cartas: this.estilo === 'enxuto' ? 0 : 0.05 }[item.mala];
           propor(v, item.preco, () => c.comprar(i), 0.01);
         }
