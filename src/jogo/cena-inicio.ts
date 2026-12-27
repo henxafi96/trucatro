@@ -167,7 +167,6 @@ export class CenaInicio extends Phaser.Scene {
     });
   }
 
-  /** Folha de um dos jogos: nome, o que ele é e o botão de aprender. */
   /** Pequena placa com um rótulo ao lado do título, como o "beta" da Corrida assombrada. */
   private selo(x: number, y: number, rotulo: string) {
     const larg = rotulo.length * 11 + 18;
@@ -176,10 +175,17 @@ export class CenaInicio extends Phaser.Scene {
     texto(this, x + larg / 2, y, rotulo, 18, corDaLetra(CORES.apoio)).setOrigin(0.5);
   }
 
+  /** Folha de um dos jogos: nome, o que ele é e o botão de aprender. */
   private folha(x: number, y: number, larg: number, alt: number, f: number, nome: string, frase: string, aprender: () => void, beta = false) {
     desenharFolha(this.add.graphics(), x, y, larg, alt);
     const titulo = cabecalho(this, x + 92, y + 32 * f, nome, 36, PALETA.tinta).setOrigin(0, 0.5);
-    if (beta) this.selo(titulo.x + titulo.displayWidth + 12, y + 32 * f, 'beta');
+    if (beta) {
+      // Ao lado do título quando cabe antes do botão Aprender (em pé); deitada, carimbado na borda de cima.
+      const ao = titulo.x + titulo.displayWidth + 12;
+      const cabe = ao + 'beta'.length * 11 + 18 <= x + larg - 160;
+      if (cabe) this.selo(ao, y + 32 * f, 'beta');
+      else this.selo(x + 92, y, 'beta');
+    }
     const t = texto(this, x + 92, y + 63 * f, frase, 21, PALETA.cinza).setOrigin(0, 0.5);
     encaixarRotulo(t, larg - 250, 40);
     criarBotao(this, x + larg - 85, y + 44 * f, 130, 50, 'Aprender', CORES.neutro, aprender);
