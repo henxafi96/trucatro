@@ -39,7 +39,7 @@ import {
 import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_VISAGENS, MAX_CAUSOS, PRECO_CAUSO, precoVendaCauso } from './causos';
 import { CHEFES, type IdChefe, LEITOES, LEITOES_NO_COMECO, TENTOS_DA_MAE_DAGUA, TENTOS_DA_PORCA, TENTOS_DO_FANTASMA, leitoesSoltos, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
-import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, cartasGuardadas, florVencida } from './gloria';
+import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, cartasGuardadas, florVencida, type PassoPontuacao } from './gloria';
 import { type Jogador, type LeituraDaMao, cartaQueVenceuAMao, vazaQueVenceuAMao } from './mao';
 import { type Assento, type EventoDupla, VistaDaDupla } from './mao-dupla';
 import { MAOS_DA_FAMA, Mesa, type OpcoesMesa } from './mesa';
@@ -652,9 +652,9 @@ export class Corrida {
         }
         const resumo = aplicarAmuletos(ajustada, { ...ctx, amuletos, pila: this.pila, baralho: this.baralho });
         // Marcas que mexem na corrida: Ouro dá pila, Vidro pode quebrar. Não mudam a Glória.
-        const aviso = (origem: 'marca' | 'pila' | 'chefe', nome: string, texto: string, vaza?: number, afundou?: Carta) => {
+        const aviso = (origem: 'marca' | 'pila' | 'chefe', nome: string, texto: string, vaza?: number, carta?: Pick<PassoPontuacao, 'afundou' | 'quebrou'>) => {
           resumo.efeitos.push({ amuleto: nome, texto });
-          resumo.passos.push({ origem, nome, texto, vaza, ...(afundou ? { afundou } : {}), lastro: resumo.lastro, gana: resumo.gana, tentos: resumo.tentos });
+          resumo.passos.push({ origem, nome, texto, vaza, ...carta, lastro: resumo.lastro, gana: resumo.gana, tentos: resumo.tentos });
         };
         const quebradas: Carta[] = [];
         ctx.mao.vazas.forEach((v, i) => {
@@ -667,7 +667,7 @@ export class Corrida {
           if (c.marca === 'vidro' && this.aleatorio() < CHANCE_VIDRO_QUEBRAR) {
             this.tirarDoBaralho(c);
             quebradas.push(c);
-            aviso('marca', 'Marca de Vidro', `${nomeCarta(c)} quebrou!`, i);
+            aviso('marca', 'Marca de Vidro', `${nomeCarta(c)} quebrou!`, i, { quebrou: c });
           }
         });
         // As cartas que ficaram na mão (mão ganha no "não quero" ou com o adversário no baralho)
@@ -680,7 +680,7 @@ export class Corrida {
           if (c.marca === 'vidro' && !quebradas.some((q) => mesmaCarta(q, c)) && this.aleatorio() < CHANCE_VIDRO_QUEBRAR) {
             this.tirarDoBaralho(c);
             quebradas.push(c);
-            aviso('marca', 'Marca de Vidro', `${nomeCarta(c)} quebrou!`);
+            aviso('marca', 'Marca de Vidro', `${nomeCarta(c)} quebrou!`, undefined, { quebrou: c });
           }
         }
         // As cartas do envido (ou da flor) vencido disparam a marca de novo.
@@ -693,7 +693,7 @@ export class Corrida {
           if (c.marca === 'vidro' && !quebradas.some((q) => mesmaCarta(q, c)) && this.aleatorio() < CHANCE_VIDRO_QUEBRAR) {
             this.tirarDoBaralho(c);
             quebradas.push(c);
-            aviso('marca', `Marca de Vidro ${noCanto}`, `${nomeCarta(c)} quebrou!`);
+            aviso('marca', `Marca de Vidro ${noCanto}`, `${nomeCarta(c)} quebrou!`, undefined, { quebrou: c });
           }
         }
         if (chefe === 'bolicheiro') {
@@ -707,7 +707,7 @@ export class Corrida {
           const c = cartaQueVenceuAMao(ctx.mao);
           if (c) {
             afundadas.push(c);
-            aviso('chefe', "A Mãe-d'Água", `${nomeCarta(c)} afundou`, undefined, c);
+            aviso('chefe', "A Mãe-d'Água", `${nomeCarta(c)} afundou`, undefined, { afundou: c });
           }
         }
         for (const c of resumo.conquistas) this.vitoriasPorCanto[c] = (this.vitoriasPorCanto[c] ?? 0) + 1;
