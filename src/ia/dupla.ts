@@ -244,12 +244,12 @@ export function criarBotDupla(perfil: PerfilBot, opcoes: OpcoesBotDupla = {}): B
     const notas = soltas.map((c) => ({ c, v: daEquipe(media(noTruco(), (m) => resolverMaoDupla(mao, m.maos.map((x, a) => (a === eu ? minhas : x)), c))) }));
     const melhor = Math.max(...notas.map((x) => x.v));
     const boas = notas.filter((x) => x.v >= melhor - 0.02).map((x) => x.c);
-    return { tipo: 'jogar', carta: boas.sort((a, b) => compararDoLugar(mao, eu, a, b))[0]! };
+    return { tipo: 'jogar', carta: mao.daMaisFraca(eu, boas)[0]! };
   };
 }
 
-/** Compara duas cartas do mesmo lugar, com os amuletos do jogador (os adversários usam os do jogador 0). */
-const compararDoLugar = (mao: MaoDupla, a: Assento, x: Carta, y: Carta) => mao.comparar(equipeDe(a) === 0 ? (a as AssentoJogador) : 0, x, y) || compararCartas(x, y);
+/** Compara a carta do lugar `a` com outra, com os amuletos do jogador (os adversários usam os do jogador 0). */
+const compararDoLugar = (mao: MaoDupla, a: Assento, x: Carta, y: Carta) => mao.compararDe(a, x, y) || compararCartas(x, y);
 
 /** O bot trucaria duas vezes mais em dupla, porque são dois a blefar: por isso o blefe vale metade para cada um. */
 function horaDeBlefar(mao: MaoDupla, e: Jogador): number {
@@ -259,7 +259,7 @@ function horaDeBlefar(mao: MaoDupla, e: Jogador): number {
 
 /** Sem pensar: se o parceiro já está levando, joga a menor; senão mata com a menor que vence. */
 function cartaNoAutomatico(mao: MaoDupla, eu: Assento): Carta {
-  const minhas = mao.cartasNaMao(eu).filter((c) => c !== mao.presaDe(eu)).sort((a, b) => compararDoLugar(mao, eu, a, b));
+  const minhas = mao.daMaisFraca(eu, mao.cartasNaMao(eu).filter((c) => c !== mao.presaDe(eu)));
   const mesa = mao.assentos.map((a) => ({ a, c: mao.vazaAtual.cartas[a] })).filter((x): x is { a: Assento; c: Carta } => !!x.c);
   if (!mesa.length) return mao.vazas.length === 1 && minhas.length === 3 ? minhas[1]! : minhas[minhas.length - 1]!;
   const maior = mesa.sort((x, y) => compararDoLugar(mao, eu, y.c, x.c))[0]!;

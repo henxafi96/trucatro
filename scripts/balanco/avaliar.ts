@@ -214,7 +214,7 @@ function cantoDaMao(cartas: readonly Carta[], regras: OpcoesEnvido, tabela: Map<
 export class Juiz {
   private readonly cache = new Map<string, number>();
   private readonly comparar: (a: Carta, b: Carta) => number;
-  private readonly regras: OpcoesEnvido;
+  readonly regras: OpcoesEnvido;
   private readonly tem: (id: IdAmuleto) => boolean;
   private readonly tabela: Map<number, number>;
 
@@ -224,9 +224,9 @@ export class Juiz {
     private readonly gosto: (mao: readonly Carta[]) => number = () => 0,
     comparar?: (a: Carta, b: Carta) => number,
   ) {
+    const ids = new Set(amuletos.map((a) => a.id));
     this.comparar = comparar ?? comparadorComAmuletos(amuletos);
     this.regras = regrasEnvidoDosAmuletos(amuletos);
-    const ids = new Set(amuletos.map((a) => a.id));
     this.tem = (id) => ids.has(id);
     const chave = JSON.stringify(this.regras);
     this.tabela = cantos.get(chave) ?? new Map();

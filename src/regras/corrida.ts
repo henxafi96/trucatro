@@ -15,7 +15,7 @@ import {
   aplicarAmuletos,
   comparadorComAmuletos,
   definicao,
-  forcaComAmuletos,
+  forcaDasMinhas,
   miuda,
   regrasEnvidoDosAmuletos,
 } from './amuletos';
@@ -28,7 +28,6 @@ import {
   MARCAS,
   type Marca,
   carta,
-  compararCartas,
   criarBaralho,
   lastro,
   mesmaCarta,
@@ -205,6 +204,8 @@ export interface Recompensa {
   /** Mãe do Ouro: o ganho repetido. */
   dobro?: number;
   total: number;
+  /** O que se ganhou além de pila (causo, benzedura), para a tela contar. */
+  ganhos?: string[];
 }
 
 /** Uma mesa jogada (ou pulada), para o registro da corrida. */
@@ -599,6 +600,10 @@ export class Corrida {
     if (this.tem('compadre_mascate') && this.trocasNoBolicho === 0) return 0;
     return Math.max(0, CUSTO_TROCA_BASE + this.regraGeada.maisCustoTroca + this.trocasNoBolicho - (this.tem('mascate_amigo') ? 2 : 0));
   }
+  /** Guardados para cada pila de juros (Cofre de Barro). */
+  get jurosACada(): number {
+    return Math.min(5, ...this.amuletos.map((a) => definicao(a.id).jurosACada ?? 5));
+  }
   /** O jogador já tem esta benfeitoria? */
   tem(b: IdBenfeitoria): boolean {
     return this.benfeitorias.includes(b);
@@ -696,7 +701,7 @@ export class Corrida {
     let guardada: Carta | null = null;
     const amuletos = this.amuletosAtivos;
     const tentosAdv = amuletos.map((a) => definicao(a.id).tentosAdversario).filter((f) => !!f);
-    const forcaDe = forcaComAmuletos(amuletos);
+    const forcaDe = forcaDasMinhas(amuletos);
     const tem = (k: keyof DefinicaoAmuleto) => this.temRegra(k, amuletos);
     // Benzedeira de Mão Cheia: todo canto usa o maior nível que você tem.
     let niveis = this.niveis;
@@ -879,7 +884,7 @@ export class Corrida {
         opcoes.aoDarCartas = ({ indiceMao }) => {
           if ((indiceMao + 1) % 3 !== 0) return;
           return {
-            comparar: (a, b) => compararCartas(a, b, (c) => 15 - forcaDe(c)),
+            comparar: comparadorComAmuletos(amuletos, true),
             aviso: 'Lua cheia! Nesta mão as cartas fracas vencem as fortes.',
           };
         };
@@ -1040,6 +1045,8 @@ export class Corrida {
     if (!mesa || !mesa.resultado) throw new Error('A mesa não terminou.');
     this.gloriaTotal += mesa.gloria;
     this.trucosRecentes = mesa.trucos.slice(-MAOS_DA_FAMA);
+    // Sorteado ainda com a semente da mesa, para sair igual quando ela é refeita.
+    const causoNovo = this.amuletos.some((a) => definicao(a.id).causoPorMesa) ? this.sortear(IDS_CAUSOS) : null;
     this._mesa = null;
     this.sairDaSemente();
     this.diario.mesas.push({
@@ -1063,21 +1070,32 @@ export class Corrida {
     const premio = this.premioDaMesa(this.tipoMesa, this.chefeAtual);
     const ativos = this.amuletosAtivos;
     const info = { tentosAdversario: mesa.tentosAdversario, matesSobrando: mesa.mates, matesPorMesa: mesa.matesPorMesa, chefe: this.chefeAtual && (CHEFES[this.chefeAtual].assombracao ? ('assombracao' as const) : ('patrao' as const)) };
+    const ganhos: string[] = [];
     for (const a of ativos) {
       const def = definicao(a.id);
-      this.pilaDeAmuletos += def.pilaPorMesa?.(info) ?? 0;
+      this.pilaDeAmuletos += def.pilaPorMesa?.(info, a) ?? 0;
       def.aoVencerMesa?.(a, info);
+      if (def.causoPorMesa && causoNovo && this.causos.length < this.maxCausos) {
+        this.causos.push(causoNovo);
+        ganhos.push(`Causo novo: ${CAUSOS[causoNovo].nome}.`);
+      }
+      if (def.benzeduraPorChefe && info.chefe) {
+        const alvo = [...BENZEDURAS].sort((x, y) => (this.niveis[x] ?? 1) - (this.niveis[y] ?? 1))[0]!;
+        this.niveis[alvo] = (this.niveis[alvo] ?? 1) + 1;
+        ganhos.push(`Benzedura de ${alvo} no nível ${this.niveis[alvo]}.`);
+      }
     }
     const r: Recompensa = {
       mesa: premio,
       mates: mesa.mates,
       folga: Math.floor(Math.max(0, mesa.alvoAdversario - mesa.tentosAdversario) / 3),
-      juros: Math.min(this.tetoJuros, Math.floor(this.pila / 5)),
+      juros: Math.min(this.tetoJuros, Math.floor(this.pila / this.jurosACada)),
       amuletos: this.pilaDeAmuletos,
       marcas: this.pilaDeMarcas,
       multas: -this.multas,
       tranca: -this.trancaDevida,
       total: 0,
+      ...(ganhos.length ? { ganhos } : {}),
     };
     this.trancaDevida = 0;
     const descontos = (r.multas ?? 0) + (r.tranca ?? 0);
@@ -1371,7 +1389,9 @@ export class Corrida {
     // Vagas de causos e benzeduras: pelo menos MINIMO_DE_CADA de cada, o resto ao acaso.
     let nCausos = MINIMO_DE_CADA;
     for (let i = 0; i < VAGAS_DE_CONSUMIVEIS - 2 * MINIMO_DE_CADA; i++) if (this.aleatorio() < 0.5) nCausos++;
-    const nBenzeduras = VAGAS_DE_CONSUMIVEIS - nCausos;
+    const extra = this.amuletos.some((a) => definicao(a.id).vitrine) ? 1 : 0;
+    const nBenzeduras = VAGAS_DE_CONSUMIVEIS - nCausos + extra;
+    nCausos += extra;
     for (const id of this.sortearDiferentes(IDS_CAUSOS, nCausos)) oferta.push({ tipo: 'causo', id, preco: PRECO_CAUSO });
     for (const alvo of this.sortearDiferentes(BENZEDURAS, nBenzeduras)) {
       oferta.push({ tipo: 'benzedura', alvo, preco: this.precoDaBenzedura(alvo) });

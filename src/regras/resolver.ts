@@ -37,10 +37,10 @@ function valor(
   let melhor = quem === eu ? -1 : 2;
   let presa = quem === eu && minhas.length > 1 ? mao.presaDe(eu) : null;
   // Véu da Noiva: a regra é pública, então a mais forte do outro fica para o fim também nas mãos imaginadas.
-  if (quem !== eu && eu === 0 && minhas.length > 1 && mao.presaDe(quem)) presa = minhas.reduce((a, b) => (mao.comparar(b, a) > 0 ? b : a));
+  if (quem !== eu && eu === 0 && minhas.length > 1 && mao.presaDe(quem)) presa = mao.daMaisFraca(quem, minhas).at(-1)!;
   // Sinuelo: nas mãos imaginadas, ele também abre com a mais fraca.
   const sinuelo = quem !== eu && mao.abreComAFraca === quem && resultados.length === 0 && primeiro === quem && naMesa[quem] === null;
-  const obrigada = sinuelo ? minhas.filter((c) => c !== presa).reduce((a, b) => (mao.comparar(b, a) < 0 ? b : a)) : null;
+  const obrigada = sinuelo ? mao.daMaisFraca(quem, minhas.filter((c) => c !== presa))[0]! : null;
   for (const i of indices) {
     const c = minhas[i]!;
     if (c === presa || (obrigada && c !== obrigada)) continue;

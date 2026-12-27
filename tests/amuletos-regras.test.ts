@@ -136,3 +136,56 @@ describe('amuletos de regras, adversário e assombrações', () => {
     expect(eu.estado).toBe(3);
   });
 });
+
+describe('amuletos de uso geral', () => {
+  const def = (id: IdAmuleto) => AMULETOS[id];
+  const info = { tentosAdversario: 0, matesSobrando: 2, matesPorMesa: 3, chefe: null };
+
+  it('pila por mesa: Frete, Erveira, Tesouro e Gado de Cria', () => {
+    const eu: { id: IdAmuleto; estado?: number } = { id: 'gado_de_cria' };
+    expect(def('frete_do_tropeiro').pilaPorMesa!(info, eu)).toBe(1);
+    expect(def('erveira').pilaPorMesa!(info, eu)).toBe(2);
+    expect(def('tesouro_enterrado').pilaPorMesa!(info, eu)).toBe(0);
+    expect(def('tesouro_enterrado').pilaPorMesa!({ ...info, chefe: 'patrao' }, eu)).toBe(4);
+    expect(def('gado_de_cria').pilaPorMesa!(info, eu)).toBe(0);
+    def('gado_de_cria').aoVencerMesa!(eu, { ...info, chefe: 'patrao' });
+    expect(def('gado_de_cria').pilaPorMesa!(info, eu)).toBe(1);
+  });
+
+  it('Moeda de Prata: só o truco vencido paga', () => {
+    const mao = (motivo: string) => ({ eventos: [{ tipo: 'pontos', jogador: 0, motivo }] }) as never;
+    expect(def('moeda_de_prata').pilaPorMao!(mao('truco'))).toBe(1);
+    expect(def('moeda_de_prata').pilaPorMao!(mao('truco_nao_querido'))).toBe(0);
+  });
+
+  it('Cofre de Barro e Chaleira de Ferro mudam juros e mates', () => {
+    expect(na('cofre_de_barro').jurosACada).toBe(3);
+    const c = na('chaleira_de_ferro');
+    const sem = na('frete_do_tropeiro');
+    expect(c.matesPorMesa - sem.matesPorMesa).toBe(2);
+  });
+
+  it('Causo de Galpão e Benzedeira Andarilha dão o prêmio ao vencer o Patrão', () => {
+    const c = na('causo_de_galpao');
+    c.amuletos.push({ id: 'benzedeira_andarilha' });
+    const mesa = c.iniciarMesa();
+    mesa.gloria = mesa.metaGloria;
+    Object.defineProperty(mesa, 'resultado', { get: () => 'vitoria' });
+    c.concluirMesa();
+    expect(c.causos).toHaveLength(1);
+    expect(Object.values(c.niveis)).toEqual([2]);
+    expect(c.ultimaRecompensa!.ganhos).toHaveLength(2);
+  });
+
+  it('Vitrine de Feira: mais um causo e uma benzedura no Bolicho', () => {
+    const contar = (id: IdAmuleto) => {
+      const c = na(id);
+      const mesa = c.iniciarMesa();
+      Object.defineProperty(mesa, 'resultado', { get: () => 'vitoria' });
+      c.concluirMesa();
+      c.irAoBolicho();
+      return c.oferta.filter((i) => i.tipo === 'causo' || i.tipo === 'benzedura').length;
+    };
+    expect(contar('vitrine_de_feira') - contar('frete_do_tropeiro')).toBe(2);
+  });
+});

@@ -1837,6 +1837,8 @@ export class CenaMesa extends Phaser.Scene {
     this.pausar(true);
     const notas: string[] = [];
     if (this.corrida.amuletosAtivos.some((a) => a.id === 'ferradura_torta')) notas.push('Ferradura Torta: os 4 empatam com os 3.');
+    if (this.corrida.amuletosAtivos.some((a) => a.id === 'sete_irmaos')) notas.push('Sete Irmãos: seus 7 de copas e de paus ficam logo acima do 3.');
+    if (this.corrida.amuletosAtivos.some((a) => a.id === 'cola_de_sapateiro')) notas.push('Cola de Sapateiro: sua carta empata com a um degrau acima.');
     if (this.mesa.avisoDaMao?.includes('Lua cheia')) notas.push('Lua cheia: nesta mão a ordem está invertida!');
     if (this.corrida.chefeDaRegra === 'juiz_de_paz') notas.push('Juiz de Paz: a parda é dele.');
     const minhas = this.mao.cartasNaMao(0).filter((c) => !this.mao.semNumero.has(c));
@@ -2465,7 +2467,7 @@ export class CenaMesa extends Phaser.Scene {
         [`Vitória sobre ${this.adv.o.replace(/^./, (m) => m.toLowerCase())}`, r.mesa],
         ['Mates não usados', r.mates],
         ['Folga no placar', r.folga],
-        ['Juros (1 a cada 5 pila)', r.juros],
+        [`Juros (1 a cada ${c.jurosACada} pila)`, r.juros],
         ['Amuletos', r.amuletos],
         ['Cartas com marca de Ouro', r.marcas ?? 0],
         ['Multas do Bolicheiro', r.multas ?? 0],
@@ -2484,6 +2486,7 @@ export class CenaMesa extends Phaser.Scene {
       nomeRetrato: this.nomeAdv,
       tituloLista: 'Pagamento',
       linhas,
+      frase: r.ganhos?.join(' '),
       pila: { ganho: r.total, antes: c.pila - r.total, depois: c.pila },
       botao: {
         rotulo: 'Ir ao Bolicho',
