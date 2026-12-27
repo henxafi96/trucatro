@@ -1974,33 +1974,33 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   // ---------- Uso geral (em teste) ----------
   frete_do_tropeiro: {
     nome: 'Frete do Tropeiro',
-    descricao: '+2 pila por mesa vencida.',
+    descricao: '+1 pila por mesa vencida.',
     raridade: 'comum',
     preco: 4,
     estilos: ['pila'],
     emTeste: true,
-    pilaPorMesa: () => 2,
+    pilaPorMesa: () => 1,
   },
   gado_de_cria: {
     nome: 'Gado de Cria',
-    descricao: '+1 pila por mesa vencida, e mais 1 para sempre a cada chefe vencido.',
+    descricao: 'Cada chefe vencido dá +1 pila, para sempre, a todas as mesas vencidas daí em diante.',
     raridade: 'raro',
     preco: 8,
     estilos: ['pila'],
     emTeste: true,
-    pilaPorMesa: (info, eu) => 1 + (eu.estado ?? 0) + (info.chefe ? 1 : 0),
+    pilaPorMesa: (info, eu) => (eu.estado ?? 0) + (info.chefe ? 1 : 0),
     aoVencerMesa: (eu, { chefe }) => {
       if (chefe) eu.estado = (eu.estado ?? 0) + 1;
     },
   },
   tesouro_enterrado: {
     nome: 'Tesouro Enterrado',
-    descricao: '+7 pila ao vencer a mesa de um Patrão ou de uma Assombração.',
+    descricao: '+4 pila ao vencer a mesa de um Patrão ou de uma Assombração.',
     raridade: 'incomum',
     preco: 6,
     estilos: ['pila'],
     emTeste: true,
-    pilaPorMesa: ({ chefe }) => (chefe ? 7 : 0),
+    pilaPorMesa: ({ chefe }) => (chefe ? 4 : 0),
   },
   moeda_de_prata: {
     nome: 'Moeda de Prata',
@@ -2014,12 +2014,12 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   erveira: {
     nome: 'Erveira',
-    descricao: 'Cada mate que sobra na mesa vencida vale mais 2 pila.',
+    descricao: 'Cada mate que sobra na mesa vencida vale mais 1 pila.',
     raridade: 'comum',
     preco: 5,
     estilos: ['pila'],
     emTeste: true,
-    pilaPorMesa: ({ matesSobrando }) => 2 * matesSobrando,
+    pilaPorMesa: ({ matesSobrando }) => matesSobrando,
   },
   cofre_de_barro: {
     nome: 'Cofre de Barro',
@@ -2042,8 +2042,8 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   causo_de_galpao: {
     nome: 'Causo de Galpão',
     descricao: 'Ao vencer uma mesa, você ouve um causo novo, se houver vaga.',
-    raridade: 'incomum',
-    preco: 6,
+    raridade: 'raro',
+    preco: 8,
     estilos: ['pila'],
     emTeste: true,
     causoPorMesa: true,
