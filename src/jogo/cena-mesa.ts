@@ -250,7 +250,10 @@ export class CenaMesa extends Phaser.Scene {
   /** O jogador tocou na tela para acelerar a animação da pontuação. */
   protected acelerar = false;
   /** Gana da mão em andamento na última vez que a tela foi desenhada, para comemorar quando sobe. */
-  protected ganaAnterior = 1;
+  private ganaAnterior = 1;
+  /** Por quanto o Pagou para ver já multiplicava, e os passos já contados, no último aviso da Gana. */
+  private pagouAnterior = 1;
+  private passosAnteriores = new Set<string>();
   protected quadroNestaMao: Phaser.GameObjects.Container | null = null;
   protected adv!: NomesAdversario;
   /** Desenhar a mão nova saindo do monte. */
@@ -354,7 +357,7 @@ export class CenaMesa extends Phaser.Scene {
     if (!mesa.maoAtual && !ultima) return this.mostrarAbertura();
     this.mao = mesa.maoAtual ?? ultima!.mao;
     this.eventosLidos = this.mao.eventos.length;
-    this.ganaAnterior = this.previaDaGloria(this.mao).gana;
+    this.jaViAGana();
     this.vazasDestacadas = this.mao.vazas.filter((v) => v.vencedor !== undefined).length;
     this.ultimaJogada = null;
     this.envidoAberto = false;
@@ -431,7 +434,7 @@ export class CenaMesa extends Phaser.Scene {
   /** Mostra a mão que acabou de ser dada, com `cartas` saindo do monte. */
   protected mostrarMaoNova(cartas: number) {
     this.eventosLidos = 0;
-    this.ganaAnterior = 1;
+    this.zerarGana();
     this.ultimaJogada = null;
     this.selecaoTroca = null;
     this.selecaoCauso = null;
@@ -610,18 +613,37 @@ export class CenaMesa extends Phaser.Scene {
     return calcularGloria(mao, 0, this.mesa.niveis, !this.corrida.contaEmTeste);
   }
 
+  /** Mão nova: nada subiu ainda. */
+  private zerarGana() {
+    this.ganaAnterior = 1;
+    this.pagouAnterior = 1;
+    this.passosAnteriores = new Set();
+  }
+
+  /** Voltou no meio da mão: o que já subiu antes de abrir não se comemora de novo. */
+  protected jaViAGana() {
+    this.zerarGana();
+    this.cantoQueSubiuAGana();
+  }
+
   /** Se a Gana da mão subiu desde o último desenho (canto vencido), devolve o que comemorar. */
   protected cantoQueSubiuAGana(): { texto: string; gana: number } | null {
     const g0 = this.previaDaGloria(this.mao);
     if (g0.gana <= this.ganaAnterior) return null;
     this.ganaAnterior = g0.gana;
-    // O último passo que mexeu na Gana diz o motivo.
+    // O Pagou para ver só entra no aviso do canto que acabou de ser pago, não no que subir a Gana depois.
+    const vezesPagou = g0.pagou?.vezes ?? 1;
+    const pagouAgora = vezesPagou > this.pagouAnterior;
+    this.pagouAnterior = vezesPagou;
+    // O último passo novo que mexeu na Gana diz o motivo; com o Pagou para ver, é o canto pago.
     const passos = g0.passos ?? [];
+    const chave = (p: (typeof passos)[number]) => [p.origem, p.nome, p.canto, p.benzedura, p.vaza, p.texto].join('|');
     let motivo: (typeof passos)[number] | undefined;
     passos.forEach((p, i) => {
-      // O Pagou para ver vem sempre junto de um canto: o título é o do canto, e ele entra ao lado.
-      if (p.origem !== 'pagou' && p.gana !== (i > 0 ? passos[i - 1]!.gana : 1)) motivo = p;
+      if (p.origem === 'pagou' || p.gana === (i > 0 ? passos[i - 1]!.gana : 1) || this.passosAnteriores.has(chave(p))) return;
+      if (!pagouAgora || p.origem === 'canto') motivo = p;
     });
+    this.passosAnteriores = new Set(passos.map(chave));
     if (this.mao.terminada) return null; // no fim da mão, a contagem animada já mostra tudo
     const texto =
       motivo?.origem === 'canto' && motivo.canto
@@ -629,7 +651,7 @@ export class CenaMesa extends Phaser.Scene {
         : motivo?.origem === 'benzedura' && motivo.benzedura
           ? `Benzedura de ${NOME_BENZEDURA[motivo.benzedura]}!`
           : `${motivo?.nome ?? 'Gana'}!`;
-    if (g0.pagou) return { texto: `${texto.slice(0, -1)}, pagou para ver!`, gana: g0.gana };
+    if (pagouAgora) return { texto: `${texto.slice(0, -1)}, pagou para ver!`, gana: g0.gana };
     return { texto, gana: g0.gana };
   }
 
