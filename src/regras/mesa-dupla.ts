@@ -329,6 +329,7 @@ export class MesaDupla {
       envidoQualquerVaza: quemTem((o) => o.extrasMao?.envidoQualquerVaza === 0),
       saci: quemTem((o) => o.extrasMao?.saci === 0),
       presas,
+      semNumero: ajustes.map((a) => a.semNumero),
       primeiraVirada: os.some((o) => o.primeiraVirada),
     });
     this.comecar(mao, ajustes);
@@ -351,6 +352,7 @@ export class MesaDupla {
         deveEncerrar: () => this.adversariosFecharam,
         comparar: comparar[i],
         presa: presas[i],
+        semNumero: ajustes[i]!.semNumero,
       });
     });
     const testa = new Testa(duelos, () => this.adversariosFecharam);

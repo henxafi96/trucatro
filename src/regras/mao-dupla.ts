@@ -90,6 +90,8 @@ export interface OpcoesMaoDupla {
   saci?: readonly AssentoJogador[];
   /** Posição da carta de cada jogador (lugares 0 e 2) que só pode sair na última vaza (Noiva da Serra). */
   presas?: readonly (number | undefined)[];
+  /** Por jogador, as posições das cartas que mostram só o naipe (Teiniaguá). */
+  semNumero?: readonly (readonly number[] | undefined)[];
   /** A primeira carta de cada adversário fica virada para um jogador até ele jogar a dele (Fantasma Tropeiro). */
   primeiraVirada?: boolean;
 }
@@ -125,6 +127,8 @@ export class MaoDupla {
   private saciDisponivel: AssentoJogador[];
   /** Por lugar; os adversários nunca têm carta presa. */
   private readonly presas: PorAssento<Carta | null>;
+  /** Cartas que mostram só o naipe a quem as tem na mão (Teiniaguá). */
+  readonly semNumero = new Set<Carta>();
   private _terminada = false;
   private _vencedor: Jogador | null = null;
   private _motivoFim: MotivoFim | null = null;
@@ -147,6 +151,7 @@ export class MaoDupla {
       const k = equipeDe(a) === 0 ? o.presas?.[a / 2] : undefined;
       return k === undefined ? null : this.naMao[a][k]!;
     }) as PorAssento<Carta | null>;
+    for (const a of this.assentos) if (equipeDe(a) === 0) for (const i of o.semNumero?.[a / 2] ?? []) this.semNumero.add(this.naMao[a][i]!);
     this.vez = this.quemAbre(o.mao);
     this.abrirVaza();
     this.vistas = this.assentos.filter((a) => equipeDe(a) === 0).map((a) => new VistaDaDupla(this, a as AssentoJogador));
@@ -353,6 +358,7 @@ export class MaoDupla {
     sai.forEach((c, i) => {
       const k = indiceDaCarta(this.naMao[a], c);
       if (this.naMao[a][k] === this.presas[a]) this.presas[a] = entra[i]!;
+      if (this.semNumero.has(this.naMao[a][k]!)) this.semNumero.add(entra[i]!);
       this.naMao[a][k] = entra[i]!;
       this.cartasIniciais[a][indiceDaCarta(this.cartasIniciais[a], c)] = entra[i]!;
     });
@@ -629,6 +635,9 @@ export class VistaDaDupla implements LeituraDaMao {
   }
   get cartaPresa(): Carta | null {
     return this.dupla.presaDe(this.assento);
+  }
+  get semNumero(): ReadonlySet<Carta> {
+    return this.dupla.semNumero;
   }
   get cartasViradas(): readonly Carta[] {
     return this.dupla.viradasPara(this.assento);
