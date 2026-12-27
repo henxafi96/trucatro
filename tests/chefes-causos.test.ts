@@ -199,9 +199,9 @@ describe('Chefes', () => {
 
   it('Agiota: meta 25% maior e prêmio da mesa em dobro', () => {
     const c = corridaNoPatrao('agiota');
-    expect(c.meta).toBe(688);
+    expect(c.meta).toBe(756);
     const mesa = c.iniciarMesa();
-    mesa.gloria = 688;
+    mesa.gloria = 756;
     c.concluirMesa();
     expect(c.ultimaRecompensa?.mesa).toBe(10);
   });
@@ -656,10 +656,10 @@ describe('Pular o Peão', () => {
 describe('Informações das mesas do pago', () => {
   it('mostra meta e prêmio de cada mesa, com o Agiota cobrando mais', () => {
     const c = new Corrida(aleatorioComSemente(6));
-    expect(c.infoMesa(0)).toMatchObject({ tipo: 'peao', meta: 210, premio: 3, chefe: null });
-    expect(c.infoMesa(1)).toMatchObject({ tipo: 'capataz', meta: 360, premio: 4 });
+    expect(c.infoMesa(0)).toMatchObject({ tipo: 'peao', meta: 231, premio: 3, chefe: null });
+    expect(c.infoMesa(1)).toMatchObject({ tipo: 'capataz', meta: 396, premio: 4 });
     c.chefes[0] = 'agiota';
-    expect(c.infoMesa(2)).toMatchObject({ tipo: 'patrao', chefe: 'agiota', meta: 688, premio: 10 });
+    expect(c.infoMesa(2)).toMatchObject({ tipo: 'patrao', chefe: 'agiota', meta: 756, premio: 10 });
   });
 
   it('marca a mesa vencida e a pulada', () => {

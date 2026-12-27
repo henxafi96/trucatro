@@ -22,6 +22,8 @@ import {
   MAX_CAUSOS,
   METAS,
   METAS_ASSOMBRACAO,
+  PARTE_PAGOU_PARA_VER,
+  FATOR_META_PAGOU,
   NOME_MALA,
   PATROES,
   ASSOMBRACOES,
@@ -34,6 +36,8 @@ import {
 } from '../regras';
 import { BENZEDURAS } from '../regras';
 import { DESCRICAO_MARCA, NOME_BENZEDURA, NOME_MARCA, NOME_RARIDADE, descricaoBenzedura } from './textos';
+
+const metaDaMesa = (base: number) => Math.round(base * FATOR_META_PAGOU);
 
 /**
  * Conteúdo do "Como jogar". Cada tema é uma lista de parágrafos; a tela divide em páginas
@@ -160,9 +164,11 @@ export const GUIA: TemaGuia[] = [
       'Os tentos que você marcou na mão (truco, envido, flor...). Cada um vale 20.',
       '## Gana',
       `O multiplicador. Começa em 1, ganha +1 se você vencer a mão e sobe com cada canto que você vence (querido, corrido ou flor): envido e truco +${G.envido}; real envido, retruco e flor +${G.flor}; falta envido, contraflor e vale quatro +${G.vale_quatro}.`,
+      '## Pagou para ver',
+      `Canto aceito e vencido por você (o adversário disse "quero", ou você disse, e você levou) ainda multiplica a Gana por ${String(1 + PARTE_PAGOU_PARA_VER).replace('.', ',')}, depois dos amuletos. Vale para truco, retruco, vale quatro, envido, real envido, falta envido, flor contra flor e contraflor. Dois na mesma mão dão ×${1 + 2 * PARTE_PAGOU_PARA_VER}. Canto corrido (também quando ele quer e depois vai ao baralho) e flor sem resposta não contam.`,
       '## Blefe',
       `Quando o adversário corre do seu truco ou do seu envido, mas ganharia se pagasse para ver, é blefe: +${GANA_BLEFE} de Gana. No truco, vale o que aconteceria com as cartas abertas e todos jogando o melhor possível; no envido, valem os pontos. O jogo só conta o blefe no fim da mão, para não entregar as cartas dele. O Blefe tem a sua benzedura.`,
-      'Exemplo: você venceu com espadão e um 3 (lastro 34) e ganhou o envido com 30 (+30 de lastro), fez 5 tentos e venceu envido, retruco e a mão (Gana 1 + 1 de vencer a mão + 1 do envido + 2 do retruco = 5). Glória = (64 + 5 × 20) × 5 = 820.',
+      'Exemplo: você venceu com espadão e um 3 (lastro 34) e ganhou o envido com 30 (+30 de lastro), fez 5 tentos e venceu envido, retruco e a mão, os dois cantos aceitos (Gana 1 + 1 de vencer a mão + 1 do envido + 2 do retruco = 5, vezes 2 do Pagou para ver = 10). Glória = (64 + 5 × 20) × 10 = 1640.',
       'Durante a mão, o placar mostra "nesta mão: ~X", uma prévia sem os amuletos.',
     ],
   },
@@ -170,7 +176,7 @@ export const GUIA: TemaGuia[] = [
     titulo: 'A corrida e os pagos',
     paragrafos: [
       '## Pago',
-      `Cada etapa da corrida. São ${TOTAL_PAGOS}, e as metas sobem a cada um: o primeiro pede ${METAS[0]!.join(', ')} de Glória; o último, ${[...METAS[TOTAL_PAGOS - 1]!.slice(0, 2), METAS_ASSOMBRACAO[TOTAL_PAGOS]].join(', ')}. As Assombrações pedem mais que um Patrão.`,
+      `Cada etapa da corrida. São ${TOTAL_PAGOS}, e as metas sobem a cada um: o primeiro pede ${METAS[0]!.map(metaDaMesa).join(', ')} de Glória; o último, ${[...METAS[TOTAL_PAGOS - 1]!.slice(0, 2), METAS_ASSOMBRACAO[TOTAL_PAGOS]!].map(metaDaMesa).join(', ')}. As Assombrações pedem mais que um Patrão.`,
       '## Peão, Capataz e Patrão',
       'O Peão é honesto e quase não blefa. O Capataz blefa bastante. O Patrão joga bem e é o chefe do pago, com uma regra especial.',
       '## Pila',

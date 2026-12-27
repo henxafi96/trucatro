@@ -211,6 +211,7 @@ export class CenaMesaDupla extends CenaMesa {
     // Voltou no meio da mesa (queda, jogo fechado): retoma de onde a corrida está.
     this.pegarMao((this.lugar.maoAtual ?? anterior!.mao) as MaoDoLugar);
     this.eventosLidos = this.mao.eventos.length;
+    this.jaViAGana();
     this.vazasDestacadas = this.mao.vazas.length;
     if (this.naTesta && this.lugar.maoAtual) this.viMeuDuelo = this.mao.terminada;
     else if (!this.lugar.maoAtual || this.mao.terminada) sessao.seguir();

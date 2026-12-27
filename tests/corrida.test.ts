@@ -21,7 +21,7 @@ describe('Corrida', () => {
     const c = new Corrida();
     expect(c.pago).toBe(1);
     expect(c.nomeAdversario).toBe('Peão');
-    expect(c.meta).toBe(210);
+    expect(c.meta).toBe(231);
     expect(c.pila).toBe(4);
   });
 
@@ -62,7 +62,7 @@ describe('Corrida', () => {
     expect(c.custoTroca).toBe(6);
     c.seguir();
     expect(c.nomeAdversario).toBe('Capataz');
-    expect(c.meta).toBe(METAS[0]![1]);
+    expect(c.meta).toBe(Math.round(METAS[0]![1] * 1.1));
   });
 
   it('volta ao Bolicho depois de seguir, com a mesma mercadoria, até sentar à mesa', () => {

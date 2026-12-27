@@ -7,6 +7,7 @@ import {
   cartasGuardadas,
   envidoVencido,
   florVencida,
+  NOME_PAGOU_PARA_VER,
 } from './gloria';
 import type { Canto, LeituraDaMao, MotivoPontos } from './mao';
 import type { ContextoPontuacao } from './mesa';
@@ -1567,8 +1568,14 @@ export function aplicarAmuletos(
   base: ResumoGloria,
   ctx: ContextoAmuleto,
 ): ResumoGloria & { efeitos: PontuacaoEmAndamento['efeitos']; passos: PassoPontuacao[] } {
-  const p: PontuacaoEmAndamento = { lastro: base.lastro, gana: base.gana, efeitos: [...(base.efeitos ?? [])] };
-  const passos: PassoPontuacao[] = [...(base.passos ?? [])];
+  // O Pagou para ver vale depois dos amuletos: sai da base e volta no fim.
+  const { pagou } = base;
+  const p: PontuacaoEmAndamento = { lastro: base.lastro, gana: pagou?.ganaAntes ?? base.gana, efeitos: [...(base.efeitos ?? [])] };
+  let passos: PassoPontuacao[] = [...(base.passos ?? [])];
+  const ondePagou = passos.findIndex((x) => x.origem === 'pagou');
+  if (pagou && ondePagou >= 0) {
+    passos = [...passos.slice(0, ondePagou), ...passos.slice(ondePagou + 1).map((x) => ({ ...x, gana: pagou.ganaAntes }))];
+  }
   const vezes = (x: number) => `×${String(arred(x)).replace('.', ',')} Gana`;
   const passoDaConta = (nome: string, texto: string) => {
     p.efeitos.push({ amuleto: nome, texto });
@@ -1615,6 +1622,14 @@ export function aplicarAmuletos(
       passoDaConta(truco[2], vezes(truco[1]));
     }
   }
+  let ganaAntesDePagar = 0;
+  if (pagou) {
+    ganaAntesDePagar = Math.round(p.gana * 100) / 100;
+    p.gana *= pagou.vezes;
+    const texto = vezes(pagou.vezes);
+    p.efeitos.push({ amuleto: NOME_PAGOU_PARA_VER, texto });
+    passos.push({ origem: 'pagou', nome: NOME_PAGOU_PARA_VER, texto, lastro: p.lastro, gana: Math.round(p.gana * 100) / 100, tentos: base.tentos });
+  }
   const gana = Math.round(p.gana * 100) / 100;
   return {
     ...base,
@@ -1623,6 +1638,7 @@ export function aplicarAmuletos(
     gloria: Math.floor((p.lastro + GLORIA_POR_TENTO * base.tentos) * gana),
     efeitos: p.efeitos,
     passos,
+    ...(pagou ? { pagou: { vezes: pagou.vezes, ganaAntes: ganaAntesDePagar } } : {}),
   };
 }
 

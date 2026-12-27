@@ -101,21 +101,23 @@ export interface Situacao {
   mesasFaltando: number;
   /** A corrida usa a conta nova da Glória: o juiz julga pela mesma conta. */
   contaNova?: boolean;
+  /** Conta em teste (conta nova ou Dois montes): sem o Pagou para ver. */
+  contaEmTeste?: boolean;
 }
 
 /** A Glória base de cada mão já vista, para não refazer a conta a cada amuleto avaliado. */
 const basesVistas = new WeakMap<object, { niveis: string; base: ResumoGloria }>();
-function baseDe(v: MaoVista, niveis: NiveisBenzedura): ResumoGloria {
-  const chave = JSON.stringify(niveis);
+function baseDe(v: MaoVista, niveis: NiveisBenzedura, emTeste = false): ResumoGloria {
+  const chave = JSON.stringify(niveis) + emTeste;
   const guardada = basesVistas.get(v);
   if (guardada?.niveis === chave) return guardada.base;
-  const { passos: _passos, efeitos: _efeitos, ...base } = calcularGloria(v.mao, 0, niveis);
+  const { passos: _passos, efeitos: _efeitos, ...base } = calcularGloria(v.mao, 0, niveis, !emTeste);
   basesVistas.set(v, { niveis: chave, base });
   return base;
 }
 
 function gloriaDe(v: MaoVista, s: Situacao, amuletos: readonly AmuletoNaCorrida[]): number {
-  const base = baseDe(v, s.niveis);
+  const base = baseDe(v, s.niveis, s.contaEmTeste);
   return aplicarAmuletos(base, { ...v, amuletos: amuletos.map((a) => ({ ...a })), pila: s.pila, baralho: s.baralho, contaNova: s.contaNova }).gloria;
 }
 
@@ -153,7 +155,7 @@ export function medirPesos(s: Situacao, vistas: readonly MaoVista[]): Pesos {
   let gana = 0;
   let base = 0;
   for (const v of vistas) {
-    const r = aplicarAmuletos(baseDe(v, s.niveis), { ...v, amuletos: am.map((a) => ({ ...a })), pila: s.pila, baralho: s.baralho, contaNova: s.contaNova });
+    const r = aplicarAmuletos(baseDe(v, s.niveis, s.contaEmTeste), { ...v, amuletos: am.map((a) => ({ ...a })), pila: s.pila, baralho: s.baralho, contaNova: s.contaNova });
     gana += r.gana;
     base += r.lastro + 20 * r.tentos;
   }

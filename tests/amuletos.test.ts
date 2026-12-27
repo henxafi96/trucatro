@@ -40,15 +40,15 @@ function pontuar(m: Mao, amuletos: AmuletoNaCorrida[], extra: Partial<{ indiceMa
 }
 
 describe('amuletos', () => {
-  it('sem amuletos, a Glória é a base (820)', () => {
-    // Lastro 34 das cartas + 30 do envido vencido.
-    expect(pontuar(maoDoExemplo(), []).gloria).toBe(820);
+  it('sem amuletos, a Glória é a base (1640)', () => {
+    // Lastro 34 das cartas + 30 do envido vencido; envido e retruco aceitos dobram a Gana no fim.
+    expect(pontuar(maoDoExemplo(), []).gloria).toBe(1640);
   });
 
   it('Cuia do Vô: +1 Gana com envido vencido', () => {
     const r = pontuar(maoDoExemplo(), [{ id: 'cuia_do_vo' }]);
-    expect(r.gana).toBe(6);
-    expect(r.gloria).toBe((64 + 100) * 6);
+    expect(r.gana).toBe(12);
+    expect(r.gloria).toBe((64 + 100) * 12);
   });
 
   it('Espora Gasta: +20 de Lastro por truco vencido', () => {
@@ -56,25 +56,25 @@ describe('amuletos', () => {
   });
 
   it('Garrucha: Gana ×3 quando o espadão vence vaza e a mão', () => {
-    expect(pontuar(maoDoExemplo(), [{ id: 'garrucha' }]).gana).toBe(15);
+    expect(pontuar(maoDoExemplo(), [{ id: 'garrucha' }]).gana).toBe(30);
   });
 
   it('a ordem importa: somar antes de multiplicar rende mais', () => {
     const antes = pontuar(maoDoExemplo(), [{ id: 'cuia_do_vo' }, { id: 'garrucha' }]).gana;
     const depois = pontuar(maoDoExemplo(), [{ id: 'garrucha' }, { id: 'cuia_do_vo' }]).gana;
-    expect(antes).toBe(18);
-    expect(depois).toBe(16);
+    expect(antes).toBe(36);
+    expect(depois).toBe(32);
   });
 
   it('Faca de Ponta só vale na primeira mão da mesa', () => {
-    expect(pontuar(maoDoExemplo(), [{ id: 'faca_de_ponta' }], { indiceMao: 0 }).gana).toBe(7.5);
-    expect(pontuar(maoDoExemplo(), [{ id: 'faca_de_ponta' }], { indiceMao: 2 }).gana).toBe(5);
+    expect(pontuar(maoDoExemplo(), [{ id: 'faca_de_ponta' }], { indiceMao: 0 }).gana).toBe(15);
+    expect(pontuar(maoDoExemplo(), [{ id: 'faca_de_ponta' }], { indiceMao: 2 }).gana).toBe(10);
   });
 
   it('Erva Nova: ×1,5 com 3 mates sobrando, e a Glória é arredondada para baixo', () => {
     const r = pontuar(maoDoExemplo(), [{ id: 'erva_nova' }], { matesRestantes: 3 });
-    expect(r.gana).toBe(7.5);
-    expect(r.gloria).toBe(Math.floor(164 * 7.5));
+    expect(r.gana).toBe(15);
+    expect(r.gloria).toBe(Math.floor(164 * 15));
   });
 
   it('Galo de Briga guarda Gana a cada retruco ou vale quatro vencido', () => {
@@ -90,7 +90,7 @@ describe('amuletos', () => {
     pontuar(m, [galo]);
     expect(galo.estado).toBe(1);
     // A mão do exemplo tem retruco vencido: guarda mais 1 e soma tudo.
-    expect(pontuar(maoDoExemplo(), [galo]).gana).toBe(7);
+    expect(pontuar(maoDoExemplo(), [galo]).gana).toBe(14);
     expect(galo.estado).toBe(2);
   });
 
