@@ -37,12 +37,13 @@ import {
   noFundoDoNaipe,
 } from './cartas';
 import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_VISAGENS, MAX_CAUSOS, PRECO_CAUSO, precoVendaCauso } from './causos';
-import { CHEFES, type IdChefe, LEITOES, LEITOES_NO_COMECO, TENTOS_DA_MAE_DAGUA, TENTOS_DA_PORCA, TENTOS_DO_FANTASMA, leitoesSoltos, sortearChefes } from './chefes';
+import { CHEFES, type IdChefe, type IdNemesis, TENTOS_DO_NEMESIS, LEITOES, LEITOES_NO_COMECO, TENTOS_DA_MAE_DAGUA, TENTOS_DA_PORCA, TENTOS_DO_FANTASMA, leitoesSoltos, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
 import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, cartasGuardadas, florVencida } from './gloria';
 import { type Jogador, type LeituraDaMao, cartaQueVenceuAMao, vazaQueVenceuAMao } from './mao';
 import { type Assento, type EventoDupla, VistaDaDupla } from './mao-dupla';
 import { MAOS_DA_FAMA, Mesa, type OpcoesMesa } from './mesa';
+import { FATOR_META_NEMESIS, type Nemesis, PAGO_DA_VOLTA, PAGO_DO_NEMESIS, escolherNemesis, tentosDaFlor, tentosDaManilha } from './nemesis';
 import type { DadosMesaSolo } from './mesa-solo';
 import { estatisticasBaralho } from './baralho';
 import { BARALHOS, type IdBaralho } from './baralhos';
@@ -279,6 +280,7 @@ export interface DadosCorrida {
   vazasMiudas?: number;
   /** Se o jogador trucou em cada uma das últimas mãos, para a fama de trucador. */
   trucosRecentes?: boolean[];
+  nemesis?: Nemesis | null;
   /** Saves de antes do trio. */
   emDupla?: boolean;
   /** Mesa em andamento; o resto do save é a corrida como estava ao sentar (veja `MesaSolo`). */
@@ -389,6 +391,8 @@ export class Corrida {
   vazasMiudas = 0;
   /** Se o jogador trucou em cada uma das últimas mãos (veja `famaDeTrucador`). */
   trucosRecentes: boolean[] = [];
+  /** O rival que combate a build, escolhido ao chegar no pago dele (só no modo solo). */
+  nemesis: Nemesis | null = null;
   /** Causos da Carreira e da Romaria usados na mão em andamento. */
   private efeitosDaMao: { mao: LeituraDaMao; carreira: number; romaria: number } | null = null;
   /** Carta do adversário espiada (Causo do Bombeiro). */
@@ -425,9 +429,13 @@ export class Corrida {
   get tipoMesa(): TipoMesa {
     return TIPOS_MESA[this.mesaIndice]!;
   }
-  /** Chefe da mesa atual (só na mesa do Patrão). */
+  /** Chefe da mesa atual: na do Patrão ou, uma vez por corrida, o nêmesis na do Capataz. */
   get chefeAtual(): IdChefe | null {
-    return this.tipoMesa === 'patrao' ? (this.chefes[this.pago - 1] ?? null) : null;
+    return this.chefeDaMesa(this.tipoMesa);
+  }
+  private chefeDaMesa(tipo: TipoMesa): IdChefe | null {
+    if (tipo === 'capataz' && this.nemesis?.pago === this.pago) return this.nemesis.id;
+    return tipo === 'patrao' ? (this.chefes[this.pago - 1] ?? null) : null;
   }
   /** Próximo chefe a enfrentar, visto do Bolicho ou da mesa atual. */
   get proximoChefe(): { pago: number; id: IdChefe } | null {
@@ -445,8 +453,8 @@ export class Corrida {
   /** O que se sabe de uma das 3 mesas do pago atual: adversário, meta de Glória e prêmio. */
   infoMesa(indice: number): { tipo: TipoMesa; chefe: IdChefe | null; meta: number; premio: number } {
     const tipo = TIPOS_MESA[indice]!;
-    const chefe = tipo === 'patrao' ? (this.chefes[this.pago - 1] ?? null) : null;
-    const base = metaBase(this.pago, indice, chefe) * fatorDaMeta(this.pessoas, this.pago) * this.regraGeada.fatorMeta;
+    const chefe = this.chefeDaMesa(tipo);
+    const base = metaBase(this.pago, indice, chefe) * (chefe && CHEFES[chefe].nemesis ? FATOR_META_NEMESIS : 1) * fatorDaMeta(this.pessoas, this.pago) * this.regraGeada.fatorMeta;
     return {
       tipo,
       chefe,
@@ -456,7 +464,7 @@ export class Corrida {
   }
   private premioDaMesa(tipo: TipoMesa, chefe: IdChefe | null): number {
     const base = PREMIO_MESA[tipo] - (tipo === 'peao' ? this.regraGeada.menosPremioPeao : 0);
-    return base * (chefe === 'agiota' ? 2 : 1);
+    return base * (chefe === 'agiota' || (chefe && CHEFES[chefe].nemesis) ? 2 : 1);
   }
   /** Como terminou uma mesa já passada deste pago. */
   resultadoNoPago(indice: number): 'vitoria' | 'pulada' | null {
@@ -788,7 +796,17 @@ export class Corrida {
           return ninhadas * TENTOS_DA_PORCA;
         };
         break;
+      case 'capinador':
+        opcoes.tentosNoFimDaMao = tentosDaFlor;
+        break;
+      case 'adagueiro':
+        opcoes.tentosNoFimDaMao = tentosDaManilha;
+        break;
+      case 'estancieiro':
+        if (!trocaBaralhos) opcoes.baralhoAdversario = criarBaralho().filter((c) => !miuda(c));
+        break;
     }
+    if (chefe && chefe in TENTOS_DO_NEMESIS) opcoes.tentosIniciaisAdversario = TENTOS_DO_NEMESIS[chefe as IdNemesis];
     if (this.regraGeada.menosTentos) opcoes.alvoAdversario = (opcoes.alvoAdversario ?? 12) - this.regraGeada.menosTentos;
     const alvoExtra = amuletos.reduce((s, a) => s + (definicao(a.id).alvoExtra ?? 0), 0);
     if (alvoExtra) {
@@ -935,6 +953,7 @@ export class Corrida {
   get podePular(): boolean {
     if (this.fase !== 'mesa' || this.tipoMesa === 'patrao') return false;
     if (this.tipoMesa === 'capataz' && this.regraGeada.semPularCapataz) return false;
+    if (this.nemesis?.fugiu && this.chefeAtual === this.nemesis.id) return false;
     const m = this._mesa;
     return !m || (m.historico.length === 0 && (!m.maoAtual || m.maoAtual.eventos.length === 0));
   }
@@ -961,7 +980,9 @@ export class Corrida {
       resultado: 'pulada',
       amuletos: this.amuletos.map((a) => a.id),
     });
-    this.anotar(`pulou ${NOME_ADVERSARIO[this.tipoMesa]}`);
+    this.anotar(`pulou ${this.nomeAdversario}`);
+    // Do nêmesis só se foge uma vez: ele espera mais adiante.
+    if (this.nemesis && this.chefeAtual === this.nemesis.id) this.nemesis = { ...this.nemesis, pago: PAGO_DA_VOLTA, fugiu: true };
     this.fase = 'prenda';
     this.prendas = [
       { tipo: 'mala', mala: this.sortear(TIPOS_MALA) },
@@ -1641,6 +1662,9 @@ export class Corrida {
       this.mesaIndice = 0;
       this.pago++;
     }
+    if (this.pago === PAGO_DO_NEMESIS && this.mesaIndice === 0 && this.pessoas === 1 && !this.nemesis) {
+      this.nemesis = { id: escolherNemesis(this), pago: PAGO_DO_NEMESIS };
+    }
     // A mercadoria fica guardada: até sentar à mesa (ou pular), dá para voltar ao Bolicho.
     this.fase = 'mesa';
   }
@@ -1704,6 +1728,7 @@ export class Corrida {
       estreados: this.estreados,
       vazasMiudas: this.vazasMiudas,
       trucosRecentes: this.trucosRecentes,
+      nemesis: this.nemesis,
     });
   }
 
@@ -1740,6 +1765,7 @@ export class Corrida {
     c.estreados = dados.estreados ?? [];
     c.vazasMiudas = dados.vazasMiudas ?? 0;
     c.trucosRecentes = dados.trucosRecentes ?? [];
+    c.nemesis = dados.nemesis && dados.nemesis.id in CHEFES ? dados.nemesis : null;
     c.diario = dados.diario ?? { mesas: [], acoes: [] };
     c.carneacoes = dados.carneacoes ?? 0;
     c.benfeitorias = (dados.benfeitorias ?? []).filter((id) => id in BENFEITORIAS);

@@ -600,6 +600,7 @@ export class CenaMesa extends Phaser.Scene {
           progressoDoJogador: mesa.gloria / mesa.metaGloria,
           raiva: mesa.raiva,
           fama: mesa.fama,
+          correu: mesa.correuDoUltimoTruco,
         }),
       );
     });
