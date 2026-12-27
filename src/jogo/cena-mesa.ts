@@ -29,6 +29,7 @@ import {
   GLORIA_POR_TENTO,
   blefesDe,
   calcularGloria,
+  temTrinca,
   TOTAL_PAGOS,
   definicao,
   CAUSOS,
@@ -1443,6 +1444,7 @@ export class CenaMesa extends Phaser.Scene {
     const escondida = corrida.escondeCartas;
     let info = mao.temFlorDe(0) ? `Você tem flor (${mao.pontosFlorDe(0)})` : mao.semEnvido ? 'Sem envido' : `Seu envido: ${mao.pontosEnvidoDe(0)}`;
     if (escondida) info = mao.temFlorDe(0) ? 'Você tem flor (?)' : mao.semEnvido ? 'Sem envido' : 'Seu envido: ?';
+    if (!escondida && temTrinca(mao.cartasIniciais[0])) info += '  ·  trinca';
     const revelado = corrida.revelaEnvido && !mao.semEnvido ? `${this.adv.curto}: ${mao.temFlorDe(1) ? `flor ${mao.pontosFlorDe(1)}` : `envido ${mao.pontosEnvidoDe(1)}`}` : null;
     // Em pé, a dica da troca (ou do causo) aparece no lugar destas linhas.
     const trocandoAgora = !D && !!(this.selecaoTroca ?? this.selecaoCauso) && this.podeMexer();

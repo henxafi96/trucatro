@@ -8,6 +8,7 @@ import {
   envidoVencido,
   florVencida,
   NOME_PAGOU_PARA_VER,
+  NOME_TRINCA,
 } from './gloria';
 import type { Canto, LeituraDaMao, MotivoPontos } from './mao';
 import type { AjusteDaMao, ContextoDistribuicao, ContextoPontuacao } from './mesa';
@@ -2123,13 +2124,16 @@ export function aplicarAmuletos(
   base: ResumoGloria,
   ctx: ContextoAmuleto,
 ): ResumoGloria & { efeitos: PontuacaoEmAndamento['efeitos']; passos: PassoPontuacao[] } {
-  // O Pagou para ver vale depois dos amuletos: sai da base e volta no fim.
-  const { pagou } = base;
-  const p: PontuacaoEmAndamento = { lastro: base.lastro, gana: pagou?.ganaAntes ?? base.gana, efeitos: [...(base.efeitos ?? [])] };
+  // A trinca e o Pagou para ver valem depois dos amuletos: saem da base e voltam no fim.
+  const { pagou, trinca } = base;
+  const semOsDoFim = (pagou?.ganaAntes ?? base.gana) / (trinca ?? 1);
+  const p: PontuacaoEmAndamento = { lastro: base.lastro, gana: semOsDoFim, efeitos: [...(base.efeitos ?? [])] };
   let passos: PassoPontuacao[] = [...(base.passos ?? [])];
-  const ondePagou = passos.findIndex((x) => x.origem === 'pagou');
-  if (pagou && ondePagou >= 0) {
-    passos = [...passos.slice(0, ondePagou), ...passos.slice(ondePagou + 1).map((x) => ({ ...x, gana: pagou.ganaAntes }))];
+  const primeiroDoFim = passos.findIndex((x) => x.origem === 'trinca' || x.origem === 'pagou');
+  if (primeiroDoFim >= 0) {
+    // O que veio depois deles (chefe, causo) passa a mostrar a Gana sem os dois.
+    const depois = passos.slice(primeiroDoFim).filter((x) => x.origem !== 'trinca' && x.origem !== 'pagou');
+    passos = [...passos.slice(0, primeiroDoFim), ...depois.map((x) => ({ ...x, gana: semOsDoFim }))];
   }
   const vezes = (x: number) => `×${String(arred(x)).replace('.', ',')} Gana`;
   const passoDaConta = (nome: string, texto: string) => {
@@ -2176,6 +2180,12 @@ export function aplicarAmuletos(
       p.gana *= truco[1];
       passoDaConta(truco[2], vezes(truco[1]));
     }
+  }
+  if (trinca) {
+    p.gana *= trinca;
+    const texto = vezes(trinca);
+    p.efeitos.push({ amuleto: NOME_TRINCA, texto });
+    passos.push({ origem: 'trinca', nome: NOME_TRINCA, texto, lastro: p.lastro, gana: Math.round(p.gana * 100) / 100, tentos: base.tentos });
   }
   let ganaAntesDePagar = 0;
   if (pagou) {
