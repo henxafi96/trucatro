@@ -15,6 +15,8 @@ export function naoGuardar(c: Corrida): void {
   deAula.add(c);
 }
 
+export const ehDeAula = (c: Corrida) => deAula.has(c);
+
 export function salvarCorrida(c: Corrida): void {
   if (deAula.has(c)) return;
   if (c.emDupla) return guardarDupla();

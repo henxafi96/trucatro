@@ -3,6 +3,7 @@ import type { Jogador } from '../regras/mao';
 import { falaValida } from '../versus/falas';
 import { ELO_INICIAL, PARTIDAS_POR_DIA_COM_O_MESMO, pontosEmJogo } from './elo';
 import { ALVO, type DadosDaPartida, PartidaDoServidor } from './partida-servidor';
+import { assinaturaDoErro, CONTAGENS_POR_PEDIDO, type Contagem, contagemValida, type ErroDoJogo, LIMITES_DO_ERRO, semEnderecos } from './uso';
 import { type FimDaPartida, type VistaDaPartida, vistaDaMao } from './vista';
 
 /**
@@ -79,6 +80,10 @@ export interface Banco {
   /** Conta um uso desta hora. Devolve se ainda está dentro do limite. */
   dentroDoLimite(oQue: string, hora: number, maximo: number): Promise<boolean>;
   guardarRecado(r: Recado): Promise<void>;
+  /** Soma um em cada contagem de hoje. */
+  contarUso(contagens: Contagem[]): Promise<void>;
+  /** Anota o erro, ou soma um se ele já apareceu nessa versão. */
+  anotarErro(assinatura: string, e: ErroDoJogo): Promise<void>;
 }
 
 export interface Ambiente {
@@ -152,6 +157,10 @@ export class Servidor {
         return this.criarConta(p, origem);
       case 'recado':
         return this.recado(p, origem);
+      case 'uso':
+        return this.uso(p, origem);
+      case 'erro':
+        return this.erro(p, origem);
       case 'topo':
         return { topo: (await this.a.banco.topo(20)).map(({ nome, retrato, elo, jogos, vitorias }) => ({ nome, retrato, elo, jogos, vitorias })) };
     }
@@ -226,6 +235,26 @@ export class Servidor {
       contexto: limparTexto(p.contexto, 60_000),
       jogador: eu?.id ?? null,
     });
+    return { ok: true };
+  }
+
+  // ---------- Uso e erros ----------
+
+  /** Nem conta nem endereço são guardados: a origem só serve ao limite por hora, e já embaralhada. */
+  private async uso(p: Pedido, origem: string) {
+    const boas = (Array.isArray(p.contagens) ? p.contagens.slice(0, CONTAGENS_POR_PEDIDO) : []).filter(contagemValida);
+    if (!boas.length) return { ok: true };
+    await this.limitar('uso', origem, 120);
+    await this.a.banco.contarUso(boas);
+    return { ok: true };
+  }
+
+  private async erro(p: Pedido, origem: string) {
+    const campo = (k: keyof ErroDoJogo) => limparTexto(semEnderecos(String(p[k] ?? '').slice(0, 4 * LIMITES_DO_ERRO[k])), LIMITES_DO_ERRO[k]);
+    const e: ErroDoJogo = { versao: campo('versao'), mensagem: campo('mensagem'), pilha: campo('pilha'), cena: campo('cena'), aparelho: campo('aparelho') };
+    if (!e.mensagem) throw new Recusa('pedido', 'Erro sem mensagem.');
+    await this.limitar('erro', origem, 30);
+    await this.a.banco.anotarErro((await this.a.resumir(`erro:${assinaturaDoErro(e)}`)).slice(0, 16), e);
     return { ok: true };
   }
 

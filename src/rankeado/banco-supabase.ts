@@ -1,6 +1,7 @@
 import type { Jogador } from '../regras/mao';
 import type { DadosDaPartida } from './partida-servidor';
 import type { Banco, JogadorGuardado, NovaPartida, PartidaGuardada, Recado } from './servidor';
+import type { Contagem, ErroDoJogo } from './uso';
 import type { FimDaPartida } from './vista';
 
 interface Linha {
@@ -121,5 +122,11 @@ export class BancoSupabase implements Banco {
   }
   async guardarRecado(r: Recado) {
     await this.pedir('recados', 'POST', r);
+  }
+  async contarUso(contagens: Contagem[]) {
+    await this.chamar('contar_uso', { p_contagens: contagens });
+  }
+  async anotarErro(assinatura: string, e: ErroDoJogo) {
+    await this.chamar('anotar_erro', { p_assinatura: assinatura, p_versao: e.versao, p_mensagem: e.mensagem, p_pilha: e.pilha, p_cena: e.cena, p_aparelho: e.aparelho });
   }
 }

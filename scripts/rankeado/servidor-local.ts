@@ -41,6 +41,7 @@ const http = createServer((req, res) => {
   req.on('end', () => {
     if (req.url === '/teste/adiantar') return (adiantado += Number(corpo)), responder({});
     if (req.url === '/teste/recados') return responder(banco.recados);
+    if (req.url === '/teste/uso') return responder({ contagens: banco.contagens, erros: [...banco.erros.values()] });
     servidor.atender(JSON.parse(corpo), 'teste').then(responder, (e: Error) => {
       if (e instanceof Recusa) responder({ erro: e.codigo, mensagem: e.message }, 400);
       else {

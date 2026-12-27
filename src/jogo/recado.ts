@@ -78,6 +78,6 @@ export function mostrarRecados(cena: Phaser.Scene) {
       { rotulo: 'Sugerir conteúdo', cor: CORES.principal, acao: () => escreverRecado(cena, 'ideia', () => {}) },
       { rotulo: 'Voltar', acao: () => {} },
     ],
-    'O jogo está em construção. O que você contar ajuda a deixá-lo melhor.',
+    'O jogo está em construção. O que você contar ajuda a deixá-lo melhor. Ele também avisa sozinho quando dá erro e conta quantas pessoas jogam, sem guardar quem são.',
   );
 }

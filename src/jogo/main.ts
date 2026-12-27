@@ -23,6 +23,13 @@ import { ligarTeclado } from './teclado';
 import { ligarToqueDoIphone } from './toque-iphone';
 import { definirTela, encaixarCamera, janelaDeitada, LARG_FUNDO, PAISAGEM, TELA_A, ZOOM } from './desenho';
 import { PALETA } from './paleta';
+import { vigiarErros } from './erros';
+import { iniciarUso } from './uso';
+
+// Antes de tudo: os erros da abertura também contam, e quem é novo se sabe antes de o jogo gravar algo.
+let aberto: Phaser.Game | null = null;
+vigiarErros(() => aberto?.scene.getScenes(true).map((c) => c.scene.key).join('+') || 'abrindo');
+iniciarUso();
 
 /** O Phaser desenha os textos uma vez: as letras precisam estar carregadas antes. */
 async function carregarLetras() {
@@ -54,6 +61,8 @@ void carregarLetras().then(() => {
     },
     scene: [CenaInicio, CenaCaminho, CenaMesa, CenaBolicho, CenaMesaDupla, CenaSalaDupla, CenaTorre, CenaSala, CenaLuta, CenaRapida, CenaAmigos, CenaSalaEquipes, CenaLutaEquipes, CenaAulas, CenaAula, CenaAulaBolicho, CenaCarga, CenaChamada],
   });
+
+  aberto = jogo;
 
   // Cada cena começa com a câmera centralizada no desenho de 1280 (ou 720).
   jogo.events.once(Phaser.Core.Events.READY, () => {

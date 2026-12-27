@@ -75,7 +75,8 @@ import { config, esperaBot, fatorEspera } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, criarFichaCauso, mostrarOrdemDasCartas } from './paineis';
 import { fundoDaMesa, somDoEvento, tocar, vibrar } from './som';
-import { apagarCorrida, salvarCorrida, salvarMesa } from './salvar';
+import { apagarCorrida, ehDeAula, salvarCorrida, salvarMesa } from './salvar';
+import { contarCorrida, contarModo, contarPrimeira } from './uso';
 import { registrarCorrida } from './registro';
 import { conferirNaTrilha } from './salvar-trilha';
 import { mostrarAbertos } from './trilha';
@@ -403,6 +404,8 @@ export class CenaMesa extends Phaser.Scene {
     this.mesa = this.solo.mesa;
     this.bot = botDaMesa(this.corrida.tipoMesa, this.corrida.chefeDaRegra, this.corrida.adversarioMedroso);
     salvarMesa(this.solo);
+    contarModo('corrida');
+    contarPrimeira('sentou');
     if (retomada) this.retomar();
     else this.mostrarAbertura();
   }
@@ -2594,6 +2597,7 @@ export class CenaMesa extends Phaser.Scene {
 
   protected mostrarFimDaMesa() {
     const corrida = this.corrida;
+    if (!ehDeAula(corrida)) contarPrimeira('terminou');
     this.desenhar();
     const abertos = corrida.emDupla ? [] : conferirNaTrilha(corrida);
     if (corrida.fase === 'recompensa') {
@@ -2601,7 +2605,10 @@ export class CenaMesa extends Phaser.Scene {
       this.mostrarRecompensa();
     } else {
       registrarCorrida(corrida, corrida.fase === 'vitoria' ? 'vitoria' : 'derrota');
-      if (!corrida.emDupla) apagarCorrida();
+      if (!corrida.emDupla) {
+        apagarCorrida();
+        if (!ehDeAula(corrida)) contarCorrida(corrida.fase === 'vitoria', corrida.pago);
+      }
       tocar(corrida.fase === 'vitoria' ? 'meta' : 'derrota');
       this.mostrarFimDaCorrida();
     }
