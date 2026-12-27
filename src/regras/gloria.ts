@@ -146,6 +146,8 @@ export interface PassoPontuacao {
   idAmuleto?: string;
   /** Carta que a Mãe-d'Água afundou. */
   afundou?: Carta;
+  /** Carta de Vidro que quebrou e saiu do baralho. */
+  quebrou?: Carta;
   lastro: number;
   gana: number;
   tentos: number;

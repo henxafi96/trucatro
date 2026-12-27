@@ -7,6 +7,7 @@ import Phaser from 'phaser';
 import type { Carta } from '../regras';
 import { criarCarta, res } from './desenho';
 import { CORES, vetores } from './gravura';
+import { acaso, topoDasLinguas } from './labaredas';
 
 type Ponto = { x: number; y: number };
 
@@ -15,12 +16,6 @@ const LINGUAS = 7;
 /** Quadros por segundo das labaredas: poucos, para parecer gravura e não vídeo. */
 const PASSOS = 14;
 let quantas = 0;
-
-/** Número de 0 a 1 que só depende das entradas. */
-const acaso = (a: number, b: number) => {
-  const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
-  return v - Math.floor(v);
-};
 
 export class CartaEmChamas {
   private readonly cont: Phaser.GameObjects.Container;
@@ -106,18 +101,7 @@ export class CartaEmChamas {
     const lado = larg / 2 + folga;
     const x = (u: number) => (u - 0.5) * 2 * lado;
     const beira = (u: number) => this.beira(Phaser.Math.Clamp(u, 0, 1), p);
-    const topo: Ponto[] = [{ x: x(0), y: beira(0) }];
-    for (let i = 0; i < n; i++) {
-      const [u0, u1] = [i / n, (i + 1) / n];
-      const alta = larg * (0.2 + 0.3 * acaso(i, quadro)) * altura * forca;
-      const meio = u0 + (u1 - u0) * (0.3 + 0.4 * acaso(i + 40, quadro));
-      const vento = (acaso(i + 80, quadro) - 0.5) * larg * 0.06;
-      topo.push({ x: x(u0 + (u1 - u0) * 0.12), y: beira(u0) - alta * 0.45 });
-      topo.push({ x: x(meio) + vento, y: beira(meio) - alta - folga });
-      topo.push({ x: x(u1 - (u1 - u0) * 0.16), y: beira(u1) - alta * 0.4 });
-      if (i < n - 1) topo.push({ x: x(u1), y: beira(u1) - larg * 0.03 * (1 - miolo) - folga });
-    }
-    topo.push({ x: x(1), y: beira(1) });
+    const topo = topoDasLinguas({ n, quadro, x, y: beira, escala: larg, altura: altura * forca, folga, miolo });
     const base: Ponto[] = [];
     for (let i = n * 2; i >= 0; i--) base.push({ x: x(i / (n * 2)), y: beira(i / (n * 2)) + pe * (i % 2 ? 1 : 0.45) });
     fogo.fillStyle(cor).fillPoints(vetores([...topo, ...base]), true);
