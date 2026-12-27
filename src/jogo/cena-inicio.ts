@@ -21,6 +21,7 @@ import { corDaLetra } from './gravura';
 import { criarRetrato, mostrarPerfil } from './cena-versus';
 import { carregarEquipes, carregarPerfil, carregarSala, carregarSubida } from './salvar-versus';
 import { atalho } from './teclado';
+import { config } from './configuracoes';
 import { abrirTrilha, opcoesDaTrilha } from './salvar-trilha';
 import { escolherSaida, mostrarTrilha } from './trilha';
 
@@ -204,7 +205,7 @@ export class CenaInicio extends Phaser.Scene {
     escolherSaida(this, salva ? 'Começar outra abandona a corrida salva.' : '', (baralho, geada) => {
       // Começar outra por cima da salva conta como abandonar a antiga.
       if (salva) registrarCorrida(salva, 'abandonada');
-      const c = new Corrida(Math.random, baralho, opcoesDaTrilha(geada));
+      const c = new Corrida(Math.random, baralho, { ...opcoesDaTrilha(geada), contaNova: config.ferramentasDeTeste && config.contaNova });
       salvarCorrida(c);
       this.scene.start('caminho', { corrida: c });
     });
