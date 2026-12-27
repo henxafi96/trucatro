@@ -11,6 +11,7 @@ import {
 } from './gloria';
 import type { Canto, LeituraDaMao, MotivoPontos } from './mao';
 import type { ContextoPontuacao } from './mesa';
+import { type EventoDupla, VistaDaDupla } from './mao-dupla';
 
 /**
  * Comum: efeito simples, para qualquer baralho. Incomum: efeito com condição ou ajuste pequeno de regra.
@@ -171,6 +172,8 @@ export interface DefinicaoAmuleto {
   benzeduraMaxima?: boolean;
   /** Pito do Saci. */
   saci?: boolean;
+  /** Mates que voltam ao fim da mão, sem passar do total da mesa (Cuia Cheia). */
+  matesDaMao?: (mao: LeituraDaMao) => number;
   /** Truco corrido vale o canto recusado, não o anterior. */
   trucoCorridoCheio?: boolean;
   /** Como mostrar o estado acumulado na ficha (padrão "+N"). */
@@ -227,6 +230,58 @@ const arred = (x: number) => Math.round(x * 100) / 100;
 function cantosDoJogador(mao: LeituraDaMao): Canto[] {
   return mao.cantosVencidos.filter((c) => c.jogador === 0).map((c) => c.canto);
 }
+
+/** Venceu o envido, querido ou não, mesmo com um envido de 0 pontos. */
+const venceuEnvido = (mao: LeituraDaMao) => cantosDoJogador(mao).some((c) => ENVIDOS.includes(c));
+
+/** O adversário não quis o seu truco (no retruco e no vale quatro também). Ir ao baralho não conta. */
+const correuDoTruco = (mao: LeituraDaMao) => mao.eventos.some((e) => e.tipo === 'pontos' && e.jogador === 0 && e.motivo === 'truco_nao_querido');
+
+/** Você cantou o truco antes de jogar a sua primeira carta (em dupla, vale o seu canto e a sua carta). */
+function trucoNoEscuro(mao: LeituraDaMao): boolean {
+  const eu = mao instanceof VistaDaDupla ? mao.assento : null;
+  for (const e of mao.eventos as readonly EventoDupla[]) {
+    const meu = 'jogador' in e && (eu === null ? e.jogador === 0 : e.assento === eu);
+    if (!meu) continue;
+    if (e.tipo === 'jogou') return false;
+    if (e.tipo === 'cantou' && e.canto === 'truco') return true;
+  }
+  return false;
+}
+
+/** O primeiro canto de envido da mão saiu depois da primeira vaza (só a Sanfona Encantada deixa). */
+export function envidoTardio(mao: LeituraDaMao): boolean {
+  let houveVaza = false;
+  for (const e of mao.eventos) {
+    if (e.tipo === 'vaza') houveVaza = true;
+    else if (e.tipo === 'cantou' && ENVIDOS.includes(e.canto)) return houveVaza;
+  }
+  return false;
+}
+
+const numero = (x: number) => String(arred(x)).replace('.', ',');
+
+/** Multiplica a Gana por `x` (1 = não fez nada). */
+function multiplicar(p: PontuacaoEmAndamento, x: number): string | null {
+  if (x === 1) return null;
+  p.gana *= x;
+  return `×${numero(x)} Gana`;
+}
+function somarGana(p: PontuacaoEmAndamento, x: number): string | null {
+  if (!x) return null;
+  p.gana += x;
+  return `+${numero(x)} Gana`;
+}
+function somarLastro(p: PontuacaoEmAndamento, x: number): string | null {
+  if (!x) return null;
+  p.lastro += x;
+  return `+${numero(x)} Lastro`;
+}
+/** Soma ao estado dos amuletos que crescem e devolve o total (já contando esta mão). */
+const crescer = (eu: AmuletoNaCorrida, mais: number) => {
+  if (mais) eu.estado = (eu.estado ?? 0) + mais;
+  return eu.estado ?? 0;
+};
 
 export type IdAmuleto =
   | 'cuia_do_vo'
@@ -335,7 +390,24 @@ export type IdAmuleto =
   | 'tento_de_ouro'
   | 'benzedeira_de_mao_cheia'
   | 'porteira_aberta'
-  | 'arca_do_tropeiro';
+  | 'arca_do_tropeiro'
+  | 'trova_de_desafio'
+  | 'caderneta_de_versos'
+  | 'cuia_cheia'
+  | 'laco_de_tentos'
+  | 'canteiro_da_vo'
+  | 'flor_prensada'
+  | 'ramo_de_arruda'
+  | 'flor_grauda'
+  | 'truco_no_escuro'
+  | 'conversa_mole'
+  | 'mascara_de_couro'
+  | 'guampa_lavrada'
+  | 'surrao_de_couro'
+  | 'funda_de_couro'
+  | 'formigueiro'
+  | 'piquete'
+  | 'cria_guaxa';
 
 export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   cuia_do_vo: {
@@ -1322,11 +1394,13 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   sanfona_encantada: {
     nome: 'Sanfona Encantada',
-    descricao: 'Você pode cantar envido em qualquer vaza, antes de jogar a sua carta, mesmo com truco aceito.',
+    descricao:
+      'Você pode cantar envido em qualquer vaza, antes de jogar a sua carta, mesmo com truco aceito. Envido vencido depois da primeira vaza dá Gana ×4.',
     raridade: 'epico',
     preco: 12,
     estilos: ['envido'],
     envidoQualquerVaza: true,
+    pontuar: (p, { mao }) => multiplicar(p, venceuEnvido(mao) && envidoTardio(mao) ? 4 : 1),
   },
   flor_do_pampa: {
     nome: 'Flor do Pampa',
@@ -1547,6 +1621,168 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
     raridade: 'lendario',
     preco: 16,
     vagasAmuletos: 2,
+  },
+
+  // ---------- Builds: envido ----------
+  trova_de_desafio: {
+    nome: 'Trova de Desafio',
+    descricao: 'Vencer o envido com 27 pontos ou mais dá Gana ×3.',
+    raridade: 'epico',
+    preco: 12,
+    estilos: ['envido'],
+    pontuar: (p, { mao }) => multiplicar(p, envidoVencido(mao, 0) >= 27 ? 3 : 1),
+  },
+  caderneta_de_versos: {
+    nome: 'Caderneta de Versos',
+    descricao: 'Cada envido que você vence dá +0,8 Gana permanente.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['envido'],
+    mostrarEstado: (n) => `+${numero(n * 0.8)}`,
+    pontuar: (p, { mao }, eu) => somarGana(p, arred(crescer(eu, venceuEnvido(mao) ? 1 : 0) * 0.8)),
+  },
+  cuia_cheia: {
+    nome: 'Cuia Cheia',
+    descricao: 'Vencer o envido devolve 1 mate, sem passar do total da mesa.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['envido'],
+    matesDaMao: (mao) => (venceuEnvido(mao) ? 1 : 0),
+    // Só avisa na contagem: quem devolve o mate é a mesa.
+    pontuar: (_p, { mao, matesRestantes, matesPorMesa }) => (venceuEnvido(mao) && matesRestantes < matesPorMesa ? '+1 mate' : null),
+  },
+  laco_de_tentos: {
+    nome: 'Laço de Tentos',
+    descricao: 'Cada envido que você vence dá +6 de Lastro permanente.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['envido'],
+    mostrarEstado: (n) => `+${n * 6}`,
+    pontuar: (p, { mao }, eu) => somarLastro(p, crescer(eu, venceuEnvido(mao) ? 1 : 0) * 6),
+  },
+
+  // ---------- Builds: flor ----------
+  canteiro_da_vo: {
+    nome: 'Canteiro da Vó',
+    descricao: 'Cada flor que você vence dá +0,3 Gana permanente.',
+    raridade: 'raro',
+    preco: 9,
+    estilos: ['flor'],
+    mostrarEstado: (n) => `+${numero(n * 0.3)}`,
+    pontuar: (p, { mao }, eu) => somarGana(p, arred(crescer(eu, florVencida(mao, 0) ? 1 : 0) * 0.3)),
+  },
+  flor_prensada: {
+    nome: 'Flor Prensada',
+    descricao: 'Cada flor que você vence dá +10 de Lastro permanente.',
+    raridade: 'raro',
+    preco: 9,
+    estilos: ['flor'],
+    mostrarEstado: (n) => `+${n * 10}`,
+    pontuar: (p, { mao }, eu) => somarLastro(p, crescer(eu, florVencida(mao, 0) ? 1 : 0) * 10),
+  },
+  ramo_de_arruda: {
+    nome: 'Ramo de Arruda',
+    descricao: 'Cada sota, cavalo ou rei na flor que você vence dá +2 Gana.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['flor'],
+    pontuar: (p, { mao }) => somarGana(p, florVencida(mao, 0) ? 2 * mao.cartasIniciais[0].filter(figura).length : 0),
+  },
+  flor_grauda: {
+    nome: 'Flor Graúda',
+    descricao: 'Vencer a flor com 30 pontos ou mais dá +8 Gana.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['flor'],
+    pontuar: (p, { mao }) => somarGana(p, florVencida(mao, 0) >= 30 ? 8 : 0),
+  },
+
+  // ---------- Builds: blefe ----------
+  truco_no_escuro: {
+    nome: 'Truco no Escuro',
+    descricao: 'Cantar truco antes de jogar a sua primeira carta e vencer a mão dá Gana ×2.',
+    raridade: 'epico',
+    preco: 13,
+    estilos: ['truco'],
+    pontuar: (p, { mao }) => multiplicar(p, mao.vencedor === 0 && trucoNoEscuro(mao) ? 2 : 1),
+  },
+  conversa_mole: {
+    nome: 'Conversa Mole',
+    descricao: 'Cada vez que o adversário corre do seu truco, +0,8 Gana permanente.',
+    raridade: 'raro',
+    preco: 9,
+    estilos: ['truco'],
+    mostrarEstado: (n) => `+${numero(n * 0.8)}`,
+    pontuar: (p, { mao }, eu) => somarGana(p, arred(crescer(eu, correuDoTruco(mao) ? 1 : 0) * 0.8)),
+  },
+  mascara_de_couro: {
+    nome: 'Máscara de Couro',
+    descricao: 'Se o adversário correu do seu truco e você não tinha manilha nem 3, Gana ×3.',
+    raridade: 'raro',
+    preco: 9,
+    estilos: ['truco'],
+    pontuar: (p, { mao }) => multiplicar(p, correuDoTruco(mao) && mao.cartasIniciais[0].every((c) => !ehManilha(c) && c.numero !== 3) ? 3 : 1),
+  },
+
+  // ---------- Builds: cartas guardadas ----------
+  guampa_lavrada: {
+    nome: 'Guampa Lavrada',
+    descricao: 'Começa em Gana ×1, e cada carta guardada (na mão quando o outro corre) soma 0,02 a esse multiplicador, permanente.',
+    raridade: 'epico',
+    preco: 13,
+    estilos: ['truco'],
+    mostrarEstado: (n) => `×${numero(1 + n * 0.02)}`,
+    pontuar: (p, { mao }, eu) => multiplicar(p, arred(1 + crescer(eu, cartasGuardadas(mao, 0).length) * 0.02)),
+  },
+  surrao_de_couro: {
+    nome: 'Surrão de Couro',
+    descricao: 'Cada carta guardada (na mão quando o outro corre) dá +3 de Lastro permanente.',
+    raridade: 'raro',
+    preco: 9,
+    estilos: ['truco'],
+    mostrarEstado: (n) => `+${n * 3}`,
+    pontuar: (p, { mao }, eu) => somarLastro(p, crescer(eu, cartasGuardadas(mao, 0).length) * 3),
+  },
+
+  // ---------- Builds: miudeza ----------
+  funda_de_couro: {
+    nome: 'Funda de Couro',
+    descricao: 'Cada 4, 5 ou 6 que veio na sua mão dá Gana ×1,5, jogado ou não.',
+    raridade: 'epico',
+    preco: 13,
+    estilos: ['miudeza'],
+    pontuar: (p, { mao }) => multiplicar(p, 1.5 ** mao.cartasIniciais[0].filter(miuda).length),
+  },
+  formigueiro: {
+    nome: 'Formigueiro',
+    descricao: 'Cada 4, 5 ou 6 que você joga dá +0,5 Gana permanente.',
+    raridade: 'raro',
+    preco: 8,
+    estilos: ['miudeza'],
+    mostrarEstado: (n) => `+${numero(n * 0.5)}`,
+    pontuar: (p, { mao }, eu) => somarGana(p, crescer(eu, cartasJogadas(mao).filter(miuda).length) * 0.5),
+  },
+  piquete: {
+    nome: 'Piquete',
+    descricao: 'Dois ou mais 4, 5 e 6 na sua mão dão +5 Gana.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['miudeza'],
+    pontuar: (p, { mao }) => somarGana(p, mao.cartasIniciais[0].filter(miuda).length >= 2 ? 5 : 0),
+  },
+  cria_guaxa: {
+    nome: 'Cria Guaxa',
+    descricao: 'Cada 4, 5 ou 6 guardado (na mão quando o outro corre) dá +20 de Lastro e +2 Gana.',
+    raridade: 'incomum',
+    preco: 6,
+    estilos: ['miudeza'],
+    pontuar: (p, { mao }) => {
+      const n = cartasGuardadas(mao, 0).filter(miuda).length;
+      if (!n) return null;
+      p.lastro += 20 * n;
+      p.gana += 2 * n;
+      return `+${20 * n} Lastro, +${2 * n} Gana`;
+    },
   },
 };
 export const IDS_AMULETOS = Object.keys(AMULETOS) as IdAmuleto[];

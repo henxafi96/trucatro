@@ -706,6 +706,7 @@ export class Corrida {
         trucoCorridoCheio: tem('trucoCorridoCheio') ? 0 : undefined,
       },
       mates: this.matesPorMesa,
+      matesDeVolta: (mao) => amuletos.reduce((s, a) => s + (definicao(a.id).matesDaMao?.(mao) ?? 0), 0),
       aleatorio: this.aleatorio,
       comparar: comparadorComAmuletos(amuletos),
       regrasEnvidoJogador: regrasEnvidoDosAmuletos(amuletos),

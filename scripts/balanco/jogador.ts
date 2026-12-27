@@ -14,22 +14,26 @@ import {
   type IdBenfeitoria,
   type IdCauso,
   type IdChefe,
+  type Mao,
   type Marca,
   type Mesa,
   type OpcoesCorrida,
   TOTAL_PAGOS,
   aleatorioComSemente,
   carta,
+  cartasGuardadas,
   conferirTrilha,
   ehManilha,
   forca,
   miuda,
   naipeNaFrente,
   progressoNovo,
+  envidoTardio,
   noTopoDoNaipe,
   subirUmDegrau,
 } from '../../src/regras';
-import { PERFIS, type PerfilBot, botDaMesa, criarBot } from '../../src/ia/bot';
+import { type Bot, PERFIS, type PerfilBot, botDaMesa, criarBot } from '../../src/ia/bot';
+import { VARIANTES, ofertarNovos } from './novos';
 import { GANHO_FIXO, Juiz, type MaoVista, type Situacao, amostra, forcaDaSituacao, medirPesos, naipePrincipal, subirNivel } from './avaliar';
 
 export type EstiloDeJogo = 'livre' | 'espadao' | 'envido' | 'flor' | 'blefe' | 'miudeza' | 'figuras' | 'parda' | 'marcas' | 'enxuto';
@@ -59,12 +63,43 @@ export interface PrecoTirar {
   alivio?: number;
 }
 
+/**
+ * Com a Sanfona, quando o jogador virtual segura o envido para depois da primeira vaza:
+ * nunca (canta na hora), só sendo pé (o outro já jogou, não pode cantar antes) ou sempre.
+ */
+export type Espera = 'nunca' | 'pe' | 'sempre';
+
+/** Contagem das mãos jogadas com a Sanfona ativa. */
+export interface UsoDaSanfona {
+  maos: number;
+  /** Mãos em que o jogador cantou o envido antes / depois da primeira vaza, e quantos desses venceu. */
+  antes: number;
+  antesVenceu: number;
+  depois: number;
+  depoisVenceu: number;
+  /** Mãos em que ele segurou um envido que cantaria na hora, e no que deu. */
+  adiou: number;
+  adiouCantou: number;
+  /** Perdidas: o outro cantou envido primeiro, saiu flor, ou a mão acabou sem ele ter a janela. */
+  outroCantou: number;
+  flor: number;
+  semJanela: number;
+  /** Teve a janela depois e, vendo as cartas, não quis. */
+  desistiu: number;
+}
+
 export interface OpcoesJogador {
+  /** Padrão: com a Sanfona, sempre segura o envido (o jeito que mais rende o prêmio dela). */
+  espera?: Espera;
   semente: number;
   estilo?: EstiloDeJogo;
   perfil?: Partial<PerfilBot>;
   /** Amuletos dados de graça no começo, sem ocupar vaga (experimento "amuletos"). */
   presente?: IdAmuleto[];
+  /** O Bolicho oferece também os amuletos em estudo (`novos.ts`). */
+  novos?: boolean;
+  /** Para depois deste pago (triagem rápida: o fim da corrida não conta). */
+  ate?: number;
   /** Troca os amuletos que vêm com o baralho de saída; ocupam vaga, como na corrida (experimento "florido"). */
   deSaida?: AmuletoNaCorrida[];
   /** Pila a mais (ou a menos) no começo da corrida. */
@@ -91,6 +126,10 @@ export interface OpcoesJogador {
   vontadeDeTirar?: number;
   /** O adversário não liga para a fama de trucador (experimento "fama"). */
   semFama?: boolean;
+  /** Canta truco em toda mão em que puder, antes de jogar (build de cartas guardadas). */
+  trucaSempre?: boolean;
+  /** Não compra, vende nem troca amuleto: joga a corrida com os de saída (`deSaida`). */
+  travado?: boolean;
   /** Sem o nêmesis no pago 6 (experimento "nemesis"). */
   semNemesis?: boolean;
 }
@@ -105,6 +144,12 @@ export interface MesaJogada {
   tentos: number;
   maior: number;
   venceu: boolean;
+  /** Mãos em que o jogador cantou truco, mãos em que o outro correu do truco e cartas guardadas. */
+  trucou: number;
+  correu: number;
+  guardadas: number;
+  /** Glória de cada mão em que o outro correu do seu truco. */
+  corridas: number[];
   /** Pila depois de receber o prêmio. */
   pila: number;
 }
@@ -130,6 +175,7 @@ export interface CorridaJogada {
   maos: number;
   flores: number;
   maosVencidas: number;
+  sanfona?: UsoDaSanfona;
   /** Cada carta tirada no Bolicho: em que pago, por quanto e com quantas o baralho ficou. */
   tiradas: { pago: number; preco: number; cartas: number }[];
 }
@@ -161,6 +207,9 @@ const MARCA_DO_CAUSO: Partial<Record<IdCauso, Marca>> = {
 
 const multiplica = (id: IdAmuleto) => /Gana ×|×1,05/.test(AMULETOS[id].descricao);
 
+/** Com o Candeeiro, ganhando e com o outro a partir deste número (ele tende a aceitar), vai de falta. */
+const FALTA_A_PARTIR_DE = 27;
+
 export class Jogador {
   c: Corrida;
   readonly rnd: () => number;
@@ -176,12 +225,16 @@ export class Jogador {
   /** Usos que encarecem a próxima carta tirada, quando o preço em teste é o de `tirar`. */
   private usosTirar = 0;
   juiz!: Juiz;
+  private usoSanfona: UsoDaSanfona = { maos: 0, antes: 0, antesVenceu: 0, depois: 0, depoisVenceu: 0, adiou: 0, adiouCantou: 0, outroCantou: 0, flor: 0, semJanela: 0, desistiu: 0 };
+  private adiadas = new WeakSet<Mao>();
+  private comJanela = new WeakSet<Mao>();
 
   /** `corrida`: joga uma corrida já criada (em dupla, a do jogador); sem ela, começa uma nova. */
   constructor(readonly o: OpcoesJogador, corrida?: Corrida) {
     this.rnd = aleatorioComSemente(o.semente);
     this.cabeca = aleatorioComSemente(o.semente ^ 0x5bd1e995);
     this.estilo = o.estilo ?? 'livre';
+    ofertarNovos(!!o.novos);
     this.c = corrida ?? new Corrida(this.rnd, o.baralho, o.corrida);
     this.calarDiario();
     const t = o.tirar;
@@ -266,9 +319,103 @@ export class Jogador {
       p.retruco -= 0.05;
       p.valeQuatro -= 0.05;
     }
+    if (tem('assobio' as IdAmuleto) || tem('mascara_de_couro') || tem('conversa_mole') || tem('riso_frouxo' as IdAmuleto)) p.blefe = Math.max(p.blefe, 0.5);
+    if (tem('truco_no_escuro')) p.truco -= 0.2;
+    if ((['pe_de_meia', 'surrao_de_couro', 'guampa_lavrada', 'cria_guaxa', ...Object.keys(VARIANTES)] as IdAmuleto[]).some(tem)) {
+      p.blefe = Math.max(p.blefe, 0.5);
+      p.truco = Math.min(p.truco, (this.o.casual ? PERFIS.peao : PERFIL_JOGADOR).truco - 0.1);
+    }
     if (tem('cordeona_velha')) p.faltaEnvido -= 0.08;
     if (tem('payada_de_contraponto') || tem('gaita_ponteada') || tem('gaita_de_oito_baixos')) p.envido -= 0.1;
     return p;
+  }
+
+  // ---------- Candeeiro ----------
+
+  /**
+   * O jogador virtual vê o número do adversário (ou que ele tem flor), então sabe quem leva o envido.
+   * Responder: `exato` é o bot do jogo com a conta certa (só usado em envido e flor). Abrir: ganhando, canta;
+   * perdendo, só blefa se o número do outro for baixo; contra flor, não canta.
+   */
+  private botComCandeeiro(bot: Bot, exato: Bot, blefe: number): Bot {
+    return (mao, rnd = this.cabeca, ctx) => {
+      if (!this.c.revelaEnvido || mao.semEnvido) return bot(mao, rnd, ctx);
+      const p = mao.pendente?.tipo;
+      if (p === 'envido' || p === 'flor') return exato(mao, rnd, ctx);
+      const acoes = mao.acoesValidas();
+      const tem = (canto: string) => acoes.some((a) => a.tipo === 'cantar' && a.canto === canto);
+      if (tem('flor') || !tem('envido')) return bot(mao, rnd, ctx);
+      const dele = mao.pontosEnvidoDe(1);
+      const meu = mao.pontosEnvidoDe(0);
+      if (!mao.temFlorDe(1)) {
+        if (meu > dele || (meu === dele && mao.mao === 0)) {
+          return { tipo: 'cantar', canto: dele >= FALTA_A_PARTIR_DE && tem('falta_envido') ? 'falta_envido' : 'envido' };
+        }
+        if (dele <= 23 && rnd() < blefe) return { tipo: 'cantar', canto: 'envido' };
+      }
+      const calada = Object.create(mao) as Mao;
+      calada.acoesValidas = () => acoes.filter((a) => a.tipo !== 'cantar' || !a.canto.includes('envido'));
+      return bot(calada, rnd, ctx);
+    };
+  }
+
+  // ---------- Sanfona ----------
+
+  private sanfonaAtiva(): boolean {
+    return this.c.amuletosAtivos.some((a) => a.id === 'sanfona_encantada');
+  }
+
+  /**
+   * Ensina o jogador virtual a usar a Sanfona sem mexer no bot do jogo. Depois da primeira vaza ele só canta
+   * envido pelo que lê (sem sortear blefe de novo a cada vaza). Para segurar o envido na primeira vaza, pergunta
+   * ao bot o que faria sem poder cantá-lo (nem trucar, para o outro não correr e levar o envido junto).
+   * Se sem o envido ele correria do truco, ou se é a falta para fechar a mesa, canta na hora.
+   */
+  private botComSanfona(na: Bot, depois: Bot): Bot {
+    return (mao, rnd, ctx) => {
+      if (!this.sanfonaAtiva()) return na(mao, rnd, ctx);
+      const acoes = mao.acoesValidas();
+      if (mao.vazas.length > 1) {
+        if (acoes.some((a) => a.tipo === 'cantar' && a.canto === 'envido')) this.comJanela.add(mao);
+        return depois(mao, rnd, ctx);
+      }
+      const acao = na(mao, rnd, ctx);
+      const modo = this.o.espera ?? 'sempre';
+      if (modo === 'nunca' || acao.tipo !== 'cantar' || !acao.canto.includes('envido')) return acao;
+      if (acao.canto === 'falta_envido' && !this.c.revelaEnvido) return acao;
+      if (mao.pendente?.tipo === 'envido' || (modo === 'pe' && mao.vazaAtual.cartas[1] === null)) return acao;
+      const calada = Object.create(mao) as Mao;
+      calada.acoesValidas = () => acoes.filter((a) => a.tipo !== 'cantar' || a.canto.includes('flor'));
+      const outra = na(calada, rnd, ctx);
+      if (outra.tipo === 'nao_quero') return acao;
+      this.adiadas.add(mao);
+      return outra;
+    };
+  }
+
+  private contarSanfona(mao: Mao): void {
+    if (!this.sanfonaAtiva()) return;
+    const u = this.usoSanfona;
+    u.maos++;
+    const cantos = mao.eventos.filter((e) => e.tipo === 'cantou');
+    const meu = cantos.some((e) => e.canto.includes('envido') && e.jogador === 0);
+    const tarde = envidoTardio(mao);
+    const venceu = Number(mao.cantosVencidos.some((c) => c.jogador === 0 && c.canto.includes('envido')));
+    if (meu && tarde) {
+      u.depois++;
+      u.depoisVenceu += venceu;
+    } else if (meu) {
+      u.antes++;
+      u.antesVenceu += venceu;
+    }
+    if (!this.adiadas.has(mao)) return;
+    u.adiou++;
+    const primeiro = cantos.find((e) => e.canto.includes('envido'));
+    if (cantos.some((e) => e.canto.includes('flor'))) u.flor++;
+    else if (meu && tarde) u.adiouCantou++;
+    else if (primeiro && primeiro.jogador === 1) u.outroCantou++;
+    else if (!this.comJanela.has(mao)) u.semJanela++;
+    else u.desistiu++;
   }
 
   /** Antes de sentar: multiplicadores no fim e, contra o Domador, o amuleto que menos importa à esquerda. */
@@ -286,8 +433,15 @@ export class Jogador {
     const mesa = c.iniciarMesa();
     const fator = o.metas?.[c.pago - 1];
     if (fator) (mesa as { metaGloria: number }).metaGloria = Math.round(mesa.metaGloria * fator);
-    const espia = c.revelaCarta || c.revelaEnvido ? 0.35 : 0;
-    const eu = criarBot(this.perfil(), { espiada: espia });
+    // O Candeeiro mostra só o número (usado em botComCandeeiro): não espia carta.
+    const espia = c.revelaCarta ? 0.35 : 0;
+    const perfil = this.perfil();
+    // Com o Candeeiro, o envido e a flor são decididos sabendo os pontos do outro.
+    const exato = criarBot(perfil, { espiada: 1 });
+    const eu = this.botComSanfona(
+      this.botComCandeeiro(criarBot(perfil, { espiada: espia }), exato, perfil.blefeEnvido),
+      this.botComCandeeiro(criarBot({ ...perfil, blefeEnvido: 0 }, { espiada: espia }), exato, 0),
+    );
     const ele = botDaMesa(c.tipoMesa, c.chefeAtual, c.adversarioMedroso);
     const antes = { pago: c.pago, mesa: c.mesaIndice, chefe: c.chefeAtual, meta: mesa.metaGloria };
     let maior = 0;
@@ -301,7 +455,16 @@ export class Jogador {
           // Sendo pé, a pessoa toma mate depois de ver a primeira carta do outro.
           if (!preparou) this.prepararMao(mesa);
           preparou = true;
-          mao.aplicar(eu(mao, this.cabeca, { tentosFaltando: 0, progressoDoJogador: 0 }));
+          // Noiva da Serra com duas cartas iguais (baralhos Miúdo e Florido) pode não deixar carta jogável.
+          const acoes = mao.acoesValidas();
+          if (!mao.pendente && !acoes.some((x) => x.tipo === 'jogar')) mao.aplicar({ tipo: 'ir_ao_baralho' });
+          else {
+            let acao = eu(mao, this.cabeca, { tentosFaltando: 0, progressoDoJogador: 0 });
+            if (o.trucaSempre && acao.tipo === 'jogar' && !mao.pendente && acoes.some((x) => x.tipo === 'cantar' && x.canto === 'truco')) {
+              acao = { tipo: 'cantar', canto: 'truco' };
+            }
+            mao.aplicar(acao);
+          }
         } else {
           mao.aplicar(
             ele(mao, this.rnd, {
@@ -314,6 +477,7 @@ export class Jogador {
           );
         }
       }
+      this.contarSanfona(mao);
       this.vistas.push({
         mao, indiceMao: mesa.historico.length, matesRestantes: mesa.mates, matesPorMesa: mesa.matesPorMesa,
         tentosAdversario: mesa.tentosAdversario, anteriores: mesa.historico.map((h) => h.mao),
@@ -321,7 +485,14 @@ export class Jogador {
       maior = Math.max(maior, mesa.encerrarMao().gloria);
     }
     c.concluirMesa();
+    const maosDaMesa = mesa.historico.map((h) => h.mao);
     this.mesas.push({
+      trucou: maosDaMesa.filter((m) => m.eventos.some((e) => e.tipo === 'cantou' && e.jogador === 0 && e.canto === 'truco')).length,
+      correu: maosDaMesa.filter((m) => m.eventos.some((e) => e.tipo === 'pontos' && e.jogador === 0 && e.motivo === 'truco_nao_querido')).length,
+      corridas: mesa.historico
+        .filter((h) => h.mao.eventos.some((e) => e.tipo === 'pontos' && e.jogador === 0 && e.motivo === 'truco_nao_querido'))
+        .map((h) => h.gloria.gloria),
+      guardadas: maosDaMesa.reduce((s, m) => s + cartasGuardadas(m, 0).length, 0),
       ...antes, gloria: mesa.gloria, maos: mesa.historico.length, tentos: mesa.tentosAdversario, maior,
       venceu: mesa.resultado === 'vitoria', pila: c.pila,
     });
@@ -498,7 +669,7 @@ export class Jogador {
       const antes = forcaDaSituacao(this.situacao(), amostra(this.vistas));
       const media = this.valorMedio();
       const notas = m.opcoes.map((e, i) => {
-        if (!c.podeEscolherDaMala(i)) return -1;
+        if (!c.podeEscolherDaMala(i) || (this.o.travado && e.tipo === 'amuleto')) return -1;
         if (e.tipo === 'causo') return this.valorCauso(e.id);
         if (e.tipo === 'benzedura') return this.ganhoBenzedura(e.alvo, antes);
         if (e.tipo === 'amuleto') return this.ganhoAmuletos([...c.amuletos, { id: e.id }], antes) + this.bonus(e.id);
@@ -577,6 +748,7 @@ export class Jogador {
       c.oferta.forEach((item, i) => {
         if (item.vendido || item.preco > c.pila) return;
         if (item.tipo === 'amuleto') {
+          if (this.o.travado) return;
           const novo: AmuletoNaCorrida = item.acabamento ? { id: item.id, acabamento: item.acabamento } : { id: item.id };
           const ganho = this.ganhoAmuletos([...c.amuletos, novo], antes) + this.bonus(item.id);
           if (c.podeComprar(i)) propor(ganho, item.preco, () => (c.comprar(i), this.comprados.push(item.id)));
@@ -603,7 +775,7 @@ export class Jogador {
         } else if (!c.podeComprar(i)) return;
         else if (item.tipo === 'benzedura') propor(this.ganhoBenzedura(item.alvo, antes), item.preco, () => c.comprar(i));
         else if (item.tipo === 'causo') propor(this.valorCauso(item.id), item.preco, () => c.comprar(i), 0.01);
-        else {
+        else if (!this.o.travado || item.mala !== 'amuletos') {
           const v = { amuletos: c.vagasUsadas < c.maxAmuletos ? 0.25 : 0, benzeduras: 0.08, causos: 0.08, cartas: this.estilo === 'enxuto' ? 0 : 0.05 }[item.mala];
           propor(v, item.preco, () => c.comprar(i), 0.01);
         }
@@ -664,7 +836,7 @@ export class Jogador {
   jogar(antesDaMesa?: (jogador: Jogador) => void): CorridaJogada {
     const c = this.c;
     const pula = this.o.pula ?? 'nunca';
-    while (c.fase !== 'vitoria' && c.fase !== 'derrota') {
+    while (c.fase !== 'vitoria' && c.fase !== 'derrota' && c.pago <= (this.o.ate ?? TOTAL_PAGOS)) {
       if (this.o.semNemesis) c.nemesis = null;
       if (c.fase === 'mesa') {
         const quer = c.mesaIndice === 0 ? pula === 'peao' || pula === 'ambos' : c.mesaIndice === 1 && (pula === 'capataz' || pula === 'ambos');
@@ -714,6 +886,7 @@ export class Jogador {
       maos: this.vistas.length,
       flores: this.vistas.filter((v) => v.mao.temFlorDe(0)).length,
       tiradas: this.tiradas,
+      sanfona: this.usoSanfona,
       maosVencidas: this.vistas.filter((v) => v.mao.vencedor === 0).length,
     };
   }

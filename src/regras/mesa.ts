@@ -40,6 +40,8 @@ export interface OpcoesMesa {
   mateDoNaipe?: boolean;
   /** Regras extras da mão vindas de amuletos. */
   extrasMao?: Pick<OpcoesMao, 'semEnvidoPara' | 'envidoQualquerVaza' | 'primeiroSempre' | 'saci' | 'trucoCorridoCheio'>;
+  /** Mates que voltam ao fim da mão, sem passar do total da mesa (Cuia Cheia). */
+  matesDeVolta?: (mao: LeituraDaMao) => number;
   /** Tentos com que o adversário começa (Tropeiro). */
   tentosIniciaisAdversario?: number;
   /** Regras de envido e flor do jogador (amuletos). */
@@ -391,6 +393,12 @@ export class Mesa {
     return entra;
   }
 
+  /** Devolve os mates que os amuletos dão por esta mão, até o total da mesa (depois de ela pontuar). */
+  protected devolverMates(mao: LeituraDaMao): void {
+    const voltam = this.opcoes.matesDeVolta?.(mao) ?? 0;
+    if (voltam) this.mates = Math.max(this.mates, Math.min(this.matesPorMesa, this.mates + voltam));
+  }
+
   /** Fecha a mão: converte os tentos do jogador em Glória e soma os do adversário. */
   encerrarMao(): ResumoGloria {
     const mao = this._maoAtual;
@@ -410,6 +418,7 @@ export class Mesa {
     this.gloria += resumo.gloria;
     if (resumo.montes) this.montes = resumo.montes.depois;
     this.tentosAdversario += this.tentosAdversarioDaMao(mao);
+    this.devolverMates(mao);
     this.historico.push({ mao, gloria: resumo });
     this._maoAtual = null;
     return resumo;

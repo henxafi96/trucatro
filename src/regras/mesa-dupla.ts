@@ -123,6 +123,7 @@ export class LugarNaDupla extends Mesa {
       : base;
   }
   guardarMao(gloria: ResumoGloria, total: number, tentosAdversario: number): void {
+    this.devolverMates(this.maoAtual!);
     this.historico.push({ mao: this.maoAtual!, gloria });
     this._maoAtual = null;
     this.gloria = total;
