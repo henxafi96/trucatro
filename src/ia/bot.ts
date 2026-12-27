@@ -1,7 +1,7 @@
 import type { Aleatorio, Carta } from '../regras/cartas';
 import type { IdChefe } from '../regras/chefes';
 import type { TipoMesa } from '../regras/corrida';
-import { type Acao, type Canto, type Jogador, type Mao, chaveAcao, outro } from '../regras';
+import { type Acao, type Canto, FAMA_MAXIMA, type Jogador, type Mao, chaveAcao, outro } from '../regras';
 import {
   type Mundo,
   cartaNaMesa,
@@ -28,10 +28,30 @@ export interface ContextoBot {
   progressoDoJogador?: number;
   /** Raiva do bot nesta mesa (0 a `RAIVA_MAXIMA`): quanto mais correu dos seus cantos, mais aceita. */
   raiva?: number;
+  /** Fama de trucador do jogador (0 a `FAMA_MAXIMA`): o bot acredita menos nos trucos dele, paga mais para ver e retruca mais. */
+  fama?: number;
 }
 
 /** Quanto cada nível de raiva baixa a chance que o bot exige para querer envido, flor e truco. */
 export const RAIVA_POR_NIVEL = 0.08;
+
+/** Com a fama no máximo, quanto cai a chance que o bot exige para aceitar o truco e para retrucar... */
+const FAMA_ACEITA = 0.1;
+const FAMA_RETRUCA = 0.06;
+/** ...e quanto do que ele ainda acreditava nos seus cantos se perde. */
+const FAMA_DESCONFIA = 0.5;
+
+/** O perfil do bot contra quem tem fama de trucador. */
+function comFama(p: PerfilBot, nivel: number): PerfilBot {
+  if (!nivel) return p;
+  const f = nivel / FAMA_MAXIMA;
+  return {
+    ...p,
+    desconfianca: p.desconfianca + (1 - p.desconfianca) * FAMA_DESCONFIA * f,
+    aceita: p.aceita - FAMA_ACEITA * f,
+    retruco: p.retruco - FAMA_RETRUCA * f,
+  };
+}
 
 /**
  * Personalidade de um bot. As chances são de 0 a 1 e vêm da "leitura": o bot imagina
@@ -170,8 +190,9 @@ const LEITURA_ENVIDO = 80;
 export type Bot = (mao: Mao, aleatorio?: Aleatorio, contexto?: ContextoBot) => Acao;
 
 /** Cria um bot com a personalidade dada. Ele só olha as próprias cartas e o que já está na mesa. */
-export function criarBot(perfil: PerfilBot, opcoes: OpcoesBot = {}): Bot {
+export function criarBot(base: PerfilBot, opcoes: OpcoesBot = {}): Bot {
   return (mao: Mao, aleatorio: Aleatorio = Math.random, contexto: ContextoBot = {}): Acao => {
+    const perfil = comFama(base, contexto.fama ?? 0);
     const eu = mao.quemDecide;
     const acoes = mao.acoesValidas();
     const tem = (canto: Canto) => acoes.some((x) => chaveAcao(x) === `cantar:${canto}`);

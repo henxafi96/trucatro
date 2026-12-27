@@ -14,6 +14,7 @@
 //   geadas     cada Geada, com jogador bom e casual
 //   trilha     quem está começando (tudo trancado) e quem abriu tudo
 //   blefe      quem joga normal e quem truca quase toda mão, para ver se blefar sempre não vira a melhor jogada
+//   fama       quem joga normal e quem truca sempre, e cinco estilos, com e sem a fama de trucador
 //   metas      metas de Glória maiores (ex.: ×1,25 em tudo ou só no fim)
 
 import { writeFileSync } from 'node:fs';
@@ -96,6 +97,16 @@ const EXPERIMENTOS: Record<string, () => Grupos> = {
         return [[`${nome} normal`, { casual }], [`${nome} truca sempre`, { casual, perfil: { blefe: 1, blefeEnvido: 0.5 } }]];
       }),
     ),
+  fama: () => {
+    const quem: Grupos = {
+      bom: {},
+      'bom truca sempre': { perfil: { truco: 0 } },
+      casual: { casual: true },
+      'casual truca sempre': { casual: true, perfil: { truco: 0 } },
+      ...Object.fromEntries((['espadao', 'envido', 'flor', 'blefe', 'miudeza'] as const).map((estilo) => [estilo, { estilo }])),
+    };
+    return Object.fromEntries(Object.entries(quem).flatMap(([nome, o]) => [[`${nome} sem fama`, { ...o, semFama: true }], [`${nome} com fama`, o]]));
+  },
   metas: () => ({
     hoje: {},
     'x1,25 em tudo': { metas: [1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25] },

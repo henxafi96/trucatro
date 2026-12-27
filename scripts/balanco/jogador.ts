@@ -91,6 +91,8 @@ export interface OpcoesJogador {
   tirar?: PrecoTirar;
   /** Quanto o estilo enxuto valoriza cada carta tirada. */
   vontadeDeTirar?: number;
+  /** O adversário não liga para a fama de trucador (experimento "fama"). */
+  semFama?: boolean;
 }
 
 export interface MesaJogada {
@@ -305,6 +307,7 @@ export class Jogador {
               tentosFaltando: mesa.alvoAdversario - mesa.tentosAdversarioAoVivo,
               progressoDoJogador: mesa.gloria / mesa.metaGloria,
               raiva: mesa.raiva,
+              fama: this.o.semFama ? 0 : mesa.fama,
             }),
           );
         }

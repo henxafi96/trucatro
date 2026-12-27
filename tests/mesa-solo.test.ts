@@ -31,7 +31,7 @@ function retrato(m: MesaSolo) {
   return JSON.parse(
     JSON.stringify({
       corrida: corrida.paraDados(),
-      placar: [mesa.gloria, mesa.tentosAdversario, mesa.tentosAdversarioAoVivo, mesa.mates, mesa.trocasGratis, mesa.raiva, mesa.avisoDaMao, mesa.resultado],
+      placar: [mesa.gloria, mesa.tentosAdversario, mesa.tentosAdversarioAoVivo, mesa.mates, mesa.trocasGratis, mesa.raiva, mesa.fama, mesa.avisoDaMao, mesa.resultado],
       maos: mesa.historico.map((h) => h.gloria),
       mao: mao && {
         cartas: [mao.cartasNaMao(0), mao.cartasNaMao(1), mao.cartasIniciais],
@@ -52,7 +52,7 @@ function passo(m: MesaSolo, rnd: () => number) {
   const mao = mesa.maoAtual;
   if (!mao) return void m.darCartas();
   if (mao.terminada) return void m.encerrarMao();
-  if (mao.quemDecide === 1) return m.aplicar(botDaMesa(corrida.tipoMesa, corrida.chefeAtual, corrida.adversarioMedroso)(m.mao, m.sorteioDoBot(), { raiva: mesa.raiva }));
+  if (mao.quemDecide === 1) return m.aplicar(botDaMesa(corrida.tipoMesa, corrida.chefeAtual, corrida.adversarioMedroso)(m.mao, m.sorteioDoBot(), { raiva: mesa.raiva, fama: mesa.fama }));
   for (let i = 0; i < corrida.causos.length; i++) {
     for (const ks of [[], [0], [1, 0], [2, 0, 1]]) {
       if (rnd() < 0.4 && corrida.podeUsarCauso(i, ks)) return void m.usarCauso(i, ks);

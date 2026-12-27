@@ -413,6 +413,9 @@ export class CenaAula extends CenaMesa {
     return super.atalhosDaMesa().slice(0, 1);
   }
   protected override desenharRaiva() {}
+  protected override get fama(): number {
+    return 0;
+  }
   /** O mate é do modo roguelike: no curso de truco ele não aparece. */
   protected override ajustarBotoes(botoes: BotaoMesa[]): BotaoMesa[] {
     return this.deTruco ? botoes.filter((b) => !b.rotulo.startsWith('Mate')) : botoes;
