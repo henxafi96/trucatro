@@ -67,6 +67,12 @@ export interface OpcoesJogador {
   perfil?: Partial<PerfilBot>;
   /** Amuletos dados de graça no começo, sem ocupar vaga (experimento "amuletos"). */
   presente?: IdAmuleto[];
+  /** Troca os amuletos que vêm com o baralho de saída; ocupam vaga, como na corrida (experimento "florido"). */
+  deSaida?: AmuletoNaCorrida[];
+  /** Pila a mais (ou a menos) no começo da corrida. */
+  pilaDeSaida?: number;
+  /** Cartas que saem do baralho de saída, como '1-paus' (uma cópia por vez). */
+  semCartas?: string[];
   /** Pula Peões e Capatazes: nunca, só Peão, só Capataz ou os dois. */
   pula?: 'nunca' | 'peao' | 'capataz' | 'ambos';
   /** Não compra nada no Bolicho. */
@@ -181,6 +187,12 @@ export class Jogador {
       Object.defineProperty(c, 'precoTirarCarta', {
         get: () => (c.benfeitorias.includes('ferreiro_da_casa') ? t.base : Math.min(t.teto ?? Infinity, t.base + t.sobe * this.usosTirar)),
       });
+    }
+    if (o.deSaida) this.c.amuletos = o.deSaida.map((a) => ({ ...a }));
+    this.c.pila += o.pilaDeSaida ?? 0;
+    for (const x of o.semCartas ?? []) {
+      const i = this.c.baralho.findIndex((c) => `${c.numero}-${c.naipe}` === x);
+      if (i >= 0) this.c.baralho.splice(i, 1);
     }
     for (const id of o.presente ?? []) this.c.amuletos.push({ id, acabamento: 'assombrado' });
     this.julgar();
