@@ -259,7 +259,6 @@ export class Juiz {
         l += 25;
         g += 1;
       }
-      if (miuda(c) && this.tem('funda' as IdAmuleto)) x += 0.8;
       if (miuda(c) && this.tem('formigueiro' as IdAmuleto)) g += 0.5;
       if (figura(c) && (this.tem('corte_pequena') || this.tem('pala_de_la'))) l += 9;
       if (c.naipe === 'paus' && this.tem('fumo_de_corda')) l += 10;
@@ -270,10 +269,10 @@ export class Juiz {
     }
     if (this.tem('facao_de_prata') && cartas.every((c) => forca(c) <= 7)) v += chance;
     if (this.tem('bandeira_farroupilha') && cartas.every((c) => c.naipe === cartas[0]!.naipe)) v += 2 * chance;
-    if (canto < 0 && this.tem('coroa_de_flores' as IdAmuleto)) v += 0.8 * chance;
+    if (canto < 0 && this.tem('coroa_de_flores' as IdAmuleto)) v += chance;
     if (canto < 0 && this.tem('ramo_de_arruda' as IdAmuleto)) v += (2 * cartas.filter(figura).length) / p.gana;
-    if (this.tem('piquete' as IdAmuleto) && cartas.filter(miuda).length >= 2) v += 2 / p.gana;
-    if (this.tem('escadinha' as IdAmuleto) && cartas.every(miuda)) v += 2 * chance;
+    // Funda, Piquete e Tropa Miúda ficam fora daqui de propósito: correndo atrás das miúdas por causa deles,
+    // o jogador virtual perdia mais mãos (e corridas) do que sem o amuleto. Ele fica só com o gosto da build.
     return v + this.gosto(cartas);
   }
 

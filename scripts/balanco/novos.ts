@@ -62,8 +62,8 @@ export const NOVOS: Record<string, AmuletoEmEstudo> = {
   },
   caderneta: {
     nome: 'Caderneta de Versos', raridade: 'raro', preco: 8, estilos: ['envido'],
-    descricao: 'Cada envido que você vence dá +0,3 Gana permanente.',
-    pontuar: gana((_, { mao }, eu) => { eu.estado = (eu.estado ?? 0) + (envidoVencido(mao, 0) ? 1 : 0); return eu.estado * 0.3; }),
+    descricao: 'Cada envido que você vence dá +0,8 Gana permanente.',
+    pontuar: gana((_, { mao }, eu) => { eu.estado = (eu.estado ?? 0) + (envidoVencido(mao, 0) ? 1 : 0); return (eu.estado * 4) / 5; }),
   },
   cuia_cheia: {
     nome: 'Cuia Cheia', raridade: 'raro', preco: 8, estilos: ['envido'],
@@ -93,8 +93,8 @@ export const NOVOS: Record<string, AmuletoEmEstudo> = {
   },
   coroa_de_flores: {
     nome: 'Coroa de Flores', raridade: 'epico', preco: 13, estilos: ['flor'],
-    descricao: 'Na mão em que você tem flor, cada vaza que você vence dá Gana ×2.',
-    pontuar: vezes((_, { mao }) => (mao.temFlorDe(0) ? 2 ** venceuVaza(mao).length : 1)),
+    descricao: 'Na mão em que você tem flor, Gana ×2.',
+    pontuar: vezes((_, { mao }) => (mao.temFlorDe(0) ? 2 : 1)),
   },
   // ---------- Blefe ----------
   assobio: {
@@ -109,13 +109,13 @@ export const NOVOS: Record<string, AmuletoEmEstudo> = {
   },
   mascara: {
     nome: 'Máscara de Couro', raridade: 'raro', preco: 9, estilos: ['truco'],
-    descricao: 'O adversário correu do seu truco e as suas 3 cartas eram rei ou menores: Gana ×3.',
-    pontuar: vezes((_, { mao }) => (correuDoTruco(mao) && mao.cartasIniciais[0].every((c) => forca(c) <= 7) ? 3 : 1)),
+    descricao: 'O adversário correu do seu truco e você não tinha manilha nem 3: Gana ×3.',
+    pontuar: vezes((_, { mao }) => (correuDoTruco(mao) && mao.cartasIniciais[0].every((c) => forca(c) <= 9) ? 3 : 1)),
   },
   fama: {
     nome: 'Fama de Mentiroso', raridade: 'raro', preco: 9, estilos: ['truco'],
-    descricao: 'Cada vez que o adversário corre do seu truco, +0,3 Gana permanente.',
-    pontuar: gana((_, { mao }, eu) => { eu.estado = (eu.estado ?? 0) + correuDoTruco(mao); return eu.estado * 0.3; }),
+    descricao: 'Cada vez que o adversário corre do seu truco, +0,8 Gana permanente.',
+    pontuar: gana((_, { mao }, eu) => { eu.estado = (eu.estado ?? 0) + correuDoTruco(mao); return (eu.estado * 4) / 5; }),
   },
   truco_no_escuro: {
     nome: 'Truco no Escuro', raridade: 'epico', preco: 13, estilos: ['truco'],
@@ -130,13 +130,13 @@ export const NOVOS: Record<string, AmuletoEmEstudo> = {
   },
   piquete: {
     nome: 'Piquete', raridade: 'incomum', preco: 6, estilos: ['miudeza'],
-    descricao: '+2 Gana quando você tem dois ou mais 4, 5 e 6 na mão.',
-    pontuar: gana((_, { mao }) => (mao.cartasIniciais[0].filter(miuda).length >= 2 ? 2 : 0)),
+    descricao: '+5 Gana quando você tem dois ou mais 4, 5 e 6 na mão.',
+    pontuar: gana((_, { mao }) => (mao.cartasIniciais[0].filter(miuda).length >= 2 ? 5 : 0)),
   },
   formigueiro: {
     nome: 'Formigueiro', raridade: 'raro', preco: 8, estilos: ['miudeza'],
-    descricao: 'Cada 4, 5 ou 6 que você joga dá +0,2 Gana permanente.',
-    pontuar: gana((_, { mao }, eu) => { eu.estado = (eu.estado ?? 0) + jogadas(mao).filter(miuda).length; return eu.estado / 5; }),
+    descricao: 'Cada 4, 5 ou 6 que você joga dá +0,5 Gana permanente.',
+    pontuar: gana((_, { mao }, eu) => { eu.estado = (eu.estado ?? 0) + jogadas(mao).filter(miuda).length; return eu.estado / 2; }),
   },
   escadinha: {
     nome: 'Tropa Miúda', raridade: 'raro', preco: 8, estilos: ['miudeza'],
@@ -145,8 +145,8 @@ export const NOVOS: Record<string, AmuletoEmEstudo> = {
   },
   funda: {
     nome: 'Funda de Couro', raridade: 'epico', preco: 13, estilos: ['miudeza'],
-    descricao: 'Cada 4, 5 ou 6 que você joga dá Gana ×1,5, vencendo a mão ou não.',
-    pontuar: vezes((_, { mao }) => 1.5 ** jogadas(mao).filter(miuda).length),
+    descricao: 'Cada 4, 5 ou 6 na sua mão dá Gana ×1,5, jogado ou não.',
+    pontuar: vezes((_, { mao }) => 1.5 ** mao.cartasIniciais[0].filter(miuda).length),
   },
 };
 export const IDS_NOVOS = Object.keys(NOVOS) as IdAmuleto[];
