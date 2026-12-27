@@ -1,7 +1,7 @@
 import type { Aleatorio, Carta } from '../regras/cartas';
 import type { IdChefe } from '../regras/chefes';
 import type { TipoMesa } from '../regras/corrida';
-import { type Acao, type Canto, type Jogador, type Mao, chaveAcao, outro } from '../regras';
+import { PARAMS_TESTE, type Acao, type Canto, type Jogador, type Mao, chaveAcao, outro } from '../regras';
 import {
   type Mundo,
   cartaNaMesa,
@@ -298,6 +298,8 @@ function horaDeBlefar(mao: Mao, eu: Jogador): number {
 
 /** Escolhe a carta que dá mais chance de vencer a mão; no empate, guarda as fortes e joga a mais fraca. */
 function escolherCarta(mao: Mao, eu: Jogador, perfil: PerfilBot, imaginar: () => Mundo[], aleatorio: Aleatorio): Acao {
+  const obrigada = mao.obrigadaDe(eu);
+  if (obrigada) return { tipo: 'jogar', carta: obrigada };
   if (aleatorio() < perfil.distracao) return { tipo: 'jogar', carta: cartaNoAutomatico(mao, eu) };
   const opcoes = chancePorCarta(mao, eu, imaginar());
   const melhor = Math.max(...opcoes.map((o) => o.chance));
@@ -323,12 +325,14 @@ export const botPatrao = criarBot(PERFIS.patrao);
 
 /** Quanto o Rebenque aumenta a chance que o bot exige para aceitar o seu truco. */
 export const MEDO_DO_REBENQUE = 0.12;
+/** Quanto a Canha Braba baixa essa chance. */
+export const OUSADIA_DA_CANHA = 0.15;
 
 /**
  * Personalidade dos adversários de uma mesa: vem do tipo de mesa e, na do Patrão, do chefe.
  * `medroso` (Rebenque) faz o bot exigir mais para aceitar o truco.
  */
-export function perfilDaMesa(tipo: TipoMesa, chefe: IdChefe | null, medroso = false): { perfil: PerfilBot; espiada?: number } {
+export function perfilDaMesa(tipo: TipoMesa, chefe: IdChefe | null, medroso = false, ousado = false): { perfil: PerfilBot; espiada?: number } {
   const doChefe: Partial<Record<IdChefe, PerfilBot>> = {
     charlatao: CHARLATAO,
     comadre: COMADRE,
@@ -336,12 +340,12 @@ export function perfilDaMesa(tipo: TipoMesa, chefe: IdChefe | null, medroso = fa
     bolicheiro: BOLICHEIRO,
   };
   const base = (chefe && doChefe[chefe]) || PERFIS[tipo];
-  const perfil = medroso ? { ...base, aceita: base.aceita + MEDO_DO_REBENQUE } : base;
+  const perfil = { ...base, aceita: base.aceita + (medroso ? MEDO_DO_REBENQUE : 0) - (ousado ? (PARAMS_TESTE.ousadia ?? OUSADIA_DA_CANHA) : 0) };
   return chefe === 'comadre' ? { perfil, espiada: ESPIADA_DA_COMADRE } : { perfil };
 }
 
 /** Bot da mesa de 1 contra 1. */
-export function botDaMesa(tipo: TipoMesa, chefe: IdChefe | null, medroso = false): Bot {
-  const { perfil, espiada } = perfilDaMesa(tipo, chefe, medroso);
+export function botDaMesa(tipo: TipoMesa, chefe: IdChefe | null, medroso = false, ousado = false): Bot {
+  const { perfil, espiada } = perfilDaMesa(tipo, chefe, medroso, ousado);
   return criarBot(perfil, { espiada });
 }

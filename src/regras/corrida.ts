@@ -42,7 +42,7 @@ import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDispon
 import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, florVencida } from './gloria';
 import { type Jogador, type LeituraDaMao, cartaQueVenceuAMao, vazaQueVenceuAMao } from './mao';
 import { type Assento, type EventoDupla, VistaDaDupla } from './mao-dupla';
-import { Mesa, type OpcoesMesa } from './mesa';
+import { type AjusteDaMao, Mesa, type OpcoesMesa } from './mesa';
 import type { DadosMesaSolo } from './mesa-solo';
 import { estatisticasBaralho } from './baralho';
 import { BARALHOS, type IdBaralho } from './baralhos';
@@ -464,12 +464,22 @@ export class Corrida {
   get mesa(): Mesa | null {
     return this._mesa;
   }
+  get anulaChefe(): boolean {
+    return this.amuletos.some((a) => definicao(a.id).anulaChefe);
+  }
+  /** O chefe da mesa, se a regra dele vale (Cruz Missioneira). */
+  get chefeDaRegra(): IdChefe | null {
+    return this.anulaChefe ? null : this.chefeAtual;
+  }
+  get adversarioOusado(): boolean {
+    return this.amuletosAtivos.some((a) => definicao(a.id).adversarioOusado);
+  }
   /** Amuletos que funcionam agora (o Domador desliga o da esquerda). */
   get amuletosAtivos(): AmuletoNaCorrida[] {
-    return this.chefeAtual === 'domador' ? this.amuletos.slice(1) : this.amuletos;
+    return this.chefeAtual === 'domador' && !this.anulaChefe ? this.amuletos.slice(1) : this.amuletos;
   }
   get matesPorMesa(): number {
-    if (this.chefeAtual === 'posteiro') return 1;
+    if (this.chefeDaRegra === 'posteiro') return 1;
     const benf = (this.tem('acude') ? 2 : this.tem('poco_dagua') ? 1 : 0) - this.matesPerdidos;
     return Math.max(0, 3 + benf - this.regraGeada.menosMates) + this.amuletosAtivos.reduce((s, a) => s + (definicao(a.id).matesExtras ?? 0), 0);
   }
@@ -482,7 +492,7 @@ export class Corrida {
   }
   /** Teiniaguá: as cartas do jogador mostram só o naipe. */
   get escondeCartas(): boolean {
-    return this.chefeAtual === 'teiniagua';
+    return this.chefeDaRegra === 'teiniagua';
   }
   get custoTroca(): number {
     if (this.tem('compadre_mascate') && this.trocasNoBolicho === 0) return 0;
@@ -575,7 +585,8 @@ export class Corrida {
     this.pilaDeMarcas = 0;
     this.multas = 0;
     this.maiorMaoDaMesa = 0;
-    const chefe = this.chefeAtual;
+    const chefe = this.chefeDaRegra;
+    let guardada: Carta | null = null;
     const amuletos = this.amuletosAtivos;
     const tentosAdv = amuletos.map((a) => definicao(a.id).tentosAdversario).filter((f) => !!f);
     const forcaDe = forcaComAmuletos(amuletos);
@@ -604,7 +615,20 @@ export class Corrida {
         primeiroSempre: tem('adversarioPrimeiro') ? 1 : undefined,
         saci: tem('saci') ? 0 : undefined,
         trucoCorridoCheio: tem('trucoCorridoCheio') ? 0 : undefined,
+        abreComAFraca: tem('adversarioAbreFraco') ? 1 : undefined,
+        semTrucoPara: tem('adversarioSemTruco') ? 1 : undefined,
+        sempreComAPalavra: tem('sempreComAPalavra') ? 0 : undefined,
       },
+      sempreMao: tem('sempreMao'),
+      cartaGuardada: tem('guardaCarta') ? () => guardada : undefined,
+      salvar: tem('salvaMesa')
+        ? (alvo) => {
+            const k = this.amuletos.findIndex((a) => definicao(a.id).salvaMesa);
+            if (k < 0) return null;
+            this.amuletos.splice(k, 1);
+            return Math.floor(alvo / 2);
+          }
+        : undefined,
       mates: this.matesPorMesa,
       aleatorio: this.aleatorio,
       comparar: comparadorComAmuletos(amuletos),
@@ -613,6 +637,7 @@ export class Corrida {
       tentosAdversarioDaMao: (mao, anteriores, tentos = mao.pontos[1]) => tentosAdv.reduce((t, f) => f!(mao, t, anteriores), tentos),
       pontuar: (base, ctx) => {
         for (const a of amuletos) this.pilaDeAmuletos += definicao(a.id).pilaPorMao?.(ctx.mao) ?? 0;
+        guardada = [...ctx.mao.cartasNaMao(0)].sort((a, b) => forcaDe(b) - forcaDe(a))[0] ?? null;
         const venceu = ctx.mao.vazas.filter((v) => v.vencedor === 0 && v.cartas[0]).map((v) => v.cartas[0]!);
         this.vazasMiudas += venceu.filter(miuda).length;
         let ajustada = base;
@@ -771,6 +796,17 @@ export class Corrida {
         };
         break;
     }
+    const aoDar = amuletos.map((a) => definicao(a.id).aoDarCartas).filter((f) => !!f);
+    const lua = tem('luaCheia');
+    if (aoDar.length || lua) {
+      const doChefe = opcoes.aoDarCartas;
+      opcoes.aoDarCartas = (ctx) => {
+        let ajuste: AjusteDaMao = doChefe?.(ctx) ?? {};
+        for (const f of aoDar) ajuste = { ...ajuste, ...f!(ctx, () => this.aleatorio()) };
+        if (lua && ctx.indiceMao === 0) ajuste.comparar = (a, b) => compararCartas(a, b, (c) => 15 - forcaDe(c));
+        return ajuste;
+      };
+    }
     if (this.regraGeada.menosTentos) opcoes.alvoAdversario = (opcoes.alvoAdversario ?? 12) - this.regraGeada.menosTentos;
     const alvoExtra = amuletos.reduce((s, a) => s + (definicao(a.id).alvoExtra ?? 0), 0);
     if (alvoExtra) {
@@ -881,7 +917,7 @@ export class Corrida {
     this.mesasVencidas++;
     const premio = this.premioDaMesa(this.tipoMesa, this.chefeAtual);
     const ativos = this.amuletosAtivos;
-    const info = { tentosAdversario: mesa.tentosAdversario, matesSobrando: mesa.mates, matesPorMesa: mesa.matesPorMesa };
+    const info = { tentosAdversario: mesa.tentosAdversario, matesSobrando: mesa.mates, matesPorMesa: mesa.matesPorMesa, chefe: this.chefeAtual && (CHEFES[this.chefeAtual].assombracao ? 'assombracao' as const : 'patrao' as const) };
     for (const a of ativos) {
       const def = definicao(a.id);
       this.pilaDeAmuletos += def.pilaPorMesa?.(info) ?? 0;
@@ -1083,7 +1119,7 @@ export class Corrida {
     if (raridade === 'lendario' && (!lendarioLiberado || this.tudoTrancado('lendario'))) raridade = 'epico';
     if (raridade === 'epico' && this.tudoTrancado('epico')) raridade = 'raro';
     let livres = IDS_AMULETOS.filter(
-      (id) => !excluir.has(id) && !this.trancados.includes(id) && (AMULETOS[id].raridade !== 'lendario' || lendarioLiberado),
+      (id) => !AMULETOS[id].emTeste && !excluir.has(id) && !this.trancados.includes(id) && (AMULETOS[id].raridade !== 'lendario' || lendarioLiberado),
     );
     if (doEstilo) {
       const meus = this.estilos;

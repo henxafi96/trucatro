@@ -96,7 +96,7 @@ describe('Geadas', () => {
 describe('Trilha', () => {
   it('abre todos os épicos e lendários, cada um uma vez só', () => {
     const abre = TRILHA.flatMap((t) => t.amuletos);
-    const fortes = IDS_AMULETOS.filter((id) => ['epico', 'lendario'].includes(AMULETOS[id].raridade));
+    const fortes = IDS_AMULETOS.filter((id) => !AMULETOS[id].emTeste && ['epico', 'lendario'].includes(AMULETOS[id].raridade));
     expect([...abre].sort()).toEqual([...fortes].sort());
   });
 

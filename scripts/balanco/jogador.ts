@@ -17,6 +17,7 @@ import {
   type Marca,
   type Mesa,
   type OpcoesCorrida,
+  PARAMS_TESTE,
   TOTAL_PAGOS,
   aleatorioComSemente,
   carta,
@@ -79,6 +80,8 @@ export interface OpcoesJogador {
   baralho?: IdBaralho;
   /** Geada, amuletos trancados e estreias (experimentos "geadas" e "trilha"). */
   corrida?: OpcoesCorrida;
+  /** Valores em teste dos amuletos (`PARAMS_TESTE`). */
+  params?: Record<string, number>;
   /** Quanto o jogador se apega aos amuletos do estilo (padrão 0,2; baixo = só desempata). */
   apego?: number;
   /** Preço de tirar carta em teste (experimento "enxuto"); sem ele, vale o do jogo. */
@@ -239,14 +242,16 @@ export class Jogador {
     const p = { ...(this.o.casual ? PERFIS.peao : PERFIL_JOGADOR), ...this.o.perfil };
     const tem = (id: IdAmuleto) => this.c.amuletosAtivos.some((a) => a.id === id);
     // Amuletos que pagam quando o outro corre pedem mais truco no blefe.
-    if (tem('chapeu_tapeado') || tem('cara_de_pau') || tem('chapeu_de_aba_larga')) {
+    if (tem('chapeu_tapeado') || tem('cara_de_pau') || tem('chapeu_de_aba_larga') || tem('caixa_de_marimbondo')) {
       p.blefe = Math.max(p.blefe, 0.5);
       p.truco -= 0.1;
     }
-    if (tem('trovao_de_agosto') || tem('galo_de_briga') || tem('lanca_de_lanceiro') || tem('mandinga')) {
+    if (tem('trovao_de_agosto') || tem('galo_de_briga') || tem('lanca_de_lanceiro') || tem('mandinga') || tem('fio_do_bigode')) {
       p.retruco -= 0.05;
       p.valeQuatro -= 0.05;
     }
+    // Contra um adversário ousado, blefar não compensa.
+    if (tem('canha_braba')) p.blefe = 0;
     if (tem('cordeona_velha')) p.faltaEnvido -= 0.08;
     if (tem('payada_de_contraponto') || tem('gaita_ponteada') || tem('gaita_de_oito_baixos')) p.envido -= 0.1;
     return p;
@@ -269,12 +274,15 @@ export class Jogador {
     if (fator) (mesa as { metaGloria: number }).metaGloria = Math.round(mesa.metaGloria * fator);
     const espia = c.revelaCarta || c.revelaEnvido ? 0.35 : 0;
     const eu = criarBot(this.perfil(), { espiada: espia });
-    const ele = botDaMesa(c.tipoMesa, c.chefeAtual, c.adversarioMedroso);
+    const ele = botDaMesa(c.tipoMesa, c.chefeDaRegra, c.adversarioMedroso, c.adversarioOusado);
+    const lua = c.amuletosAtivos.some((a) => AMULETOS[a.id].luaCheia);
     const antes = { pago: c.pago, mesa: c.mesaIndice, chefe: c.chefeAtual, meta: mesa.metaGloria };
     let maior = 0;
     let guarda = 0;
     while (!mesa.resultado && guarda++ < 200) {
       const mao = mesa.novaMao();
+      const juizDeSempre = this.juiz;
+      if (lua && mesa.historico.length === 0) this.juiz = new Juiz(juizDeSempre.pesos, c.amuletos, undefined, mao.comparar);
       if (mao.quemDecide === 0) this.prepararMao(mesa);
       let preparou = mao.eventos.length > 0 || mao.quemDecide === 0;
       while (!mao.terminada) {
@@ -295,8 +303,9 @@ export class Jogador {
       }
       this.vistas.push({
         mao, indiceMao: mesa.historico.length, matesRestantes: mesa.mates, matesPorMesa: mesa.matesPorMesa,
-        tentosAdversario: mesa.tentosAdversario, anteriores: mesa.historico.map((h) => h.mao),
+        tentosAdversario: mesa.tentosAdversario, anteriores: mesa.historico.map((h) => h.mao), raiva: mesa.raiva,
       });
+      this.juiz = juizDeSempre;
       maior = Math.max(maior, mesa.encerrarMao().gloria);
     }
     c.concluirMesa();
@@ -653,5 +662,7 @@ export class Jogador {
 }
 
 export function jogarCorrida(o: OpcoesJogador): CorridaJogada {
+  for (const k of Object.keys(PARAMS_TESTE)) delete PARAMS_TESTE[k];
+  Object.assign(PARAMS_TESTE, o.params);
   return new Jogador(o).jogar();
 }

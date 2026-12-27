@@ -1,4 +1,4 @@
-import { type Carta, type Naipe, NAIPES, compararCartas, ehManilha, forca, lastro } from './cartas';
+import { type Aleatorio, type Carta, type Naipe, NAIPES, compararCartas, ehManilha, forca, lastro } from './cartas';
 import type { OpcoesEnvido } from './envido';
 import {
   GLORIA_POR_TENTO,
@@ -9,7 +9,7 @@ import {
   florVencida,
 } from './gloria';
 import type { Canto, LeituraDaMao, MotivoPontos } from './mao';
-import type { ContextoPontuacao } from './mesa';
+import type { AjusteDaMao, ContextoDistribuicao, ContextoPontuacao } from './mesa';
 
 /**
  * Comum: efeito simples, para qualquer baralho. Incomum: efeito com condição ou ajuste pequeno de regra.
@@ -106,6 +106,7 @@ export interface InfoMesaVencida {
   tentosAdversario: number;
   matesSobrando: number;
   matesPorMesa: number;
+  chefe?: 'patrao' | 'assombracao' | null;
 }
 
 export interface DefinicaoAmuleto {
@@ -170,6 +171,19 @@ export interface DefinicaoAmuleto {
   saci?: boolean;
   /** Truco corrido vale o canto recusado, não o anterior. */
   trucoCorridoCheio?: boolean;
+  /** Ainda em teste: não aparece no Bolicho nem nas malas. */
+  emTeste?: boolean;
+  adversarioOusado?: boolean;
+  adversarioAbreFraco?: boolean;
+  adversarioSemTruco?: boolean;
+  sempreComAPalavra?: boolean;
+  guardaCarta?: boolean;
+  salvaMesa?: boolean;
+  sempreMao?: boolean;
+  anulaChefe?: boolean;
+  luaCheia?: boolean;
+  /** Mexe nas cartas ao dar cada mão, depois do chefe. */
+  aoDarCartas?: (ctx: ContextoDistribuicao, sorteio: Aleatorio) => AjusteDaMao | void;
   /** Como mostrar o estado acumulado na ficha (padrão "+N"). */
   mostrarEstado?: (estado: number) => string;
 }
@@ -218,6 +232,11 @@ function naipeMaisComum(baralho: readonly Carta[]): Naipe {
   }
   return melhor;
 }
+
+/** Valores em teste, trocados pelo simulador (`PARAMS_TESTE.raiva = 2`). */
+export const PARAMS_TESTE: Record<string, number> = {};
+const PARAM = (k: string, padrao: number) => PARAMS_TESTE[k] ?? padrao;
+const maisForte = (cs: readonly Carta[], sinal = 1) => cs.reduce((m, c, i) => (sinal * (forca(c) - forca(cs[m]!)) > 0 ? i : m), 0);
 
 const arred = (x: number) => Math.round(x * 100) / 100;
 
@@ -332,7 +351,23 @@ export type IdAmuleto =
   | 'tento_de_ouro'
   | 'benzedeira_de_mao_cheia'
   | 'porteira_aberta'
-  | 'arca_do_tropeiro';
+  | 'arca_do_tropeiro'
+  | 'canha_braba'
+  | 'caixa_de_marimbondo'
+  | 'sinuelo'
+  | 'bocal'
+  | 'fio_do_bigode'
+  | 'carta_na_manga'
+  | 'breve_de_sao_bento'
+  | 'saideira'
+  | 'banco_de_cepo'
+  | 'cruz_missioneira'
+  | 'fieira_de_dentes'
+  | 'brasa_do_boitata'
+  | 'veu_da_noiva'
+  | 'convite_do_baile'
+  | 'leitao_de_barro'
+  | 'pelo_do_lobisomem';
 
 export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   cuia_do_vo: {
@@ -1545,7 +1580,138 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
     preco: 16,
     vagasAmuletos: 2,
   },
+
+  // ---------- Em teste: regras, adversário e assombrações ----------
+  canha_braba: {
+    nome: 'Canha Braba',
+    descricao: 'O adversário fica mais ousado: aceita mais os seus trucos, retrucos e vale quatros.',
+    raridade: 'incomum', preco: 6, estilos: ['truco'], emTeste: true,
+    adversarioOusado: true,
+  },
+  caixa_de_marimbondo: {
+    nome: 'Caixa de Marimbondo',
+    descricao: '+1 Gana por nível de raiva do adversário (até +3).',
+    raridade: 'incomum', preco: 6, estilos: ['truco'], emTeste: true,
+    pontuar: (p, { raiva }) => {
+      if (!raiva) return null;
+      p.gana += PARAM('raiva', 1) * raiva;
+      return `+${PARAM('raiva', 1) * raiva} Gana`;
+    },
+  },
+  sinuelo: {
+    nome: 'Sinuelo',
+    descricao: 'Quando o adversário abre a mão, ele sai com a carta mais fraca dele.',
+    raridade: 'raro', preco: 8, emTeste: true,
+    adversarioAbreFraco: true,
+  },
+  bocal: {
+    nome: 'Bocal',
+    descricao: 'Só você pode cantar o primeiro truco da mão.',
+    raridade: 'incomum', preco: 6, estilos: ['truco'], emTeste: true,
+    adversarioSemTruco: true,
+  },
+  fio_do_bigode: {
+    nome: 'Fio do Bigode',
+    descricao: 'A palavra do truco é sempre sua: depois que ele aceita, você mesmo pode subir para retruco e vale quatro.',
+    raridade: 'epico', preco: 12, estilos: ['truco'], emTeste: true,
+    sempreComAPalavra: true,
+  },
+  carta_na_manga: {
+    nome: 'Carta na Manga',
+    descricao: 'A carta mais forte que sobrar na sua mão fica com você na mão seguinte da mesa.',
+    raridade: 'raro', preco: 9, emTeste: true,
+    guardaCarta: true,
+  },
+  breve_de_sao_bento: {
+    nome: 'Breve de São Bento',
+    descricao: 'Quando o adversário ia fechar a mesa, ele volta para 6 tentos. Depois disso, o breve se desfaz.',
+    raridade: 'raro', preco: 9, emTeste: true,
+    salvaMesa: true,
+  },
+  saideira: {
+    nome: 'Saideira',
+    descricao: 'Quando você fecha a mão vencendo as duas primeiras vazas, a carta que sobrou também pontua, com Lastro e marca.',
+    raridade: 'incomum', preco: 6, emTeste: true,
+    pontuar: (p, { mao }) => {
+      if (mao.vencedor !== 0 || mao.motivoFim !== 'vazas' || mao.vazas.length !== 2) return null;
+      const c = mao.cartasNaMao(0)[0];
+      if (!c) return null;
+      const l = lastro(c) + (c.marca === 'ferro' ? 20 : 0);
+      p.lastro += l;
+      if (c.marca === 'benta') p.gana += 2;
+      if (c.marca === 'vidro') p.gana *= 2;
+      return `+${l} Lastro`;
+    },
+  },
+  banco_de_cepo: {
+    nome: 'Banco de Cepo',
+    descricao: 'Você é sempre o mão: abre toda mão e ganha os empates.',
+    raridade: 'incomum', preco: 6, estilos: ['envido', 'parda'], emTeste: true,
+    sempreMao: true,
+  },
+  cruz_missioneira: {
+    nome: 'Cruz Missioneira',
+    descricao: 'A regra especial dos Patrões e das Assombrações não vale na sua mesa.',
+    raridade: 'lendario', preco: 16, emTeste: true,
+    anulaChefe: true,
+  },
+  fieira_de_dentes: {
+    nome: 'Fieira de Dentes',
+    descricao: '+1 Gana permanente por Patrão vencido e +3 por Assombração.',
+    raridade: 'raro', preco: 9, emTeste: true,
+    aoVencerMesa: (eu, { chefe }) => {
+      if (chefe) eu.estado = (eu.estado ?? 0) + (chefe === 'assombracao' ? 3 : 1);
+    },
+    pontuar: (p, _ctx, eu) => {
+      if (!eu.estado) return null;
+      p.gana += eu.estado;
+      return `+${eu.estado} Gana`;
+    },
+  },
+  brasa_do_boitata: {
+    nome: 'Brasa do Boitatá',
+    descricao: 'No começo de cada mão, a cobra leva a carta mais forte do adversário e ele compra outra.',
+    raridade: 'lendario', preco: 18, emTeste: true,
+    aoDarCartas: ({ dele, restoDele }) => {
+      if (!restoDele?.length) return;
+      dele[maisForte(dele)] = restoDele.shift()!;
+    },
+  },
+  veu_da_noiva: {
+    nome: 'Véu da Noiva',
+    descricao: 'A carta mais forte do adversário só pode sair na última vaza.',
+    raridade: 'epico', preco: 12, emTeste: true,
+    aoDarCartas: ({ dele }) => ({ presaDele: maisForte(dele) }),
+  },
+  convite_do_baile: {
+    nome: 'Convite do Baile',
+    descricao: 'No começo de cada mão, a sua carta mais fraca troca de lugar com uma carta sorteada do adversário.',
+    raridade: 'lendario', preco: 18, emTeste: true,
+    aoDarCartas: ({ indiceMao, minhas, dele }, sorteio) => {
+      if (PARAM('baile', 1) === 2 && indiceMao % 2 !== 0) return;
+      const i = maisForte(minhas, -1);
+      const k = Math.floor(sorteio() * dele.length);
+      [minhas[i], dele[k]] = [dele[k]!, minhas[i]!];
+    },
+  },
+  leitao_de_barro: {
+    nome: 'Leitão de Barro',
+    descricao: 'A cada 2 vazas que você vence na mesa, o adversário perde 1 tento.',
+    raridade: 'raro', preco: 8, emTeste: true,
+    tentosAdversario: (mao, tentos, anteriores) => {
+      const n = (ms: readonly LeituraDaMao[]) => ms.reduce((s, m) => s + cartasVencedoras(m).length, 0);
+      const cada = PARAM('leitao', 2);
+      return tentos - (Math.floor(n([...anteriores, mao]) / cada) - Math.floor(n(anteriores) / cada));
+    },
+  },
+  pelo_do_lobisomem: {
+    nome: 'Pelo do Lobisomem',
+    descricao: 'A primeira mão de cada mesa é de lua cheia: as cartas fracas vencem as fortes, para os dois.',
+    raridade: 'epico', preco: 12, estilos: ['miudeza'], emTeste: true,
+    luaCheia: true,
+  },
 };
+export const EM_TESTE = (Object.keys(AMULETOS) as IdAmuleto[]).filter((id) => AMULETOS[id].emTeste);
 export const IDS_AMULETOS = Object.keys(AMULETOS) as IdAmuleto[];
 export const MAX_AMULETOS = 5;
 

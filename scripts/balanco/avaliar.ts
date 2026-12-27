@@ -88,6 +88,7 @@ function estadoProjetado(a: AmuletoNaCorrida, mesasFaltando: number, vistas: rea
     case 'galo_de_briga':
       return e + maos * media((v) => (v.mao.cantosVencidos.some((c) => c.jogador === 0 && (c.canto === 'vale_quatro' || c.canto === 'retruco')) ? 1 : 0));
     case 'faixa_de_campeao': return e + (0.5 * 0.6 * mesasFaltando) / 2;
+    case 'fieira_de_dentes': return e + (1.25 * mesasFaltando) / 3 / 2;
     case 'pago_prometido': return e + (0.5 * 1.5 * mesasFaltando) / 2;
     default: return a.estado;
   }
@@ -206,8 +207,9 @@ export class Juiz {
     readonly pesos: Pesos,
     amuletos: readonly AmuletoNaCorrida[],
     private readonly gosto: (mao: readonly Carta[]) => number = () => 0,
+    comparar?: (a: Carta, b: Carta) => number,
   ) {
-    this.comparar = comparadorComAmuletos(amuletos);
+    this.comparar = comparar ?? comparadorComAmuletos(amuletos);
     this.regras = regrasEnvidoDosAmuletos(amuletos);
     const ids = new Set(amuletos.map((a) => a.id));
     this.tem = (id) => ids.has(id);

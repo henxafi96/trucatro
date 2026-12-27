@@ -1,4 +1,4 @@
-import { type Aleatorio, type Carta, criarBaralho, mesmaCarta } from '../regras/cartas';
+import { type Aleatorio, type Carta, compararCartas, criarBaralho, mesmaCarta } from '../regras/cartas';
 import { pontosEnvido, pontosFlor, temFlor } from '../regras/envido';
 import { type Jogador, type Mao, indiceDaCarta, outro, vencedorPorVazas } from '../regras/mao';
 
@@ -261,7 +261,9 @@ function valor(
   const minhas = cartas[quem];
   const indices = forcada ? [indiceDaCarta(minhas, forcada)] : minhas.map((_, i) => i);
   let melhor = quem === eu ? -1 : 2;
-  const presa = quem === eu && minhas.length > 1 ? mao.presaDe(eu) : null;
+  let presa = quem === eu && minhas.length > 1 ? mao.presaDe(eu) : null;
+  // Véu da Noiva: a regra é pública, então a mais forte do outro fica para o fim também nas mãos imaginadas.
+  if (quem !== eu && eu === 0 && minhas.length > 1 && mao.presaDe(quem)) presa = minhas.reduce((a, b) => (compararCartas(b, a) > 0 ? b : a));
   for (const i of indices) {
     const c = minhas[i]!;
     if (c === presa) continue;
