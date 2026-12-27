@@ -118,6 +118,8 @@ export const NOME_ADVERSARIO: Record<TipoMesa, string> = { peao: 'Peão', capata
 export const PREMIO_MESA: Record<TipoMesa, number> = { peao: 3, capataz: 4, patrao: 5 };
 export const PILA_INICIAL = 4;
 export const PRECO_BENZEDURA = 3;
+/** Cada nível que a benzedura já tem acima do primeiro encarece a próxima. */
+export const PRECO_POR_NIVEL = 2;
 export const CUSTO_TROCA_BASE = 5;
 /** Pila que a marca de Ouro dá quando a carta vem na mão (uma vez por mão). */
 export const PILA_OURO = 3;
@@ -614,6 +616,10 @@ export class Corrida {
   get maxCausos(): number {
     return MAX_CAUSOS + this.amuletos.reduce((s, a) => s + (definicao(a.id).vagasCausos ?? 0), 0);
   }
+  precoDaBenzedura(alvo: Benzedura): number {
+    return this.precoBenzedura + PRECO_POR_NIVEL * ((this.niveis[alvo] ?? 1) - 1);
+  }
+
   get precoBenzedura(): number {
     const preco = Math.min(PRECO_BENZEDURA, ...this.amuletos.map((a) => definicao(a.id).precoBenzedura ?? PRECO_BENZEDURA));
     return Math.max(1, preco - (this.tem('capela') ? 1 : 0));
@@ -1303,7 +1309,7 @@ export class Corrida {
     const nBenzeduras = VAGAS_DE_CONSUMIVEIS - nCausos;
     for (const id of this.sortearDiferentes(IDS_CAUSOS, nCausos)) oferta.push({ tipo: 'causo', id, preco: PRECO_CAUSO });
     for (const alvo of this.sortearDiferentes(BENZEDURAS, nBenzeduras)) {
-      oferta.push({ tipo: 'benzedura', alvo, preco: this.precoBenzedura });
+      oferta.push({ tipo: 'benzedura', alvo, preco: this.precoDaBenzedura(alvo) });
     }
     const mala = this.sortear(TIPOS_MALA);
     oferta.push({ tipo: 'mala', mala, preco: PRECO_MALA[mala] });

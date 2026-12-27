@@ -1079,7 +1079,7 @@ export const AMULETOS: Record<IdAmuleto, DefinicaoAmuleto> = {
   },
   terco_da_vo: {
     nome: 'Terço da Vó',
-    descricao: 'Benzeduras custam 2 pila em vez de 3.',
+    descricao: 'Benzeduras custam 1 pila a menos.',
     raridade: 'incomum',
     preco: 5,
     precoBenzedura: 2,

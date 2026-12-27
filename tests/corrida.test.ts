@@ -193,3 +193,13 @@ describe('Diário da corrida', () => {
     expect(c.diario.acoes.at(-1)).toContain('prenda: 10 pila');
   });
 });
+
+describe('preço da benzedura', () => {
+  it('sobe 2 pila por nível que ela já tem, sem encarecer as outras', () => {
+    const c = new Corrida(aleatorioComSemente(1));
+    expect(c.precoDaBenzedura('truco')).toBe(3);
+    c.niveis.truco = 3;
+    expect(c.precoDaBenzedura('truco')).toBe(7);
+    expect(c.precoDaBenzedura('flor')).toBe(3);
+  });
+});
