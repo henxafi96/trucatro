@@ -91,7 +91,8 @@ function cena(x0: number, x1: number): string {
 const noChao = (t: Tela, y: number) => vento(t.x0, y, larg(t), t.alt - y, na(t, 40), T2, 33, 180, 3);
 
 function capa(t: Tela): string {
-  if (t === PE) return R(0, 0, 720, 1280, T) + cena(0, 720) + noChao(t, 880) + logo();
+  // Em pé: o nome menor no alto e a cena mais acima, porque as folhas dos dois jogos cobrem o pé.
+  if (t === PE) return R(0, 0, 720, 1280, T) + G('translate(0 -124)', cena(0, 720)) + noChao(t, 756) + G('translate(137 4) scale(.62)', logo());
   // Deitada: a mesma cena, menor, à esquerda; o campo segue até as bordas e os botões ficam à direita.
   const k = 0.85;
   const dx = 10;

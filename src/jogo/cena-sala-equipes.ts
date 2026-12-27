@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DIGITOS_DO_CODIGO, type MotivoFechada } from '../rede/sala';
 import { ALVO_DAS_EQUIPES, type Assento, type Roda, equipeDe } from '../regras';
 import { criarRetrato, desenharCodigo, desenharTecladoDoCodigo, fundoVersus, mandarConvite, mostrarPerfil } from './cena-versus';
-import { CORES, PAISAGEM, TELA_A, TELA_L, aoGirar, cabecalho, criarBotao, desenharFolha, desenharQuadro, texto } from './desenho';
+import { CORES, LETRA_MIN, PAISAGEM, TELA_A, TELA_L, aoGirar, cabecalho, criarBotao, desenharFolha, desenharQuadro, entre, texto } from './desenho';
 import { contorno } from './gravura';
 import { PALETA } from './paleta';
 import { carregarEquipes, carregarPerfil, carregarSala, salvarEquipes } from './salvar-versus';
@@ -34,23 +34,28 @@ export class CenaAmigos extends Phaser.Scene {
 
   private cartao(i: number, titulo: string, pessoas: number, frase: string, aberta: string | null, tecla: string, ir: () => void) {
     const D = PAISAGEM;
-    const [larg, alt] = D ? [386, 470] : [640, 330];
+    // Em pé, os três cartões dividem a altura que sobra.
+    const y0 = entre(170, 196);
+    const vao = entre(14, 24);
+    const emPe = Math.min(420, Math.floor((TELA_A - y0 - 24 - vao * 2) / 3));
+    const [larg, alt] = D ? [386, 470] : [640, emPe];
     const x = D ? 42 + i * 405 : 40;
-    const y = D ? 160 : 176 + i * 352;
+    const y = D ? 160 : y0 + i * (alt + vao);
+    const folga = D ? 0 : (alt - 340) / 3;
     desenharFolha(this.add.graphics(), x, y, larg, alt);
     const cx = x + larg / 2;
-    cabecalho(this, cx, y + 48, titulo, D ? 34 : 38, PALETA.tinta);
+    cabecalho(this, cx, y + 48 + folga / 2, titulo, D ? 34 : 38, PALETA.tinta);
     // Um chapéu por pessoa: metade de cada lado.
     const retratos = [carregarPerfil().retrato, 'castelhano', 'comadre', 'tropeiro', 'domador', 'posteiro'].slice(0, pessoas);
     const raio = pessoas === 6 ? 22 : 32;
     const passo = raio * 2 + (pessoas === 6 ? 8 : 12);
     const metade = pessoas / 2;
-    const yr = y + (D ? 140 : 116);
+    const yr = y + (D ? 140 : 116 + folga);
     retratos.forEach((id, k) => criarRetrato(this, id, cx + (k < metade ? -1 : 1) * (28 + raio) + (k < metade ? k - metade + 1 : k - metade) * passo, yr, raio));
     cabecalho(this, cx, yr, '×', 34, PALETA.coloradoEscuro);
-    texto(this, cx, y + (D ? 252 : 188), frase, 22, PALETA.tinta, { align: 'center', wordWrap: { width: larg - 50 } });
-    if (aberta) texto(this, cx, y + (D ? 330 : 230), `Sala ${aberta} em aberto`, 19, PALETA.coloradoEscuro, { fontStyle: 'bold' });
-    criarBotao(this, cx, y + alt - 54, 300, 72, 'Jogar', CORES.principal, ir, [tecla]);
+    texto(this, cx, y + (D ? 252 : 188 + folga * 1.5), frase, 22, PALETA.tinta, { align: 'center', wordWrap: { width: larg - 50 } });
+    if (aberta) texto(this, cx, y + (D ? 330 : 232 + folga * 2), `Sala ${aberta} em aberto`, D ? 19 : LETRA_MIN, PALETA.coloradoEscuro, { fontStyle: 'bold' });
+    criarBotao(this, cx, y + alt - 54, 300, D ? 72 : 80, 'Jogar', CORES.principal, ir, [tecla]);
   }
 }
 
@@ -169,7 +174,7 @@ export class CenaSalaEquipes extends Phaser.Scene {
       case 'perfil':
         return mostrarPerfil(this, () => (this.abrir({ ...this.pedido, n: this.n }), this.desenhar()), this.pedido.anfitriao ? 'Criar sala' : 'Entrar na sala', () => this.desenhar());
       case 'codigo': {
-        const topo = PAISAGEM ? 100 : 260;
+        const topo = PAISAGEM ? 100 : (TELA_A - 600) / 2 + 40;
         desenharFolha(this.add.graphics(), cx - 310, topo, 620, 600);
         return desenharTecladoDoCodigo(this, cx, topo, this.digitado, (codigo) => {
           this.digitado = codigo;
@@ -190,9 +195,9 @@ export class CenaSalaEquipes extends Phaser.Scene {
   }
 
   private desenharEscolha(cx: number) {
-    const topo = PAISAGEM ? 110 : 260;
     const achada = carregarEquipes();
     const salva = achada?.n === this.n ? achada : null;
+    const topo = PAISAGEM ? 110 : (TELA_A - (salva ? 560 : 460)) / 2;
     desenharFolha(this.add.graphics(), cx - 310, topo, 620, salva ? 560 : 460);
     const aviso = this.recado || (this.n === 4 ? 'Quatro pessoas, cada uma no seu celular. Um cria a sala e manda o convite para os outros três.' : 'Seis pessoas, cada uma no seu celular. Um cria a sala e manda o convite para os outros cinco.');
     texto(this, cx, topo + 76, aviso, 23, this.recado ? PALETA.coloradoEscuro : PALETA.tinta, { fontStyle: this.recado ? 'bold' : 'normal', align: 'center', wordWrap: { width: 540 } });
@@ -202,7 +207,7 @@ export class CenaSalaEquipes extends Phaser.Scene {
         this.abrir({ n: this.n, anfitriao: salva.anfitriao, salva });
         this.desenhar();
       }, ['v']);
-      texto(this, cx, y + 60, 'A luta segue de onde parou. Os outros também precisam voltar.', 19, PALETA.cinza);
+      texto(this, cx, y + 60, 'A luta segue de onde parou. Os outros também precisam voltar.', PAISAGEM ? 19 : LETRA_MIN, PALETA.cinza);
       y += 130;
     }
     criarBotao(this, cx, y, 440, 84, 'Criar sala', salva ? CORES.neutro : CORES.principal, () => {
@@ -218,23 +223,23 @@ export class CenaSalaEquipes extends Phaser.Scene {
   }
 
   private desenharEntrando(cx: number) {
-    const topo = PAISAGEM ? 130 : 320;
+    const topo = PAISAGEM ? 130 : (TELA_A - 440) / 2;
     desenharFolha(this.add.graphics(), cx - 310, topo, 620, 440);
     desenharCodigo(this, cx, topo + 120, this.sessao!.sala.codigo);
     this.piscando(cx, topo + 236, 'Entrando na sala...');
-    criarBotao(this, cx, topo + 340, 240, 70, 'Cancelar', CORES.neutro, () => this.voltar());
+    criarBotao(this, cx, topo + 345, 240, PAISAGEM ? 70 : 80, 'Cancelar', CORES.neutro, () => this.voltar());
   }
 
   /** A luta já começou e falta gente: espera todos voltarem. */
   private desenharVolta(cx: number) {
     const { equipes, sala, ausentes } = this.sessao!;
-    const topo = PAISAGEM ? 130 : 320;
+    const topo = PAISAGEM ? 130 : (TELA_A - 500) / 2;
     desenharFolha(this.add.graphics(), cx - 310, topo, 620, 500);
     desenharCodigo(this, cx, topo + 120, sala.codigo);
     const nomes = ausentes.map((a) => equipes.perfilDe(a)?.nome).filter(Boolean);
     this.piscando(cx, topo + 226, 'Esperando todos voltarem para a sala...');
     if (nomes.length) texto(this, cx, topo + 300, `Falta${nomes.length > 1 ? 'm' : ''}: ${nomes.join(', ')}`, 23, PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: 540 } });
-    criarBotao(this, cx, topo + 410, 240, 70, 'Cancelar', CORES.neutro, () => this.voltar());
+    criarBotao(this, cx, topo + 410, 240, PAISAGEM ? 70 : 80, 'Cancelar', CORES.neutro, () => this.voltar());
   }
 
   private piscando(x: number, y: number, msg: string) {
@@ -250,32 +255,34 @@ export class CenaSalaEquipes extends Phaser.Scene {
     const aberta = sala.estado !== 'abrindo';
 
     // O código e os botões.
-    const p = D ? { x: 40, y: 104, l: 520, a: 590 } : { x: 40, y: 100, l: 640, a: 270 };
+    const p = D ? { x: 40, y: 104, l: 520, a: 590 } : { x: 40, y: entre(100, 124), l: 640, a: 270 };
     desenharFolha(this.add.graphics(), p.x, p.y, p.l, p.a);
     const cx = p.x + p.l / 2;
     texto(this, cx, p.y + 34, aberta ? 'Código da sala' : 'Abrindo a sala...', 22, PALETA.tinta);
     desenharCodigo(this, cx, p.y + 112, aberta ? sala.codigo : '');
     const convidar = () =>
       void mandarConvite(this, `Bora um truco ${this.n === 4 ? '2x2' : '3x3 com testa'} no Pago Assombrado? Sala ${sala.codigo}`, linkDasEquipes(this.n, sala.codigo), sala.codigo);
-    if (aberta) criarBotao(this, cx, p.y + 218, 400, 72, 'Mandar convite', faltam ? CORES.principal : CORES.neutro, convidar, ['m']);
+    if (aberta) criarBotao(this, cx, p.y + 218, 400, D ? 72 : 80, 'Mandar convite', faltam ? CORES.principal : CORES.neutro, convidar, ['m']);
 
     // As duas equipes, lado a lado. Na testa, cada linha é um duelo.
-    const q = D ? { x: 600, y: 104, l: 640, a: 590 } : { x: 40, y: 396, l: 640, a: this.n === 4 ? 470 : 560 };
-    desenharFolha(this.add.graphics(), q.x, q.y, q.l, q.a);
     const linhas: [Assento, Assento][] = this.n === 4 ? [[0, 1], [2, 3]] : [[0, 3], [2, 5], [4, 1]];
-    const altLinha = this.n === 4 ? 150 : 128;
+    // Em pé, na tela comprida, os lugares crescem.
+    const altLinha = this.n === 4 ? (D ? 150 : entre(150, 186)) : D ? 128 : entre(128, 160);
+    const q = D ? { x: 600, y: 104, l: 640, a: 590 } : { x: 40, y: p.y + 296, l: 640, a: (this.n === 4 ? 170 : 176) + linhas.length * altLinha };
+    desenharFolha(this.add.graphics(), q.x, q.y, q.l, q.a);
     [0, 1].forEach((e) => cabecalho(this, q.x + q.l * (0.25 + 0.5 * e), q.y + 42, `${FORMATO[this.n].equipe} ${e + 1}`, 32, PALETA.tinta));
     linhas.forEach((linha, i) => linha.forEach((a) => this.desenharLugar(a, q.x + 18 + (q.l / 2 - 6) * equipeDe(a), q.y + 78 + i * altLinha, q.l / 2 - 30, altLinha - 14)));
     const dica = `Toque num lugar para trocar com quem está nele.${this.n === 6 ? ' Na testa, cada um enfrenta quem está ao lado.' : ' Os parceiros sentam um na frente do outro.'}`;
-    texto(this, q.x + q.l / 2, q.y + 78 + linhas.length * altLinha + 34, dica, 20, PALETA.cinza, { align: 'center', wordWrap: { width: q.l - 60 } });
+    texto(this, q.x + q.l / 2, q.y + 78 + linhas.length * altLinha + 34, dica, D ? 20 : LETRA_MIN, PALETA.cinza, { align: 'center', wordWrap: { width: q.l - 60 } });
 
     // Começar: só quem criou a sala, com todos dentro.
     const situacao = faltam ? `Falta${faltam > 1 ? 'm' : ''} ${faltam} ${faltam > 1 ? 'jogadores' : 'jogador'}` : anfitriao ? 'Todos aqui!' : `Todos aqui! ${this.nomeDoAnfitriao()} vai começar.`;
-    const yS = D ? p.y + 300 : q.y + q.a + 38;
+    // Em pé, os botões ficam no pé da tela.
+    const yP = D ? p.y + p.a - 60 : TELA_A - 64;
+    const yS = D ? p.y + 300 : yP - 172;
     texto(this, cx, yS, situacao, 24, D ? PALETA.tinta : PALETA.papel, { fontStyle: 'bold', align: 'center', wordWrap: { width: p.l - 40 }, ...(D ? {} : { stroke: PALETA.tinta, strokeThickness: 8 }) });
     if (anfitriao && !faltam) criarBotao(this, cx, yS + 74, 400, 88, 'Começar', CORES.principal, () => equipes.comecar(), ['enter']);
-    const yP = D ? p.y + p.a - 60 : TELA_A - 50;
-    criarBotao(this, cx, yP, 340, 62, 'Mudar meu nome', CORES.neutro, () => this.mudarPerfil(), ['n']);
+    criarBotao(this, cx, yP, 340, D ? 62 : 80, 'Mudar meu nome', CORES.neutro, () => this.mudarPerfil(), ['n']);
   }
 
   private nomeDoAnfitriao(): string {
@@ -295,7 +302,7 @@ export class CenaSalaEquipes extends Phaser.Scene {
       criarRetrato(this, perfil.retrato, x + 56, cy, 38);
       const t = texto(this, x + 110, cy - (meu ? 14 : 0), perfil.nome, 25, PALETA.tinta, { fontStyle: 'bold' }).setOrigin(0, 0.5);
       t.setScale(Math.min(1, (larg - 122) / t.width));
-      if (meu) texto(this, x + 110, cy + 18, 'você', 19, PALETA.coloradoEscuro, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+      if (meu) texto(this, x + 110, cy + 18, 'você', PAISAGEM ? 19 : LETRA_MIN, PALETA.coloradoEscuro, { fontStyle: 'bold' }).setOrigin(0, 0.5);
     } else texto(this, x + larg / 2, cy, 'Vago', 23, PALETA.cinza);
     if (meu) return;
     const toque = this.add.rectangle(x + larg / 2, cy, larg, alt, CORES.tinta, 0.001).setInteractive({ useHandCursor: true });

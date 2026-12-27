@@ -67,7 +67,7 @@ function escolherGeada(cena: Phaser.Scene, baralho: IdBaralho, aoEscolher: (gead
     });
     cont.add(D ? t.setOrigin(0.5, 0) : t.setOrigin(0, 0.5));
   }
-  cont.add(criarBotao(cena, meio, topo + (D ? 646 : 1144), 240, D ? 54 : 70, 'Voltar', CORES.neutro, () => (cont.destroy(), aoVoltar())));
+  cont.add(criarBotao(cena, meio, topo + (D ? 646 : 1144), 240, D ? 60 : 80, 'Voltar', CORES.neutro, () => (cont.destroy(), aoVoltar())));
 }
 
 /** Tela "A trilha": cada passo, o que ele abre e o que já foi cumprido. */
@@ -95,7 +95,7 @@ export function mostrarTrilha(cena: Phaser.Scene) {
     y += alt;
     g.lineStyle(2, CORES.papelSombra).lineBetween(42, y, LARGURA - 42, y);
   }
-  cont.add(criarBotao(cena, meio, topo + 1152, 240, 66, 'Fechar', CORES.neutro, () => cont.destroy()));
+  cont.add(criarBotao(cena, meio, topo + 1148, 240, 80, 'Fechar', CORES.neutro, () => cont.destroy()));
 }
 
 /** Painel do que a corrida acabou de abrir. */

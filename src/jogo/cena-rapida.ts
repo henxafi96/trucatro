@@ -3,7 +3,7 @@ import { sortearTreino } from '../ia/torre';
 import { PARTIDAS_DE_AVALIACAO, PARTIDAS_POR_DIA_COM_O_MESMO } from '../rankeado/elo';
 import type { FichaDoJogador } from '../rankeado/servidor';
 import { criarRetrato, fundoVersus, mostrarPerfil } from './cena-versus';
-import { CORES, LARGURA, PAISAGEM, TELA_L, abrirPainel, aoGirar, cabecalho, criarBotao, desenharFolha, encaixarRotulo, texto } from './desenho';
+import { CORES, LARGURA, PAISAGEM, TELA_A, TELA_L, TOQUE_MIN, abrirPainel, aoGirar, cabecalho, criarBotao, desenharFolha, encaixarRotulo, entre, texto } from './desenho';
 import { type Espera, esperaAtual, esperar } from './espera';
 import { abrirFormulario } from './formulario';
 import { avisar } from './paineis';
@@ -200,67 +200,104 @@ export class CenaRapida extends Phaser.Scene {
       return;
     }
     const cx = TELA_L / 2;
-    const topo = PAISAGEM ? 96 : 180;
-    if (this.tela === 'menu') return this.desenharMenu(cx, topo);
-    desenharFolha(this.add.graphics(), cx - 310, topo, 620, 560);
-    if (this.tela === 'espera') return this.desenharEspera(cx, topo);
-    const t = texto(this, cx, topo + 280, this.tela === 'chegando' ? 'Achamos alguém! Esperando os dois chegarem...' : 'Falando com o servidor...', 27, PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: 500 } });
+    if (this.tela === 'menu') return this.desenharMenu(cx);
+    // Em pé, a folha encosta no pé da tela, com os botões ao alcance do polegar.
+    const alt = PAISAGEM ? 560 : entre(640, 760);
+    const topo = PAISAGEM ? 96 : TELA_A - 24 - alt;
+    desenharFolha(this.add.graphics(), cx - 310, topo, 620, alt);
+    if (this.tela === 'espera') return this.desenharEspera(cx, topo, alt);
+    const t = texto(this, cx, topo + alt / 2, this.tela === 'chegando' ? 'Achamos alguém! Esperando os dois chegarem...' : 'Falando com o servidor...', 27, PALETA.tinta, { fontStyle: 'bold', align: 'center', wordWrap: { width: 500 } });
     this.tweens.add({ targets: t, alpha: 0.4, duration: 800, yoyo: true, repeat: -1 });
   }
 
-  private desenharMenu(cx: number, topo: number) {
+  private desenharMenu(cx: number) {
     const D = PAISAGEM;
     const f = this.ficha;
-    const alt = D ? 590 : 800;
+    const alt = D ? 590 : !f ? 560 : entre(960, 1080);
+    const topo = D ? 96 : TELA_A - 24 - alt;
     const larg = D ? 1100 : 620;
     desenharFolha(this.add.graphics(), cx - larg / 2, topo, larg, alt);
-    // Em pé, a ficha fica em cima dos botões; deitada, ao lado.
-    const xf = D ? cx - 275 : cx;
-    const xb = D ? cx + 270 : cx;
     if (!f) {
-      texto(this, cx, topo + 160, this.recado || 'Não consegui falar com o servidor.', 27, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: 500 } });
-      criarBotao(this, cx, topo + 310, 400, 84, 'Tentar de novo', CORES.principal, () => void this.carregar());
-      criarBotao(this, cx, topo + 420, 400, 70, 'Jogar contra a máquina', CORES.neutro, () => this.scene.start('torre'));
+      texto(this, cx, topo + 140, this.recado || 'Não consegui falar com o servidor.', 28, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: 500 } });
+      criarBotao(this, cx, D ? topo + 310 : topo + alt - 202, 440, D ? 84 : 100, 'Tentar de novo', CORES.principal, () => void this.carregar());
+      criarBotao(this, cx, D ? topo + 420 : topo + alt - 82, 440, D ? 70 : TOQUE_MIN, 'Jogar contra a máquina', CORES.neutro, () => this.scene.start('torre'));
       return;
     }
-    criarRetrato(this, f.retrato, xf - 190, topo + 104, 62);
-    const nome = cabecalho(this, xf - 100, topo + 62, f.nome, 38, PALETA.tinta).setOrigin(0, 0.5);
-    encaixarRotulo(nome, 330, 60);
-    texto(this, xf - 100, topo + 106, `Elo ${eloDe(f)}`, 27, PALETA.coloradoEscuro, { fontStyle: 'bold' }).setOrigin(0, 0.5);
     const conta = f.jogos ? `${f.vitorias} vitória${f.vitorias === 1 ? '' : 's'} em ${f.jogos}  ·  ${f.posicao}º lugar` : 'Nenhuma partida ainda';
-    texto(this, xf - 100, topo + 146, conta, 21, PALETA.cinza).setOrigin(0, 0.5);
     const aviso = this.recado || 'Truco normal até 12 tentos. O servidor dá as cartas e confere tudo. Quem fica 1 minuto parado perde.';
-    texto(this, xf, topo + (D ? 270 : 238), aviso, 22, this.recado ? PALETA.coloradoEscuro : PALETA.tinta, { fontStyle: this.recado ? 'bold' : 'normal', align: 'center', wordWrap: { width: D ? 470 : 540 } });
-
-    let y = topo + (D ? 90 : 350);
-    criarBotao(this, xb, y, 480, 92, 'Procurar adversário', CORES.principal, () => ((this.faltei = false), this.esperar('fila')), ['enter']);
-    texto(this, xb, (y += 92), `Contra um amigo também vale elo, até ${PARTIDAS_POR_DIA_COM_O_MESMO} por dia com a mesma pessoa.`, 19, PALETA.cinza, { align: 'center', wordWrap: { width: 470 } });
-    criarBotao(this, xb - 123, (y += 78), 234, 76, 'Chamar amigo', CORES.neutro, () => this.esperar('sala'));
-    criarBotao(this, xb + 123, y, 234, 76, 'Tenho um código', CORES.neutro, () => this.pedirCodigo());
-    criarBotao(this, xb - 123, (y += 104), 234, 76, 'Os melhores', CORES.apoio, () => void this.mostrarTopo());
-    criarBotao(this, xb + 123, y, 234, 76, 'Minha conta', CORES.apoio, () => this.mostrarConta());
+    const amigo = `Contra um amigo também vale elo, até ${PARTIDAS_POR_DIA_COM_O_MESMO} por dia com a mesma pessoa.`;
+    const corAviso = this.recado ? PALETA.coloradoEscuro : PALETA.tinta;
+    const estiloAviso = this.recado ? 'bold' : 'normal';
+    const procurar = () => ((this.faltei = false), this.esperar('fila'));
+    // Os botões: a linha de cima, a de baixo e a largura de cada metade.
+    let xb: number;
+    let yProcurar: number;
+    let yTexto: number;
+    let yAmigo: number;
+    let yConta: number;
+    if (D) {
+      // Deitada, a ficha fica ao lado dos botões.
+      const xf = cx - 275;
+      xb = cx + 270;
+      criarRetrato(this, f.retrato, xf - 190, topo + 104, 62);
+      const nome = cabecalho(this, xf - 100, topo + 62, f.nome, 38, PALETA.tinta).setOrigin(0, 0.5);
+      encaixarRotulo(nome, 330, 60);
+      texto(this, xf - 100, topo + 106, `Elo ${eloDe(f)}`, 27, PALETA.coloradoEscuro, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+      texto(this, xf - 100, topo + 146, conta, 21, PALETA.cinza).setOrigin(0, 0.5);
+      texto(this, xf, topo + 270, aviso, 22, corAviso, { fontStyle: estiloAviso, align: 'center', wordWrap: { width: 470 } });
+      yProcurar = topo + 90;
+      yTexto = topo + 182;
+      yAmigo = topo + 260;
+      yConta = topo + 364;
+    } else {
+      xb = cx;
+      const r = entre(72, 90);
+      criarRetrato(this, f.retrato, cx, topo + 28 + r, r);
+      let y = topo + 28 + 2 * r + 42;
+      const nome = cabecalho(this, cx, y, f.nome, 46, PALETA.tinta);
+      encaixarRotulo(nome, 560, 70);
+      texto(this, cx, (y += 52), `Elo ${eloDe(f)}`, 32, PALETA.coloradoEscuro, { fontStyle: 'bold' });
+      texto(this, cx, (y += 44), conta, 24, PALETA.cinza);
+      yConta = topo + alt - 72;
+      yAmigo = yConta - 108;
+      yTexto = yAmigo - 90;
+      yProcurar = yTexto - 102;
+      texto(this, cx, (y + 20 + yProcurar - 58) / 2, aviso, 25, corAviso, { fontStyle: estiloAviso, align: 'center', wordWrap: { width: 540 } });
+    }
+    const h = D ? 76 : 92;
+    criarBotao(this, xb, yProcurar, 480, D ? 92 : 112, 'Procurar adversário', CORES.principal, procurar, ['enter']);
+    texto(this, xb, yTexto, amigo, D ? 19 : 22, PALETA.cinza, { align: 'center', wordWrap: { width: D ? 470 : 540 } });
+    const [meia, dx] = D ? [234, 123] : [270, 143];
+    criarBotao(this, xb - dx, yAmigo, meia, h, 'Chamar amigo', CORES.neutro, () => this.esperar('sala'));
+    criarBotao(this, xb + dx, yAmigo, meia, h, 'Tenho um código', CORES.neutro, () => this.pedirCodigo());
+    criarBotao(this, xb - dx, yConta, meia, h, 'Os melhores', CORES.apoio, () => void this.mostrarTopo());
+    criarBotao(this, xb + dx, yConta, meia, h, 'Minha conta', CORES.apoio, () => this.mostrarConta());
   }
 
-  private desenharEspera(cx: number, topo: number) {
+  private desenharEspera(cx: number, topo: number, alt: number) {
+    const D = PAISAGEM;
     const e: Espera | null = esperaAtual();
     if (!e) return;
     const ms = Date.now() - e.desde;
     const fila = e.tipo === 'fila';
-    texto(this, cx, topo + 54, fila ? 'Procurando adversário...' : 'Passe este código ao seu amigo', 27, PALETA.tinta, { fontStyle: 'bold' });
-    if (fila) this.cronometro = cabecalho(this, cx, topo + 144, relogio(ms), 84, PALETA.tinta);
-    else cabecalho(this, cx, topo + 144, e.codigo ?? '...', 96, PALETA.tinta);
-    let y = topo + 262;
-    if (e.erro) texto(this, cx, y, e.erro, 22, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: 500 } });
+    texto(this, cx, topo + (D ? 54 : 66), fila ? 'Procurando adversário...' : 'Passe este código ao seu amigo', D ? 27 : 30, PALETA.tinta, { fontStyle: 'bold' });
+    if (fila) this.cronometro = cabecalho(this, cx, topo + (D ? 144 : 176), relogio(ms), D ? 84 : 110, PALETA.tinta);
+    else cabecalho(this, cx, topo + (D ? 144 : 176), e.codigo ?? '...', D ? 96 : 110, PALETA.tinta);
+    const y = topo + (D ? 262 : 320);
+    const yAcao = D ? y + 104 : topo + alt - 190;
+    const altAcao = D ? 84 : 100;
+    const letra = D ? 22 : 25;
+    if (e.erro) texto(this, cx, y, e.erro, letra, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: 500 } });
     else if (fila && ms > OFERECE_TORRE_MS) {
       this.ofereceu = true;
-      texto(this, cx, y, 'Pouca gente por aqui agora. Quer um jogo rápido contra a máquina enquanto espera? Você continua na fila.', 22, PALETA.tinta, { align: 'center', wordWrap: { width: 500 } });
-      criarBotao(this, cx, y + 104, 440, 84, 'Jogar contra a máquina', CORES.principal, () => this.scene.start('luta', { treino: sortearTreino(Math.random()) }), ['enter']);
-    } else if (fila) texto(this, cx, y, this.recado || 'Deixe o jogo aberto. A partida começa sozinha quando aparecer alguém.', 22, this.recado ? PALETA.coloradoEscuro : PALETA.cinza, { fontStyle: this.recado ? 'bold' : 'normal', align: 'center', wordWrap: { width: 500 } });
+      texto(this, cx, y, 'Pouca gente por aqui agora. Quer um jogo rápido contra a máquina enquanto espera? Você continua na fila.', letra, PALETA.tinta, { align: 'center', wordWrap: { width: 500 } });
+      criarBotao(this, cx, yAcao, 440, altAcao, 'Jogar contra a máquina', CORES.principal, () => this.scene.start('luta', { treino: sortearTreino(Math.random()) }), ['enter']);
+    } else if (fila) texto(this, cx, y, this.recado || 'Deixe o jogo aberto. A partida começa sozinha quando aparecer alguém.', letra, this.recado ? PALETA.coloradoEscuro : PALETA.cinza, { fontStyle: this.recado ? 'bold' : 'normal', align: 'center', wordWrap: { width: 500 } });
     else {
-      texto(this, cx, y, 'Na Partida rápida, ele toca em "Tenho um código". Ou mande o convite, que já abre aqui.', 22, PALETA.cinza, { align: 'center', wordWrap: { width: 500 } });
-      if (e.codigo) criarBotao(this, cx, y + 104, 440, 84, 'Mandar convite', CORES.principal, () => void this.convidar(e.codigo!), ['enter']);
+      texto(this, cx, y, 'Na Partida rápida, ele toca em "Tenho um código". Ou mande o convite, que já abre aqui.', letra, PALETA.cinza, { align: 'center', wordWrap: { width: 500 } });
+      if (e.codigo) criarBotao(this, cx, yAcao, 440, altAcao, 'Mandar convite', CORES.principal, () => void this.convidar(e.codigo!), ['enter']);
     }
-    criarBotao(this, cx, topo + 490, 240, 70, 'Cancelar', CORES.neutro, () => this.voltar());
+    criarBotao(this, cx, D ? topo + 490 : topo + alt - 70, 240, D ? 70 : TOQUE_MIN, 'Cancelar', CORES.neutro, () => this.voltar());
   }
 
   private async convidar(codigo: string) {
@@ -315,11 +352,11 @@ export class CenaRapida extends Phaser.Scene {
         texto(this, 104, y, `${i + 1}º`, 23, cor, { fontStyle: 'bold' }).setOrigin(1, 0.5),
         criarRetrato(this, j.retrato, 140, y, 18),
         texto(this, 176, y, j.nome, 24, cor, { fontStyle: 'bold' }).setOrigin(0, 0.5),
-        texto(this, 500, y, `${j.vitorias} de ${j.jogos}`, 20, PALETA.cinza).setOrigin(1, 0.5),
+        texto(this, 500, y, `${j.vitorias} de ${j.jogos}`, 22, PALETA.cinza).setOrigin(1, 0.5),
         texto(this, 630, y, String(j.elo), 26, cor, { fontStyle: 'bold' }).setOrigin(1, 0.5),
       ]);
     });
-    p.cont.add(criarBotao(this, LARGURA / 2, p.topo + alt - 66, 240, 76, 'Fechar', CORES.neutro, () => p.cont.destroy()));
+    p.cont.add(criarBotao(this, LARGURA / 2, p.topo + alt - 66, 240, TOQUE_MIN, 'Fechar', CORES.neutro, () => p.cont.destroy()));
   }
 
   private mostrarConta() {
@@ -331,14 +368,14 @@ export class CenaRapida extends Phaser.Scene {
       cabecalho(this, LARGURA / 2, topo + 60, 'Minha conta', 40, PALETA.tinta),
       texto(this, LARGURA / 2, topo + 142, 'Este é o seu código de recuperação. Guarde bem: ele traz seu elo de volta em outro celular, e quem tiver o código entra na sua conta.', 22, PALETA.tinta, { align: 'center', wordWrap: { width: 540 } }),
       cabecalho(this, LARGURA / 2, topo + 252, `${a}\n${b}`, 40, PALETA.coloradoEscuro, { align: 'center' }),
-      criarBotao(this, LARGURA / 2, topo + 366, 440, 78, 'Copiar o código', CORES.principal, () => {
+      criarBotao(this, LARGURA / 2, topo + 366, 440, TOQUE_MIN, 'Copiar o código', CORES.principal, () => {
         void navigator.clipboard?.writeText(codigoBonito(chave)).then(
           () => avisar(this, 'Código copiado! Cole num lugar seguro.'),
           () => avisar(this, 'Não deu para copiar. Anote o código à mão.'),
         );
       }),
-      criarBotao(this, LARGURA / 2, topo + 462, 440, 78, 'Já tenho outra conta', CORES.neutro, () => (cont.destroy(), this.recuperar())),
-      criarBotao(this, LARGURA / 2, topo + 562, 240, 70, 'Fechar', CORES.neutro, () => cont.destroy()),
+      criarBotao(this, LARGURA / 2, topo + 462, 440, TOQUE_MIN, 'Já tenho outra conta', CORES.neutro, () => (cont.destroy(), this.recuperar())),
+      criarBotao(this, LARGURA / 2, topo + 562, 240, TOQUE_MIN, 'Fechar', CORES.neutro, () => cont.destroy()),
     ]);
   }
 
