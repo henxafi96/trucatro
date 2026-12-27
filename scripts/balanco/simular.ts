@@ -15,6 +15,7 @@
 //   trilha     quem está começando (tudo trancado) e quem abriu tudo
 //   blefe      quem joga normal e quem truca quase toda mão, para ver se blefar sempre não vira a melhor jogada
 //   fama       quem joga normal e quem truca sempre, e cinco estilos, com e sem a fama de trucador
+//   nemesis    cada estilo com e sem o nêmesis do pago 6
 //   metas      metas de Glória maiores (ex.: ×1,25 em tudo ou só no fim)
 
 import { writeFileSync } from 'node:fs';
@@ -107,6 +108,14 @@ const EXPERIMENTOS: Record<string, () => Grupos> = {
     };
     return Object.fromEntries(Object.entries(quem).flatMap(([nome, o]) => [[`${nome} sem fama`, { ...o, semFama: true }], [`${nome} com fama`, o]]));
   },
+  nemesis: () =>
+    Object.fromEntries(
+      [false, true].flatMap((casual) =>
+        (['envido', 'flor', 'blefe', 'espadao', 'miudeza'] as const).flatMap((estilo) =>
+          [true, false].map((semNemesis) => [`${casual ? 'casual' : 'bom'} ${estilo} ${semNemesis ? 'sem' : 'com'} nêmesis`, { casual, estilo, semNemesis }]),
+        ),
+      ),
+    ),
   metas: () => ({
     hoje: {},
     'x1,25 em tudo': { metas: [1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25] },

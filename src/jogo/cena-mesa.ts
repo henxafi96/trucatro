@@ -17,7 +17,11 @@ import {
   MesaSolo,
   type MotivoPontos,
   type ResumoGloria,
+  ASSOMBRACOES,
   CHEFES,
+  NEMESES,
+  PATROES,
+  escolherNemesis,
   LEITOES,
   LEITOES_NO_COMECO,
   type IdChefe,
@@ -610,6 +614,7 @@ export class CenaMesa extends Phaser.Scene {
           progressoDoJogador: mesa.gloria / mesa.metaGloria,
           raiva: mesa.raiva,
           fama: mesa.fama,
+          correu: mesa.correuDoUltimoTruco,
         }),
       );
     });
@@ -866,8 +871,9 @@ export class CenaMesa extends Phaser.Scene {
     }
     const gloria = this.gloriaExibida ?? mesa.gloria;
     const hud = D ? { x0: 20, x1: 280, yG: 136, yBarra: 152, yPrevia: 186, yT: 222, yPips: 254 } : { x0: 30, x1: LARGURA - 30, yG: 76, yBarra: 96, yPrevia: 76, yT: 136, yPips: 136 };
-    add(texto(this, hud.x0, hud.yG, 'Glória', 22, PALETA.cinzaClaro).setOrigin(0, 0.5));
-    if (previa) add(texto(this, D ? hud.x0 : 112, hud.yPrevia, previa, 20, PALETA.papel).setOrigin(0, 0.5));
+    // Corrida de teste com a conta nova da Glória: o rótulo avisa.
+    add(texto(this, hud.x0, hud.yG, corrida.contaNova ? 'Glória nova' : 'Glória', 22, PALETA.cinzaClaro).setOrigin(0, 0.5));
+    if (previa) add(texto(this, D ? hud.x0 : corrida.contaNova ? 172 : 112, hud.yPrevia, previa, 20, PALETA.papel).setOrigin(0, 0.5));
     add(texto(this, hud.x1, hud.yG, `${gloria} / ${mesa.metaGloria}`, 26, PALETA.papel, { fontStyle: 'bold' }).setOrigin(1, 0.5));
     desenharBarra(g, hud.x0, hud.yBarra, hud.x1 - hud.x0, 18, gloria / mesa.metaGloria, CORES.colorado);
     // Tentos do adversário como marcas: cada grão de milho cheio é um tento dele.
@@ -1478,8 +1484,11 @@ export class CenaMesa extends Phaser.Scene {
     const fimDoTexto = tFama ? yFama + tFama.height / 2 : yRaiva + tRaiva.height / 2;
     const alt = Math.max(chefe ? 640 : 560, fimDoTexto + 140);
     const { cont, topo } = this.abrir(alt, 90);
+    const frase = chefe ? CHEFES[chefe].nemesis : undefined;
     const estilo = chefe
-      ? CHEFES[chefe].assombracao
+      ? frase
+        ? `Seu nêmesis. ${frase}.`
+        : CHEFES[chefe].assombracao
         ? 'Assombração: o chefe do pago'
         : 'Patrão: o chefe do pago'
       : corrida.tipoMesa === 'peao'
@@ -1491,7 +1500,7 @@ export class CenaMesa extends Phaser.Scene {
     if (retrato) cont.add(this.add.image(LARGURA / 2, topo - 10, retrato).setDisplaySize(170, 170));
     cont.add(texto(this, LARGURA / 2, topo + 96, `Pago ${corrida.pago} de ${TOTAL_PAGOS}`, 18, PALETA.cinza, { fontStyle: 'bold' }));
     cont.add(cabecalho(this, LARGURA / 2, topo + 142, chefe ? CHEFES[chefe].nome : `Mesa ${nomesDoAdversario(corrida).do}`, chefe && CHEFES[chefe].nome.length > 23 ? 44 : 50, PALETA.tinta));
-    cont.add(texto(this, LARGURA / 2, topo + 192, estilo, 22, PALETA.cinza));
+    cont.add(texto(this, LARGURA / 2, topo + 192, estilo, 22, frase ? PALETA.coloradoEscuro : PALETA.cinza, frase ? { fontStyle: 'bold' } : {}));
     // Meta e limite em dois selos, no lugar da frase comprida.
     const ys = topo + 280;
     cont.add(criarSelo(this, LARGURA / 2 - 148, ys, 280, 'gloria', String(mesa.metaGloria), 'Glória para vencer', PALETA.tinta));
@@ -1566,7 +1575,9 @@ export class CenaMesa extends Phaser.Scene {
   /** Atalhos para testar: só aparecem com o "Modo de teste" ligado, que fica escondido. */
   protected mostrarFerramentas() {
     const c = this.corrida;
-    const ids = Object.keys(CHEFES) as IdChefe[];
+    // O nêmesis tem botão próprio: aqui só os chefes de pago.
+    const ids: IdChefe[] = [...PATROES, ...ASSOMBRACOES];
+    const nemesisAqui = c.nemesis?.pago === c.pago ? c.nemesis.id : null;
     const chefeDoPago = c.chefes[c.pago - 1]!;
     const recomecar = () => {
       this.pausar(false);
@@ -1609,6 +1620,15 @@ export class CenaMesa extends Phaser.Scene {
             c.chefes[c.pago - 1] = ids[(ids.indexOf(chefeDoPago) + 1) % ids.length]!;
             if (c.tipoMesa === 'patrao') recomecar();
             else this.abrirMenuDepois();
+          },
+        },
+        {
+          rotulo: nemesisAqui ? `Nêmesis: ${CHEFES[nemesisAqui].nome} (trocar)` : 'Ir para o nêmesis neste pago',
+          acao: () => {
+            const id = nemesisAqui ? NEMESES[(NEMESES.indexOf(nemesisAqui) + 1) % NEMESES.length]! : escolherNemesis(c);
+            c.nemesis = { id, pago: c.pago };
+            c.mesaIndice = 1;
+            recomecar();
           },
         },
         {
@@ -1723,11 +1743,15 @@ export class CenaMesa extends Phaser.Scene {
   protected mostrarRegraDoChefe() {
     const chefe = this.corrida.chefeAtual;
     if (!chefe) return;
-    const { cont, topo } = this.abrir(400);
+    const frase = CHEFES[chefe].nemesis;
+    // O nêmesis ganha uma linha a mais, com o que ouviu falar.
+    const extra = frase ? 60 : 0;
+    const { cont, topo } = this.abrir(400 + extra);
     cont.add(cabecalho(this, LARGURA / 2, topo + 80, CHEFES[chefe].nome, 42, PALETA.tinta));
-    cont.add(texto(this, LARGURA / 2, topo + 180, CHEFES[chefe].regra, 28, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: 560 } }));
+    if (frase) cont.add(texto(this, LARGURA / 2, topo + 134, `Seu nêmesis. ${frase}.`, 22, PALETA.tinta, { fontStyle: 'bold' }));
+    cont.add(texto(this, LARGURA / 2, topo + 180 + extra, CHEFES[chefe].regra, 28, PALETA.coloradoEscuro, { fontStyle: 'bold', align: 'center', wordWrap: { width: 560 } }));
     cont.add(
-      criarBotao(this, LARGURA / 2, topo + 320, 240, 76, 'Fechar', CORES.neutro, () => {
+      criarBotao(this, LARGURA / 2, topo + 320 + extra, 240, 76, 'Fechar', CORES.neutro, () => {
         this.fecharPainel();
         this.desenhar();
       }),
@@ -2232,6 +2256,7 @@ export class CenaMesa extends Phaser.Scene {
         ['Amuletos', r.amuletos],
         ['Cartas com marca de Ouro', r.marcas ?? 0],
         ['Multas do Bolicheiro', r.multas ?? 0],
+        ['Tranca do Bolicho', r.tranca ?? 0],
         ['Mãe do Ouro (em dobro)', r.dobro ?? 0],
       ] as [string, number][]
     )

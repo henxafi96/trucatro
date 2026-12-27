@@ -93,6 +93,8 @@ export interface OpcoesJogador {
   vontadeDeTirar?: number;
   /** O adversário não liga para a fama de trucador (experimento "fama"). */
   semFama?: boolean;
+  /** Sem o nêmesis no pago 6 (experimento "nemesis"). */
+  semNemesis?: boolean;
 }
 
 export interface MesaJogada {
@@ -212,7 +214,7 @@ export class Jogador {
   situacao(mudar: Partial<Situacao> = {}): Situacao {
     const c = this.c;
     const mesasFaltando = (TOTAL_PAGOS - c.pago) * 3 + (2 - c.mesaIndice);
-    return { amuletos: c.amuletos, niveis: c.niveis, baralho: c.baralho, pila: c.pila, mesasFaltando, ...mudar };
+    return { amuletos: c.amuletos, niveis: c.niveis, baralho: c.baralho, pila: c.pila, mesasFaltando, contaNova: c.contaNova, ...mudar };
   }
 
   /** Gosto do estilo por certas mãos, para o baralho ir na direção da build. */
@@ -308,6 +310,7 @@ export class Jogador {
               progressoDoJogador: mesa.gloria / mesa.metaGloria,
               raiva: mesa.raiva,
               fama: this.o.semFama ? 0 : mesa.fama,
+              correu: mesa.correuDoUltimoTruco,
             }),
           );
         }
@@ -618,6 +621,7 @@ export class Jogador {
     const c = this.c;
     const pula = this.o.pula ?? 'nunca';
     while (c.fase !== 'vitoria' && c.fase !== 'derrota') {
+      if (this.o.semNemesis) c.nemesis = null;
       if (c.fase === 'mesa') {
         const quer = c.mesaIndice === 0 ? pula === 'peao' || pula === 'ambos' : c.mesaIndice === 1 && (pula === 'capataz' || pula === 'ambos');
         if (quer && c.podePular) {

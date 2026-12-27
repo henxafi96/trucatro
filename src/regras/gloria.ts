@@ -97,7 +97,7 @@ export function cartasDoCantoVencido(mao: LeituraDaMao, jogador: Jogador): reado
  * `lastro`, `gana` e `tentos` são os valores depois do passo.
  */
 export interface PassoPontuacao {
-  origem: 'carta' | 'marca' | 'tentos' | 'vitoria' | 'canto' | 'benzedura' | 'chefe' | 'amuleto' | 'pila' | 'causo';
+  origem: 'carta' | 'marca' | 'tentos' | 'vitoria' | 'canto' | 'benzedura' | 'chefe' | 'amuleto' | 'pila' | 'causo' | 'conta';
   /** O que mudou, em texto curto: "+17 Lastro", "×2 Gana". */
   texto: string;
   /** Nome de quem agiu (amuleto, marca, chefe). */

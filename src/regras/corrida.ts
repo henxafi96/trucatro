@@ -37,12 +37,13 @@ import {
   noFundoDoNaipe,
 } from './cartas';
 import { BARALHO_MINIMO, CAUSOS, CHANCE_VISAGEM, type IdCauso, IDS_CAUSOS, IDS_VISAGENS, MAX_CAUSOS, PRECO_CAUSO, precoVendaCauso } from './causos';
-import { CHEFES, type IdChefe, LEITOES, LEITOES_NO_COMECO, TENTOS_DA_MAE_DAGUA, TENTOS_DA_PORCA, TENTOS_DO_FANTASMA, leitoesSoltos, sortearChefes } from './chefes';
+import { CHEFES, type IdChefe, type IdNemesis, TENTOS_DO_NEMESIS, LEITOES, LEITOES_NO_COMECO, TENTOS_DA_MAE_DAGUA, TENTOS_DA_PORCA, TENTOS_DO_FANTASMA, leitoesSoltos, sortearChefes } from './chefes';
 import { BENFEITORIAS, type IdBenfeitoria, PRECO_BENFEITORIA, benfeitoriasDisponiveis } from './benfeitorias';
 import { BENZIVEIS, type Benzivel, type NiveisBenzedura, cartasDoCantoVencido, cartasGuardadas, florVencida, type PassoPontuacao } from './gloria';
 import { type Jogador, type LeituraDaMao, cartaQueVenceuAMao, vazaQueVenceuAMao } from './mao';
 import { type Assento, type EventoDupla, VistaDaDupla } from './mao-dupla';
 import { MAOS_DA_FAMA, Mesa, type OpcoesMesa } from './mesa';
+import { FATOR_META_NEMESIS, type Nemesis, PAGO_DA_VOLTA, PAGO_DO_NEMESIS, escolherNemesis, tentosDaFlor, tentosDaManilha } from './nemesis';
 import type { DadosMesaSolo } from './mesa-solo';
 import { estatisticasBaralho } from './baralho';
 import { BARALHOS, type IdBaralho } from './baralhos';
@@ -75,6 +76,11 @@ export function metaBase(pago: number, indice: number, chefe: IdChefe | null): n
   const daAssombracao = indice === 2 && chefe && CHEFES[chefe].assombracao ? METAS_ASSOMBRACAO[pago] : undefined;
   return daAssombracao ?? METAS[pago - 1]![indice]!;
 }
+/**
+ * Só para a corrida sozinho com a conta nova da Glória (em teste): quanto a meta de cada pago muda
+ * para a Glória por mão sobre a meta ficar como hoje (medido com o robô).
+ */
+export const FATOR_META_CONTA_NOVA: readonly number[] = [1.17, 1.08, 1.12, 1.16, 1.12, 1.1, 0.92, 0.87];
 /** Em dupla, a meta de cada pago é a de sempre vezes este fator: a Glória dos dois soma. */
 export const FATOR_META_DUPLA: readonly number[] = [2, 2, 2, 2, 2, 2, 2, 2];
 /**
@@ -103,6 +109,8 @@ export const CHANCE_VIDRO_QUEBRAR = 0.25;
 /** Multa do Bolicheiro por "não quero". */
 export const MULTA_BOLICHEIRO = 2;
 export const PILA_DA_PRENDA = 10;
+/** Trancar o Bolicho: sai do acerto da próxima mesa vencida. */
+export const PRECO_TRANCA = 2;
 /** Serviço do Bolicho: tirar 1 carta do baralho. O preço sobe AUMENTO_TIRAR_CARTA a cada uso e recomeça a cada Patrão vencido. */
 export const PRECO_TIRAR_CARTA = 3;
 export const AUMENTO_TIRAR_CARTA = 2;
@@ -168,6 +176,8 @@ export interface Recompensa {
   marcas?: number;
   /** Multas (Bolicheiro), em número negativo. */
   multas?: number;
+  /** Pila devida por trancar o Bolicho, em número negativo. */
+  tranca?: number;
   /** Mãe do Ouro: o ganho repetido. */
   dobro?: number;
   total: number;
@@ -271,6 +281,8 @@ export interface DadosCorrida {
   ultimasConquistas?: Benzivel[];
   matesPerdidos?: number;
   baralhoDeSaida?: IdBaralho;
+  /** Conta nova da Glória, em teste (saves sem o campo usam a conta de sempre). */
+  contaNova?: boolean;
   pessoas?: Pessoas;
   geada?: number;
   trancados?: IdAmuleto[];
@@ -279,6 +291,11 @@ export interface DadosCorrida {
   vazasMiudas?: number;
   /** Se o jogador trucou em cada uma das últimas mãos, para a fama de trucador. */
   trucosRecentes?: boolean[];
+  /** Tranca do Bolicho: marcada nesta visita, mercadoria à espera e pila ainda devida. */
+  trancado?: boolean;
+  guardada?: MercadoriaGuardada | null;
+  trancaDevida?: number;
+  nemesis?: Nemesis | null;
   /** Saves de antes do trio. */
   emDupla?: boolean;
   /** Mesa em andamento; o resto do save é a corrida como estava ao sentar (veja `MesaSolo`). */
@@ -293,6 +310,8 @@ export interface OpcoesCorrida {
   trancados?: readonly IdAmuleto[];
   /** Amuletos recém-abertos, com lugar garantido na mercadoria. */
   estreias?: readonly IdAmuleto[];
+  /** Conta nova da Glória, em teste: × dos amuletos somados e truco aceito multiplica. Só sozinho. */
+  contaNova?: boolean;
 }
 
 /** A benfeitoria oferecida nesta visita ao Bolicho. */
@@ -300,6 +319,12 @@ export interface BenfeitoriaAVenda {
   id: IdBenfeitoria;
   preco: number;
   vendida?: boolean;
+}
+
+/** Mercadoria de um Bolicho trancado, à espera da próxima visita. */
+export interface MercadoriaGuardada {
+  oferta: ItemBolicho[];
+  benfeitoria: BenfeitoriaAVenda | null;
 }
 
 /** Chance de cada raridade num sorteio de amuleto (antes das benfeitorias). */
@@ -364,6 +389,12 @@ export class Corrida {
   benfeitorias: IdBenfeitoria[] = [];
   /** Benfeitoria à venda nesta visita (uma por visita; a troca de mercadoria não muda). */
   benfeitoriaAVenda: BenfeitoriaAVenda | null = null;
+  /** Tranca marcada nesta visita: ao sentar (ou pular), a mercadoria fica guardada. */
+  trancado = false;
+  /** Mercadoria trancada, que volta na próxima visita ao Bolicho. */
+  guardada: MercadoriaGuardada | null = null;
+  /** Pila devida por trancas, descontada no acerto da próxima mesa vencida. */
+  trancaDevida = 0;
   /** Último causo comum usado (Causo do Papagaio). */
   ultimoCauso: IdCauso | null = null;
   /** Cantos e jogadas vencidos na última mão (Causo da Benzedeira). */
@@ -378,6 +409,12 @@ export class Corrida {
   }
   /** Nível de dificuldade: cada Geada soma a regra das anteriores. */
   readonly geada: number;
+  /** Escolhida ao começar a corrida e guardada no save. */
+  private readonly comContaNova: boolean;
+  /** A corrida usa a conta nova da Glória (em teste)? Nunca em dupla ou em trio. */
+  get contaNova(): boolean {
+    return this.comContaNova && this.pessoas === 1;
+  }
   private readonly regraGeada: RegrasDaGeada;
   /** Amuletos que o jogador ainda não abriu na trilha: não aparecem nesta corrida. */
   readonly trancados: readonly IdAmuleto[];
@@ -389,6 +426,8 @@ export class Corrida {
   vazasMiudas = 0;
   /** Se o jogador trucou em cada uma das últimas mãos (veja `famaDeTrucador`). */
   trucosRecentes: boolean[] = [];
+  /** O rival que combate a build, escolhido ao chegar no pago dele (só no modo solo). */
+  nemesis: Nemesis | null = null;
   /** Causos da Carreira e da Romaria usados na mão em andamento. */
   private efeitosDaMao: { mao: LeituraDaMao; carreira: number; romaria: number } | null = null;
   /** Carta do adversário espiada (Causo do Bombeiro). */
@@ -408,8 +447,9 @@ export class Corrida {
     private aleatorio: Aleatorio = Math.random,
     /** Baralho de saída escolhido no começo da corrida. */
     readonly baralhoDeSaida: IdBaralho = 'normal',
-    { geada = 0, trancados = [], estreias = [] }: OpcoesCorrida = {},
+    { geada = 0, trancados = [], estreias = [], contaNova = false }: OpcoesCorrida = {},
   ) {
+    this.comContaNova = contaNova;
     this.geada = Math.max(0, Math.min(MAIOR_GEADA, Math.floor(geada)));
     this.regraGeada = regrasDaGeada(this.geada);
     this.trancados = [...trancados];
@@ -425,9 +465,13 @@ export class Corrida {
   get tipoMesa(): TipoMesa {
     return TIPOS_MESA[this.mesaIndice]!;
   }
-  /** Chefe da mesa atual (só na mesa do Patrão). */
+  /** Chefe da mesa atual: na do Patrão ou, uma vez por corrida, o nêmesis na do Capataz. */
   get chefeAtual(): IdChefe | null {
-    return this.tipoMesa === 'patrao' ? (this.chefes[this.pago - 1] ?? null) : null;
+    return this.chefeDaMesa(this.tipoMesa);
+  }
+  private chefeDaMesa(tipo: TipoMesa): IdChefe | null {
+    if (tipo === 'capataz' && this.nemesis?.pago === this.pago) return this.nemesis.id;
+    return tipo === 'patrao' ? (this.chefes[this.pago - 1] ?? null) : null;
   }
   /** Próximo chefe a enfrentar, visto do Bolicho ou da mesa atual. */
   get proximoChefe(): { pago: number; id: IdChefe } | null {
@@ -445,8 +489,8 @@ export class Corrida {
   /** O que se sabe de uma das 3 mesas do pago atual: adversário, meta de Glória e prêmio. */
   infoMesa(indice: number): { tipo: TipoMesa; chefe: IdChefe | null; meta: number; premio: number } {
     const tipo = TIPOS_MESA[indice]!;
-    const chefe = tipo === 'patrao' ? (this.chefes[this.pago - 1] ?? null) : null;
-    const base = metaBase(this.pago, indice, chefe) * fatorDaMeta(this.pessoas, this.pago) * this.regraGeada.fatorMeta;
+    const chefe = this.chefeDaMesa(tipo);
+    const base = metaBase(this.pago, indice, chefe) * (chefe && CHEFES[chefe].nemesis ? FATOR_META_NEMESIS : 1) * fatorDaMeta(this.pessoas, this.pago) * this.regraGeada.fatorMeta * (this.contaNova ? FATOR_META_CONTA_NOVA[this.pago - 1]! : 1);
     return {
       tipo,
       chefe,
@@ -456,7 +500,7 @@ export class Corrida {
   }
   private premioDaMesa(tipo: TipoMesa, chefe: IdChefe | null): number {
     const base = PREMIO_MESA[tipo] - (tipo === 'peao' ? this.regraGeada.menosPremioPeao : 0);
-    return base * (chefe === 'agiota' ? 2 : 1);
+    return base * (chefe === 'agiota' || (chefe && CHEFES[chefe].nemesis) ? 2 : 1);
   }
   /** Como terminou uma mesa já passada deste pago. */
   resultadoNoPago(indice: number): 'vitoria' | 'pulada' | null {
@@ -650,7 +694,7 @@ export class Corrida {
             ajustada = { ...ajustada, lastro: lastroNovo, efeitos, passos };
           }
         }
-        const resumo = aplicarAmuletos(ajustada, { ...ctx, amuletos, pila: this.pila, baralho: this.baralho });
+        const resumo = aplicarAmuletos(ajustada, { ...ctx, amuletos, pila: this.pila, baralho: this.baralho, contaNova: this.contaNova });
         // Marcas que mexem na corrida: Ouro dá pila, Vidro pode quebrar. Não mudam a Glória.
         const aviso = (origem: 'marca' | 'pila' | 'chefe', nome: string, texto: string, vaza?: number, carta?: Pick<PassoPontuacao, 'afundou' | 'quebrou'>) => {
           resumo.efeitos.push({ amuleto: nome, texto });
@@ -788,7 +832,17 @@ export class Corrida {
           return ninhadas * TENTOS_DA_PORCA;
         };
         break;
+      case 'capinador':
+        opcoes.tentosNoFimDaMao = tentosDaFlor;
+        break;
+      case 'adagueiro':
+        opcoes.tentosNoFimDaMao = tentosDaManilha;
+        break;
+      case 'estancieiro':
+        if (!trocaBaralhos) opcoes.baralhoAdversario = criarBaralho().filter((c) => !miuda(c));
+        break;
     }
+    if (chefe && chefe in TENTOS_DO_NEMESIS) opcoes.tentosIniciaisAdversario = TENTOS_DO_NEMESIS[chefe as IdNemesis];
     if (this.regraGeada.menosTentos) opcoes.alvoAdversario = (opcoes.alvoAdversario ?? 12) - this.regraGeada.menosTentos;
     const alvoExtra = amuletos.reduce((s, a) => s + (definicao(a.id).alvoExtra ?? 0), 0);
     if (alvoExtra) {
@@ -914,12 +968,15 @@ export class Corrida {
       amuletos: this.pilaDeAmuletos,
       marcas: this.pilaDeMarcas,
       multas: -this.multas,
+      tranca: -this.trancaDevida,
       total: 0,
     };
-    r.total = r.mesa + r.mates + r.folga + r.juros + r.amuletos + (r.marcas ?? 0) + (r.multas ?? 0);
-    // Mãe do Ouro: o que se ganhou vem em dobro (as multas não).
+    this.trancaDevida = 0;
+    const descontos = (r.multas ?? 0) + (r.tranca ?? 0);
+    r.total = r.mesa + r.mates + r.folga + r.juros + r.amuletos + (r.marcas ?? 0) + descontos;
+    // Mãe do Ouro: o que se ganhou vem em dobro (as multas e a tranca não).
     if (ativos.some((a) => definicao(a.id).dobraPila)) {
-      const ganho = r.total - (r.multas ?? 0);
+      const ganho = r.total - descontos;
       r.dobro = ganho;
       r.total += ganho;
     }
@@ -935,6 +992,7 @@ export class Corrida {
   get podePular(): boolean {
     if (this.fase !== 'mesa' || this.tipoMesa === 'patrao') return false;
     if (this.tipoMesa === 'capataz' && this.regraGeada.semPularCapataz) return false;
+    if (this.nemesis?.fugiu && this.chefeAtual === this.nemesis.id) return false;
     const m = this._mesa;
     return !m || (m.historico.length === 0 && (!m.maoAtual || m.maoAtual.eventos.length === 0));
   }
@@ -961,7 +1019,9 @@ export class Corrida {
       resultado: 'pulada',
       amuletos: this.amuletos.map((a) => a.id),
     });
-    this.anotar(`pulou ${NOME_ADVERSARIO[this.tipoMesa]}`);
+    this.anotar(`pulou ${this.nomeAdversario}`);
+    // Do nêmesis só se foge uma vez: ele espera mais adiante.
+    if (this.nemesis && this.chefeAtual === this.nemesis.id) this.nemesis = { ...this.nemesis, pago: PAGO_DA_VOLTA, fugiu: true };
     this.fase = 'prenda';
     this.prendas = [
       { tipo: 'mala', mala: this.sortear(TIPOS_MALA) },
@@ -1001,9 +1061,12 @@ export class Corrida {
     this.fase = 'bolicho';
     this.trocasNoBolicho = 0;
     if (this.tipoMesa === 'patrao') this.carneacoes = 0;
-    this.gerarOferta();
-    const livres = benfeitoriasDisponiveis(this.benfeitorias);
-    this.benfeitoriaAVenda = livres.length ? { id: this.sortear(livres), preco: PRECO_BENFEITORIA } : null;
+    if (this.guardada) this.reabrirGuardada();
+    else {
+      this.gerarOferta();
+      const livres = benfeitoriasDisponiveis(this.benfeitorias);
+      this.benfeitoriaAVenda = livres.length ? { id: this.sortear(livres), preco: PRECO_BENFEITORIA } : null;
+    }
     this.registrarBolicho(false);
     // Venceu o Patrão: escolhe 1 de 3 cartas para o baralho (ou nenhuma).
     if (this.tipoMesa === 'patrao') this.abrirPremioDoPatrao();
@@ -1622,12 +1685,34 @@ export class Corrida {
     this.amuletos.splice(para, 0, a!);
   }
 
+  /** Depois desta visita há outra? Antes do último Patrão não há o que trancar. */
+  get podeTrancar(): boolean {
+    return this.fase === 'bolicho' && !(this.pago === TOTAL_PAGOS && this.mesaIndice === TIPOS_MESA.length - 2);
+  }
+
+  /** Marca ou desmarca a tranca. Só vale (e só custa) ao sentar à mesa ou pular. */
+  alternarTranca(): void {
+    if (!this.podeTrancar || this.malaAberta) throw new Error('Não dá para trancar o Bolicho agora.');
+    this.trancado = !this.trancado;
+  }
+
+  /** A mercadoria trancada volta como estava: comprado continua vendido, com os mesmos preços. */
+  private reabrirGuardada(): void {
+    const { oferta, benfeitoria } = this.guardada!;
+    this.guardada = null;
+    // Amuleto que veio por outro caminho (mala, prenda) não se compra de novo.
+    for (const item of oferta) if (item.tipo === 'amuleto' && this.amuletos.some((a) => a.id === item.id)) item.vendido = true;
+    this.oferta = oferta;
+    this.benfeitoriaAVenda = benfeitoria;
+  }
+
   trocarMercadoria(): void {
     if (this.fase !== 'bolicho' || this.pila < this.custoTroca || this.malaAberta) {
       throw new Error('Pila insuficiente.');
     }
     this.pila -= this.custoTroca;
     this.trocasNoBolicho++;
+    this.trancado = false;
     this.gerarOferta();
     this.registrarBolicho(true);
   }
@@ -1640,6 +1725,9 @@ export class Corrida {
     if (this.mesaIndice >= TIPOS_MESA.length) {
       this.mesaIndice = 0;
       this.pago++;
+    }
+    if (this.pago === PAGO_DO_NEMESIS && this.mesaIndice === 0 && this.pessoas === 1 && !this.nemesis) {
+      this.nemesis = { id: escolherNemesis(this), pago: PAGO_DO_NEMESIS };
     }
     // A mercadoria fica guardada: até sentar à mesa (ou pular), dá para voltar ao Bolicho.
     this.fase = 'mesa';
@@ -1663,6 +1751,12 @@ export class Corrida {
 
   /** Fecha o Bolicho de vez (sentou à mesa ou pulou). */
   private fecharBolicho(): void {
+    if (this.trancado && this.oferta.length) {
+      this.guardada = { oferta: this.oferta, benfeitoria: this.benfeitoriaAVenda };
+      this.trancaDevida += PRECO_TRANCA;
+      this.trancado = false;
+      this.anotar(`trancou o Bolicho por ${PRECO_TRANCA}`);
+    }
     this.oferta = [];
     this.benfeitoriaAVenda = null;
   }
@@ -1704,6 +1798,11 @@ export class Corrida {
       estreados: this.estreados,
       vazasMiudas: this.vazasMiudas,
       trucosRecentes: this.trucosRecentes,
+      trancado: this.trancado,
+      guardada: this.guardada,
+      trancaDevida: this.trancaDevida,
+      nemesis: this.nemesis,
+      ...(this.comContaNova ? { contaNova: true } : {}),
     });
   }
 
@@ -1714,6 +1813,7 @@ export class Corrida {
       geada: d.geada,
       trancados: d.trancados?.filter((id) => id in AMULETOS),
       estreias: d.estreias?.filter((id) => id in AMULETOS),
+      contaNova: d.contaNova === true,
     });
     c.aleatorio = aleatorio;
     const dados = structuredClone(d);
@@ -1740,6 +1840,13 @@ export class Corrida {
     c.estreados = dados.estreados ?? [];
     c.vazasMiudas = dados.vazasMiudas ?? 0;
     c.trucosRecentes = dados.trucosRecentes ?? [];
+    c.trancado = dados.trancado ?? false;
+    c.guardada = dados.guardada
+      ? { ...dados.guardada, oferta: dados.guardada.oferta.map(atualizarItem).filter((i): i is ItemBolicho => !!i) }
+      : null;
+    if (c.guardada?.benfeitoria && !(c.guardada.benfeitoria.id in BENFEITORIAS)) c.guardada.benfeitoria = null;
+    c.trancaDevida = dados.trancaDevida ?? 0;
+    c.nemesis = dados.nemesis && dados.nemesis.id in CHEFES ? dados.nemesis : null;
     c.diario = dados.diario ?? { mesas: [], acoes: [] };
     c.carneacoes = dados.carneacoes ?? 0;
     c.benfeitorias = (dados.benfeitorias ?? []).filter((id) => id in BENFEITORIAS);
