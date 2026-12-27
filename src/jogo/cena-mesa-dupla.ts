@@ -22,6 +22,7 @@ import {
   equipeDe,
   nomeCarta,
   rodaDesde,
+  temTrinca,
   testaDe,
 } from '../regras';
 import { type AtalhoMesa, type BotaoMesa, CenaMesa, type PosicaoCarta, TEMPO_DAR, layoutMesa, medidasEmPe } from './cena-mesa';
@@ -796,6 +797,7 @@ export class CenaMesaDupla extends CenaMesa {
     const eu = this.eu;
     const pontos = (n: number) => (corrida.escondeCartas ? '?' : n);
     let info = m.temFlorDe(eu) ? `Você tem flor (${pontos(m.pontosFlorDe(eu))})` : m.semEnvido ? 'Sem envido' : `Seu envido: ${pontos(m.pontosEnvidoDe(eu))}`;
+    if (!corrida.escondeCartas && temTrinca(m.cartasIniciais[eu])) info += '  ·  trinca';
     if (m.mao === eu) info += this.trio ? '\nvocê é mão' : '  ·  você é mão';
     if (corrida.revelaEnvido && !m.semEnvido) info += `\nEles: ${m.equipeTemFlor(1) ? `flor ${m.melhorDaEquipe(1, 'flor').pontos}` : `envido ${m.melhorDaEquipe(1, 'envido').pontos}`}`;
     const minhaVez = !m.terminada && this.vista.minhaVez && !this.sessao.preparando;
