@@ -12,6 +12,7 @@ let iniciada = false;
 let pronta = false;
 let progresso = 0;
 let semInternet = false;
+let rodadas = 0;
 const aoAndar = new Set<() => void>();
 const aoTerminar = new Set<() => void>();
 
@@ -37,8 +38,9 @@ export class CenaCarga extends Phaser.Scene {
   }
 
   create() {
-    // Faltou arquivo: tenta de novo daqui a pouco. O que já chegou não é pedido outra vez.
-    if (this.load.totalFailed > 0) {
+    // Faltou arquivo: tenta de novo daqui a pouco. O que já chegou não é pedido outra vez. Se só
+    // um ou outro nunca vem, o defeito é do arquivo: melhor jogar sem ele do que não jogar.
+    if (this.load.totalFailed > (++rodadas > 3 ? 3 : 0)) {
       semInternet = true;
       aoAndar.forEach((f) => f());
       const tentar = () => this.scene.restart();
