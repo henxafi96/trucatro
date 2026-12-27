@@ -28,11 +28,12 @@ import {
   miuda,
   naipeNaFrente,
   progressoNovo,
+  envidoTardio,
   noTopoDoNaipe,
   subirUmDegrau,
 } from '../../src/regras';
 import { type Bot, PERFIS, type PerfilBot, botDaMesa, criarBot } from '../../src/ia/bot';
-import { SANFONAS, VARIANTES, envidoTardio, novo, ofertarNovos } from './novos';
+import { VARIANTES, ofertarNovos } from './novos';
 import { GANHO_FIXO, Juiz, type MaoVista, type Situacao, amostra, forcaDaSituacao, medirPesos, naipePrincipal, subirNivel } from './avaliar';
 
 export type EstiloDeJogo = 'livre' | 'espadao' | 'envido' | 'flor' | 'blefe' | 'miudeza' | 'figuras' | 'parda' | 'marcas' | 'enxuto';
@@ -88,7 +89,7 @@ export interface UsoDaSanfona {
 }
 
 export interface OpcoesJogador {
-  /** Padrão: sendo pé, espera com a Sanfona premiada; com a de hoje, canta na hora. */
+  /** Padrão: com a Sanfona, sempre segura o envido (o jeito que mais rende o prêmio dela). */
   espera?: Espera;
   semente: number;
   estilo?: EstiloDeJogo;
@@ -318,9 +319,9 @@ export class Jogador {
       p.retruco -= 0.05;
       p.valeQuatro -= 0.05;
     }
-    if (tem('assobio' as IdAmuleto) || tem('mascara' as IdAmuleto) || tem('fama' as IdAmuleto) || tem('riso_frouxo' as IdAmuleto)) p.blefe = Math.max(p.blefe, 0.5);
-    if (tem('truco_no_escuro' as IdAmuleto)) p.truco -= 0.2;
-    if ((['pe_de_meia', 'surrao', 'guampa', 'cria_guaxa', ...Object.keys(VARIANTES)] as IdAmuleto[]).some(tem)) {
+    if (tem('assobio' as IdAmuleto) || tem('mascara_de_couro') || tem('conversa_mole') || tem('riso_frouxo' as IdAmuleto)) p.blefe = Math.max(p.blefe, 0.5);
+    if (tem('truco_no_escuro')) p.truco -= 0.2;
+    if ((['pe_de_meia', 'surrao_de_couro', 'guampa_lavrada', 'cria_guaxa', ...Object.keys(VARIANTES)] as IdAmuleto[]).some(tem)) {
       p.blefe = Math.max(p.blefe, 0.5);
       p.truco = Math.min(p.truco, (this.o.casual ? PERFIS.peao : PERFIL_JOGADOR).truco - 0.1);
     }
@@ -360,9 +361,8 @@ export class Jogador {
 
   // ---------- Sanfona ----------
 
-  private sanfonaAtiva(): 'hoje' | 'premiada' | null {
-    const ids = this.c.amuletosAtivos.map((a) => a.id as string);
-    return ids.some((id) => id in SANFONAS) ? 'premiada' : ids.includes('sanfona_encantada') ? 'hoje' : null;
+  private sanfonaAtiva(): boolean {
+    return this.c.amuletosAtivos.some((a) => a.id === 'sanfona_encantada');
   }
 
   /**
@@ -373,15 +373,14 @@ export class Jogador {
    */
   private botComSanfona(na: Bot, depois: Bot): Bot {
     return (mao, rnd, ctx) => {
-      const sanfona = this.sanfonaAtiva();
-      if (!sanfona) return na(mao, rnd, ctx);
+      if (!this.sanfonaAtiva()) return na(mao, rnd, ctx);
       const acoes = mao.acoesValidas();
       if (mao.vazas.length > 1) {
         if (acoes.some((a) => a.tipo === 'cantar' && a.canto === 'envido')) this.comJanela.add(mao);
         return depois(mao, rnd, ctx);
       }
       const acao = na(mao, rnd, ctx);
-      const modo = this.o.espera ?? (sanfona === 'premiada' ? 'pe' : 'nunca');
+      const modo = this.o.espera ?? 'sempre';
       if (modo === 'nunca' || acao.tipo !== 'cantar' || !acao.canto.includes('envido')) return acao;
       if (acao.canto === 'falta_envido' && !this.c.revelaEnvido) return acao;
       if (mao.pendente?.tipo === 'envido' || (modo === 'pe' && mao.vazaAtual.cartas[1] === null)) return acao;
@@ -484,8 +483,6 @@ export class Jogador {
         tentosAdversario: mesa.tentosAdversario, anteriores: mesa.historico.map((h) => h.mao),
       });
       maior = Math.max(maior, mesa.encerrarMao().gloria);
-      const voltam = c.amuletosAtivos.reduce((s, a) => s + (novo(a.id)?.matesDaMao?.(mao) ?? 0), 0);
-      if (voltam) mesa.mates = Math.max(mesa.mates, Math.min(mesa.matesPorMesa, mesa.mates + voltam));
     }
     c.concluirMesa();
     const maosDaMesa = mesa.historico.map((h) => h.mao);

@@ -104,13 +104,13 @@ describe('Trilha', () => {
     const p = progressoNovo();
     expect(baralhosAbertos(p)).toEqual(['normal']);
     expect(geadaAberta(p)).toBe(0);
-    expect(amuletosTrancados(p)).toHaveLength(24);
+    expect(amuletosTrancados(p)).toHaveLength(28);
   });
 
   it('tudo aberto não apaga a trilha', () => {
     const p = { ...comPassos('pago3'), tudoAberto: true };
     expect([baralhosAbertos(p), amuletosTrancados(p), geadaAberta(p)]).toEqual([IDS_BARALHOS, [], MAIOR_GEADA]);
-    expect(amuletosTrancados({ ...p, tudoAberto: false })).toHaveLength(21);
+    expect(amuletosTrancados({ ...p, tudoAberto: false })).toHaveLength(24);
   });
 
   it('baralhos abrem por façanhas', () => {
