@@ -576,6 +576,7 @@ export class CenaMesa extends Phaser.Scene {
           tentosFaltando: mesa.alvoAdversario - mesa.tentosAdversarioAoVivo,
           progressoDoJogador: mesa.gloria / mesa.metaGloria,
           raiva: mesa.raiva,
+          fama: mesa.fama,
         }),
       );
     });

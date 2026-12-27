@@ -14,6 +14,7 @@
 //   geadas     cada Geada, com jogador bom e casual
 //   trilha     quem está começando (tudo trancado) e quem abriu tudo
 //   blefe      quem joga normal e quem truca quase toda mão, para ver se blefar sempre não vira a melhor jogada
+//   fama       quem joga normal e quem truca sempre, e cinco estilos, com e sem a fama de trucador
 //   metas      metas de Glória maiores (ex.: ×1,25 em tudo ou só no fim)
 
 import { writeFileSync } from 'node:fs';
@@ -96,6 +97,16 @@ const EXPERIMENTOS: Record<string, () => Grupos> = {
         return [[`${nome} normal`, { casual }], [`${nome} truca sempre`, { casual, perfil: { blefe: 1, blefeEnvido: 0.5 } }]];
       }),
     ),
+  fama: () => {
+    const quem: Grupos = {
+      bom: {},
+      'bom truca sempre': { perfil: { truco: 0 } },
+      casual: { casual: true },
+      'casual truca sempre': { casual: true, perfil: { truco: 0 } },
+      ...Object.fromEntries((['espadao', 'envido', 'flor', 'blefe', 'miudeza'] as const).map((estilo) => [estilo, { estilo }])),
+    };
+    return Object.fromEntries(Object.entries(quem).flatMap(([nome, o]) => [[`${nome} sem fama`, { ...o, semFama: true }], [`${nome} com fama`, o]]));
+  },
   metas: () => ({
     hoje: {},
     'x1,25 em tudo': { metas: [1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25] },
@@ -109,13 +120,6 @@ export interface Resultado {
   corridas: CorridaJogada[];
 }
 
-function resumoTrucos(cs: CorridaJogada[]): string {
-  const soma = (f: (c: CorridaJogada) => number) => cs.reduce((s, c) => s + f(c), 0);
-  const maos = soma((c) => c.maos);
-  const t = soma((c) => c.trucos.cantou);
-  return `truca ${porcento(soma((c) => c.trucos.maosComTruco) / maos)} corre ${porcento(soma((c) => c.trucos.correu) / t)} comRaiva ${porcento(soma((c) => c.trucos.comRaiva) / t)} raiva ${(soma((c) => c.trucos.raiva) / t).toFixed(2)} fama ${(soma((c) => c.trucos.fama) / maos).toFixed(2)} blefes ${porcento(soma((c) => c.trucos.blefes) / maos)}`;
-}
-
 async function main() {
   const [nome = 'estilos', n = '20', arquivo = 'resultado.json', s0 = '1'] = process.argv.slice(2);
   const grupos = EXPERIMENTOS[nome]?.();
@@ -126,7 +130,7 @@ async function main() {
   const saida: Resultado[] = Object.keys(grupos).map((grupo, k) => ({ grupo, corridas: r.slice(k * N, (k + 1) * N) }));
   writeFileSync(arquivo, JSON.stringify(saida));
   for (const { grupo, corridas } of saida) {
-    console.log(grupo.padEnd(24), 'vence', porcento(media(corridas.map((c) => Number(c.venceu)))), ' mesas', media(corridas.map(vencidas)).toFixed(1), ' cartas', media(corridas.map((c) => c.baralho.cartas)).toFixed(1), resumoTrucos(corridas));
+    console.log(grupo.padEnd(24), 'vence', porcento(media(corridas.map((c) => Number(c.venceu)))), ' mesas', media(corridas.map(vencidas)).toFixed(1), ' cartas', media(corridas.map((c) => c.baralho.cartas)).toFixed(1));
   }
 }
 

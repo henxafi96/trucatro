@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Carta, Mao, Mesa, RAIVA_MAXIMA, aleatorioComSemente, carta, criarBaralho, embaralhar } from '../src/regras';
+import { type Carta, Corrida, FAMA_MAXIMA, MAOS_DA_FAMA, Mao, Mesa, RAIVA_MAXIMA, aleatorioComSemente, carta, criarBaralho, embaralhar, famaDeTrucador } from '../src/regras';
 import { botCapataz, botPeao } from '../src/ia/bot';
 
 describe('Mesa', () => {
@@ -121,5 +121,59 @@ describe('Raiva do adversário', () => {
     expect(mesa.limiteTroca).toBe(1);
     mesa.trocarCartas(mao.slice(0, 1));
     expect(mesa.podeTrocar()).toBe(false);
+  });
+});
+
+describe('Fama de trucador', () => {
+  const maos = (trucadas: number, quietas: number) => [...Array<boolean>(quietas).fill(false), ...Array<boolean>(trucadas).fill(true)];
+
+  it('só aparece para quem truca quase toda mão', () => {
+    expect(famaDeTrucador([])).toBe(0);
+    expect(famaDeTrucador(maos(3, 0))).toBeLessThan(FAMA_MAXIMA);
+    expect(famaDeTrucador(maos(16, 4))).toBe(0);
+    expect(famaDeTrucador(maos(20, 0))).toBe(FAMA_MAXIMA);
+  });
+
+  it('esquece as mãos antigas: quem para de trucar perde a fama', () => {
+    expect(famaDeTrucador([...maos(40, 0), ...maos(0, 4)])).toBe(0);
+    expect(famaDeTrucador([...maos(0, 40), ...maos(MAOS_DA_FAMA, 0)])).toBe(FAMA_MAXIMA);
+  });
+
+  it('a mesa conta as mãos de antes e as dela, e só muda quando a mão termina', () => {
+    const mesa = new Mesa({ metaGloria: 1e9, aleatorio: aleatorioComSemente(3), trucosAnteriores: maos(8, 0) });
+    const antes = mesa.fama;
+    expect(antes).toBeGreaterThan(0);
+    for (let i = 0; i < 4; i++) {
+      const m = mesa.novaMao();
+      m.aplicar({ tipo: 'ir_ao_baralho' });
+      if (!i) expect(mesa.fama).toBe(antes);
+      mesa.encerrarMao();
+    }
+    expect(mesa.fama).toBe(0);
+    expect(mesa.trucos.slice(-4)).toEqual([false, false, false, false]);
+  });
+
+  it('atravessa as mesas e vai no save; save antigo começa sem fama', () => {
+    const c = new Corrida(aleatorioComSemente(5));
+    c.trucosRecentes = maos(20, 0);
+    expect(c.iniciarMesa(1).fama).toBe(FAMA_MAXIMA);
+    const dados = c.paraDados();
+    expect(Corrida.deDados(dados).iniciarMesa(1).fama).toBe(FAMA_MAXIMA);
+    delete dados.trucosRecentes;
+    expect(Corrida.deDados(dados).iniciarMesa(1).fama).toBe(0);
+  });
+
+  it('contra quem tem fama, o bot corre menos do truco', () => {
+    const rnd = aleatorioComSemente(11);
+    const correu = [0, 0];
+    for (let i = 0; i < 300; i++) {
+      const b = embaralhar(criarBaralho(), rnd);
+      const m = new Mao({ cartas: [b.slice(0, 3), b.slice(3, 6)], mao: 0 });
+      m.aplicar({ tipo: 'cantar', canto: 'truco' });
+      [0, FAMA_MAXIMA].forEach((fama, k) => {
+        if (botCapataz(m, aleatorioComSemente(i), { fama }).tipo === 'nao_quero') correu[k]!++;
+      });
+    }
+    expect(correu[1]!).toBeLessThan(correu[0]! * 0.95);
   });
 });
