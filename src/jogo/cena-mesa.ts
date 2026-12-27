@@ -29,6 +29,7 @@ import {
   GLORIA_POR_TENTO,
   blefesDe,
   calcularGloria,
+  temTrinca,
   TOTAL_PAGOS,
   definicao,
   CAUSOS,
@@ -1296,7 +1297,8 @@ export class CenaMesa extends Phaser.Scene {
     const trocandoAgora = !D && !!(this.selecaoTroca ?? this.selecaoCauso) && this.podeMexer();
     if (!trocandoAgora) {
       // Em pé, uma linha embaixo da mesa; deitada, na coluna da esquerda, longe das cartas.
-      const partes = [info, ...(revelado ? [revelado] : []), ...(mao.mao === 0 ? ['você é mão'] : [])];
+      const trinca = !escondida && temTrinca(mao.cartasIniciais[0]) ? ['trinca'] : [];
+      const partes = [info, ...trinca, ...(revelado ? [revelado] : []), ...(mao.mao === 0 ? ['você é mão'] : [])];
       const pi = L.info;
       add(
         texto(this, pi.x, pi.y + this.desceAmuletos, D ? partes.join('\n') : partes.join('  ·  '), 21, PALETA.cinzaClaro, { lineSpacing: 4, wordWrap: { width: pi.larg } }).setOrigin(pi.origem, D ? 0 : 0.5),

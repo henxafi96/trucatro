@@ -100,6 +100,8 @@ export interface ResumoGloria {
   efeitos?: { amuleto: string; texto: string }[];
   /** Cada passo da conta, em ordem, para animar. */
   passos?: PassoPontuacao[];
+  /** A mão foi vencida com trinca: por quanto a Gana foi multiplicada. */
+  trinca?: number;
   /** Algum canto aceito e vencido multiplicou a Gana: por quanto, e a Gana antes disso. */
   pagou?: { vezes: number; ganaAntes: number };
   /** Só na conta Dois montes: `gloria` é quanto a Glória da mesa mudou, e pode ser negativa. */
@@ -155,6 +157,12 @@ export const FATOR_META_PAGOU = 1.1;
 /** Por quanto a Gana de `jogador` é multiplicada nesta mão pelos cantos aceitos e vencidos (1 = nada). */
 export const vezesPagouParaVer = (mao: Pick<LeituraDaMao, 'cantosVencidos'>, jogador: Jogador): number =>
   1 + PARTE_PAGOU_PARA_VER * mao.cantosVencidos.filter((c) => c.jogador === jogador && c.querido).length;
+
+/** Trinca: vencer a mão tendo recebido três cartas do mesmo número multiplica a Gana. */
+export const X_TRINCA = 1.5;
+export const NOME_TRINCA = 'Trinca';
+/** Três cartas do mesmo número (os naipes podem ser iguais). */
+export const temTrinca = (cartas: readonly Carta[]): boolean => cartas.length === 3 && cartas.every((c) => c.numero === cartas[0]!.numero);
 
 export const LASTRO_POR_NIVEL = 15;
 /** Quanto cada tento vale na Glória. */
@@ -221,7 +229,7 @@ export function jogadasBenzidas(mao: LeituraDaMao, jogador: Jogador): { benzedur
  * `lastro`, `gana` e `tentos` são os valores depois do passo.
  */
 export interface PassoPontuacao {
-  origem: 'carta' | 'marca' | 'tentos' | 'vitoria' | 'canto' | 'benzedura' | 'pagou' | 'chefe' | 'amuleto' | 'pila' | 'causo' | 'conta';
+  origem: 'carta' | 'marca' | 'tentos' | 'vitoria' | 'canto' | 'benzedura' | 'trinca' | 'pagou' | 'chefe' | 'amuleto' | 'pila' | 'causo' | 'conta';
   /** O que mudou, em texto curto: "+17 Lastro", "×2 Gana". */
   texto: string;
   /** Nome de quem agiu (amuleto, marca, chefe). */
@@ -260,7 +268,7 @@ const NOME_MARCA_PASSO = { ferro: 'Marca de Ferro', benta: 'Marca Benta', vidro:
  * e cada blefe que deu certo também.
  * Envido e flor vencidos somam os pontos feitos ao Lastro.
  * Também devolve os passos, na ordem: cartas (e suas marcas), tentos, cantos (e as marcas das
- * cartas do envido ou da flor vencidos), blefes, benzeduras e vidros. A marca de Pedra conta em
+ * cartas do envido ou da flor vencidos), blefes, benzeduras, vidros e a trinca. A marca de Pedra conta em
  * toda vaza que a carta empatou. Por último, o Pagou para ver multiplica a Gana (`pagaParaVer`
  * desligado nas contas em teste); os amuletos entram antes dele (`aplicarAmuletos`).
  */
@@ -415,6 +423,13 @@ export function calcularGloria(
     passo({ origem: 'marca', nome: `${NOME_MARCA_PASSO.vidro} ${noCanto}`, texto: '×2 Gana' });
   }
 
+  // Os dois vêm depois dos amuletos (`aplicarAmuletos` tira daqui e põe no fim).
+  const vezesTrinca = mao.vencedor === jogador && temTrinca(mao.cartasIniciais[jogador]) ? X_TRINCA : 1;
+  if (vezesTrinca > 1) {
+    gana *= vezesTrinca;
+    passo({ origem: 'trinca', nome: NOME_TRINCA, texto: `×${String(vezesTrinca).replace('.', ',')} Gana` });
+  }
+
   const vezesPagou = pagaParaVer ? vezesPagouParaVer(mao, jogador) : 1;
   const ganaAntes = gana;
   if (vezesPagou > 1) {
@@ -423,6 +438,7 @@ export function calcularGloria(
   }
 
   const resumo: ResumoGloria = { lastro, tentos, gana, gloria: Math.floor((lastro + GLORIA_POR_TENTO * tentos) * gana), conquistas, passos };
+  if (vezesTrinca > 1) resumo.trinca = vezesTrinca;
   if (vezesPagou > 1) resumo.pagou = { vezes: vezesPagou, ganaAntes };
   if (efeitos.length) resumo.efeitos = efeitos;
   return resumo;
