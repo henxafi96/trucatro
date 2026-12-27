@@ -67,7 +67,7 @@ import { fundoFixo } from './cenario';
 import { config, esperaBot, fatorEspera } from './configuracoes';
 import { confirmar, type ItemMenu, mostrarComoJogar, mostrarConfiguracoes, mostrarListaDeBotoes } from './menu';
 import { avisar, criarFichaCauso, mostrarOrdemDasCartas } from './paineis';
-import { SONS, fundoDaMesa, somDoEvento, tocar, vibrar } from './som';
+import { fundoDaMesa, somDoEvento, tocar, vibrar } from './som';
 import { apagarCorrida, salvarCorrida, salvarMesa } from './salvar';
 import { registrarCorrida } from './registro';
 import { conferirNaTrilha } from './salvar-trilha';
@@ -2003,11 +2003,13 @@ export class CenaMesa extends Phaser.Scene {
     const sub = texto(this, cx, cy + 118, 'de Glória', 34, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 6 }).setDepth(89).setAlpha(0);
     // Sobe rolando, com um tranco a cada dezena.
     let ultimo = 0;
+    const subida = Math.min(1400, 500 + gloria * 3) * f;
+    this.tiquesDaConta(subida, Math.min(24, gloria));
     await new Promise<void>((ok) =>
       this.tweens.addCounter({
         from: 0,
         to: gloria,
-        duration: Math.min(1400, 500 + gloria * 3) * f,
+        duration: subida,
         ease: 'Cubic.easeOut',
         onUpdate: (tw) => {
           const v = Math.round(tw.getValue() ?? gloria);
@@ -2037,7 +2039,7 @@ export class CenaMesa extends Phaser.Scene {
     if (fecha) {
       tocar('meta');
       vibrar([40, 60, 40, 60, 120]);
-    }
+    } else tocar('fecho');
     if (fecha) {
       const meta = cabecalho(this, cx, cy - 120, 'Meta batida!', 52, PALETA.papel, { stroke: PALETA.tinta, strokeThickness: 8 }).setDepth(89).setScale(0);
       this.tweens.add({ targets: meta, scale: 1, duration: 300, ease: 'Back.easeOut' });
@@ -2051,6 +2053,11 @@ export class CenaMesa extends Phaser.Scene {
     );
     giro.stop();
     for (const o of [marca, num, sub, sombra]) o.destroy();
+  }
+
+  /** Os tiques de um número que sobe em `ms` e freia no fim (como o `Cubic.easeOut` da animação). */
+  private tiquesDaConta(ms: number, quantos: number, atraso = 0) {
+    for (let i = 0; i < quantos; i++) tocar('ponto', { atraso: atraso + ms * (1 - Math.cbrt(1 - i / quantos)) });
   }
 
   /**
@@ -2121,6 +2128,7 @@ export class CenaMesa extends Phaser.Scene {
     /** O número rola do valor antigo ao novo depois que as fichas chegam. */
     const rolar = (t: Phaser.GameObjects.Text, de: number, ate: number, atraso: number, fmt = (v: number) => String(Math.round(v))) => {
       const dur = this.acelerar ? 80 : 320 * fatorEspera();
+      this.tiquesDaConta(dur, this.acelerar ? 1 : Math.min(5, Math.ceil(Math.abs(ate - de))), this.acelerar ? 0 : atraso);
       this.tweens.addCounter({
         from: de,
         to: ate,
@@ -2136,8 +2144,8 @@ export class CenaMesa extends Phaser.Scene {
 
     let antes = { lastro: 0, gana: 1, tentos: 0 };
     for (const [i, p] of passos.entries()) {
-      // Cada passo sobe uma nota; os últimos ficam na mais alta.
-      tocar('conta', { qual: Math.min(i, SONS.conta - 1) });
+      // Cada efeito desce um degrau da escala de Shepard, que roda sem fim (as variações se revezam).
+      tocar('conta');
       // De onde veio o ponto.
       const L = this.L;
       let origem = { x: L.centro, y: L.ySubir + 20 };
@@ -2353,6 +2361,7 @@ export class CenaMesa extends Phaser.Scene {
         ['Amuletos', r.amuletos],
         ['Cartas com marca de Ouro', r.marcas ?? 0],
         ['Multas do Bolicheiro', r.multas ?? 0],
+        ['Tranca do Bolicho', r.tranca ?? 0],
         ['Mãe do Ouro (em dobro)', r.dobro ?? 0],
       ] as [string, number][]
     )
