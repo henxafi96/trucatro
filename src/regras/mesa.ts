@@ -1,6 +1,6 @@
 import { type Aleatorio, type Carta, NAIPES, type Naipe, criarBaralho, embaralhar, mesmaCarta } from './cartas';
 import type { OpcoesEnvido } from './envido';
-import { type NiveisBenzedura, type ResumoGloria, calcularGloria } from './gloria';
+import { type Montes, type NiveisBenzedura, type ResumoGloria, calcularGloria } from './gloria';
 import { type Jogador, type LeituraDaMao, Mao, type OpcoesMao, outro } from './mao';
 
 /**
@@ -105,6 +105,8 @@ export interface ContextoPontuacao {
   tentosAdversario?: number;
   /** Mãos já fechadas nesta mesa, da primeira à última. */
   anteriores?: readonly LeituraDaMao[];
+  /** Os montes da mesa antes desta mão (conta Dois montes). */
+  montes?: Montes;
 }
 
 /** O baralho sem as cartas que estão fora nesta mesa. */
@@ -190,6 +192,8 @@ export class Mesa {
   readonly alvoAdversario: number;
   readonly matesPorMesa: number;
   gloria = 0;
+  /** Conta Dois montes: o Lastro e a Gana juntados até aqui (nas outras contas, ficam em zero). */
+  montes: Montes = { lastro: 0, gana: 0 };
   tentosAdversario = 0;
   mates: number;
   readonly historico: { mao: LeituraDaMao; gloria: ResumoGloria }[] = [];
@@ -386,9 +390,11 @@ export class Mesa {
           matesPorMesa: this.matesPorMesa,
           tentosAdversario: this.tentosAdversario,
           anteriores: this.historico.map((h) => h.mao),
+          montes: this.montes,
         })
       : base;
     this.gloria += resumo.gloria;
+    if (resumo.montes) this.montes = resumo.montes.depois;
     this.tentosAdversario += this.tentosAdversarioDaMao(mao);
     this.historico.push({ mao, gloria: resumo });
     this._maoAtual = null;

@@ -205,7 +205,7 @@ export class CenaInicio extends Phaser.Scene {
     escolherSaida(this, salva ? 'Começar outra abandona a corrida salva.' : '', (baralho, geada) => {
       // Começar outra por cima da salva conta como abandonar a antiga.
       if (salva) registrarCorrida(salva, 'abandonada');
-      const c = new Corrida(Math.random, baralho, { ...opcoesDaTrilha(geada), contaNova: config.ferramentasDeTeste && config.contaNova });
+      const c = new Corrida(Math.random, baralho, { ...opcoesDaTrilha(geada), contaNova: config.ferramentasDeTeste && config.contaNova, doisMontes: config.ferramentasDeTeste && config.doisMontes });
       salvarCorrida(c);
       this.scene.start('caminho', { corrida: c });
     });

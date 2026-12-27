@@ -22,6 +22,8 @@ export interface CorridaRegistrada {
   geada?: number;
   /** Corrida de teste com a conta nova da Glória. */
   contaNova?: boolean;
+  /** Corrida de teste com a conta Dois montes da Glória (só sozinho). */
+  doisMontes?: boolean;
   /** Corrida em dupla: os números de Glória são da mesa, dos dois juntos. */
   dupla?: boolean;
   /** Corrida em trio: idem, dos três. */
@@ -60,6 +62,7 @@ export function registrarCorrida(c: Corrida, resultado: CorridaRegistrada['resul
       baralho: c.baralhoDeSaida,
       geada: c.geada || undefined,
       contaNova: c.contaNova || undefined,
+      doisMontes: c.doisMontes || undefined,
       dupla: c.pessoas === 2 || undefined,
       trio: c.pessoas === 3 || undefined,
       diario: structuredClone(c.diario),
@@ -91,7 +94,7 @@ const comBaralho = (id?: IdBaralho) => (id && id !== 'normal' ? ` · ${BARALHOS[
 function linhaCorrida(r: CorridaRegistrada): string {
   const ultima = r.diario.mesas.at(-1);
   const onde = ultima ? `pago ${r.pago}, ${nomeMesa(ultima)}` : `pago ${r.pago}`;
-  return `${data(r.quando)} · ${NOME_RESULTADO[r.resultado]} · ${onde} · ${r.mesasVencidas} mesas · Glória ${r.gloriaTotal}${comBaralho(r.baralho)}${r.geada ? ` · Geada ${r.geada}` : ''}${r.contaNova ? ' · conta nova' : ''}${r.dupla ? ' · em dupla' : r.trio ? ' · em trio' : ''}`;
+  return `${data(r.quando)} · ${NOME_RESULTADO[r.resultado]} · ${onde} · ${r.mesasVencidas} mesas · Glória ${r.gloriaTotal}${comBaralho(r.baralho)}${r.geada ? ` · Geada ${r.geada}` : ''}${r.contaNova ? ' · conta nova' : ''}${r.doisMontes ? ' · dois montes' : ''}${r.dupla ? ' · em dupla' : r.trio ? ' · em trio' : ''}`;
 }
 
 /** Texto completo para o jogador copiar e mandar. */
@@ -108,6 +111,9 @@ export function textoDoRegistro(lista: CorridaRegistrada[]): string {
   });
   return partes.join('\n');
 }
+
+/** Números decimais na tela e no relatório usam vírgula. */
+const numero = (n: number) => String(n).replace('.', ',');
 
 /** Uma corrida (terminada ou em andamento) contada mesa a mesa, mão a mão, com cada visita ao Bolicho. */
 function relatorioDaCorrida(titulo: string, r: Pick<CorridaRegistrada, 'amuletos' | 'diario'>): string[] {
@@ -139,7 +145,12 @@ function relatorioDaCorrida(titulo: string, r: Pick<CorridaRegistrada, 'amuletos
       usados.add(h);
       linhas.push(`  Mão ${h.n}: você ${h.minhas.join(' ')} × ele ${h.dele.join(' ')} · tentos ${h.tentos[0]}×${h.tentos[1]} · sobraram ${h.mates} mates`);
       linhas.push(`    Jogo: ${h.jogadas.join(', ')}`);
-      linhas.push(`    Glória ${h.gloria} = (Lastro ${h.lastro} + 20×${h.tentos[0]}) × Gana ${h.gana}`);
+      if (h.montes) {
+        const parada = h.montes.perdida > 0 ? ` · parada levou ${numero(h.montes.perdida)} de Gana` : '';
+        linhas.push(`    Glória da mesa ${h.gloria > 0 ? '+' : ''}${numero(h.gloria)} · mão: Lastro ${numero(h.lastro)} + 20×${h.tentos[0]}, Gana ${numero(h.gana)} · montes: Lastro ${numero(h.montes.lastro)} × Gana ${numero(h.montes.gana)}${parada}`);
+      } else {
+        linhas.push(`    Glória ${h.gloria} = (Lastro ${h.lastro} + 20×${h.tentos[0]}) × Gana ${h.gana}`);
+      }
       for (const p of h.passos) linhas.push(`      ${p}`);
     }
     for (const b of bolichos.filter((x) => x.pago === m.pago && x.tipo === m.tipo && !usados.has(x))) contarBolicho(b);
@@ -155,7 +166,7 @@ export function relatorioCompleto(lista: CorridaRegistrada[], atual: Corrida | n
   const partes = [`Pago Assombrado · relatório completo · ${data(new Date().toISOString())}`, ''];
   if (atual) {
     partes.push(
-      ...relatorioDaCorrida(`=== Corrida em andamento · pago ${atual.pago} · ${atual.pila} pila · Glória ${atual.gloriaTotal}${comBaralho(atual.baralhoDeSaida)}${atual.geada ? ` · Geada ${atual.geada}` : ''}${atual.contaNova ? ' · conta nova' : ''} ===`, {
+      ...relatorioDaCorrida(`=== Corrida em andamento · pago ${atual.pago} · ${atual.pila} pila · Glória ${atual.gloriaTotal}${comBaralho(atual.baralhoDeSaida)}${atual.geada ? ` · Geada ${atual.geada}` : ''}${atual.contaNova ? ' · conta nova' : ''}${atual.doisMontes ? ' · dois montes' : ''} ===`, {
         amuletos: atual.amuletos.map((a) => AMULETOS[a.id].nome),
         diario: atual.diario,
       }),
